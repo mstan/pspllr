@@ -99,6 +99,41 @@ def check_regions(image_path,expectations,out_prefix):
     return checks
 
 
+def parse_ocr_tsv(text):
+    words=[];lines={}
+    # Tesseract's text cells are literal TSV, including quote characters.
+    # CSV quoting can consume subsequent rows after an unmatched literal quote.
+    for row in csv.DictReader(io.StringIO(text),delimiter='\t',quoting=csv.QUOTE_NONE):
+        value=row['text'].strip()
+        if not value:continue
+        item={'text':value,'confidence':float(row['conf']),
+              'box':[int(row[n])/4 for n in ('left','top','width','height')]}
+        words.append(item)
+        lines.setdefault(tuple(row[n] for n in ('block_num','par_num','line_num')),[]).append(item)
+    return words,[' '.join(x['text'] for x in line) for line in lines.values()]
+
+
+def validate_cancel_steps(steps):
+    if not isinstance(steps,list) or not 1<=len(steps)<=4:
+        raise ValueError('Cancel confirmation requires 1..4 guarded steps')
+    for step in steps:
+        if not isinstance(step,dict) or set(step)!={'press','expect_text'}:
+            raise ValueError('Cancel confirmation requires a button and explicit visible guard')
+        if step['press'] not in ('left','right','cross','circle'):
+            raise ValueError('Unsupported confirmation button')
+        guards=step['expect_text']
+        if (not isinstance(guards,list) or not 1<=len(guards)<=4 or
+            any(not isinstance(g,str) or not 3<=len(g)<=100 or not re.findall(r'[a-z0-9]+',g.casefold()) for g in guards)):
+            raise ValueError('Cancel confirmation requires reviewed visible text')
+
+
+def check_cancel_guard(image,step):
+    normalize=lambda s:' '.join(re.findall(r'[a-z0-9]+',s.casefold()))
+    observed=normalize(' '.join(image['ocr']['lines']))
+    if not all(normalize(t) in observed for t in step['expect_text']):
+        raise ValueError('Cancel confirmation guard differs; no further button sent')
+
+
 def ocr(image_path,out,region=None,psm=None):
     with Image.open(image_path) as im:
         if im.size!=(480,272):raise ValueError('Require real native-resolution menu image')
@@ -117,15 +152,8 @@ def ocr(image_path,out,region=None,psm=None):
     (out.with_suffix('.ocr.tsv')).write_bytes(r.stdout)
     (out.with_suffix('.ocr.stderr')).write_bytes(r.stderr)
     if r.returncode:raise ValueError('OCR failed; retained diagnostic outputs')
-    words=[];lines={}
-    for row in csv.DictReader(io.StringIO(r.stdout.decode('utf-8')),delimiter='\t'):
-        text=row['text'].strip()
-        if not text:continue
-        item={'text':text,'confidence':float(row['conf']),
-              'box':[int(row[n])/4 for n in ('left','top','width','height')]}
-        words.append(item)
-        lines.setdefault(tuple(row[n] for n in ('block_num','par_num','line_num')),[]).append(item)
-    return {'words':words,'lines':[' '.join(x['text'] for x in line) for line in lines.values()],
+    words,lines=parse_ocr_tsv(r.stdout.decode('utf-8'))
+    return {'words':words,'lines':lines,
             'tsv':pin(out.with_suffix('.ocr.tsv')),'stderr':pin(out.with_suffix('.ocr.stderr'))}
 
 
@@ -136,6 +164,9 @@ def run(args):
     if spec.get('schema')!='psprecomp.xmb-menu-actions.v1' or not 1<=len(spec.get('actions',[]))<=1000:
         raise ValueError('Require bounded menu action specification')
     for action in spec['actions']:
+        if 'cancel_steps' in action:
+            if 'visit' not in action:raise ValueError('Cancel steps require a menu visit')
+            validate_cancel_steps(action['cancel_steps'])
         if 'expect_regions' in action:
             if 'capture' not in action:raise ValueError('Text region expectation requires a capture')
             validate_regions(action['expect_regions'])
@@ -272,9 +303,17 @@ def run(args):
                     raise ValueError('Visible entry not recognized; retained screen before further navigation')
                 children=walk_menu('down',32,prefix+'-child') if action.get('inspect_children') else None
                 returned=None;backs=[]
-                # Exactly one cancellation, then observe without sending more
-                # buttons. An OCR uncertainty must not drive a second transition.
+                # Exactly one cancellation, followed only by explicitly reviewed
+                # confirmation steps guarded against the actual visible dialog.
                 pulse('circle',1500000)
+                confirmations=[]
+                if action.get('cancel_steps'):
+                    row=capture(prefix+'-cancel-dialog')
+                    for step_index,step in enumerate(action['cancel_steps']):
+                        check_cancel_guard(row,step)
+                        guard=row['file'];pulse(step['press'],1500000)
+                        row=capture(prefix+'-cancel-step-'+str(step_index+1))
+                        confirmations.append({'guard':guard,'step':step,'after':row['file']})
                 deadline=time.perf_counter()+10
                 for back in range(1,21):
                     if back>1:wait_guest(500000)
@@ -291,6 +330,7 @@ def run(args):
                 visit={'index':index,'action':action,'entry_content_changed':changed,
                        'entry_observations':observations,
                        'children':children,
+                       'cancel_confirmations':confirmations,
                        'entered_text':entered['ocr']['lines'],'return_captures':backs,
                        'outcome':'different_ui_and_parent_restored' if changed else 'unverified_no_visible_entry',
                        'completed':changed and returned is not None}

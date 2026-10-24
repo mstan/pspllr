@@ -20,10 +20,12 @@ Connection was opened only to its mode screen.
 The empty Photo, Music, Video, Saved Data and Game views open and return. Digital
 Comics, Music Unlimited and SensMe show missing-software dialogs and return.
 Camera and Online Instruction Manuals have no recognized visible entry after
-bounded observation, so remain unverified. Game Sharing reaches a searching
-screen and then connection error `80410B10`; a premature Back press was ignored
-before the error screen became dismissible. Its complete wait/dismiss route is
-still unqualified. Other listed Network/PlayStation Network entries remain
+bounded observation, so remain unverified. The later
+[wizard/error follow-up](XMB_MENU_CANCEL_RESULTS.md) passes LocationFree's guarded
+confirmation/cancel/return and Game Sharing's disabled-wireless error/return.
+The latter displays FFFFFFFF rather than the earlier 80410B10; networking/error
+semantics are not qualified. Skype modules load but its visible entry remains
+unverified. The remaining eight listed Network/PlayStation Network entries are
 unexercised. Three complete inventory sweeps have not passed.
 
 | Top-level result | Entries |
@@ -31,9 +33,10 @@ unexercised. Three complete inventory sweeps have not passed.
 | Settings selection/submenu/mode entry and return observed | 14 |
 | Missing-software dialog and return observed | 3 |
 | Empty-content view and return observed | 5 |
-| No recognized entry, unverified | 2 |
-| Connection error observed, full wait/dismiss unqualified | 1 |
-| Listed, entry not exercised | 10 |
+| Wizard with confirmed cancellation and parent return | 1 |
+| Disabled-wireless connection-error screen and return | 1 |
+| No recognized entry, unverified | 3 |
+| Listed, entry not exercised | 8 |
 
 Only the twelve Settings submenus have the three fresh repetitions in this
 milestone. This original checkpoint listed all 46 child controls without

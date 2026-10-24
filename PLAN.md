@@ -283,6 +283,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
 | XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
 | Reached XMB settings persistence | `beads-tud.30.15.4` | **Fixed reached integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Reviewed/pushed checkpoint; broader types, context, timing, dirty snapshots, inventory and performance remain open |
+| Reached XMB hardware-model identity | `beads-tud.30.15.5` | Source discrepancy: configured PSP-1000 fixture uses an adopted getter that always reports Slim; Skype reaches a stalled launch transition, without a demonstrated causal link | Run original SysMem getter with documented bootstrap inputs, compare actual adopted calls and fix admitted model behavior by default; recheck affected menus and preserve broader identity limits |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -402,8 +403,13 @@ actual operations. Twelve Settings submenus enter/return in three fresh isolated
 processes (36 visits/108 images); empty Photo/Music/Video,
 Saved Data and Game views return. Three absent-content applications show their
 real missing-software dialogs. Camera and Online Instruction Manuals have no
-recognized visible entry; Game Sharing reaches a connection error whose complete
-wait/dismiss sequence is still unqualified. Preserve these observations rather
+recognized visible entry. The later [wizard/error follow-up](docs/XMB_MENU_CANCEL_RESULTS.md)
+passes LocationFree's guarded Yes/cancel/parent route and Game Sharing's disabled-
+wireless error/return route. Its error is FFFFFFFF rather than the earlier80410B10;
+network error semantics remain unqualified. Skype modules load but visible entry
+is not recognized while guest time progresses. The model getter always reports
+Slim despite configured PSP-1000; `beads-tud.30.15.5` owns the original-contract
+check, without assuming that this causes Skype's failure. Preserve these observations rather
 than claiming universal navigation success. The first supervised discovery
 session spans 1,200.443 host seconds with 1,199 progress/resource samples, no
 recorded CPU stop/backend error and about 1.8 MB private-memory growth. This
@@ -413,6 +419,11 @@ and freezes bounded action manifests; raw OCR/masks remain operational checks,
 not LLE or rendering tolerances. Next inventory work: fresh complete sweeps,
 deeper control/persistence/utility cases and service context for the unverified
 entries. No product/strict gate or issue closes on this checkpoint.
+The follow-up fixes literal TSV quote parsing and adds at most four explicit,
+visibly guarded confirmation steps. Four automation regressions pass, including
+wrong-dialog rejection before input. The new Registry desktop preview is
+prepared with normal window/audio defaults and remains unopened. No native CPU,
+HLE or renderer change accompanies this inventory follow-up.
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,

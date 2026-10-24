@@ -1,0 +1,16 @@
+{
+  "schema": "psprecomp.xmb-menu-actions.v1",
+  "selected_labels": ["Game Sharing", "Saved Data Utility", "Memory Stick"],
+  "actions": [
+    {"press": "left", "repeat": 7, "settle_guest_us": 250000},
+    {"press": "right", "repeat": 5, "settle_guest_us": 250000},
+    {"press": "up", "repeat": 20, "settle_guest_us": 250000},
+    {
+      "visit": "game-sharing",
+      "expected_selected": "Game Sharing",
+      "expected_entered": ["connection error"],
+      "entry_timeout_seconds": 60
+    }
+  ],
+  "purpose": "With wireless explicitly disabled, wait for the real connection-error screen before a single cancel and verify return to Game Sharing. This checks the supported error/return route, not peer discovery or a successful transfer."
+}

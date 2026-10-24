@@ -1,0 +1,166 @@
+{
+  "schema": "psprecomp.xmb-menu-cancel-milestone.v1",
+  "status": "two_bounded_routes_observed_skype_unverified",
+  "parent_commit": "fdd0feb",
+  "branch": "strategy/native-services-20261020",
+  "owning_issue": "beads-tud.30.15.2",
+  "model_identity_issue": "beads-tud.30.15.5",
+  "producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\review.py",
+    "sha256": "b962f0de5716415fdb52b03edd755afc9003b614f0a778a87a65e31bca54a708",
+    "bytes": 5154
+  },
+  "sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\xmb_menu_driver.py",
+      "sha256": "b6c42e2383f23ed8e86782ca737b76a65bde35c56a16f9803e550356a25ecc75",
+      "bytes": 23535
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\xmb_menu_driver_test.py",
+      "sha256": "3f5072ed09273ce4d2a526ab2e8f2f06381fb8de0d85941cf18d9b89b803c246",
+      "bytes": 1867
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\xmb_debug_validate.py",
+      "sha256": "f1472bad4e1010f3ac0a4f48e54b578b6261a8e608711d5ab171c72efef25eb5",
+      "bytes": 28054
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\xmb_menu_network_actions.json",
+      "sha256": "38fc8bcd05a22255f521dba99e29475f09cd13e12a33000772687edd3af155e2",
+      "bytes": 1627
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\xmb_menu_game_sharing_actions.json",
+      "sha256": "38a9a6b63d940a18ce984bd3accf0f90ab80b233594b64316b2f4ad6f1981ae6",
+      "bytes": 744
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\xmb_menu_inventory.json",
+      "sha256": "d443148dd3f70283d8b9e0d72791ddcad90f1f925f5ef0a7874ea34da116d22b",
+      "bytes": 14012
+    }
+  ],
+  "first_confirmation_stop": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-01\\receipt.json",
+    "sha256": "992b2b1c8c88d973db01ae84cc95b9129355318631cf6114d039ecb1db733a24",
+    "bytes": 257916
+  },
+  "locationfree_and_skype": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02\\receipt.json",
+    "sha256": "cdcebcda05e37df77c39420bce9df92b2e0595e2e4423f3aa0ba942752ca8cc1",
+    "bytes": 319902
+  },
+  "locationfree_menu": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02-menu\\receipt.json",
+    "sha256": "b542becd771c091f8780dd6561c76ce603158f558c9e4f5098fd8f2a95ff4cdb",
+    "bytes": 367592
+  },
+  "locationfree_guarded_exit_steps": [
+    {
+      "guard": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02-menu\\location-free-cancel-dialog.png",
+        "sha256": "09bf6b9153381566cac2d154f981b412106f0857b48b83a31487f9693601082c",
+        "bytes": 80611
+      },
+      "step": {
+        "press": "left",
+        "expect_text": [
+          "Do you want to cancel?"
+        ]
+      },
+      "after": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02-menu\\location-free-cancel-step-1.png",
+        "sha256": "1be52c26321050595ddb15a410fe9f552cabd57ab4ca9eb813b400c23e26e5ff",
+        "bytes": 81371
+      }
+    },
+    {
+      "guard": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02-menu\\location-free-cancel-step-1.png",
+        "sha256": "1be52c26321050595ddb15a410fe9f552cabd57ab4ca9eb813b400c23e26e5ff",
+        "bytes": 81371
+      },
+      "step": {
+        "press": "cross",
+        "expect_text": [
+          "Do you want to cancel?"
+        ]
+      },
+      "after": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02-menu\\location-free-cancel-step-2.png",
+        "sha256": "d5d2f58384ca99e5f1cb5cf3a607438d740fd3c5d36263a0ccaa7e039fa54d6b",
+        "bytes": 45381
+      }
+    }
+  ],
+  "skype_visible_entry_qualified": false,
+  "game_sharing": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\game-sharing-error-session-01\\receipt.json",
+    "sha256": "c9c9d3ce792f728adeb56b51bfc7dfe5dd620fa0e0becfa5df19845ffcca225c",
+    "bytes": 470583
+  },
+  "game_sharing_menu": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\game-sharing-error-session-01-menu\\receipt.json",
+    "sha256": "1b6fc951214cbbc12f6bc607f94ff61f0c8a863cf92dee74c2ac7de051d3a226",
+    "bytes": 110583
+  },
+  "game_sharing_error_code": "FFFFFFFF",
+  "network_error_semantics_qualified": false,
+  "old_literal_quote_tsv": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-01-menu\\location-free-return-8.ocr.tsv",
+    "sha256": "9553885b82d9793889e8d998f3f24cbfabf41a002575a5016cfaf9ba4e369a86",
+    "bytes": 4857
+  },
+  "corrected_ocr_word_count": 66,
+  "authored_regressions": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01\\tests.txt",
+    "sha256": "8f6413c7e45d03d6c2c65d1367cd8d351188570c73c5bbae5ca69dbde439ce78",
+    "bytes": 1848
+  },
+  "authored_test_methods": 4,
+  "prepared_preview": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-persistence-preview-01\\prepared.json",
+    "sha256": "a06bb101dda9e546b45579e106fce823921c9c7f417985a1eb636227465b07c0",
+    "bytes": 141176
+  },
+  "preview_launched": false,
+  "native_cpu_hle_or_renderer_changed": false,
+  "full_inventory_soak_performance_or_lle_gate_closed": false,
+  "retained_directories": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-01",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-01-menu",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\network-entry-session-02-menu",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\game-sharing-error-session-01",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\game-sharing-error-session-01-menu",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-cancel-checks-01",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-persistence-preview-01",
+      "reason": "Active XMB UI evidence / preview; retain until archived and preserve owner profiles"
+    }
+  ],
+  "verified_artifact_pins": 42
+}

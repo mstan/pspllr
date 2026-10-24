@@ -183,7 +183,8 @@ def run(args):
         (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
     config=out/'fixture.ini'
     config.write_text('[CPU]\nFunctionReplacements=False\n[Graphics]\nVertexDecJit=False\nInternalResolution=1\n'
-        '[Sound]\nEnable=True\nGameVolume=0\n[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8',newline='\n')
+        '[Sound]\nEnable=True\nGameVolume=0\n[Network]\nEnableWlan=False\n'
+        '[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8',newline='\n')
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',0));upstream=probe.getsockname()[1]
     session_seconds=getattr(args,'session_seconds',None)

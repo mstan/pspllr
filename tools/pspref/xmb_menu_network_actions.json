@@ -1,0 +1,37 @@
+{
+  "schema": "psprecomp.xmb-menu-actions.v1",
+  "selected_labels": [
+    "Online Instruction Manuals",
+    "LocationFree Player",
+    "Skype",
+    "Remote Play",
+    "Internet Radio",
+    "RSS Channel",
+    "Internet Browser",
+    "Internet Search"
+  ],
+  "actions": [
+    {"press": "left", "repeat": 7, "settle_guest_us": 250000},
+    {"press": "right", "repeat": 6, "settle_guest_us": 250000},
+    {"press": "up", "repeat": 20, "settle_guest_us": 250000},
+    {"press": "down", "settle_guest_us": 250000},
+    {"visit": "location-free", "expected_selected": "LocationFree Player", "expected_entered": ["Basic Settings", "Base Station"],
+      "cancel_steps": [
+        {"press": "left", "expect_text": ["Do you want to cancel?"]},
+        {"press": "cross", "expect_text": ["Do you want to cancel?"]}
+      ]},
+    {"press": "down"},
+    {"visit": "skype", "expected_selected": "Skype"},
+    {"press": "down"},
+    {"visit": "remote-play", "expected_selected": "Remote Play"},
+    {"press": "down"},
+    {"visit": "internet-radio", "expected_selected": "Internet Radio"},
+    {"press": "down"},
+    {"visit": "rss-channel", "expected_selected": "RSS Channel"},
+    {"press": "down"},
+    {"visit": "internet-browser", "expected_selected": "Internet Browser"},
+    {"press": "down"},
+    {"visit": "internet-search", "expected_selected": "Internet Search"}
+  ],
+  "purpose": "Bounded entry/cancel/return discovery in a disposable headless profile with WLAN disabled. Stop at the first unrecognized result. Online manuals host-URL behavior is outside this route. No credentials or external network operation is configured."
+}

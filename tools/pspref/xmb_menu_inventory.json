@@ -400,7 +400,13 @@
       "index": 0,
       "label": "Game Sharing",
       "listing": "visually_reviewed_capture",
-      "execution": "connection_error_observed_return_test_incomplete"
+      "execution": "connection_error_and_return_observed_wlan_disabled",
+      "followup_evidence": "../../docs/reference-results/XMB-MENU-CANCEL-20261024.json",
+      "observed_error_codes": [
+        "80410B10 (earlier discovery)",
+        "FFFFFFFF (wireless-disabled follow-up)"
+      ],
+      "network_provider_error_contract_qualified": false
     },
     {
       "category": "Game",
@@ -428,14 +434,16 @@
       "index": 1,
       "label": "LocationFree Player",
       "listing": "visually_reviewed_capture",
-      "execution": "listed_not_exercised"
+      "execution": "wizard_entry_confirm_cancel_and_parent_return_observed",
+      "followup_evidence": "../../docs/reference-results/XMB-MENU-CANCEL-20261024.json"
     },
     {
       "category": "Network",
       "index": 2,
       "label": "Skype",
       "listing": "visually_reviewed_capture",
-      "execution": "listed_not_exercised"
+      "execution": "unverified_launch_transition_after_modules_loaded",
+      "followup_evidence": "../../docs/reference-results/XMB-MENU-CANCEL-20261024.json"
     },
     {
       "category": "Network",
