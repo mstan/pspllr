@@ -362,6 +362,21 @@ six CPU/control/32 MiB RAM/time checkpoints, with unchanged 99.84973%/99.86215%
 coverage. Normal desktop performance, observer-overhead qualification, service
 history, full menu inventory/soak and reached LLE/HLE comparisons remain open.
 
+**Adopted HLE contract checkpoint:** [lightweight mutex lifecycle](docs/XMB_LWMUTEX_CONTRACT_RESULTS.md)
+now matches two fresh bounded original-firmware runs against two fresh authored
+guest callers in the actual native XMB executable: 15 calls and 14 complete
+workareas per pair, with equivalent arguments, preserved saved registers/GP/K1
+and memory guards. The original runs interpret 5,399 and 5,354 instructions;
+the source-backed driver rejects tested host syscalls/emulator opcodes. The
+fixture uses the same adopted memory/object/UID/scheduler domain and the
+existing interpreter fallback for its own small guest program. No kernel is
+replaced. Return/memory/ABI report mutations and three invalid-reference
+controls reject; these are not linked faulty-HLE builds. [Structured receipt](docs/reference-results/XMB-ADOPTED-LWMUTEX-20261024.json)
+records the two pairs and tolerances. Contention, callbacks/wakeups, exact
+elapsed guest time and broader synchronization remain open; no product gate
+advances. Next measured batch: separate counter-disabled native CPU cost,
+software GE cost and live-debug overhead before choosing an optimization.
+
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and
 playtests, is paused at the [recorded checkpoint](docs/reference-results/NATIVE-XMB-FOCUS-20261023.json).

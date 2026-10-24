@@ -1,0 +1,229 @@
+{
+  "schema": "psprecomp.xmb-adopted-lwmutex-functional-contract.v1",
+  "date": "2026-10-24",
+  "issue": "beads-tud.30.14",
+  "status": "two_fresh_functional_pairs_matched_remaining_synchronization_scope_open",
+  "boundary": "user-lwmutex-uncontended-lifecycle-v1",
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-headless-01\\receipt.json",
+    "sha256": "190510726071e5e2a514a8dd8fb23715a1cef4dd43bb7b08cbcf7a5e18149238",
+    "bytes": 13889
+  },
+  "guest_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-guest-07\\receipt.json",
+    "sha256": "febf348ba3bcdd2db962c517cf93b8452bf1519fb3983d8666de883ffc282c94",
+    "bytes": 17878
+  },
+  "frozen_original_recipe": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\lle-tools-01\\receipt.json",
+    "sha256": "fabbf9d7736750524c0afcb12fa3f6a0fcb94b06dd1a25cc8a69fc48b293fd7e",
+    "bytes": 958
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-review-01.json",
+    "sha256": "e2e058c5b3573a49f5e1227ec1c6d4f11ad9e6fe0e6d0ed6420b28dd8a160838",
+    "bytes": 867
+  },
+  "pairs": [
+    {
+      "original_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-lle-01\\receipt.json",
+        "sha256": "233de1c8650c1e4e228cafd95eec707dcd459b0d6afd51ad1ab7cde1f5769591",
+        "bytes": 18311
+      },
+      "original_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-lle-01\\reference.json",
+        "sha256": "9fcef7752ce949a7e2b4c15d7748be3a9dc29c1ff1affeb10f01576fccb9cce1",
+        "bytes": 10710
+      },
+      "original_instruction_count": 5399,
+      "original_calls": 15,
+      "workarea_snapshots": 14,
+      "adopted_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-native-03\\receipt.json",
+        "sha256": "56a8924b2e6563db7d48f3a9c1ac689b0277e5c13e54c2d1063d6d40da88a5e0",
+        "bytes": 20031
+      },
+      "adopted_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-native-03\\report.bin",
+        "sha256": "9262a8ce917e2d23a70885490362e74b988b4f89d4fe214d7059ae01ad8c86e6",
+        "bytes": 1704
+      },
+      "status": "matched",
+      "comparison_fault_controls": [
+        {
+          "kind": "return",
+          "injection": "comparison report only",
+          "differences": [
+            {
+              "case": "plain.unlock",
+              "field": "return",
+              "expected": 0,
+              "observed": 2147615180
+            }
+          ]
+        },
+        {
+          "kind": "memory",
+          "injection": "comparison report only",
+          "differences": [
+            {
+              "case": "plain.try",
+              "field": "workarea.0",
+              "expected": 1,
+              "observed": 999
+            }
+          ]
+        },
+        {
+          "kind": "ABI",
+          "injection": "comparison report only",
+          "differences": [
+            {
+              "case": "plain.unlock",
+              "field": "ABI_saved_GP_K1",
+              "expected": 0,
+              "observed": 1
+            }
+          ]
+        }
+      ],
+      "matching_arguments": true,
+      "saved_GP_K1_and_guards_preserved": true,
+      "original_elapsed_seconds": 19.328,
+      "adopted_fixture_process_seconds": 0.5752588999457657
+    },
+    {
+      "original_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-lle-02\\receipt.json",
+        "sha256": "2c952892a223ecb4dcef7286174f28930cec316d9c001559621dc68d4e6502b6",
+        "bytes": 18311
+      },
+      "original_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-lle-02\\reference.json",
+        "sha256": "b6761f9c75ae022b7391e3ba7fd7c0d61917e8d98f0b0b5458718579a2d716cb",
+        "bytes": 10710
+      },
+      "original_instruction_count": 5354,
+      "original_calls": 15,
+      "workarea_snapshots": 14,
+      "adopted_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-native-04\\receipt.json",
+        "sha256": "8931f785503a3756880d8d541fec427249f1e04a001ebc3ca8fcbb988500934f",
+        "bytes": 20031
+      },
+      "adopted_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-native-04\\report.bin",
+        "sha256": "9262a8ce917e2d23a70885490362e74b988b4f89d4fe214d7059ae01ad8c86e6",
+        "bytes": 1704
+      },
+      "status": "matched",
+      "comparison_fault_controls": [
+        {
+          "kind": "return",
+          "injection": "comparison report only",
+          "differences": [
+            {
+              "case": "plain.unlock",
+              "field": "return",
+              "expected": 0,
+              "observed": 2147615180
+            }
+          ]
+        },
+        {
+          "kind": "memory",
+          "injection": "comparison report only",
+          "differences": [
+            {
+              "case": "plain.try",
+              "field": "workarea.0",
+              "expected": 1,
+              "observed": 999
+            }
+          ]
+        },
+        {
+          "kind": "ABI",
+          "injection": "comparison report only",
+          "differences": [
+            {
+              "case": "plain.unlock",
+              "field": "ABI_saved_GP_K1",
+              "expected": 0,
+              "observed": 1
+            }
+          ]
+        }
+      ],
+      "matching_arguments": true,
+      "saved_GP_K1_and_guards_preserved": true,
+      "original_elapsed_seconds": 16.234,
+      "adopted_fixture_process_seconds": 0.5664337000343949
+    }
+  ],
+  "adopted_implementation_sources": [
+    {
+      "repository_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "relative": "Core/HLE/sceKernelMutex.cpp",
+      "git_bytes_sha256": "fd408ddb9640ded69b341630ac325e44f491547115bb8779a9a1d3fde193e3c7",
+      "modified_by_contract_fixture": false
+    },
+    {
+      "repository_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "relative": "Core/HLE/sceKernel.cpp",
+      "git_bytes_sha256": "cf2e8a55636254c606fe97d3d03e30be5f5c5693c04457cb90b9913a92e27f51",
+      "modified_by_contract_fixture": false
+    },
+    {
+      "repository_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "relative": "Core/HLE/sceKernelInterrupt.cpp",
+      "git_bytes_sha256": "013895c8601a4ccf734fb317d28a25c1e8488c3d1c6edaf087f6c2239709784b",
+      "modified_by_contract_fixture": false
+    },
+    {
+      "repository_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "relative": "Core/HLE/HLE.cpp",
+      "git_bytes_sha256": "023631b1aab14a21d191cce1c5a38203051a112412aaa3befbc77923f6cd3820",
+      "modified_by_contract_fixture": false
+    }
+  ],
+  "reference": {
+    "firmware": "Owned personalized 6.61 PSP-1000/01g input profile; zero-key CMD8 compatibility packaging is not a hardware KIRK claim",
+    "input_profile_sha256": "30d6e9b6737af1f6002ed4b1cbb17211178475ac56b73721ea85878798026099",
+    "jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "driver_sha256": "bf1f514b0464adedb4d07e94c7b0645ee8f0566090d1dd5dd51767c39d383c62",
+    "tested_operations": "Original guest instructions interpreted; the driver rejects tested host syscall/emulator opcodes. HLE bootstrap outside the tested bounded operations remains a reference dependency."
+  },
+  "normalizations": [
+    "Relocated guest buffer/name addresses",
+    "Positive caller UID and mutex UID mapped consistently over observed lifetimes",
+    "Actual guest return/ABI preservation replaces the original helper return-address sentinel"
+  ],
+  "compared_exactly": [
+    "All used arguments and zero unused argument slots",
+    "Returns/errors except opaque caller UID",
+    "All eight workarea words after each of 14 operations, with opaque UID mapping only",
+    "Native saved registers, GP and K1, adjacent memory guards, consistent active caller identity"
+  ],
+  "time_scope": "Guest before/after and cross-call time is monotone. No original paired elapsed-time or scheduler/wakeup/callback timing qualification. Instruction histories differ legally.",
+  "report_fault_controls_are_linked_hle_faults": false,
+  "limitations": [
+    "Contention, cross-thread ownership, timeout/callback/wakeup order, malformed pointer/option and interrupt-context cases remain open.",
+    "No full synchronization/HLE-family or performance gate advances.",
+    "This authored guest uses the preserved interpreter fallback in the actual native XMB executable; no claim of additional native CPU coverage.",
+    "Preliminary native-01/02 use an older report without arguments and are excluded from final two-pair evidence; native-02 producer snapshot was taken after preflight and is not reliable execution provenance.",
+    "Small earlier failed builds are retained for investigation; final guest-07 builds cleanly."
+  ],
+  "parked_worktree_sources_executed_or_modified": false,
+  "games_hardware_or_owner_profile_used": false,
+  "strict_or_product_gate_advanced": false,
+  "goal_complete": false,
+  "current_guest_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-guest-08\\receipt.json",
+    "sha256": "dc4ddf78ab79bf1d61c0b39cc950a095c77a30ddce347e9a8d78ead46fdac73b",
+    "bytes": 17879
+  },
+  "current_guest_ELF_byte_identical_to_two_executed_pairs": true
+}
