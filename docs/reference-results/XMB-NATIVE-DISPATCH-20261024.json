@@ -1,0 +1,483 @@
+{
+  "schema": "psprecomp.xmb-native-entry-index-integration.v1",
+  "date": "2026-10-24",
+  "issues": [
+    "beads-tud.30.16",
+    "beads-tud.30.15.1",
+    "beads-tud.30.15"
+  ],
+  "status": "native_dispatch_improvement_validated_broader_goal_open",
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-overlay-01\\receipt.json",
+    "sha256": "734a6c0a68b10be967a439fcd532d34441d935780229a63f176d1e9e681fa814",
+    "bytes": 274718
+  },
+  "dispatch_index": {
+    "schema": "psprecomp.native-entry-page-index.v1",
+    "entries": 123122,
+    "groups": 3164,
+    "pages": 302,
+    "page_slots": 7277,
+    "first_pc_page": 134348800,
+    "end_pc_page": 164155392,
+    "mapping_sha256": "fbc4d6b4a8f3f547016f959141b33538fb4e0d8a07ac85fd82e24c8add108a16",
+    "compiled_groups_sha256": "dc9668f1c30b741ccab77a9ddb0ea5c30c7936cebcf7cb9b0854e5a3ccc1df7a",
+    "compiled_groups_byte_unchanged": true,
+    "reference_guard_and_timing_changes": false
+  },
+  "independent_source_map_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-source-review-01.json",
+    "sha256": "0af194b3339d16555e21f4e0bdeaca7f8f7369d906a021d719721780708245aa",
+    "bytes": 261
+  },
+  "headless_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-headless-01\\receipt.json",
+    "sha256": "204e8932698fae852d85b2650c8018249e4b13b96ea69986722b2000003c774d",
+    "bytes": 13963
+  },
+  "desktop_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-desktop-01\\receipt.json",
+    "sha256": "e5116ac04ef735e0f8423304de1e0f88763a0335cea38a779ccef5990684eb68",
+    "bytes": 14045
+  },
+  "CPU_state_comparisons": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-cpu-comparison-01.json",
+        "sha256": "3a57c824c7b9560687149993720fbf3f8f7eb9be9922a67b8f107b76793a526f",
+        "bytes": 2564
+      },
+      "checkpoints": 6,
+      "RAM_bytes_each": 33554432,
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-09\\receipt.json",
+        "sha256": "dbc856143f46e93ad23f1d0496ce2b822558c0c1f23ac5fc54f9d40577b41f39",
+        "bytes": 46563427
+      },
+      "candidate": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-cpu-regression-01\\receipt.json",
+        "sha256": "fd3bbe4be7fe3da4d44dbd6c14d24be61075c7e11b244c7110edb9317ea4adda",
+        "bytes": 46563741
+      },
+      "whole_native_fraction": 0.9984973218839492,
+      "navigation_native_fraction": 0.9986214626927996
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-cpu-comparison-02.json",
+        "sha256": "d30fd40f8b629bcaa558bf51505f469e68a7c7ae08fe4a4d7d080f2d0aa28ebb",
+        "bytes": 2564
+      },
+      "checkpoints": 6,
+      "RAM_bytes_each": 33554432,
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-10\\receipt.json",
+        "sha256": "f9746421b62f76b13b012cced20935c37040cdb6a26edef90ae44db70e60f240",
+        "bytes": 46563497
+      },
+      "candidate": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\indexed-cpu-regression-02\\receipt.json",
+        "sha256": "d41fb047057a63cae9d0984b8df740ba010f01e405d2acf47ee894a6904b1862",
+        "bytes": 46563730
+      },
+      "whole_native_fraction": 0.9984973218839492,
+      "navigation_native_fraction": 0.9986214626927996
+    }
+  ],
+  "scope_of_CPU_reference": "Two fresh indexed native routes compared with two retained interpreted references, not two new interpreted runs",
+  "baseline_costs": "XMB-COST-DIAGNOSTIC-20261024.json",
+  "indexed_cost_runs": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-indexed-off-01\\receipt.json",
+        "sha256": "2f1ce81bc159a662da9e52a1862a2757e5aee94fe58fbc8816dde7a09a799e7c",
+        "bytes": 25302
+      },
+      "recording": "off",
+      "host_seconds": 13.6821839,
+      "process_CPU_seconds": 28.34375
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-indexed-on-01\\receipt.json",
+        "sha256": "2bddc71e9f8550a48f2c2ff57caf9e15cd18b0d380c6c67ee187a8de0fbd768b",
+        "bytes": 25275
+      },
+      "recording": "on",
+      "host_seconds": 13.4901708,
+      "process_CPU_seconds": 26.765625
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-indexed-off-02\\receipt.json",
+        "sha256": "fe85cd1b3a9b6848a2aa0890e3eb550353f68d055c0ccbf2f9f277d3b895f254",
+        "bytes": 25305
+      },
+      "recording": "off",
+      "host_seconds": 13.6899628,
+      "process_CPU_seconds": 26.546875
+    }
+  ],
+  "observed_native_wall_speedup_vs_prior_live_off": 3.271162953744541,
+  "performance_scope": "Counter-disabled unpaced headless diagnostic; no desktop fresh-frame, latency/audio/A-V or product performance qualification",
+  "actual_adopted_mutex_recheck": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-indexed-01\\receipt.json",
+    "sha256": "0bcbd32a0bc95e4ba7f5782914a5768e1867b629bd6ccb02d240bd061b7df583",
+    "bytes": 20047
+  },
+  "mutex_LLE_source": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-lwmutex-lle-02\\reference.json",
+    "sha256": "b6761f9c75ae022b7391e3ba7fd7c0d61917e8d98f0b0b5458718579a2d716cb",
+    "bytes": 10710
+  },
+  "mutex_calls": 15,
+  "mutex_workareas": 14,
+  "mutex_timing_callback_contention_scope_still_open": true,
+  "transport_tests": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\transport-tests-04\\receipt.json",
+    "sha256": "6f415ffebf5ea24fda65531349bbd73f4568927a824552620e1965def3eecb65",
+    "bytes": 1428
+  },
+  "transport_checks_passed": 26,
+  "final_native_navigation_runs": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-04\\receipt.json",
+        "sha256": "a1ba6d063aa28d1f93828e12ee4d185f8bf09796c6807fa26e7ed24d35c17fc1",
+        "bytes": 365425
+      },
+      "visible_label_checks": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\navigation-visual-04.json",
+        "sha256": "2ffa6efb2bcf9b034df168b6b8b49f7a80680236375e1e73e52a104a26e0cb4e",
+        "bytes": 2958
+      },
+      "images": [
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-04\\game-before.png",
+            "sha256": "df2ec587990979dd0357bd89a85fce90398e4a9341df0f6f320b7a0167e0041a",
+            "bytes": 41246
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 8659056,
+          "before_perf_counter_ns": 299984756897700,
+          "native_host_ns": 299984764679000,
+          "after_perf_counter_ns": 299984911031300,
+          "frame_seq": 528,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-04\\utility.png",
+            "sha256": "a8a8937a01d273536f3445a31dcc837a94c11559e09a036ffee0b33f3d2654c1",
+            "bytes": 31394
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 11127833,
+          "before_perf_counter_ns": 299986226608300,
+          "native_host_ns": 299986231524900,
+          "after_perf_counter_ns": 299986358957300,
+          "frame_seq": 668,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-04\\game-return.png",
+            "sha256": "01315971c877e24e064ebf05c66081c5c1e77c1ad471a95f7803d22cbcd56f90",
+            "bytes": 39008
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 13780840,
+          "before_perf_counter_ns": 299987747703200,
+          "native_host_ns": 299987752419200,
+          "after_perf_counter_ns": 299987881520700,
+          "frame_seq": 827,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-04\\video-category.png",
+            "sha256": "bc00d96727e07fa1c84ced91bec2e7c8ffebe705652652120bfb0d6612d93070",
+            "bytes": 42897
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 16334049,
+          "before_perf_counter_ns": 299989302186400,
+          "native_host_ns": 299989311025900,
+          "after_perf_counter_ns": 299989434252300,
+          "frame_seq": 984,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-04\\game-after.png",
+            "sha256": "48a3db1d1cb06eeff63330f73ac6d158f115b1afaef999f31b4ad4a5e48424e9",
+            "bytes": 36205
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 18835891,
+          "before_perf_counter_ns": 299990809212600,
+          "native_host_ns": 299990811023200,
+          "after_perf_counter_ns": 299990919884900,
+          "frame_seq": 1130,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        }
+      ],
+      "guest_frame_pulses": 4,
+      "native_down_up_observations": true
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-05\\receipt.json",
+        "sha256": "a46396a3eb6e48b45ef627f24aa2f805008150416ca794e28a6342a65a2ef88a",
+        "bytes": 364874
+      },
+      "visible_label_checks": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\navigation-visual-05.json",
+        "sha256": "8b9c347e43bf7cfcaf545833169405db1ffb334dc1707c162ecef7038cbe658a",
+        "bytes": 2958
+      },
+      "images": [
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-05\\game-before.png",
+            "sha256": "1c3db9ffeb9afd9ead5be80d2f68b9713f9bc92dd1dd29476f0a35cfa69bd59f",
+            "bytes": 41104
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 8058457,
+          "before_perf_counter_ns": 300053397391000,
+          "native_host_ns": 300053406082700,
+          "after_perf_counter_ns": 300053552787500,
+          "frame_seq": 487,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-05\\utility.png",
+            "sha256": "d6d63b06e71883990b9d5a6fcbdfe238ac9bd8f35e9dff65d375dc97692162cb",
+            "bytes": 31498
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 10394136,
+          "before_perf_counter_ns": 300054912593500,
+          "native_host_ns": 300054919068800,
+          "after_perf_counter_ns": 300055044432800,
+          "frame_seq": 627,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-05\\game-return.png",
+            "sha256": "e4a1789bfaab4fcfd97a805f1deb698847bc1b5c60b47fff0e1b1ab8b79cae7e",
+            "bytes": 39221
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 13013408,
+          "before_perf_counter_ns": 300056468368600,
+          "native_host_ns": 300056469317400,
+          "after_perf_counter_ns": 300056602423700,
+          "frame_seq": 785,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-05\\video-category.png",
+            "sha256": "bbdb9f6a372803617b5174c37d022dc35083bc7f5fbac6c095bd869a26238bef",
+            "bytes": 42533
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 15582643,
+          "before_perf_counter_ns": 300057985110800,
+          "native_host_ns": 300057991613300,
+          "after_perf_counter_ns": 300058119932400,
+          "frame_seq": 938,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-05\\game-after.png",
+            "sha256": "a9bc9266b861a75dd819d9d2816eecbab9a523c437990b4f32619098619976b2",
+            "bytes": 36514
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 18185241,
+          "before_perf_counter_ns": 300059546414200,
+          "native_host_ns": 300059552477400,
+          "after_perf_counter_ns": 300059659292800,
+          "frame_seq": 1096,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        }
+      ],
+      "guest_frame_pulses": 4,
+      "native_down_up_observations": true
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\receipt.json",
+        "sha256": "efd871013718f938877214d9ac4e81b9b9d31511aef344fb8138d4b390cfb4ff",
+        "bytes": 365025
+      },
+      "visible_label_checks": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\navigation-visual-06.json",
+        "sha256": "762b4055520e5b9cedb35304d1ee1d9cadfa24a39395130e5f448a39e1baef6e",
+        "bytes": 2958
+      },
+      "images": [
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\game-before.png",
+            "sha256": "a84aa618af652e698f1ffe9e4f0710293674edda2c4d48201a9d8d959d84f1aa",
+            "bytes": 40626
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 8375774,
+          "before_perf_counter_ns": 301358108337800,
+          "native_host_ns": 301358116889200,
+          "after_perf_counter_ns": 301358260744200,
+          "frame_seq": 512,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\utility.png",
+            "sha256": "1c51ebcb70e9aabf2a15b6a5acd5361e2ab5bfda756bcca67d022720269861f4",
+            "bytes": 31662
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 10961368,
+          "before_perf_counter_ns": 301359626980600,
+          "native_host_ns": 301359629501900,
+          "after_perf_counter_ns": 301359734634800,
+          "frame_seq": 663,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\game-return.png",
+            "sha256": "8c9cc87f5b313124c2f7dc983d891e6e8751ee6ad412433176f7f057123c8da0",
+            "bytes": 39363
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 13730790,
+          "before_perf_counter_ns": 301361149237800,
+          "native_host_ns": 301361155900200,
+          "after_perf_counter_ns": 301361281084100,
+          "frame_seq": 828,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\video-category.png",
+            "sha256": "f9d69974345ac8c7e2b5ccc3d94dfbcab94af21c8521464745596ff2eb2422aa",
+            "bytes": 43102
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 16333394,
+          "before_perf_counter_ns": 301362697404500,
+          "native_host_ns": 301362700229600,
+          "after_perf_counter_ns": 301362807482600,
+          "frame_seq": 985,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\game-after.png",
+            "sha256": "f3fe592926bcc1617f4b5659256ecbb64ba532de1210843989d6b609b85fa899",
+            "bytes": 37010
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 19052773,
+          "before_perf_counter_ns": 301364179334700,
+          "native_host_ns": 301364183363500,
+          "after_perf_counter_ns": 301364290090800,
+          "frame_seq": 1143,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        }
+      ],
+      "guest_frame_pulses": 4,
+      "native_down_up_observations": true
+    }
+  ],
+  "visual_calibration": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\navigation-calibration-01.json",
+    "sha256": "251612ccaf253ab96e663886d9748727fc14251b5cb61c1c1bf5708e3650706d",
+    "bytes": 3347
+  },
+  "visual_negative_control": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\navigation-wrong-category-negative-01.json",
+    "sha256": "a8358a77c567a5711c3356bc2c6d223ce89e48218c28349d1c3f8f27b86630d9",
+    "bytes": 2961
+  },
+  "rejected_navigation_observations": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-01\\receipt.json",
+        "sha256": "ed4c03c4f99c4b518793cdcbf28e87a7a0988d73ea245d1d3b93aa2505e81b20",
+        "bytes": 334969
+      },
+      "reason": "Host-time hold repeats in accelerated guest time: screenshot named video-category actually shows Music. Native capture succeeded but intended navigation review rejects."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-02\\receipt.json",
+        "sha256": "2f3602cad42ebb3a5d3f4863519e961ac658efe1e2906b232aae3579af8ef536",
+        "bytes": 15101
+      },
+      "reason": "Host-side frame polling could not bound the pulse reliably; replaced by existing backend input.buttons.press with release counted in guest vblank samples."
+    }
+  ],
+  "new_input_contract": "press_input delegates to existing controller guest-sample press (1..4 samples), returns only after backend release. Raw lease ownership is exclusive. An uncertain timed completion clears raw input and prevents further input until a fresh isolated core; health/history remain available. Paused/stopped cores reject before input injection, without marking an uncertain completion.",
+  "owner_preview": {
+    "prepared": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-indexed-preview-01\\prepared.json",
+      "sha256": "5e98eb8dffbe53fa98d656fcae082cf5d027f3949f831e65df5811d7b2a4c9a3",
+      "bytes": 141114
+    },
+    "shortcut": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-indexed-preview-01\\PSP XMB.lnk",
+      "sha256": "6278e4d76ce0d4a7cd2bfb3c6b07e80a9e7c18fc861c69db3b4148eee2c09cdd",
+      "bytes": 2017
+    },
+    "windowed": true,
+    "normal_audio": true,
+    "launched": false,
+    "old_owner_profile_untouched": true
+  },
+  "source_restored_after_compatible_frontend_build_batch": true,
+  "original_interpreter_and_previous_native_software_builds_retained": true,
+  "limitations": [
+    "Full reachable menu inventory, three complete sweeps and 15-minute soak remain open; three short routes do not satisfy them.",
+    "Native service history, normal desktop benchmark/latency/audio and wider runnable LLE/HLE qualification remain open.",
+    "Visible checks compare exact foreground masks in reviewed English/orange label regions only, not whole-screen renderer agreement.",
+    "No accelerated GE backend is promoted; the portable software renderer remains selected."
+  ],
+  "subagents_games_hardware_or_visible_owner_window_used": false,
+  "strict_or_product_gate_advanced": false,
+  "goal_complete": false,
+  "calibration_route": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-03\\receipt.json",
+    "sha256": "785146ff18e9e9a42da2976858cff17261e485c669f2c46fa1cba1c9241056e1",
+    "bytes": 366497
+  },
+  "final_running_core_precondition_recheck": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-indexed-06\\receipt.json",
+    "sha256": "efd871013718f938877214d9ac4e81b9b9d31511aef344fb8138d4b390cfb4ff",
+    "bytes": 365025
+  }
+}

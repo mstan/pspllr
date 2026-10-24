@@ -136,6 +136,7 @@ class Bridge:
         self.latest = None
         self.last_error = None
         self.lease = None
+        self.input_fault = None
         self.sample_interval = sample_interval
         self.workers = []
 
@@ -197,6 +198,7 @@ class Bridge:
             return {'identity':self.identity, 'latest':latest, 'last_backend_error':self.last_error,
                     'sample_age_ms':None if latest is None else (time.perf_counter_ns()-latest['host_monotonic_ns'])/1e6,
                     'pending_requests':self.jobs.qsize(), 'input_lease':dict(lease) if lease else None,
+                    'input_fault':self.input_fault,
                     'upstream_connected':self.backend.ws is not None,
                     'upstream_verified':getattr(self.backend,'identity',None) is not None,
                     'instruction_profiler_started_by_server':False,
@@ -208,6 +210,7 @@ class Bridge:
         integer(duration, 20, 2000, 'duration_ms')
         with self.input_lock:
             if self.stop.is_set(): raise ValueError('Debugger server is stopping')
+            if self.input_fault: raise ValueError('Uncertain guest-frame press; start a fresh isolated core')
             if self.lease and self.lease['owner'] != owner: raise ValueError('Input belongs to another client')
             if self.lease and self.lease.get('release_pending'): raise ValueError('Previous input release is pending')
             self.lease = {'owner':owner, 'buttons':sorted(set(buttons)),
@@ -217,6 +220,33 @@ class Bridge:
             self.lease['expires_monotonic'] = time.perf_counter()+duration/1000
             self.events.add(kind='input_set', owner=owner, buttons=self.lease['buttons'], duration_ms=duration)
             return {'accepted':True, 'duration_ms':duration, 'release':'expiry, disconnect or clear_input; acknowledged separately'}
+
+    def press_input(self, owner, button, frames):
+        if button not in BUTTONS:raise ValueError('button must be a supported button name')
+        integer(frames,1,4,'frames')
+        with self.input_lock:
+            if self.stop.is_set():raise ValueError('Debugger server is stopping')
+            if self.input_fault:raise ValueError('Uncertain guest-frame press; start a fresh isolated core')
+            if self.lease:raise ValueError('Clear the current input lease before a guest-frame press')
+            status=self.call('cpu.status',priority=1)
+            if status.get('stepping') or status.get('paused') or not status.get('clockHz'):
+                raise ValueError('Resume a running core before a guest-frame press')
+            self.lease={'owner':owner,'buttons':[button],'expires_monotonic':time.perf_counter()+2,
+                        'release_pending':True,'basis':'guest vblank samples'}
+            try:
+                # The adopted controller counts samples and acknowledges only
+                # after release. Host polling cannot preserve this duration
+                # when an unpaced core is faster than real time.
+                result=self.call('input.buttons.press',priority=1,button=button,duration=frames)
+            except Exception as exc:
+                # Raw release is retried normally. Do not let another lease
+                # overlap an uncertain, still scheduled timed-press completion.
+                self.input_fault={'kind':'uncertain_guest_press','error':str(exc)}
+                self.events.add(kind='input_fault',error=str(exc))
+                raise
+            self.events.add(kind='guest_press_completed',owner=owner,button=button,frames=frames)
+            self.lease=None
+            return {'released':True,'frames':frames,'basis':'guest vblank samples','backend':result}
 
     def release(self, owner=None):
         with self.input_lock:
@@ -266,6 +296,7 @@ class Bridge:
             if type(value) is not bool:raise ValueError('enabled must be boolean')
             return self.call('native.xmb.live.configure',enabled=value)
         if cmd=='set_input': return self.set_input(owner,request.get('buttons'),request.get('duration_ms',150))
+        if cmd=='press_input': return self.press_input(owner,request.get('button'),request.get('frames',2))
         if cmd=='clear_input': return self.release(owner)
         methods = {'get_registers':'cpu.getAllRegs','threads':'hle.thread.list',
                    'modules':'hle.module.list','gpu_stats':'gpu.stats.get',

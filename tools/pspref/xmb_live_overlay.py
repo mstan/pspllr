@@ -9,9 +9,10 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 
-from xmb_aot import FILES as AOT_FILES
+from xmb_aot import FILES as AOT_FILES, HEADER as AOT_HEADER
 from xmb_foundation import checked, pin, write
 from xmb_native_leaf import replace_once
 
@@ -172,12 +173,73 @@ static void NativeXmbLiveCaptureRead(DebuggerRequest &req) {
 '''
 
 
-def render(root, base_path):
+def index_dispatch(data):
+    """Replace only the host entry switch; preserve every compiled group byte.
+
+    Two levels avoid a large sparse PC switch. Keys are exact guest addresses,
+    without folding segments/aliases. Unsupported and unaligned PCs still
+    return to the existing interpreter. All per-instruction guards stay put.
+    """
+    text=data.decode();start=text.index('static Result Run(');end=text.index('\nvoid Observe(',start)
+    original=text[start:end];marker='switch(mips->pc) {\n'
+    at=original.index(marker);prefix=original[:at]
+    cases=original[at+len(marker):]
+    suffix='default:return {};\n}\n}'
+    if not cases.endswith(suffix):raise ValueError('Unexpected native dispatch suffix')
+    cases=cases[:-len(suffix)]
+    pattern=r'((?:case [0-9]+u:\n)+)return Group([0-9]+)\(mips,block,checks\);\n'
+    matches=list(re.finditer(pattern,cases))
+    if ''.join(m.group(0) for m in matches)!=cases:raise ValueError('Unexpected native dispatch body')
+    mapping={};groups=set()
+    for m in matches:
+        group=int(m[2]);groups.add(group)
+        if group>=65535:raise ValueError('Native group index exceeds u16')
+        for pc in map(int,re.findall(r'case ([0-9]+)u:',m[1])):
+            if pc&3 or pc in mapping:raise ValueError('Duplicate/unaligned native entry')
+            mapping[pc]=group
+    declared={int(n) for n in re.findall(r'static Result Group([0-9]+)\(',text[:start])}
+    if not mapping or declared!=groups:raise ValueError('Compiled group/dispatch inventory differs')
+    first=min(mapping)>>12;last=max(mapping)>>12
+    if last-first>=8192 or last==0xfffff:raise ValueError('Indexed dispatch requires a bounded exact-address window')
+    pages={}
+    for pc,group in mapping.items():pages.setdefault(pc>>12,[0]*1024)[(pc>>2)&1023]=group+1
+    # Exhaustively validate entries and holes before emitting native source.
+    for page,values in pages.items():
+        for i,value in enumerate(values):
+            expected=mapping.get((page<<12)+(i<<2),-1)+1
+            if value!=expected:raise ValueError('Native dispatch table differs')
+    tables='\n// Exact-address compiled-group entry index; guest guards/bodies unchanged.\n'
+    for page,values in sorted(pages.items()):
+        tables+=f'static const u16 nativeEntryPage{page}[1024]={{'+','.join(map(str,values))+'};\n'
+    tables+='static const u16 *const nativeEntryPages[]={'+','.join(
+        f'nativeEntryPage{p}' if p in pages else 'nullptr' for p in range(first,last+1))+'};\n'
+    tables+='using NativeEntry=Result (*)(MIPSState *,IRBlockState &,bool);\n'
+    tables+='static const NativeEntry nativeEntries[]={nullptr,'+','.join(
+        f'&Group{g}' if g in groups else 'nullptr' for g in range(max(groups)+1))+'};\n'
+    replacement=prefix+f'const u32 pc=mips->pc;\nif ((pc&3u) || pc<{first<<12}u || pc>={(last+1)<<12}u) return {{}};\n'
+    replacement+=f'const u16 *page=nativeEntryPages[(pc-{first<<12}u)>>12];\n'
+    replacement+='if (!page) return {};\nconst u16 index=page[(pc>>2)&1023u];\n'
+    replacement+='return index ? nativeEntries[index](mips,block,checks) : Result{};\n}\n'
+    output=text[:start]+tables+replacement+text[end:]
+    metadata={'schema':'psprecomp.native-entry-page-index.v1','entries':len(mapping),'groups':len(groups),
+              'pages':len(pages),'page_slots':last-first+1,'first_pc_page':first<<12,'end_pc_page':(last+1)<<12,
+              'mapping_sha256':hashlib.sha256(json.dumps(sorted(mapping.items()),separators=(',',':')).encode()).hexdigest(),
+              'compiled_groups_sha256':hashlib.sha256(text[:start].encode()).hexdigest(),
+              'compiled_groups_byte_unchanged':text[:start] in output,
+              'reference_guard_and_timing_changes':False}
+    return output.encode(),metadata
+
+
+def render(root, base_path, indexed=False):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
         raise ValueError('Live diagnostics require a non-fault static CPU base')
+    if indexed and base['reference']:raise ValueError('Indexed entry lookup requires the native CPU selection')
     files=dict(files)
+    if indexed:
+        files[AOT_HEADER],metadata=index_dispatch(files[AOT_HEADER])
+        base=dict(base,dispatch_index=metadata)
     name='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp';text=files[name].decode()
     text=replace_once(text,'#include "Core/Reporting.h"','#include "Core/Reporting.h"\n#include "Core/MIPS/NativeXmbLive.h"\n'+LIVE_QUERY)
     text=replace_once(text,'\tmap["cpu.status"] = &WebSocketCPUStatus;',
@@ -207,10 +269,11 @@ def main():
     p.add_argument('--base-overlay',type=Path)
     p.add_argument('--output',type=Path)
     p.add_argument('--restore-overlay',type=Path)
+    p.add_argument('--indexed-dispatch',action='store_true',help='Experimental host entry lookup; compiled CPU operations/guards unchanged')
     args=p.parse_args();root=args.source_root.resolve(strict=True)
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base)
+        _,files=render(root,base,'dispatch_index' in r)
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
         # helper strips whitespace and is unsuitable for exact restoration.
@@ -222,7 +285,7 @@ def main():
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for name,data in files.items():
         target=out/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);(root/name).write_bytes(data)

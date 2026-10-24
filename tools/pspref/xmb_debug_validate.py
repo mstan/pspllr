@@ -149,9 +149,25 @@ def run(args):
                 'before_perf_counter_ns':before,'native_host_ns':native_host,'after_perf_counter_ns':after,
                 'frame_seq':result.get('frameSeq'),'source':result.get('source')})
         def press(button):
-            before=guest_time()
-            client.call('set_input',buttons=[button],duration_ms=150)
-            time.sleep(0.2);client.call('clear_input')
+            previous=client.call('live_frames',count=1)['rows'][-1]
+            result=client.call('press_input',button=button,frames=4)
+            if not result.get('released') or result.get('frames')!=4:
+                raise ValueError('Guest-frame press was not released as requested')
+            mask={'cross':0x4000,'circle':0x2000,'left':0x80,'right':0x20}[button]
+            frames=[];after=previous['seq'];deadline=time.perf_counter()+3
+            pressed=None;released=None
+            while time.perf_counter()<deadline:
+                for row in client.call('live_frames',after=after,count=64)['rows']:
+                    after=row['seq'];frames.append(row)
+                    if row['buttons']&mask and pressed is None:pressed=row
+                    if pressed is not None and row['seq']>pressed['seq'] and not row['buttons']&mask:
+                        released=row;break
+                if released is not None:break
+                time.sleep(.01)
+            if released is None:raise ValueError('Native frame ring did not witness guest-frame input down/up')
+            record.setdefault('input_pulses',[]).append({'button':button,'result':result,
+                'first_pressed_frame':pressed,'first_released_frame':released,'frame_observations':frames})
+            before=released['guestUs']
             wait_until(lambda:guest_time()>=before+2000000,15)
             if client.call('status')['input_lease'] is not None:raise ValueError('Input lease did not release')
         shot('game-before.png')
@@ -164,9 +180,11 @@ def run(args):
         record['checks'].append('Real input leases cleared after press, explicit clear and client disconnect')
         record['events']=client.call('events',count=256)
         observed_input=[r['value'] for r in record['events']['rows'] if r['kind']=='backend_event' and r['value'].get('event')=='input.buttons']
-        if not any(any(v['changed'].values()) for v in observed_input):raise ValueError('No actual pressed-input broadcast observed')
-        if not any(any(value is False for value in v['changed'].values()) for v in observed_input):raise ValueError('No actual released-input broadcast observed')
-        record['checks'].append('Actual core button broadcasts include pressed and released states')
+        record['input_broadcast_observations']={
+            'pressed':any(any(v['changed'].values()) for v in observed_input),
+            'released':any(any(value is False for value in v['changed'].values()) for v in observed_input)}
+        if len(record.get('input_pulses',[]))!=4:raise ValueError('Incomplete native guest-frame pulse observations')
+        record['checks'].append('Actual native controller-frame records witness down/up for all four guest-frame pulses')
         record['history']=client.call('history',count=256)
         if build['kind']=='xmb-live':
             record['live_frames']=client.call('live_frames',count=256)
@@ -196,6 +214,11 @@ def run(args):
         record['server_receipt']=pin(out/'server/receipt.json');record['status']='captured'
     except Exception as exc:
         record.update(status='failed',error=repr(exc))
+        if client is not None:
+            record['failure_context']={}
+            for cmd in ('status','events','live_frames'):
+                try:record['failure_context'][cmd]=client.call(cmd)
+                except Exception as query_error:record['failure_context'][cmd]={'error':str(query_error)}
     finally:
         if bootstrap is not None:bootstrap.close()
         if client is not None:client.close()

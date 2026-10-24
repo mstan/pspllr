@@ -1,9 +1,13 @@
 # Counter-disabled XMB cost diagnostic
 
 The first controlled batch identifies native execution as the next performance
-lead. The unchanged original CPU route takes 11.88 host seconds; the static
+lead. The unchanged original CPU route takes 11.88 host seconds; the previous static
 native CPU route takes 44.93. Process CPU rises from 25.42 to 59.39 seconds.
 This is a slowdown to investigate, not a performance acceptance.
+The subsequent [entry lookup improvement](XMB_NATIVE_DISPATCH_RESULTS.md)
+reduces native route duration to 13.49–13.69 seconds while retaining the exact
+sampled state and instruction coverage. The table below preserves the initial
+baseline; it is not the current indexed build's cost.
 
 | CPU / diagnostics | Route host seconds | Process CPU seconds |
 |---|---:|---:|

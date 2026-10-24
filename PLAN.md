@@ -245,6 +245,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Working-core XMB migration | Real firmware menu/utility/category route; final static CPU batch covers 99.84973% whole-route / 99.86215% navigation. Two fresh interpreted references and three native runs match six full-state checkpoints each; linked return/store faults remain caught | Approximately 0.15% fallback accepted by owner; inherited HLE contract qualification, desktop input/audio and product performance remain open; no product gate closed |
+| Native XMB entry dispatch | Indexed lookup cuts counter-disabled unpaced route duration from about 45s to 13.49–13.69s; two fresh native routes retain six exact state checkpoints each and unchanged coverage; three short guest-frame-input routes pass visible label checks | Normal desktop cadence/latency/audio, full menu inventory/soak, service history and remaining LLE contracts |
 | Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
@@ -374,14 +375,19 @@ replaced. Return/memory/ABI report mutations and three invalid-reference
 controls reject; these are not linked faulty-HLE builds. [Structured receipt](docs/reference-results/XMB-ADOPTED-LWMUTEX-20261024.json)
 records the two pairs and tolerances. Contention, callbacks/wakeups, exact
 elapsed guest time and broader synchronization remain open; no product gate
-advances. Next measured batch: separate counter-disabled native CPU cost,
-software GE cost and live-debug overhead before choosing an optimization.
-The [first counter-disabled cost batch](docs/XMB_COST_DIAGNOSTIC_RESULTS.md)
-now takes 11.88s interpreted versus 44.93s static native for the same unpaced
-route. Live recorder on/off remains near 45s; the first pair does not explain
-the slowdown. Test cheaper compiled-group entry lookup while preserving native
-instructions, guards and timing, then rerun full-state and cost comparisons.
-These measurements do not establish desktop cadence or qualify overhead.
+advances. The [first cost batch](docs/XMB_COST_DIAGNOSTIC_RESULTS.md) exposed
+11.88s interpreted versus 44.93s native for the same unpaced route. The
+[indexed entry lookup](docs/XMB_NATIVE_DISPATCH_RESULTS.md) now reduces native
+duration to 13.49–13.69s, with all 123,122 entries and 3,164 groups, guards and timing
+preserved. Two fresh candidates match two retained interpreted references at
+all six full-state checkpoints each, with unchanged native coverage. The
+adopted mutex comparison still passes. Three fresh short TCP routes now use
+guest-sample input pulses and pass visible label checks; the older incorrect
+Music-as-Video capture rejects. Twenty-six transport checks pass. Both
+frontend builds pass and an updated windowed/audio preview is prepared but
+unopened. Next: reached service history, full menu inventory, normal desktop
+fresh-frame/latency/audio measurement, further LLE contracts and the 15-minute
+soak. These headless measurements do not qualify desktop cadence or overhead.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and

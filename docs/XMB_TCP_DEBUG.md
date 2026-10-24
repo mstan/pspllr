@@ -52,6 +52,7 @@ deadlines. `ping` and cached history remain available during upstream stalls.
 | `live_frames` | `count` 1..256, optional `after` sequence | Native boundary ring; carries guest time/ticks/clock, vblanks/flips, button state and explicit capture cost |
 | `live_config` | Boolean `enabled` | Enable/disable boundary recording for overhead comparisons; changes host instrumentation only |
 | `set_input` | Button-name array `buttons`, `duration_ms` 20..2000 | Lease tied to this connection; expiry/disconnect/explicit clear release it |
+| `press_input` | `button` name, `frames` 1..4 (default 2) | Running core required; existing controller counts guest vblank samples; response arrives after release; exclusive with a held lease |
 | `clear_input` | None | Clear this client's lease; another client's input remains owned by that client |
 | `screenshot` | None | Native-resolution PNG URI from the displayed PSP framebuffer at a running render boundary; explicit readback/encode cost is recorded |
 | `threads`, `modules` | None | Existing CPU-thread debugger observations |
@@ -65,6 +66,14 @@ unreachable, the lease remains explicitly marked `release_pending` and cleanup
 retries. A failed release is never reported as success. Reconnecting verifies
 PID/path before clearing overrides. Normal keyboard/controller ownership is not
 qualified by this developer automation interface; use isolated test profiles.
+Use `press_input` for deterministic menu steps in an unpaced core. A host-time
+hold can trigger repeat when emulation becomes faster. If a timed completion is
+uncertain, raw release is retried and `input_fault` blocks later input until a
+fresh isolated core is started; it cannot silently overlap a pending timed release.
+The current 26 transport checks cover this failure path. Three final indexed
+routes use four-sample pulses and actual controller-frame down/up observations;
+[visible label checks](XMB_NATIVE_DISPATCH_RESULTS.md) reject an earlier Music
+capture that the packet-only route had accepted as Video.
 
 There is no arbitrary memory/register write command, automatic CPU pause or
 instruction-profiler enable command. Native service-call history and the broader
@@ -85,6 +94,9 @@ image. PNG conversion crops full-stride rows explicitly to 480x272; no debugger
 PNG file or guest framebuffer is fabricated. No continuous image readback is
 performed. Explicit capture frames carry `captureNs` so they can be separated
 from normal performance samples.
+The optional `--indexed-dispatch` build selection also replaces the host lookup
+into compiled groups. [Its comparisons](XMB_NATIVE_DISPATCH_RESULTS.md) preserve
+all instruction bodies, guards, timing and measured native coverage.
 
 Boundary counts, dirty flips and guest vblanks are not distinct-content frames,
 host presents or a latency/performance pass. Running CPU status is approximate;

@@ -54,7 +54,10 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
         from xmb_live_overlay import FILES,render
         overlay=json.loads(path.read_bytes())
         checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
-        base,files=render(root,checked(Path(overlay['base_overlay']['path']),overlay['base_overlay']['sha256']))
+        if 'dispatch_index' in overlay and not isinstance(overlay['dispatch_index'],dict):
+            raise ValueError('Invalid compiled entry dispatch identity')
+        base,files=render(root,checked(Path(overlay['base_overlay']['path']),overlay['base_overlay']['sha256']),
+                          'dispatch_index' in overlay)
         for key,value in base.items():
             if key not in ('schema','generator','files') and overlay.get(key)!=value:
                 raise ValueError('Live overlay differs from frozen CPU selection: '+key)

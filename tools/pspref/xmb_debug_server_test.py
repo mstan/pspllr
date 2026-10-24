@@ -27,15 +27,20 @@ class Backend:
     def __init__(self):
         self.ws=object();self.buttons={};self.sent=[];self.stall=None
         self.entered=threading.Event();self.fail_release=False
+        self.fail_press=False
+        self.paused=False
 
     def request(self,event,**params):
         self.sent.append((event,params))
         if event==self.stall:
             self.entered.set();time.sleep(0.35)
-        if event=='cpu.status':return {'us':time.monotonic_ns()//1000,'stepping':False}
+        if event=='cpu.status':return {'us':time.monotonic_ns()//1000,'stepping':self.paused,'paused':False,'clockHz':222000000}
         if event=='input.buttons.send':
             if self.fail_release and not any(params['buttons'].values()):raise TimeoutError('Injected release failure')
             self.buttons=dict(params['buttons']);return {}
+        if event=='input.buttons.press':
+            if self.fail_press:raise TimeoutError('Injected uncertain guest-frame press')
+            self.buttons={params['button']:False};return {}
         if event=='gpu.stats.get':return {'fps':{'actual':1}}
         if event=='native.xmb.live.read':return {'enabled':True,'rows':[{'seq':1,'gpr':[0]*32,'transport_test_only':True}]}
         raise ValueError('Injected unavailable observation')
@@ -57,6 +62,43 @@ class RunningServer(unittest.TestCase):
 
 
 class Transport(RunningServer):
+    def test_guest_frame_press_rejects_paused_core_before_injection(self):
+        self.backend.paused=True
+        with Client(self.port) as c:
+            with self.assertRaisesRegex(ValueError,'Resume a running core'):
+                c.call('press_input',button='left',frames=2)
+            self.assertIsNone(c.call('ping')['input_fault'])
+            self.assertFalse(any(event=='input.buttons.press' for event,_ in self.backend.sent))
+
+    def test_guest_frame_press_uses_backend_completion(self):
+        with Client(self.port) as c:
+            r=c.call('press_input',button='left',frames=2)
+            self.assertTrue(r['released']);self.assertEqual(r['frames'],2)
+            self.assertIn(('input.buttons.press',{'button':'left','duration':2}),self.backend.sent)
+            self.assertIsNone(c.call('status')['input_lease'])
+
+    def test_guest_frame_press_rejects_invalid_or_overlapping_input(self):
+        with Client(self.port) as c:
+            for frames in (0,5,True,1.5):
+                with self.assertRaises(ValueError):c.call('press_input',button='left',frames=frames)
+            with self.assertRaises(ValueError):c.call('press_input',button='invalid')
+            c.call('set_input',buttons=['right'],duration_ms=2000)
+            with self.assertRaisesRegex(ValueError,'Clear the current input lease'):
+                c.call('press_input',button='left')
+            self.assertTrue(self.backend.buttons['right'])
+
+    def test_uncertain_guest_press_quarantines_input_after_raw_release(self):
+        self.backend.fail_press=True
+        with Client(self.port) as c:
+            with self.assertRaisesRegex(ValueError,'uncertain guest-frame press'):
+                c.call('press_input',button='left')
+            until(lambda:self.bridge.lease is None)
+            self.assertEqual(c.call('ping')['input_fault']['kind'],'uncertain_guest_press')
+            with self.assertRaisesRegex(ValueError,'fresh isolated core'):
+                c.call('set_input',buttons=['right'])
+            with self.assertRaisesRegex(ValueError,'fresh isolated core'):
+                c.call('press_input',button='right')
+
     def test_history_is_recorded_without_client(self):
         until(lambda:self.bridge.history.sequence>=2)
         with Client(self.port) as c:
