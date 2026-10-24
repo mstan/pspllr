@@ -376,6 +376,12 @@ records the two pairs and tolerances. Contention, callbacks/wakeups, exact
 elapsed guest time and broader synchronization remain open; no product gate
 advances. Next measured batch: separate counter-disabled native CPU cost,
 software GE cost and live-debug overhead before choosing an optimization.
+The [first counter-disabled cost batch](docs/XMB_COST_DIAGNOSTIC_RESULTS.md)
+now takes 11.88s interpreted versus 44.93s static native for the same unpaced
+route. Live recorder on/off remains near 45s; the first pair does not explain
+the slowdown. Test cheaper compiled-group entry lookup while preserving native
+instructions, guards and timing, then rerun full-state and cost comparisons.
+These measurements do not establish desktop cadence or qualify overhead.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and

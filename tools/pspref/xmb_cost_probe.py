@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Counter-disabled, unpaced CPU/observer cost diagnostic, never desktop QA.
+
+Same owned inputs, observed RTC/filesystem metadata, software renderer and
+guest-time button schedule. No screenshot readback or repeated CPU pauses.
+Headless flips are not fresh frames, host presents or an original-speed pass.
+"""
+import argparse
+import ctypes
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+from xmb_build import validate_build
+from xmb_debug_server import Ring, WebSocketBackend, WHEEL_SHA
+from xmb_foundation import checked, pin, write, cpu_times, PRESSES
+from xmb_input_metadata import prepare
+
+
+def run(args):
+    names=['xmb_cost_probe.py','xmb_build.py','xmb_debug_server.py','xmb_foundation.py',
+           'xmb_input_metadata.py','xmb_aot.py','xmb_live_overlay.py','xmb_delivery_overlay.py',
+           'xmb_native_leaf.py','xmb_batch.py']
+    producers={n:Path(__file__).with_name(n).read_bytes() for n in names}
+    build=validate_build(args.build_receipt,'headless')
+    if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
+        raise ValueError('Use non-injected original/static native build')
+    if args.recording!='absent' and build['kind']!='xmb-live':raise ValueError('Recorder selection needs live overlay')
+    if args.recording=='absent' and build['kind']=='xmb-live':raise ValueError('Live build must explicitly select recorder on/off')
+    overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    foundation=json.loads(args.foundation_receipt.read_bytes())
+    if not foundation.get('observations_complete'):raise ValueError('Require complete owned-input foundation')
+    copies=[]
+    for row in foundation['staged_files']:
+        rel=Path(row['relative'])
+        if rel.is_absolute() or '..' in rel.parts or rel.parts[:2] not in (('nand','flash0'),('nand','flash1')):
+            raise ValueError('Invalid owned input destination')
+        copies.append((checked(Path(row['source']['path']),row['source']['sha256']),rel,row['source']['sha256']))
+    if len(copies)!=409 or len({r for _,r,_ in copies})!=409:raise ValueError('Incomplete owned inputs')
+    rtc=json.loads(args.rtc_reference.read_bytes())
+    if rtc.get('status')!='captured' or not rtc.get('rtc_input'):raise ValueError('Use observed RTC input')
+    epoch=rtc['rtc_input']['effective']['value']
+    if type(epoch) is not int or not 0<=epoch<=0x7fffffff:raise ValueError('Invalid recorded wall-clock input')
+    out=args.output.resolve()
+    protected=[Path(build['source_root']),Path(build['executable']['path']).parent,
+               args.foundation_receipt.resolve().parent,*[p.parent for p,_,_ in copies]]
+    if out.exists() or any(out==p or p in out.parents or out in p.parents for p in protected):raise ValueError('Use fresh separate output')
+    wheel=checked(args.websocket_wheel,WHEEL_SHA);sys.path.insert(0,str(wheel))
+    import websocket
+    out.mkdir(parents=True);(out/'tools').mkdir()
+    for n,data in producers.items():(out/'tools'/n).write_bytes(data)
+    for source,rel,sha in copies:
+        p=out/rel;p.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,p);checked(p,sha)
+    metadata=prepare(out,copies,pin(args.foundation_receipt),None,args.metadata_input)
+    env=os.environ.copy()
+    for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
+        (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
+    config=out/'fixture.ini'
+    config.write_text('[CPU]\nFunctionReplacements=False\n[Graphics]\nVertexDecJit=False\n'
+        'InternalResolution=1\nMultiSampleLevel=0\nAnisotropyLevel=0\nFrameSkip=0\nAutoFrameSkip=False\n'
+        '[Sound]\nEnable=True\nGameVolume=0\n[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8')
+    with socket.socket() as probe:probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
+    command=[build['executable']['path'],'--vsh','--cpu=interpreter','--graphics=software',
+        '--debugger='+str(port),'--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),
+        '--appendconfig='+str(config),'--timeout-wall=90','--timeout-emulated=24','--frame-stats','--press='+PRESSES]
+    record={'schema':'psprecomp.xmb-headless-cost-diagnostic.v1','status':'started','build':pin(args.build_receipt),
+        'cpu_selection':'original' if overlay['reference'] else 'static_native',
+        'recording':args.recording,'command':command,'foundation':pin(args.foundation_receipt),
+        'rtc_reference':pin(args.rtc_reference),'filesystem_input_metadata':metadata,
+        'producers':[pin(out/'tools'/n) for n in producers],
+        'native_resolution':True,'software_renderer':True,'per_instruction_profiling_enabled':False,
+        'headless_unpaced':True,'muted':True,'host_affinity':'0xF','logical_host_cpus':os.cpu_count(),
+        'game_hardware_owner_profile_or_visible_window_used':False,
+        'fresh_frame_desktop_cadence_latency_audio_or_lle_qualified':False,'samples':[]}
+    core=None;backend=None;watcher=None;exit_observation={};events=Ring(64);started=time.perf_counter()
+    try:
+        with (out/'stdout').open('wb') as stdout,(out/'stderr').open('wb') as stderr:
+            core=subprocess.Popen(command,cwd=out,env=env,stdout=stdout,stderr=stderr,creationflags=subprocess.CREATE_NO_WINDOW)
+            affinity=ctypes.windll.kernel32.SetProcessAffinityMask;affinity.argtypes=[ctypes.c_void_p,ctypes.c_size_t]
+            if not affinity(int(core._handle),15):raise ctypes.WinError()
+            def watch_exit():
+                try:
+                    core.wait(timeout=100)
+                    exit_observation.update(host_ns=time.perf_counter_ns(),process_cpu=cpu_times(core))
+                except Exception as exc:exit_observation['error']=str(exc)
+            watcher=threading.Thread(target=watch_exit,daemon=True);watcher.start()
+            backend=WebSocketBackend(port,core.pid,out/'nand/flash0/vsh/module/vshmain.prx',websocket,events)
+            deadline=time.perf_counter()+20
+            while True:
+                if core.poll() is not None:raise ValueError('Core ended before attachment')
+                try:initial=backend.request('cpu.status');break
+                except (OSError,TimeoutError):
+                    if time.perf_counter()>deadline:raise
+                    time.sleep(.05)
+            if not initial['stepping'] or initial['clockHz']!=222000000:raise ValueError('Expected original first entry and normal guest clock')
+            counters=backend.request('native.xmb.profile.read')
+            if counters['enabled'] or counters['instructions'] or counters['nativeInstructions']:raise ValueError('Instruction profiling must remain disabled')
+            record['initial_status']=initial;record['initial_counters']=counters
+            backend.request('replay.time.set',value=epoch)
+            record['rtc_effective']=backend.request('replay.time.get')
+            if record['rtc_effective']['value']!=epoch:raise ValueError('Paired external RTC not retained')
+            if build['kind']=='xmb-live':
+                record['recorder_configuration']=backend.request('native.xmb.live.configure',enabled=args.recording=='on')
+            before_cpu=cpu_times(core);before=time.perf_counter_ns()
+            backend.ws.send(json.dumps({'event':'cpu.resume'}))
+            record['resume_cpu']=before_cpu;record['resume_host_ns']=before
+            seen_running=False
+            while core.poll() is None:
+                try:
+                    s=backend.request('cpu.status')
+                    if all(s[k]==0 for k in ('pc','ticks','us','clockHz')):
+                        # The debugger clears CPU state during normal shutdown.
+                        # Require the actual owned process to finish, then check
+                        # its exit code and completed guest-time record below.
+                        record['shutdown_observation']=s;core.wait(timeout=2);break
+                    record['samples'].append({'host_ns':time.perf_counter_ns(),'status':s,'process_cpu':cpu_times(core)})
+                    if s['stepping']:
+                        if not seen_running and s['ticks']==initial['ticks'] and time.perf_counter_ns()-before<2e9:
+                            time.sleep(.01);continue
+                        raise ValueError('Unexpected CPU stop during unpaused route')
+                    seen_running=True
+                    if s['clockHz']!=222000000:raise ValueError('Guest clock changed')
+                except (OSError,TimeoutError,websocket.WebSocketConnectionClosedException):
+                    core.wait(timeout=2)
+                    break
+                if time.perf_counter()-started>95:raise TimeoutError('Diagnostic wall limit')
+                try:core.wait(timeout=.5)
+                except subprocess.TimeoutExpired:pass
+            watcher.join(timeout=2)
+            if 'error' in exit_observation or 'host_ns' not in exit_observation:raise ValueError('Process-exit timing unavailable')
+            after=exit_observation['host_ns'];after_cpu=exit_observation['process_cpu']
+            record['exit_observation']=exit_observation
+            record['run_host_seconds']=(after-before)/1e9
+            record['run_process_cpu_seconds']=sum(after_cpu.values())-sum(before_cpu.values())
+            record['run_capacity_cpu_percent']=100*record['run_process_cpu_seconds']/record['run_host_seconds']/4
+            record['run_whole_host_cpu_percent']=100*record['run_process_cpu_seconds']/record['run_host_seconds']/(os.cpu_count() or 1)
+            text=(out/'stdout').read_text(errors='replace')+(out/'stderr').read_text(errors='replace')
+            match=re.search(r'Frame stats: (\d+) flips in (\d+) emulated seconds, wall ([\d.]+)s',text)
+            if core.returncode!=0 or not match or int(match[2])<23:raise ValueError('Route did not complete normally')
+            record['frame_stats']=match[0];record['guest_seconds_reported']=int(match[2])
+            record['flips_reported_not_fresh_frames']=int(match[1]);record['core_reported_wall_seconds']=float(match[3])
+            record['status']='captured'
+    except Exception as exc:record.update(status='failed',error=repr(exc))
+    finally:
+        if backend:backend.close()
+        if core:
+            if core.poll() is None:core.terminate()
+            core.wait(timeout=10);record['process_cpu']=cpu_times(core);record['exit_code']=core.returncode
+        record['events']=events.read();record['inclusive_host_seconds']=time.perf_counter()-started
+        record['raw_outputs']=[pin(out/n) for n in ('stdout','stderr') if (out/n).exists()]
+        write(out/'receipt.json',record)
+    print(json.dumps({k:record.get(k) for k in ['status','error','cpu_selection','recording','run_host_seconds','run_process_cpu_seconds','run_capacity_cpu_percent','frame_stats']}))
+    return 0 if record['status']=='captured' else 2
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ['build-receipt','foundation-receipt','rtc-reference','metadata-input','websocket-wheel','output']:p.add_argument('--'+name,type=Path,required=True)
+    p.add_argument('--recording',choices=['on','off','absent'],required=True)
+    raise SystemExit(run(p.parse_args()))

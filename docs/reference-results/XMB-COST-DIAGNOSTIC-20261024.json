@@ -1,0 +1,108 @@
+{
+  "schema": "psprecomp.xmb-counter-disabled-cost-diagnostic.v1",
+  "date": "2026-10-24",
+  "issue": "beads-tud.30.16",
+  "status": "initial_batch_captured_native_execution_cost_is_next_lead",
+  "runs": [
+    {
+      "name": "cost-original-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-original-02\\receipt.json",
+        "sha256": "1698a3dc31a8ceea3a476ebd0f4bdd56208fdd3a6e0e9f51a75de77f6b2230d7",
+        "bytes": 24196
+      },
+      "cpu_selection": "original",
+      "recording": "absent",
+      "run_host_seconds": 11.8806225,
+      "run_process_cpu_seconds": 25.421875,
+      "capacity_cpu_percent_4_logical": 53.49440864735834,
+      "whole_host_cpu_percent_16_logical": 13.373602161839585,
+      "frame_stats": "Frame stats: 1380 flips in 23 emulated seconds, wall 12.1s",
+      "sample_count": 24
+    },
+    {
+      "name": "cost-native-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-native-01\\receipt.json",
+        "sha256": "27e60326b05f3fc844f2255751f8e8287797f4cfa737e1936d1d3be2926886f9",
+        "bytes": 45417
+      },
+      "cpu_selection": "static_native",
+      "recording": "absent",
+      "run_host_seconds": 44.9250367,
+      "run_process_cpu_seconds": 59.390625,
+      "capacity_cpu_percent_4_logical": 33.04984779233358,
+      "whole_host_cpu_percent_16_logical": 8.262461948083395,
+      "frame_stats": "Frame stats: 1380 flips in 23 emulated seconds, wall 45.0s",
+      "sample_count": 88
+    },
+    {
+      "name": "cost-live-on-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-live-on-01\\receipt.json",
+        "sha256": "80f0545073b9bb97cccf69bd139345bd2d09a5ee207d6448d9c01d48293f3ce3",
+        "bytes": 45593
+      },
+      "cpu_selection": "static_native",
+      "recording": "on",
+      "run_host_seconds": 44.9702418,
+      "run_process_cpu_seconds": 58.90625,
+      "capacity_cpu_percent_4_logical": 32.747350048715994,
+      "whole_host_cpu_percent_16_logical": 8.186837512178998,
+      "frame_stats": "Frame stats: 1380 flips in 23 emulated seconds, wall 45.1s",
+      "sample_count": 88
+    },
+    {
+      "name": "cost-live-off-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-live-off-01\\receipt.json",
+        "sha256": "d3a1b93b45c4abb7b4614d6d7e09629a9f6f80b04a3a79d459b808c3e5ed2867",
+        "bytes": 45467
+      },
+      "cpu_selection": "static_native",
+      "recording": "off",
+      "run_host_seconds": 44.7566531,
+      "run_process_cpu_seconds": 57.859375,
+      "capacity_cpu_percent_4_logical": 32.318868253354715,
+      "whole_host_cpu_percent_16_logical": 8.079717063338679,
+      "frame_stats": "Frame stats: 1380 flips in 23 emulated seconds, wall 45.0s",
+      "sample_count": 88
+    }
+  ],
+  "failed_observation": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-original-01\\receipt.json",
+      "sha256": "e6e8beffc744a43e0dbbf881b6bfe5e9676401a2db0448ac8be114a6d4511ccf",
+      "bytes": 23390
+    },
+    "reason": "Normal debugger shutdown clears CPU status to zeros; initial observer mislabeled that sentinel as a changed guest clock. Fixed observer requires actual process exit and completed guest-time record. Not a runtime clock defect."
+  },
+  "native_to_original_wall_ratio": 3.7813706057910688,
+  "native_to_original_process_cpu_ratio": 2.33620159803319,
+  "live_on_minus_off_wall_fraction": 0.004772222344748833,
+  "same_producer_bytes_all_four_runs": true,
+  "same_recorded_RTC_and_filesystem_metadata": true,
+  "nominal_guest_clock_hz": 222000000,
+  "guest_resolution": [
+    480,
+    272
+  ],
+  "software_renderer_retained": true,
+  "host": {
+    "cpu": "AMD Ryzen 7 9800X3D",
+    "logical_cpus": 16,
+    "affinity": "0xF (4 logical CPUs)",
+    "physical_memory_bytes": 66095271936
+  },
+  "method": "Instruction counters disabled; no screenshot readback or repeated stepping after explicit first-entry resume. Fixed guest-time input schedule. Host duration ends at a process-wait timestamp rather than a slow client polling timeout. CPU cost subtracts pre-resume process CPU. Existing WebSocket status sampling remains approximately 2Hz. TCP gateway is not running in these probes.",
+  "inference": "Holding renderer/input/clock/producer fixed, native selection has substantially higher route cost. The live recorder is not a large explanation in this first on/off pair. This identifies the next optimization target; specific dispatch cost and exclusive CPU/GPU buckets still need qualification.",
+  "limitations": [
+    "One initial sample per condition; recorder overhead is not statistically qualified.",
+    "Unpaced headless throughput is not normal desktop cadence or fresh-frame/present proof.",
+    "No new images are taken; this cost probe reuses the previously visually and full-state validated canonical route.",
+    "Input-to-visible latency, audio underruns/A-V, GPU duration and I/O attribution remain open.",
+    "No performance improvement or product gate is claimed."
+  ],
+  "next_experiment": "Keep static native execution and original guards; test cheaper compiled-group entry lookup, then compare all six CPU/RAM checkpoints and repeat cost controls.",
+  "goal_complete": false
+}
