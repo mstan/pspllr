@@ -1,0 +1,488 @@
+{
+  "schema": "psprecomp.xmb-reviewed-menu-inventory.v1",
+  "status": "partial_functional_coverage",
+  "fixture": {
+    "language": "English",
+    "theme": "original orange",
+    "firmware_config": 661,
+    "psp_model_config": 0,
+    "native_resolution": [
+      480,
+      272
+    ],
+    "empty_private_memory_stick": true,
+    "model_region_development_identity_lle_qualified": false
+  },
+  "categories": 8,
+  "top_level_entries": 35,
+  "settings_child_entries": 46,
+  "evidence_receipt": "../../docs/reference-results/XMB-MENU-INVENTORY-20261024.json",
+  "qualification": "Observed selected implementation only. Listing does not establish entry, editing, persistence, provider correctness or hardware equivalence. Missing content/device/network scope is explicit.",
+  "items": [
+    {
+      "category": "Settings",
+      "index": 0,
+      "label": "System Update",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed"
+    },
+    {
+      "category": "Settings",
+      "index": 1,
+      "label": "USB Connection",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed"
+    },
+    {
+      "category": "Settings",
+      "index": 2,
+      "label": "Video Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "UMD Menu Language",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "UMD Volume",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Audio Language",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Subtitle Language",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "L/R Button",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Sequential Playback",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Title Display",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 3,
+      "label": "Photo Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Slideshow Speed",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 4,
+      "label": "System Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Nickname",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "System Language",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Character Set",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "UMD Auto-Start",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "UMD Cache",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "USB Auto Connect",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Battery Information",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Format Memory Stick",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Enable WMA Playback",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Restore Default Settings",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "System Information",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "About PSP (PlayStation Portable)",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 5,
+      "label": "Theme Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Theme",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Color",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Background",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 6,
+      "label": "Date & Time Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Date and Time",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Date Format",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Time Format",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Time Zone",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Daylight Saving",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 7,
+      "label": "Power Save Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Backlight Auto-Off",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Auto Sleep",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "WLAN Power Save",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 8,
+      "label": "Connected Display Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Switch Video Output",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "TV Type",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Component / D-Terminal Output",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Screensaver",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 9,
+      "label": "Sound Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "AVLS",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Dynamic Normalizer",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Key Tone",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 10,
+      "label": "Security Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Change Password",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Parental Control Level",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Internet Browser Start Control",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 11,
+      "label": "RSS Channel Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Item Save Options",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 12,
+      "label": "Network Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "Ad Hoc Mode",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Infrastructure Mode",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Settings",
+      "index": 13,
+      "label": "Debug Settings",
+      "listing": "visually_reviewed_capture",
+      "execution": "entry_return_observed",
+      "children": [
+        {
+          "label": "NP Environment",
+          "status": "listed_not_exercised"
+        },
+        {
+          "label": "Adhoc SSID prefix",
+          "status": "listed_not_exercised"
+        }
+      ],
+      "fresh_entry_return_runs": 3
+    },
+    {
+      "category": "Extras",
+      "index": 0,
+      "label": "Digital Comics",
+      "listing": "visually_reviewed_capture",
+      "execution": "missing_software_dialog_and_return_observed"
+    },
+    {
+      "category": "Photo",
+      "index": 0,
+      "label": "Camera",
+      "listing": "visually_reviewed_capture",
+      "execution": "unverified_no_recognized_visible_entry"
+    },
+    {
+      "category": "Photo",
+      "index": 1,
+      "label": "Memory Stick",
+      "listing": "visually_reviewed_capture",
+      "execution": "empty_view_and_return_observed"
+    },
+    {
+      "category": "Music",
+      "index": 0,
+      "label": "Music Unlimited powered by Qriocity",
+      "listing": "visually_reviewed_capture",
+      "execution": "missing_software_dialog_and_return_observed"
+    },
+    {
+      "category": "Music",
+      "index": 1,
+      "label": "SensMe channels",
+      "listing": "visually_reviewed_capture",
+      "execution": "missing_software_dialog_and_return_observed"
+    },
+    {
+      "category": "Music",
+      "index": 2,
+      "label": "Memory Stick",
+      "listing": "visually_reviewed_capture",
+      "execution": "empty_view_and_return_observed"
+    },
+    {
+      "category": "Video",
+      "index": 0,
+      "label": "Memory Stick",
+      "listing": "visually_reviewed_capture",
+      "execution": "empty_view_and_return_observed"
+    },
+    {
+      "category": "Game",
+      "index": 0,
+      "label": "Game Sharing",
+      "listing": "visually_reviewed_capture",
+      "execution": "connection_error_observed_return_test_incomplete"
+    },
+    {
+      "category": "Game",
+      "index": 1,
+      "label": "Saved Data Utility",
+      "listing": "visually_reviewed_capture",
+      "execution": "empty_view_and_return_observed"
+    },
+    {
+      "category": "Game",
+      "index": 2,
+      "label": "Memory Stick",
+      "listing": "visually_reviewed_capture",
+      "execution": "empty_view_and_return_observed"
+    },
+    {
+      "category": "Network",
+      "index": 0,
+      "label": "Online Instruction Manuals",
+      "listing": "visually_reviewed_capture",
+      "execution": "unverified_no_recognized_visible_entry"
+    },
+    {
+      "category": "Network",
+      "index": 1,
+      "label": "LocationFree Player",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "Network",
+      "index": 2,
+      "label": "Skype",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "Network",
+      "index": 3,
+      "label": "Remote Play",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "Network",
+      "index": 4,
+      "label": "Internet Radio",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "Network",
+      "index": 5,
+      "label": "RSS Channel",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "Network",
+      "index": 6,
+      "label": "Internet Browser",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "Network",
+      "index": 7,
+      "label": "Internet Search",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "PlayStation Network",
+      "index": 0,
+      "label": "Sign Up for PlayStation Network",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "PlayStation Network",
+      "index": 1,
+      "label": "PlayStation Store",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    },
+    {
+      "category": "PlayStation Network",
+      "index": 2,
+      "label": "Information Board",
+      "listing": "visually_reviewed_capture",
+      "execution": "listed_not_exercised"
+    }
+  ]
+}

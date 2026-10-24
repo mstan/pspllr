@@ -1,0 +1,351 @@
+{
+  "schema": "psprecomp.xmb-menu-inventory-milestone.v1",
+  "status": "reviewed_partial_scope",
+  "owning_issue": "beads-tud.30.15.2",
+  "branch": "strategy/native-services-20261020",
+  "implementation_parent": "fc990ae",
+  "producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\review-tools\\XMB-MENU-INVENTORY-20261024\\xmb_menu_review.py",
+    "sha256": "e550fcebb388a087ead0a8ef804570ca937ed4e7bc4eaeaac4cb425b23e5a5a4",
+    "bytes": 8750
+  },
+  "catalog": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\review-tools\\XMB-MENU-INVENTORY-20261024\\xmb_menu_inventory.json",
+    "sha256": "d49d6f1db0b703838cb004575ba261393cd27bbfd07624c4960bdb02a2e5b2b2",
+    "bytes": 12875
+  },
+  "settings_manifest": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\review-tools\\XMB-MENU-INVENTORY-20261024\\xmb_menu_settings_actions.json",
+    "sha256": "88e1654c966cb50973ca54051f58c222a1de088ba1ba48f326dbb572ec13d506",
+    "bytes": 2113
+  },
+  "implementation_sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\review-tools\\XMB-MENU-INVENTORY-20261024\\xmb_menu_driver.py",
+      "sha256": "e5a9776d7c74b186c9f8065e389f12fca579c9f9a24c05cb7b952bfe6b63cfd2",
+      "bytes": 18324
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\review-tools\\XMB-MENU-INVENTORY-20261024\\xmb_debug_validate.py",
+      "sha256": "b4b11c71a557ee2593ca42266e2405d898b3a776afd721f9f09fa5de1147653e",
+      "bytes": 23465
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\review-tools\\XMB-MENU-INVENTORY-20261024\\xmb_debug_validate_test.py",
+      "sha256": "f8a8bc2c45744bccc967eb0f0aa5ade7e1f0a10fc2c1222674020af0ce36fb81",
+      "bytes": 4725
+    }
+  ],
+  "catalog_counts": {
+    "categories": 8,
+    "top_level_entries": 35,
+    "settings_controls_modes": 46,
+    "top_level_execution_states": {
+      "entry_return_observed": 14,
+      "missing_software_dialog_and_return_observed": 3,
+      "unverified_no_recognized_visible_entry": 2,
+      "empty_view_and_return_observed": 5,
+      "connection_error_observed_return_test_incomplete": 1,
+      "listed_not_exercised": 10
+    }
+  },
+  "fresh_settings_runs": [
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-settings-fresh-01\\receipt.json",
+        "sha256": "e09c03c2cb28a617dcf7b14740369b895c7cbd1d53a29871ea4263b9d7df77c9",
+        "bytes": 853457
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-settings-fresh-01-menu\\receipt.json",
+        "sha256": "b3724c7c8018e906c0f29b3467d20cd87604aa386a2d4db1b7ac571a9318ae46",
+        "bytes": 503524
+      },
+      "native_pid": 3600,
+      "images": 36,
+      "submenu_visits": 12,
+      "input_pulses": 64,
+      "total_command_wall_seconds": 127.45333310001297,
+      "post_preflight_wall_seconds": 101.46900000004098,
+      "menu_wall_seconds": 61.45126800000435,
+      "reviewed_entry_contact_sheets": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\fresh-settings-review-1-1.png",
+          "sha256": "c4853e75650879f5585a8684a837939a528bc4d28030d0b4760275fe2bf6bab2",
+          "bytes": 262698
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\fresh-settings-review-1-2.png",
+          "sha256": "408d4f9e1adf7ce3c775349376aea8a1c4759ea7fcd270a8f1a0fb4cd6a4b659",
+          "bytes": 265960
+        }
+      ]
+    },
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-settings-fresh-02\\receipt.json",
+        "sha256": "b5b9dd8690f93cc8162ff6f5ab7fb0615d9dbb13a5e8ac86a6bb85b628e5d413",
+        "bytes": 852455
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-settings-fresh-02-menu\\receipt.json",
+        "sha256": "e1a79e3a397c227f55e25ad2faf38867bfbf66f8eeac80c166479a21eb1d6c98",
+        "bytes": 503129
+      },
+      "native_pid": 77772,
+      "images": 36,
+      "submenu_visits": 12,
+      "input_pulses": 64,
+      "total_command_wall_seconds": 119.53191969997715,
+      "post_preflight_wall_seconds": 93.29699999996228,
+      "menu_wall_seconds": 61.4558961999719,
+      "reviewed_entry_contact_sheets": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\fresh-settings-review-2-1.png",
+          "sha256": "12997d5d461cbda843fdbe22d77f782836645b6c1a6c2a10ecaeb20dbd545161",
+          "bytes": 262280
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\fresh-settings-review-2-2.png",
+          "sha256": "a789b4c2ea082817b53c4550c6d31df59bef5fa0b45d5843841156c24ae54dbf",
+          "bytes": 267238
+        }
+      ]
+    },
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-settings-fresh-03\\receipt.json",
+        "sha256": "e9e910460641d59861ccf15bbbd0c5fca918190a2381c600ce03442904eaf0cb",
+        "bytes": 860529
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-settings-fresh-03-menu\\receipt.json",
+        "sha256": "20075b6ead9992fb6d583b42a66461f526c1953806b55c8a4aeb2344a2640318",
+        "bytes": 503436
+      },
+      "native_pid": 50552,
+      "images": 36,
+      "submenu_visits": 12,
+      "input_pulses": 64,
+      "total_command_wall_seconds": 123.87214300001506,
+      "post_preflight_wall_seconds": 94.76600000000326,
+      "menu_wall_seconds": 62.83985690004192,
+      "reviewed_entry_contact_sheets": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\fresh-settings-review-3-1.png",
+          "sha256": "97c4b273c39e6e9b955359b39b1cf05cf775f5beb0252d847958552b1eea4f32",
+          "bytes": 262925
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\fresh-settings-review-3-2.png",
+          "sha256": "0afb9b9161936aa87468c2eff0d5bde638f96c0031762d1f49b0eb3677ec04c3",
+          "bytes": 267201
+        }
+      ]
+    }
+  ],
+  "reviewed_fresh_settings_entry_images": 36,
+  "controller_boundary_interval_counts": {
+    "4": 189,
+    "3": 3
+  },
+  "discovery_receipts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-categories-discovery-01\\receipt.json",
+      "sha256": "071279f8018a6aecc29c56dd6a5da97692c1eba6b41748d196fdd3bd70aebbfc",
+      "bytes": 111081
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-list-discovery-01\\receipt.json",
+      "sha256": "8a96f377bd11919381934608da30687c94cb692d7035aef2bb665380cae395af",
+      "bytes": 237762
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-entry-discovery-01\\receipt.json",
+      "sha256": "2a7eb5cc56395b809bb7e451ae6c475ac65bd5daf651300103f6545ec2b31394",
+      "bytes": 243695
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-entry-discovery-02\\receipt.json",
+      "sha256": "f15ddb063a2dcf2463cdba386a63456a0f5e2e8ecdbe032ce040dc0312617876",
+      "bytes": 187876
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-entry-discovery-03\\receipt.json",
+      "sha256": "fcddb452a89960fb40444c76419a6659a9c976b5eda92087fd6a003babcd37ff",
+      "bytes": 494190
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\other-category-list-discovery-01\\receipt.json",
+      "sha256": "a32b533c064ddd4cce01bd916774baa30801ab1d931490d2d46290b39c6ff630",
+      "bytes": 559020
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-item-entry-discovery-01\\receipt.json",
+      "sha256": "fa54307a8357ad1bcbfc68a09d88b8b79c3a0bfa3d67a79177b51de0f5fe2a00",
+      "bytes": 394484
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-item-entry-discovery-02\\receipt.json",
+      "sha256": "11db86772c5c63f2170f33d432717b2f4d89a345ca2747b033420dd453fd4fa9",
+      "bytes": 180133
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-item-entry-discovery-03\\receipt.json",
+      "sha256": "1731cc2d9fc22463af23bab9919d0bff9644bd7a965809809d0e419c936da6e6",
+      "bytes": 191606
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-item-entry-discovery-04\\receipt.json",
+      "sha256": "23644584cde40e70247ef33d891be546b6dcda399226019eda63323e1bda59e8",
+      "bytes": 575311
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-item-entry-discovery-05\\receipt.json",
+      "sha256": "36e017839268e946da79211436288a5481759ff7ee3594201561a1eb56b7198d",
+      "bytes": 315204
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-child-list-discovery-01\\receipt.json",
+      "sha256": "42f9608210760de658d631a3f0b33983abdfdd0e2b7d6ffb6148f0c14c356174",
+      "bytes": 1284903
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\photo-return-recovery-01\\receipt.json",
+      "sha256": "5e439633fe73a836bf22655e55159c06bdbcad19c1db08cdcb810255ebda9a15",
+      "bytes": 17091
+    }
+  ],
+  "discovery_sessions": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-session-01\\receipt.json",
+      "sha256": "c23f06ca87ca087a518a10b145fe5583d7e32980bb9d29ee099c49f0867f2a06",
+      "bytes": 4917464
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-session-02\\receipt.json",
+      "sha256": "7a37eae7e94a740ca07bb7449b2542895b264438c1745053da1aabf529673a7e",
+      "bytes": 3638589
+    }
+  ],
+  "reviewed_discovery_contact_sheets": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-review-1.png",
+      "sha256": "315e64ce8ba37a8df00d55cfb6702fa250a927c30ec978d72b563d96062763df",
+      "bytes": 256771
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-review-2.png",
+      "sha256": "bcf056f8e903ffb7d80a99480b9625a72c36ada8079a5e59c06a330d98fa3963",
+      "bytes": 268142
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-child-review-1.png",
+      "sha256": "026e3473fe9bf2839cca8522f08ddc002efe3b42cea868a83bac6315cbab8ce5",
+      "bytes": 402788
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-child-review-2.png",
+      "sha256": "55cae85cae5449deee54ee9fd50a0d2cf185074ff0dbca0aa0008adc67bacf2a",
+      "bytes": 337297
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-inventory-review-1.png",
+      "sha256": "575e1504f491ce453571495a7382973cf927e6b02d447a305d745fe0a9ac73cb",
+      "bytes": 256413
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\root-inventory-review-2.png",
+      "sha256": "7aa86e23d6131b45df7c3bbc6792408d1890d3a1d4c86fda1b33c3cbdffc996f",
+      "bytes": 191011
+    }
+  ],
+  "long_session_summary": {
+    "source": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\inventory-session-summary-01.json",
+      "sha256": "a8e1ff526311d64737562f360a74eb11190c3fc39587b04ae5cf5792c7658e26",
+      "bytes": 1115
+    },
+    "status": "captured",
+    "stop_reason": "bounded session wall limit",
+    "samples": 1199,
+    "wall_seconds": 1200.4431245999876,
+    "guest_progress_seconds": 2295.459984,
+    "max_observation_gap_seconds": 1.0082958999555558,
+    "cpu_cores_mean": 2.2108601751882606,
+    "cpu_cores_p95": 2.715570067421722,
+    "resources": {
+      "working_set": {
+        "first": 134004736,
+        "at_60_seconds": 134754304,
+        "last": 138899456,
+        "minimum": 134004736,
+        "maximum": 139923456
+      },
+      "private_bytes": {
+        "first": 145203200,
+        "at_60_seconds": 145162240,
+        "last": 147001344,
+        "minimum": 145100800,
+        "maximum": 148078592
+      },
+      "handles": {
+        "first": 224,
+        "at_60_seconds": 224,
+        "last": 222,
+        "minimum": 221,
+        "maximum": 224
+      }
+    },
+    "guest_buttons_nonzero_samples": 5,
+    "errors": [],
+    "paused_samples": 0,
+    "final_lease": null,
+    "final_input_fault": null,
+    "native_exit_code": 1,
+    "server_exit_code": 0,
+    "native_process_cpu": {
+      "kernel_seconds": 473.765625,
+      "user_seconds": 2189.84375
+    }
+  },
+  "authored_alarm_tests": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\session-alarm-tests-01\\receipt.json",
+    "sha256": "aa212beb503ad00934624e41709643a6911b2196ee583cacb3916fc765a71c0e",
+    "bytes": 1211
+  },
+  "classifier_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-recognition-review-01.json",
+    "sha256": "353f6169367db82e4f5256417e2ef31384a6973b4620548d72ac1714d73eb207",
+    "bytes": 17136
+  },
+  "campaign": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-fresh-campaign-01.json",
+    "sha256": "3499523cad82e62c8dcb9f90d3091cccb4752d72f87a7815063fe07d0f767fdd",
+    "bytes": 4014
+  },
+  "verified_artifact_pins": 3117,
+  "coverage_and_limits": {
+    "three_fresh_twelve_settings_submenu_routes_pass": true,
+    "three_complete_inventory_sweeps_pass": false,
+    "settings_edit_persistence_and_device_operations_qualified": false,
+    "formal_soak_gate_closed": false,
+    "exploratory_20_minute_session_observed": true,
+    "desktop_performance_audio_or_lle_contract_qualified": false,
+    "instruction_profile_enabled": false,
+    "expanded_route_native_instruction_fraction_measured": false,
+    "games_hardware_owner_profiles_or_visible_windows_used": false,
+    "all_native_children_muted_headless": true,
+    "no_product_or_strict_gate_closed": true
+  },
+  "reached_unverified": [
+    "Camera entry",
+    "Online Instruction Manuals entry",
+    "Game Sharing complete wait/dismiss sequence",
+    "Other listed network/PSN entries",
+    "Deeper control edits/persistence/providers",
+    "Model/region/development identity"
+  ],
+  "failures_retained": "Exact-mask/OCR return failures and premature async cancellation; failed discovery PNGs/receipts retained.",
+  "retention": "Private G: fixture NAND/profiles, captures, frozen tools and receipts retained for active evidence; no firmware/binaries committed. Clean these exact directories only after replacements/contracts are durable."
+}

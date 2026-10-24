@@ -246,6 +246,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Working-core XMB migration | Real firmware menu/utility/category route; final static CPU batch covers 99.84973% whole-route / 99.86215% navigation. Two fresh interpreted references and three native runs match six full-state checkpoints each; linked return/store faults remain caught | Approximately 0.15% fallback accepted by owner; inherited HLE contract qualification, desktop input/audio and product performance remain open; no product gate closed |
 | Native XMB entry dispatch | Indexed lookup cuts counter-disabled unpaced route duration from about 45s to 13.49–13.69s; two fresh native routes retain six exact state checkpoints each and unchanged coverage; three short guest-frame-input routes pass visible label checks | Normal desktop cadence/latency/audio, full menu inventory/soak, service history and remaining LLE contracts |
+| XMB menu inventory | Eight categories, 35 top-level entries and 46 Settings controls/modes reviewed; twelve submenus enter/return in three fresh processes (36 visits/108 images); one 20-minute headless discovery session retains progress/resource evidence | Three full fresh inventory sweeps, control editing/persistence, reached utilities/device/error behavior, service history and remaining contracts; listing is not execution coverage |
 | Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
@@ -271,11 +272,12 @@ these shared contracts; neither must finish before useful work on the other.
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
-| Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex, Registry handle/category/key, conditional RTC8-call, bridge3-call and C949/Power pairs match twice in actual Kernel domain | Reached wait/wake/timeout/callback, permission, other Power/bridge, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
+| Next reached synchronization/module family | `beads-tud.30.14` | Earlier native Kernel pairs cover uncontended mutex, Registry handle/category/key, conditional RTC8-call, bridge3-call and C949/Power; adopted working-XMB mutex lifecycle now matches two original-firmware runs | Reached wait/wake/timeout/callback, permission, other Power/bridge, interrupt and module-lifecycle comparisons remain open; working-core inherited families need actual adopted comparisons |
 | Renderer donor candidates | `beads-tud.30.13` | Build-selected GoW Vulkan rectangle candidate matches sprite/clear/stride16/textured-sprite and full-destination partial RTT, plus two UV controls; sampler/fallback controls reject. Killzone compile experiment retained | [Bounded texture fix](docs/GE_THROUGH_RECT_RESULTS.md) reproduced through public source derivation; expand matched ownership cases and actual GoW CPU-write/movie/Attica regression when playtests resume; measure benefit while preserving the working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
-| Genuine native XMB | `beads-tud.30.15` | Three initializers, six Registry calls and selected RTC/bridge/Power calls return0; exploratory next61001D64 at8,871fetches in two runs; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
+| XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -340,7 +342,7 @@ new hardware captures or subagents. Keep the owner's profile/window untouched.
 | 1 | TCP/debug and benchmark foundation (`beads-tud.30.15.1`) | Localhost newline-JSON server/client reusing the existing debugger, bounded histories/requests, reliable input release, actual native XMB validation and diagnostic overhead measurement |
 | 2 | Normal-clock performance | Counter-disabled baseline and measured improvements; fresh frames, frame-time percentiles, response latency, audio and CPU/GPU/I/O attribution; normal menu cadence established from evidence |
 | 3 | Reached LLE/HLE qualification | Actual adopted implementation versus runnable bounded LLE counterparts, matched effects/errors/lifetime/time/order and detected injected faults; prioritize the families implicated by profiling and failures |
-| 4 | Functional/stability inventory | Three fresh reachable-menu sweeps and a 15-minute soak; actual visible outcomes, crash/hang/resource evidence, explicit failed/unavailable/unverified scope |
+| 4 | Functional/stability inventory (`beads-tud.30.15.2`) | Three fresh reachable-menu sweeps and a 15-minute soak; actual visible outcomes, crash/hang/resource evidence, explicit failed/unavailable/unverified scope |
 | 5 | Reviewed delivery | Updated owner preview, structured receipts and maintained references, updated burndown/Beads, reviewed commits pushed; no unproven product/strict gate advances |
 
 These packages share evidence and may expose reached dependencies; they do not
@@ -388,6 +390,24 @@ frontend builds pass and an updated windowed/audio preview is prepared but
 unopened. Next: reached service history, full menu inventory, normal desktop
 fresh-frame/latency/audio measurement, further LLE contracts and the 15-minute
 soak. These headless measurements do not qualify desktop cadence or overhead.
+
+**Functional inventory checkpoint:** [reviewed menu inventory](docs/XMB_MENU_INVENTORY_RESULTS.md)
+now separates 35 listed top-level entries and 46 Settings controls/modes from
+actual operations. Twelve Settings submenus enter/return in three fresh isolated
+processes (36 visits/108 images); empty Photo/Music/Video,
+Saved Data and Game views return. Three absent-content applications show their
+real missing-software dialogs. Camera and Online Instruction Manuals have no
+recognized visible entry; Game Sharing reaches a connection error whose complete
+wait/dismiss sequence is still unqualified. Preserve these observations rather
+than claiming universal navigation success. The first supervised discovery
+session spans 1,200.443 host seconds with 1,199 progress/resource samples, no
+recorded CPU stop/backend error and about 1.8 MB private-memory growth. This
+unpaced headless observation is not desktop performance, three complete sweeps,
+or proof of no leak. The runner now waits for visible entry before cancellation
+and freezes bounded action manifests; raw OCR/masks remain operational checks,
+not LLE or rendering tolerances. Next inventory work: fresh complete sweeps,
+deeper control/persistence/utility cases and service context for the unverified
+entries. No product/strict gate or issue closes on this checkpoint.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and

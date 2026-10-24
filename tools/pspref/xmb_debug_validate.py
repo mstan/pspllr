@@ -32,10 +32,108 @@ def wait_until(predicate, seconds=30):
         time.sleep(0.05)
 
 
+def process_resources(child):
+    class Memory(ctypes.Structure):
+        _fields_=[('cb',ctypes.c_ulong),('faults',ctypes.c_ulong),
+                  *[(n,ctypes.c_size_t) for n in ('peak_working_set','working_set','peak_paged','paged',
+                    'peak_nonpaged','nonpaged','pagefile','peak_pagefile','private_bytes')]]
+    value=Memory();value.cb=ctypes.sizeof(value)
+    get=ctypes.windll.psapi.GetProcessMemoryInfo
+    get.argtypes=[ctypes.c_void_p,ctypes.POINTER(Memory),ctypes.c_ulong]
+    if not get(int(child._handle),ctypes.byref(value),value.cb):raise ctypes.WinError()
+    handles=ctypes.c_ulong()
+    get=ctypes.windll.kernel32.GetProcessHandleCount
+    get.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_ulong)]
+    if not get(int(child._handle),ctypes.byref(handles)):raise ctypes.WinError()
+    return dict(cpu=cpu_times(child),working_set=value.working_set,private_bytes=value.private_bytes,
+                handles=handles.value)
+
+
+def supervise_session(args,out,record,core,server,client,ready):
+    """A bounded isolated fixture; another local client may drive its menu."""
+    seconds=args.session_seconds
+    record.update(schema='psprecomp.xmb-debug-session.v1',session_limit_seconds=seconds,
+                  resource_samples=[],status='running',controlled_session_stop=False)
+    start=time.perf_counter();last_progress=start;last_us=None
+    baseline=None
+    record['resource_growth_limits']={'private_bytes':64*1024*1024,'handles':32,
+        'baseline':'first sample at or after 60 seconds; a bounded leak alarm, not a proof of no leak'}
+    write(out/'session-ready.json',dict(schema='psprecomp.xmb-debug-session-ready.v1',
+        native_pid=core.pid,server_pid=server.pid,tcp_port=ready['port'],build=record['build'],
+        profile_root=str(out),stop_request=str(out/'stop-request.json'),muted=True,headless=True))
+    driver=None
+    if args.menu_actions:
+        command=[sys.executable,'-X','utf8','-B',str(out/'tools/xmb_menu_driver.py'),
+            '--session',str(out/'session-ready.json'),'--actions',str(out/'menu-actions.json'),
+            '--output',str(out.parent/(out.name+'-menu')),'--wall-limit',str(seconds-10)]
+        record['menu_command']=command
+        # The supervisor continues sampling while this one client drives the
+        # same isolated native core. It does not start a competing emulator.
+        driver_stream=(out/'menu-console').open('wb')
+        driver=subprocess.Popen(command,cwd=Path.cwd(),stdout=driver_stream,stderr=driver_stream,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+        record['menu_pid']=driver.pid
+    try:
+        _supervise_session_loop(args,out,record,core,server,client,start,last_progress,last_us,baseline,driver)
+    finally:
+        if driver is not None:
+            if driver.poll() is None:driver.terminate()
+            record['menu_exit_code']=driver.wait(timeout=15);driver_stream.close()
+            record['menu_console']=pin(out/'menu-console')
+            path=out.parent/(out.name+'-menu/receipt.json')
+            if path.exists():record['menu_receipt']=pin(path)
+    record['session_wall_seconds']=time.perf_counter()-start
+    record['final_status']=client.call('status');record['threads']=client.call('threads');record['modules']=client.call('modules')
+    record['live_frames']=client.call('live_frames',count=256);record['history']=client.call('history',count=256)
+    record['events']=client.call('events',count=256)
+    if record['final_status']['input_lease'] is not None:raise ValueError('Session stop requested with held input')
+    client.call('server.stop')
+    if server.wait(timeout=15)!=0:raise ValueError('Session TCP server did not close cleanly')
+    record['server_receipt']=pin(out/'server/receipt.json');record['status']='captured'
+
+
+def _supervise_session_loop(args,out,record,core,server,client,start,last_progress,last_us,baseline,driver):
+    seconds=args.session_seconds
+    while time.perf_counter()-start<seconds:
+        if core.poll() is not None:raise ValueError('Native process ended during menu session')
+        if server.poll() is not None:raise ValueError('TCP server ended during menu session')
+        status=client.call('status');latest=status['latest'];now=time.perf_counter()
+        sample={'elapsed_seconds':now-start,'host_ns':time.perf_counter_ns(),
+                'health':status,'resources':process_resources(core)}
+        record['resource_samples'].append(sample)
+        # At most 1,800 rows: sampled host resources, never per-instruction logs.
+        write(out/'session-status.json',dict(schema=record['schema'],status='running',
+            elapsed_seconds=sample['elapsed_seconds'],latest=sample))
+        if status['input_fault']:raise ValueError('Input completion became uncertain during menu session')
+        if latest is None or status['sample_age_ms']>5000:raise ValueError('Native debugger observation stopped')
+        cpu=latest['status']
+        if cpu['stepping'] or cpu['paused']:raise ValueError('Unexpected native CPU stop during menu session')
+        if cpu['us']!=last_us:last_progress=now;last_us=cpu['us']
+        if now-last_progress>15:raise ValueError('No guest-time progress for 15 host seconds')
+        if baseline is None and now-start>=60:baseline=sample['resources']
+        if baseline is not None:
+            for field in ('private_bytes','handles'):
+                if sample['resources'][field]-baseline[field]>record['resource_growth_limits'][field]:
+                    raise ValueError('Session resource growth alarm: '+field)
+        if (out/'stop-request.json').exists():
+            record['stop_request']=pin(out/'stop-request.json');record['controlled_session_stop']=True;break
+        if driver is not None and driver.poll() is not None:
+            if driver.returncode:raise ValueError('Menu driver rejected the route; inspect its retained receipt')
+            record['controlled_session_stop']=True;record['stop_reason']='bounded menu actions completed';break
+        time.sleep(1)
+    else:
+        if driver is not None:raise TimeoutError('Menu driver exceeded supervised session wall limit')
+        record['controlled_session_stop']=True;record['stop_reason']='bounded session wall limit'
+
+
 def run(args):
     producer_names=['xmb_debug_server.py','xmb_debug_client.py','xmb_debug_validate.py',
         'xmb_build.py','xmb_foundation.py','xmb_aot.py','xmb_live_overlay.py',
         'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
+    if args.menu_actions:
+        if not args.session_seconds:raise ValueError('--menu-actions requires --session-seconds')
+        producer_names.append('xmb_menu_driver.py')
+        menu_bytes=args.menu_actions.read_bytes()
     producer_bytes={name:Path(__file__).with_name(name).read_bytes() for name in producer_names}
     out=args.output.resolve()
     if out.exists():raise ValueError('Preserve prior evidence; use fresh output')
@@ -61,6 +159,7 @@ def run(args):
     out.mkdir(parents=True)
     tools=out/'tools';tools.mkdir()
     for name,data in producer_bytes.items():(tools/name).write_bytes(data)
+    if args.menu_actions:(out/'menu-actions.json').write_bytes(menu_bytes)
     for source,relative,sha in copies:
         target=out/relative;target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,target);checked(target,sha)
@@ -72,9 +171,13 @@ def run(args):
         '[Sound]\nEnable=True\nGameVolume=0\n[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8',newline='\n')
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',0));upstream=probe.getsockname()[1]
+    session_seconds=getattr(args,'session_seconds',None)
+    core_limit=session_seconds+120 if session_seconds else 180
+    server_limit=session_seconds+90 if session_seconds else 90
     command=[build['executable']['path'],'--vsh','--cpu=interpreter','--graphics=software',
         '--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),'--appendconfig='+str(config),
-        '--debugger='+str(upstream),'--timeout-wall=180','--timeout-emulated=300']
+        '--debugger='+str(upstream),'--timeout-wall='+str(core_limit),
+        '--timeout-emulated='+str(20000 if session_seconds else 300)]
     record={'schema':'psprecomp.xmb-tcp-validation.v1','status':'started','build':pin(args.build_receipt),
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
         'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
@@ -94,7 +197,7 @@ def run(args):
         server_command=[sys.executable,'-X','utf8','-B',str(tools/'xmb_debug_server.py'),
             '--build-receipt',str(args.build_receipt.resolve()),'--websocket-wheel',str(wheel),
             '--expected-pid',str(core.pid),'--expected-vsh',str(vsh),'--upstream-port',str(upstream),
-            '--port','0','--output',str(out/'server'),'--wall-limit','90']
+            '--port','0','--output',str(out/'server'),'--wall-limit',str(server_limit)]
         sout=(out/'server-stdout').open('wb');serr=(out/'server-stderr').open('wb');opened.extend([sout,serr])
         server=subprocess.Popen(server_command,cwd=Path.cwd(),env=env,stdout=sout,stderr=serr,creationflags=subprocess.CREATE_NO_WINDOW)
         record['server_command']=server_command
@@ -135,6 +238,9 @@ def run(args):
             return h['latest']['status']['us'] if h['latest'] else 0
         wait_until(lambda:guest_time()>=8000000,60)
         record['threads']=client.call('threads');record['modules']=client.call('modules')
+        if session_seconds:
+            supervise_session(args,out,record,core,server,client,ready_record)
+            return record
         def shot(name):
             before=time.perf_counter_ns();result=client.call('screenshot');after=time.perf_counter_ns()
             prefix='data:image/png;base64,'
@@ -224,7 +330,8 @@ def run(args):
         if client is not None:client.close()
         for child,name in [(server,'server'),(core,'native')]:
             if child is None:continue
-            if child.poll() is None:child.terminate()
+            if child.poll() is None:
+                record[name+'_terminated_by_harness']=True;child.terminate()
             try:record[name+'_exit_code']=child.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 record.update(status='failed',error='Owned '+name+' child did not terminate',remaining_pid=child.pid)
@@ -234,12 +341,17 @@ def run(args):
         record['raw_outputs']=[pin(out/name) for name in ['core-stdout','core-stderr','server-stdout','server-stderr'] if (out/name).exists()]
         record['sources']=[pin(tools/name) for name in producer_names]
         write(out/'receipt.json',record)
+        if session_seconds:
+            write(out/'session-status.json',dict(schema='psprecomp.xmb-debug-session.v1',
+                status=record['status'],error=record.get('error'),receipt=pin(out/'receipt.json')))
     return record
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('build-receipt','foundation-receipt','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
+    p.add_argument('--session-seconds',type=int,choices=range(60,1801),help='Supervise an isolated menu session; session-ready.json exposes its local TCP port')
+    p.add_argument('--menu-actions',type=Path,help='Run frozen bounded menu actions and stop after they complete')
     r=run(p.parse_args());print(json.dumps({k:r.get(k) for k in ('status','error','wall_seconds')}))
     return 0 if r['status']=='captured' else 1
 
