@@ -1,0 +1,343 @@
+{
+  "schema": "psprecomp.xmb-adopted-sysmem-milestone.v1",
+  "status": "matched_bounded_partition2_contract",
+  "parent_commit": "5a85e8a",
+  "branch": "strategy/native-services-20261020",
+  "owning_issue": "beads-tud.30.15.3",
+  "sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\sysmem\\adopted_sysmem_guest.c",
+      "sha256": "143f79f6cc498b5c6c8720be09eca600d16eb6c3cddd469fc53407e45b9689b1",
+      "bytes": 6393
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\sysmem\\adopted_sysmem.mk",
+      "sha256": "6e8bb0139b16556ef355514311133c9f00bd667adddfcca4b8d7170014bc574e",
+      "bytes": 343
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\sysmem\\build_adopted_sysmem.ps1",
+      "sha256": "9b69d7a643b2f523cae8b23857e790f24c928b773c04cc93f55613b391f8220b",
+      "bytes": 6754
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\sysmem\\run_adopted.py",
+      "sha256": "7841b036c50bad5210cd50eada13c689dbce81fdc0c62317aa9eba7a4ca2eebd",
+      "bytes": 15741
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\sysmem\\test_adopted.py",
+      "sha256": "c601a92be164ea2b34deb7dc8a635a876348adb269403774ced1a96ea60dc065",
+      "bytes": 3472
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\threadman\\adopted_lwmutex_invoke.S",
+      "sha256": "a9d5c02e46f07c9c3a27d41ec83ae20db076312deea455cc8eda07863aa5333e",
+      "bytes": 1653
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-milestone-tools-02\\threadman\\run_adopted_lwmutex.py",
+      "sha256": "b3f517823af0dd78c65c04cea77e2e864d1c8260b03e09491c6fcb889388217a",
+      "bytes": 14256
+    }
+  ],
+  "native_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-headless-02\\receipt.json",
+    "sha256": "af20534cf0e27cb68938f30f3eafc0b88f08d70eebfda9914ee524e2de614d2b",
+    "bytes": 13961
+  },
+  "reference_recipe": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\lle-tools-01\\sysmem\\run_reference.py",
+    "sha256": "f37471a76f6e880e05f200672e2ce52ac1a8698c4b00ffa0bf06b9974b13df2e",
+    "bytes": 11737
+  },
+  "reference_observer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\lle-tools-01\\sysmem\\SysMemContractReference.java",
+    "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+    "bytes": 13837
+  },
+  "runs": [
+    {
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-01\\reference.json",
+        "sha256": "faa6119dcf0bdf76dfdcff761d3d91d0faa1496dcc62ec3c958c4b5e5eea7158",
+        "bytes": 16009
+      },
+      "reference_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-01\\receipt.json",
+        "sha256": "67fbc0082e4aa844097c4695dca23bfc43ed77ee605f4552a7ddd1182835a032",
+        "bytes": 18291
+      },
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-pair-01\\receipt.json",
+        "sha256": "2e2565c1e3ab744791044e780e4a3ce98f97f3e784cdb112a9dddffd1f517891",
+        "bytes": 25814
+      },
+      "guest": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-guest-04\\receipt.json",
+        "sha256": "59a1aac0e04317275dff7a5af0258ca0b282dc7873d9cd9b5a17a6c7ea38af53",
+        "bytes": 18529
+      },
+      "original_instructions": 22059,
+      "calls": 35,
+      "payload_checks": 7,
+      "legal_setup_calls": 15,
+      "reference_extent_start": "0x09c6d700",
+      "native_extent_start": "0x0883b700",
+      "extent_size": 3740928,
+      "page_aligned_delta": -21176320,
+      "current_checker_replay": "matched with mandatory original fetch/payload witnesses",
+      "fault_controls": [
+        {
+          "kind": "return",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "invalid.free",
+              "field": "return",
+              "expected": 2147614923,
+              "observed": 0
+            }
+          ]
+        },
+        {
+          "kind": "payload",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "payload.after.10",
+              "field": "complete_observation",
+              "expected": {
+                "after_call": 10,
+                "address": 142850048,
+                "write": false,
+                "expected": 1901738252,
+                "observed": 1901738252
+              },
+              "observed": {
+                "after_call": 10,
+                "address": 142850048,
+                "write": false,
+                "expected": 1901738252,
+                "observed": 1901738253
+              }
+            }
+          ]
+        },
+        {
+          "kind": "ABI",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "observation.20",
+              "field": "ABI_saved_GP_K1",
+              "expected": 0,
+              "observed": 1
+            }
+          ]
+        },
+        {
+          "kind": "placement",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "placement.3.head",
+              "field": "return",
+              "expected": 142852096,
+              "observed": 142852352
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-02\\reference.json",
+        "sha256": "f7769c3c5e1832c940288207358727bc94f98d01d32fb950ea1e5810366bfce0",
+        "bytes": 16009
+      },
+      "reference_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-02\\receipt.json",
+        "sha256": "b231fbbea59f338dc617950f052bd956fbfc6d8a4356d3deb037136d0bfdbd35",
+        "bytes": 18291
+      },
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-pair-02\\receipt.json",
+        "sha256": "8c451e5371b9a13b9430020673145fdce3d3d5156323dd37d693529863cb588c",
+        "bytes": 26288
+      },
+      "guest": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-guest-05\\receipt.json",
+        "sha256": "321f5901953b8de971f8b07dd8113b2247fb0878d2338ef30237df1206cce55e",
+        "bytes": 18529
+      },
+      "original_instructions": 22059,
+      "calls": 35,
+      "payload_checks": 7,
+      "legal_setup_calls": 17,
+      "reference_extent_start": "0x09c6d600",
+      "native_extent_start": "0x0883c600",
+      "extent_size": 3741440,
+      "page_aligned_delta": -21172224,
+      "current_checker_replay": "matched with mandatory original fetch/payload witnesses",
+      "fault_controls": [
+        {
+          "kind": "return",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "invalid.free",
+              "field": "return",
+              "expected": 2147614923,
+              "observed": 0
+            }
+          ]
+        },
+        {
+          "kind": "payload",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "payload.after.10",
+              "field": "complete_observation",
+              "expected": {
+                "after_call": 10,
+                "address": 142853888,
+                "write": false,
+                "expected": 1901738252,
+                "observed": 1901738252
+              },
+              "observed": {
+                "after_call": 10,
+                "address": 142853888,
+                "write": false,
+                "expected": 1901738252,
+                "observed": 1901738253
+              }
+            }
+          ]
+        },
+        {
+          "kind": "ABI",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "observation.22",
+              "field": "ABI_saved_GP_K1",
+              "expected": 0,
+              "observed": 1
+            }
+          ]
+        },
+        {
+          "kind": "placement",
+          "injection": "comparison report only; not a modified HLE build",
+          "differences": [
+            {
+              "case": "placement.3.head",
+              "field": "return",
+              "expected": 142856192,
+              "observed": 142856448
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "final_current_runner": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-final-01\\receipt.json",
+    "sha256": "aae246e16500f36086024fd2c1ac8da7d370e17afd3ab2c1d6624dfc0c95497b",
+    "bytes": 25861
+  },
+  "final_warning_free_rebuild": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-guest-06\\receipt.json",
+    "sha256": "63a8e670840e5fa4b359a7acbed38df0ff428eaff25595d101baf84df7606f4b",
+    "bytes": 18565
+  },
+  "final_default_elf_byte_identical_to_first_fresh_pair": true,
+  "executed_guest_corruption": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-fault-02\\receipt.json",
+      "sha256": "1d15882685f528f7d44c3f8f62bf462f42736ccc8f2c05a011fb35832382ea7b",
+      "bytes": 24818
+    },
+    "scope": "compiled caller writes wrong word to its live allocation; not a modified HLE implementation",
+    "differences": [
+      {
+        "case": "payload.after.10",
+        "field": "complete_observation",
+        "expected": {
+          "after_call": 10,
+          "address": 142850048,
+          "write": false,
+          "expected": 1901738252,
+          "observed": 1901738252
+        },
+        "observed": {
+          "after_call": 10,
+          "address": 142850048,
+          "write": false,
+          "expected": 1901738252,
+          "observed": 1901738253
+        }
+      }
+    ]
+  },
+  "checker_tests": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-checker-tests-02\\receipt.json",
+    "sha256": "8b803733ad4f237020c3b41df6e08a3169c636649de9b025532b21eaabf727ff",
+    "bytes": 1220
+  },
+  "verified_artifact_pins": 120,
+  "legal_preconditions": {
+    "guest_sdk_stack_kib": 16,
+    "guest_declared_libc_heap_kib": 64,
+    "heap_shape_from": "original public total/max/head observations; guest allocation/free calls only",
+    "loader_stack_and_libc_reservations_retained": true,
+    "host_allocator_reconstruction": false,
+    "debugger_ram_or_register_seeds": false
+  },
+  "normalization": [
+    "One page-aligned heap translation for every compared head/payload address; free sizes, alignment, relative placement, errors and values exact",
+    "Opaque positive UIDs preserve observed distinctness/arguments/stale lifetime relationships",
+    "Valid caller name buffer may relocate; natural caller continuation replaces reference driver sentinel"
+  ],
+  "retained_failures": [
+    {
+      "build": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-guest-01\\receipt.json",
+        "sha256": "8b7b6d64a7d9acd4e7c64c2c70924019dd9bbbe7f0b6988ae40fe9b3370169be",
+        "bytes": 3479
+      },
+      "classification": "SDK lacks symbolic aligned type names; corrected to observed reference inputs3/4"
+    },
+    {
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-prototype-01\\receipt.json",
+        "sha256": "da1486294a6e2b06dc419d600c0f96f04ea06236b729dd9e1eadc03ff1d04df8",
+        "bytes": 12090
+      },
+      "classification": "legal preparation rejected default CRT heap with only512KiB largest free; declared64KiB fixture heap instead of modifying emulator state"
+    },
+    {
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-fault-01\\receipt.json",
+        "sha256": "997457a40bb03f4fa675506e744ba58ee485f482057b9469c1d59d3c04b95061",
+        "bytes": 24857
+      },
+      "classification": "real corruption detected; secondary mutation repaired it and masked primary mismatch status; final runner keeps primary mismatch and controls require matched baseline"
+    }
+  ],
+  "limits": [
+    "Synchronous valid partition2 callers, sizes1/257/513 and tested placement modes only",
+    "Seven caller payload words plus report guards, not exhaustive memory-write footprints",
+    "Native timestamps monotone only; exact original/native elapsed time and native interrupt state not directly matched",
+    "Other partitions/context/permissions, arbitrary malformed inputs/size/alignment, exhaustion, wait/callback ordering, FPL/VPL and performance unqualified",
+    "Reference boot and guest SDK/API preparation dependencies disclosed; no complete hardware accuracy claim"
+  ],
+  "game_hardware_or_visible_window_or_owner_profile_used": false,
+  "actual_adopted_memory_uid_scheduler_domain": true,
+  "native_core_or_hle_implementation_changed": false,
+  "product_or_strict_or_full_family_gate_closed": false,
+  "retention": "Active original/native profiles,reports,ELFs,tool/ABI/build sources and failed controls retained in exact private G: directories; no firmware,keys,binaries or probe outputs committed"
+}

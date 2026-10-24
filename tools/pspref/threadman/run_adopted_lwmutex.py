@@ -33,7 +33,7 @@ IMPORTS={'ThreadManForUser':{0x293b45b8,0x19cff145,0x60107536},
          'Kernel_Library':{0xdc692ee3,0xbea46419,0x15b6446b}}
 
 
-def inspect_elf(elf, symbols):
+def inspect_elf(elf, symbols, required_imports=IMPORTS):
     data=elf.read_bytes()
     if data[:6]!=b'\x7fELF\x01\x01' or struct.unpack_from('<H',data,16)[0]!=2:
         raise ValueError('Require fixed-address ELF32 little-endian executable')
@@ -59,7 +59,7 @@ def inspect_elf(elf, symbols):
         values=list(struct.unpack('<'+'I'*functions,read(nids,4*functions)))
         imports.append({'library':label,'version':version,'flags':flags,'nids':values,'stubs':stubs})
         start+=size*4
-    for library,nids in IMPORTS.items():
+    for library,nids in required_imports.items():
         actual={n for r in imports if r['library']==library for n in r['nids']}
         if not nids<=actual:raise ValueError('Fixture import differs from LLE library/NID: '+library)
     return found,imports

@@ -248,6 +248,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Native XMB entry dispatch | Indexed lookup cuts counter-disabled unpaced route duration from about 45s to 13.49–13.69s; two fresh native routes retain six exact state checkpoints each and unchanged coverage; three short guest-frame-input routes pass visible label checks | Normal desktop cadence/latency/audio, full menu inventory/soak and remaining LLE contracts |
 | XMB menu inventory | Eight categories, 35 top-level entries and 46 Settings controls/modes reviewed; twelve submenus enter/return in three fresh processes (36 visits/108 images); one 20-minute headless discovery session retains progress/resource evidence | Three full fresh inventory sweeps, control editing/persistence, reached utilities/device/error behavior and remaining contracts; listing is not execution coverage |
 | Native service diagnostics | Actual dispatch entry/exit ring and retained TCP history, explicit NID filters/omission counts, real process-loss retention and four native invalid-filter rejections; recording on/off each retain six exact CPU/RAM checkpoints | Dispatch boundaries are not ABI returns/completion; qualified caller/LLE cases, full collector overhead and reached provider fixes remain open |
+| Adopted XMB SysMem contract | Two fresh original/native 35-call/seven-payload pairs match; legal guest API preparation retains loader reservations; executed caller payload corruption rejects | Synchronous partition-2 slice only; timing/interrupt context, broader allocator families and performance remain open |
 | Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
@@ -272,6 +273,7 @@ these shared contracts; neither must finish before useful work on the other.
 |---|---|---|---|
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
+| Adopted XMB allocation/lifetime pair | `beads-tud.30.15.3` | **Bounded pass:** two fresh original-firmware contexts interpret 22,059 instructions each; actual adopted XMB dispatcher matches 35 calls/seven payloads per pair; compiled caller corruption rejects | [Receipt](docs/XMB_ADOPTED_SYSMEM_RESULTS.md); maintain runnable legal-heap fixture; no general timing/IRQ/context, FPL/VPL or performance qualification |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | Earlier native Kernel pairs cover uncontended mutex, Registry handle/category/key, conditional RTC8-call, bridge3-call and C949/Power; adopted working-XMB mutex lifecycle now matches two original-firmware runs | Reached wait/wake/timeout/callback, permission, other Power/bridge, interrupt and module-lifecycle comparisons remain open; working-core inherited families need actual adopted comparisons |
 | Renderer donor candidates | `beads-tud.30.13` | Build-selected GoW Vulkan rectangle candidate matches sprite/clear/stride16/textured-sprite and full-destination partial RTT, plus two UV controls; sampler/fallback controls reject. Killzone compile experiment retained | [Bounded texture fix](docs/GE_THROUGH_RECT_RESULTS.md) reproduced through public source derivation; expand matched ownership cases and actual GoW CPU-write/movie/Attica regression when playtests resume; measure benefit while preserving the working renderer |
@@ -426,6 +428,20 @@ Actual exit/delete dispatch can switch threads, so never treat its final v0 as
 an API return to the deleted caller. Next: reached provider/caller LLE comparisons,
 remaining utility/error paths, full sweeps and normal desktop performance; no
 product/strict gate or issue closes.
+
+**Adopted allocator checkpoint:** [actual XMB SysMem comparison](docs/XMB_ADOPTED_SYSMEM_RESULTS.md)
+now matches two fresh original-firmware references through the working XMB
+executable's real dispatcher and memory/UID/scheduler domain: 35 operations and
+seven caller payloads per pair. Guest API calls establish the observed extent
+size/residue while preserving loader/stack/libc reservations; no host-side heap
+reconstruction or debugger seeds. One page translation and opaque UID mapping
+preserve exact placement, free-space, errors and payload observations. A separate
+compiled caller corrupts the surviving allocation and rejects at exactly one
+readback. Sixteen adversarial checker tests pass. Synchronous valid partition-2
+scope only: exact time, native interrupt preservation/context, callbacks, other
+allocator families and performance remain open. No HLE implementation or native
+CPU body changed. Keep the broader goal and synchronization/GE/performance
+packages open; close only the validated allocator fixture issue after review.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and
