@@ -1,0 +1,32 @@
+{
+  "schema": "psprecomp.xmb-owner-preview.v1",
+  "date": "2026-10-23",
+  "issue": "beads-tud.30.15",
+  "implementation_commit": "b9d1688",
+  "status": "owner_preview_opened_feedback_received",
+  "handoff": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview-handoff-01.json",
+    "sha256": "d4de3b3899cb0e31d873cfba7154162c2fb31435b7d3225420b18a6748292577",
+    "bytes": 1094
+  },
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-desktop-01\\receipt.json",
+    "sha256": "02a0f0eb5dc5b3a6702078a96415f1636ae25eb454e882f360fcd56f1cb5c47f",
+    "bytes": 12961
+  },
+  "cpu_coverage_evidence": "XMB-AOT-COVERAGE-EXPANSION-20261023.json",
+  "window_title": "PSP XMB",
+  "windowed": true,
+  "audio_enabled": true,
+  "profiling_disabled": true,
+  "software_ge": true,
+  "native_cpu_with_borrowed_hle": true,
+  "owner_feedback": "A bit sluggish but honestly not bad.",
+  "input_injected_by_agent": false,
+  "game_or_hardware_launched": false,
+  "qualitative_feedback_only": true,
+  "formal_performance_qualified": false,
+  "desktop_audio_or_full_input_qualified": false,
+  "lle_scaffolding_and_hle_contract_matching_requirement_unchanged": true,
+  "strict_or_product_gate_advanced": false
+}

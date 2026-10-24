@@ -245,7 +245,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Working-core XMB migration | Real firmware menu/utility/category route; final static CPU batch covers 99.84973% whole-route / 99.86215% navigation. Two fresh interpreted references and three native runs match six full-state checkpoints each; linked return/store faults remain caught | Approximately 0.15% fallback accepted by owner; inherited HLE contract qualification, desktop input/audio and product performance remain open; no product gate closed |
-| Direct XMB preview and measured queue | Final native desktop preview prepared unopened; complete module capture and reached-PC blocks replace one-function rebuilds. 123,122 instruction sites in 3,164 emission groups | Owner-requested desktop QA; reached inherited service contracts and later measured performance. Coverage expansion stops at accepted residual |
+| Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
@@ -440,6 +440,14 @@ supported instructions. This is not a fully native OS or an HLE/performance qual
 The original 51-check caller/fault review still passes. Structured evidence is
 in [the expansion receipt](docs/reference-results/XMB-AOT-COVERAGE-EXPANSION-20261023.json).
 
+**Owner preview:** the final native CPU + borrowed-HLE desktop build was opened
+at the owner's request in a normal window with audio and no agent-injected
+input. Owner feedback: "A bit sluggish but honestly not bad." This is qualitative
+hands-on feedback, not a measured performance or full input/audio pass. The owner
+explicitly reaffirmed runnable LLE scaffolding and HLE contract matching; no
+requirement or acceptance gate is waived. [Handoff evidence](docs/reference-results/XMB-OWNER-PREVIEW-20261023.json)
+records the exact build and private profile.
+
 **Owner priority update (October 23): coverage first, performance later.**
 The at-least-99% target is met for both startup/navigation and the unchanged
 14..23-second interval. The owner accepts the approximately 0.15% fallback and
@@ -448,7 +456,8 @@ instructions, principally syscalls/cache operations, uncaptured code and an
 unloaded plugin, plus 2,618 actual guarded retirements. No supported captured
 ordinary instruction family remains uncompiled in this inventory. Preserve the
 all-interpreted reference, exact effects/time comparisons and injected rejection
-cases. GoW, hardware, visible launches and subagents stay paused. Performance
+cases. GoW, hardware and subagents stay paused; the visible XMB preview was an
+explicit owner-requested handoff. Performance
 tuning is deferred; service contracts and performance still require qualification
 before product acceptance.
 

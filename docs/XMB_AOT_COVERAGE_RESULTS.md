@@ -28,8 +28,12 @@ pins the runnable reference/native builds, observations, comparisons, scalar
 check and review. The original 51-check caller/fault review still passes. The
 24-check coverage review additionally checks full-state comparisons, accounting, static
 native bodies, preserved guards and rejection of altered results or malformed
-evidence. The final desktop build and preview are prepared but unopened;
-desktop/controller/audio QA stays open.
+evidence. The final desktop preview was subsequently opened at the owner's
+request, windowed with audio. Owner feedback: "A bit sluggish but honestly not
+bad." [The handoff receipt](reference-results/XMB-OWNER-PREVIEW-20261023.json)
+records this qualitative observation; formal desktop/controller/audio and
+performance QA stay open. The owner reaffirmed that LLE scaffolding and matching
+borrowed-HLE contracts remain mandatory.
 
 ## Remaining interpreter work and batching
 
@@ -145,7 +149,7 @@ python -X utf8 -B tools/pspref/xmb_aot_review.py --evidence-root <task-root> --s
 call/profile captures. Build receipts freeze source and executable hashes;
 observations run headlessly with muted output and fresh private firmware and
 registry copies. Firmware, generated native code and executables stay private.
-The native desktop preview is prepared but unopened. The live donor checkout
+At this initial batch milestone the desktop preview was prepared but unopened. The live donor checkout
 is restored after experiments. Eight prior parked WIP files remain unchanged.
 
 No CPU speedup is established. Counter-disabled software-renderer diagnostics
