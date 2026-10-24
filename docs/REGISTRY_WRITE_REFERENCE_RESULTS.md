@@ -7,9 +7,9 @@ flush, Registry flush, error reads and close. Each has 6,750 original API
 instructions plus 106 module-start instructions. Two separate fresh processes
 copy the resulting private files and read back zero instead of the original one.
 
-This is reference evidence. The adopted native provider still loses the setting,
-and there is no newly matched native writer contract or provider fix yet.
-`beads-tud.30.15.4` remains in progress. The [structured receipt](reference-results/REGISTRY-WRITE-REFERENCE-20261024.json)
+This is the reference milestone. The subsequent [adopted writer fix](REGISTRY_ADOPTED_WRITE_RESULTS.md)
+matches both pairs and passes two actual UI edit/restarts. The historical
+[structured receipt](reference-results/REGISTRY-WRITE-REFERENCE-20261024.json)
 pins the two reference/reload pairs and retained rejection attempts.
 
 ## Actual reached operation

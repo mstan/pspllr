@@ -1,9 +1,13 @@
 # XMB settings edit and fresh-process persistence
 
-Slideshow Speed changes from Normal to Fast and survives leaving/reopening its
-submenu and cancelling its picker. Both fresh-process reloads lose Fast and
-display Normal. This is a reproduced functional defect, tracked in
-`beads-tud.30.15.4`, not a completed Registry contract or a passing inventory gate.
+This document records the original lost-setting defect. The subsequent
+[adopted Registry fix](REGISTRY_ADOPTED_WRITE_RESULTS.md) now matches the bounded
+original-firmware writer/reloads and passes two independent genuine XMB
+edit/restarts. Broader Registry, inventory and performance gates remain open.
+
+At this historical checkpoint, Slideshow Speed changes from Normal to Fast and
+survives leaving/reopening its submenu and cancelling its picker. Both
+fresh-process reloads lose Fast and display Normal (`beads-tud.30.15.4`).
 
 Two independent native processes establish the edits. Their two corresponding
 new processes use copies of the terminal private persistent files, the same
@@ -62,8 +66,8 @@ The subsequent [original write/reload checkpoint](REGISTRY_WRITE_REFERENCE_RESUL
 now captures the reached dispatch sequence and supplies two fresh 14-call
 original-firmware writes plus two independent file reloads. It also fixes a
 reference file-backend dependency without replacing the Registry exports. The
-adopted provider fix and paired native write contract remain unfinished; the
-lost-setting regression above is still current.
+adopted provider fix and paired native write contract were unfinished at that
+checkpoint; their later passing results are linked above.
 
 The two reload supervisors fail because their menu clients detect the lost value;
 the harness then terminates its own server/core. Those exit codes are not

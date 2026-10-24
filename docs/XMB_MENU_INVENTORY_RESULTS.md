@@ -37,9 +37,9 @@ unexercised. Three complete inventory sweeps have not passed.
 
 Only the twelve Settings submenus have the three fresh repetitions in this
 milestone. This original checkpoint listed all 46 child controls without
-exercising their operations. Subsequent [Slideshow Speed testing](XMB_SETTINGS_PERSISTENCE_RESULTS.md)
-now verifies editing/reopening/cancelling in two separate contexts and finds
-lost settings in both fresh-process reloads. The other 45 controls remain
+exercising their operations. Subsequent [Slideshow Speed testing](REGISTRY_ADOPTED_WRITE_RESULTS.md)
+now passes editing/reopening/cancelling and fresh-process persistence in two
+independent pairs, backed by bounded original/adopted API comparisons. The other 45 controls remain
 listed, unexercised operations; scrolling is not editing/utility coverage.
 
 ## Runner and evidence boundaries

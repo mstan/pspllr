@@ -268,6 +268,18 @@ def run(args):
             h=client.call('status')
             return h['latest']['status']['us'] if h['latest'] else 0
         wait_until(lambda:guest_time()>=8000000,60)
+        if getattr(args,'verify_state_serializer',False):
+            # The adopted core deliberately refuses VSH save/load because disc
+            # mounts can change. Its allowed serializer verification checks
+            # measure/write/verify consistency, not a load or disk rollback.
+            bootstrap=WebSocketBackend(upstream,core.pid,vsh,websocket,Ring(16))
+            record['current_build_serializer_check']={
+                'scope':'Measure/write/verify consistency only; VSH save/load remains refused',
+                'before':bootstrap.request('cpu.status'),
+                'verify':bootstrap.request('game.state.verify',wait=True),
+                'after':bootstrap.request('cpu.status')}
+            bootstrap.close();bootstrap=None
+            record['checks'].append('Actual current-build serializer verification completed before ordinary menu actions')
         record['threads']=client.call('threads');record['modules']=client.call('modules')
         if session_seconds:
             supervise_session(args,out,record,core,server,client,ready_record)
@@ -390,6 +402,7 @@ def main():
     p.add_argument('--session-seconds',type=int,choices=range(60,1801),help='Supervise an isolated menu session; session-ready.json exposes its local TCP port')
     p.add_argument('--menu-actions',type=Path,help='Run frozen bounded menu actions and stop after they complete')
     p.add_argument('--profile-from-session',type=Path,help='Copy persistent files from a terminal isolated same-build session into this fresh profile; never reuse its live process or save state')
+    p.add_argument('--verify-state-serializer',action='store_true',help='Check current-build measure/write/verify consistency before the route; VSH save/load remains refused')
     p.add_argument('--service-history',action='store_true',help='Explicitly enable bounded dispatch recording before releasing the initial boot stop')
     p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[],help='Explicitly omit this hot NID from detailed history; counts remain visible (repeat up to 32)')
     r=run(p.parse_args());print(json.dumps({k:r.get(k) for k in ('status','error','wall_seconds')}))

@@ -1,0 +1,33 @@
+# Adopted Registry write adapter provenance
+
+The existing-integer image adapter in `registry_integer_image.h` extends
+PSPRecomp's separately compared read-only
+[`registry_image.hpp`](../../native_kernel/registry_image.hpp). The on-disk
+header, directory, key and folded-SHA-1 format derives from Jpcsp's
+[`sceReg.java`](https://github.com/jpcsp/jpcsp/blob/cd20cf312b358b4260f26f6754f9c62926c70ba6/src/jpcsp/HLE/modules/sceReg.java),
+revision `cd20cf312b358b4260f26f6754f9c62926c70ba6`, under GPL-3.0-or-later.
+The earlier [key-format notice](../../native_kernel/REGISTRY_KEY_NOTICE.md)
+and its linked category/Registry notices remain applicable.
+
+PSPRecomp changes, October 24, 2026: portable C++17 byte views, the adopted
+SHA-1 interface, enumeration of existing owned integer values, checked updates
+of existing type-2 records and recomputation of their directory checksums.
+`xmb_registry_store.py` adapts the actual adopted `sceReg.cpp` provider at
+revision `31e94fcf68e55d4794e436236dfcde10c817c0fb`. That provider retains the
+PPSSPP Project's copyright and GPL-2.0-or-later notice. The combined overlay
+uses GPL version 3, retaining the upstream notices and license texts. Its
+existing Registry overlay, handle allocator, serializer and filesystem remain
+authoritative; this does not introduce another kernel.
+
+The codec, provider generator and codec test use GPL-3.0-or-later. The authored
+SDK caller, build scripts, observation runner and comparator carry their own
+MIT notices. SDK headers and libraries retain the SDK's terms; their exact
+inputs are recorded by the caller builder. The private build receipts retain
+the upstream checkout, frozen changed sources, producers, dependencies and
+executable identities. These changes are outside strict runtime targets.
+
+Binary distribution of the combined component must carry the applicable
+notices, GPL text and complete corresponding source/build materials. Owned
+firmware and Registry images are private inputs and are not distribution
+artifacts. This milestone supplies source and private validation, rather than
+a redistributable firmware bundle.

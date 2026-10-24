@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// PSP Registry existing-integer directory/key adapter. Format adapted from the GPL-3.0-or-
+// later RegistryHeader/RegistryDirectoryHeader/RegistryKeyEntry in the recorded external reference at
+// cd20cf312b358b4260f26f6754f9c62926c70ba6. No HLE defaults or Registry API
+// semantics are imported. See the final integration's provenance notice.
+#pragma once
+#include "Common/Crypto/sha1.h"
+#include <array>
+#include <limits>
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace native_registry {
+
+#define PSP_REGISTRY_KEY_FAMILY
+class ByteView {
+    const std::uint8_t *p_; std::size_t n_;
+public:
+    ByteView(const std::vector<std::uint8_t> &v):p_(v.data()),n_(v.size()) {}
+    std::size_t size() const {return n_;}
+    const std::uint8_t *data() const {return p_;}
+    const std::uint8_t *begin() const {return p_;}
+    const std::uint8_t *end() const {return p_+n_;}
+    std::uint8_t operator[](std::size_t i) const {return p_[i];}
+};
+struct RegistryDigest {std::array<std::uint8_t,20> bytes;};
+class RegistrySha1 {
+    sha1_context context_;
+public:
+    RegistrySha1(){sha1_starts(&context_);}
+    void update(const std::uint8_t *p,std::size_t n){
+        if(n>std::size_t(std::numeric_limits<int>::max()))throw std::runtime_error("Registry hash bound");
+        sha1_update(&context_,const_cast<unsigned char *>(p),int(n));
+    }
+    RegistryDigest finish(){RegistryDigest d;sha1_finish(&context_,d.bytes.data());return d;}
+};
+inline RegistryDigest RegistryHash(const std::vector<std::uint8_t> &v){RegistrySha1 h;h.update(v.data(),v.size());return h.finish();}
+
+class RegistryImage {
+#ifdef PSP_REGISTRY_KEY_FAMILY
+public:
+    struct Key { std::uint8_t type; std::uint32_t integer_value; };
+#endif
+private:
+    struct Directory {
+        std::uint16_t parent;
+        std::string name;
+#ifdef PSP_REGISTRY_KEY_FAMILY
+        std::uint16_t child_count;
+        std::vector<std::uint16_t> blocks;
+#endif
+    };
+    std::map<std::uint16_t, Directory> directories_;
+    static std::uint32_t read(ByteView bytes, std::size_t offset, unsigned width) {
+        if (offset > bytes.size() || width > bytes.size() - offset)
+            throw std::runtime_error("truncated Registry image field");
+        std::uint32_t result = 0;
+        for (unsigned i = 0; i < width; ++i) result |= std::uint32_t(bytes[offset + i]) << (8 * i);
+        return result;
+    }
+public:
+    RegistryImage(ByteView index, ByteView data) {
+        constexpr std::size_t header_size = 92, entry_size = 58, block_size = 512;
+        if (index.size() < header_size || read(index, 0, 4) != 0x46524900u ||
+            read(index, 4, 4) != 0x10003u || read(index, 56, 4) != header_size)
+            throw std::runtime_error("unsupported Registry index header");
+        // This profile is PSP-1000/6.61, whose root parent sentinel is 0xFFFF.
+        // Header SHA-1 is over the complete IREG with its 20-byte digest zeroed.
+        RegistrySha1 hash;
+        const std::uint8_t zero_digest[20]{};
+        hash.update(index.data(), 8);
+        hash.update(zero_digest, sizeof(zero_digest));
+        hash.update(index.data() + 28, index.size() - 28);
+        const auto digest = hash.finish();
+        if (!std::equal(digest.bytes.begin(), digest.bytes.end(), index.begin() + 8))
+            throw std::runtime_error("Registry index checksum mismatch");
+        const auto count = read(index, 36, 4);
+        if (!count || count > 65535 || index.size() - header_size != std::size_t(count) * entry_size ||
+            read(index, 52, 4) != std::size_t(count) * entry_size || data.size() % block_size)
+            throw std::runtime_error("invalid Registry directory table bounds");
+        for (std::uint32_t slot = 0; slot < count; ++slot) {
+            const auto offset = header_size + slot * entry_size;
+            const auto block_count = read(index, offset + 12, 2);
+            if (!block_count) continue;
+            if (block_count > 5) throw std::runtime_error("unsupported Registry directory block count");
+#ifdef PSP_REGISTRY_KEY_FAMILY
+            std::vector<std::uint16_t> blocks;
+            blocks.reserve(block_count);
+#endif
+            for (unsigned i = 0; i < block_count; ++i) {
+                const auto block = read(index, offset + 44 + 2 * i, 2);
+                if ((std::size_t(block) + 1) * block_size > data.size())
+                    throw std::runtime_error("Registry directory block outside backing data");
+#ifdef PSP_REGISTRY_KEY_FAMILY
+                blocks.push_back(static_cast<std::uint16_t>(block));
+#endif
+            }
+            std::string name;
+            for (unsigned i = 0; i < 28 && index[offset + 14 + i]; ++i)
+                name.push_back(static_cast<char>(index[offset + 14 + i]));
+            if (name.empty() || name.find('/') != std::string::npos)
+                throw std::runtime_error("invalid Registry directory name");
+#ifdef PSP_REGISTRY_KEY_FAMILY
+            directories_.emplace(static_cast<std::uint16_t>(slot),
+                Directory{static_cast<std::uint16_t>(read(index, offset + 4, 2)), std::move(name),
+                          static_cast<std::uint16_t>(read(index, offset + 10, 2)), std::move(blocks)});
+#else
+            directories_.emplace(static_cast<std::uint16_t>(slot),
+                Directory{static_cast<std::uint16_t>(read(index, offset + 4, 2)), std::move(name)});
+#endif
+        }
+        for (const auto &[slot, entry] : directories_) {
+            auto parent = entry.parent;
+            for (std::size_t depth = 0; parent != 0xFFFF; ++depth) {
+                const auto found = directories_.find(parent);
+                if (depth >= directories_.size() || found == directories_.end())
+                    throw std::runtime_error("invalid or cyclic Registry directory parent");
+                parent = found->second.parent;
+            }
+        }
+    }
+    [[nodiscard]] std::optional<std::uint16_t> find_directory(std::string_view path) const {
+        if (path.empty() || path.size() > 255 || path.front() != '/') return std::nullopt;
+        std::uint16_t parent = 0xFFFF;
+        for (std::size_t start = 1; start < path.size();) {
+            auto end = path.find('/', start);
+            if (end == std::string_view::npos) end = path.size();
+            if (end == start) return std::nullopt;
+            std::optional<std::uint16_t> selected;
+            for (const auto &[slot, entry] : directories_)
+                if (entry.parent == parent && entry.name == path.substr(start, end - start)) {
+                    if (selected) throw std::runtime_error("ambiguous Registry directory path");
+                    selected = slot;
+                }
+            if (!selected) return std::nullopt;
+            parent = *selected;
+            start = end + 1;
+            if (end != path.size() && start == path.size()) return std::nullopt;
+        }
+        return parent == 0xFFFF ? std::nullopt : std::optional<std::uint16_t>(parent);
+    }
+    [[nodiscard]] std::size_t directory_count() const noexcept { return directories_.size(); }
+
+#ifdef PSP_REGISTRY_KEY_FAMILY
+    // Read a key record only from the addressed directory's owned data blocks.
+    // The caller supplies the backing DREG bytes whose lifetime it controls.
+    [[nodiscard]] std::optional<Key> find_key(std::uint16_t directory_id, std::string_view name,
+                                              ByteView data) const {
+        if (name.empty() || name.size() > 27)
+            throw std::runtime_error("Registry key name length outside compared inputs");
+        const auto found = directories_.find(directory_id);
+        if (found == directories_.end()) throw std::runtime_error("Registry category index outside parsed table");
+        constexpr std::size_t block_size = 512, key_entry_size = 32;
+        if (found->second.blocks.empty() || found->second.blocks.size() > 5)
+            throw std::runtime_error("unsupported Registry key block table");
+        std::vector<std::uint8_t> blocks;
+        blocks.reserve(found->second.blocks.size() * block_size);
+        for (const auto block : found->second.blocks) {
+            const auto offset = std::size_t(block) * block_size;
+            if (offset > data.size() || block_size > data.size() - offset)
+                throw std::runtime_error("Registry key block outside backing data");
+            blocks.insert(blocks.end(), data.begin() + offset, data.begin() + offset + block_size);
+        }
+        if (blocks.size() < key_entry_size || blocks.size() % key_entry_size != 0)
+            throw std::runtime_error("invalid Registry key block size");
+        const auto header_key_entries = read(blocks, 8, 2);
+        const auto block_entry_capacity = blocks.size() / key_entry_size;
+        if (!header_key_entries || header_key_entries > block_entry_capacity ||
+            found->second.child_count >= block_entry_capacity)
+            throw std::runtime_error("invalid Registry key entry count");
+        // The pinned format reader uses max(numberChildren, numberKeyEntries - 1)
+        // for data rows because the independently stored counters can differ.
+        const auto occupied_rows = std::max<std::uint32_t>(found->second.child_count,
+                                                           header_key_entries - 1);
+        if (occupied_rows + 1 > block_entry_capacity)
+            throw std::runtime_error("Registry occupied key rows exceed backing blocks");
+
+        // RegistryHeaderKeyEntry stores a folded SHA-1 over concatenated blocks,
+        // with its four-byte checksum field at byte 14 zeroed.
+        const auto recorded_checksum = read(blocks, 14, 4);
+        std::fill(blocks.begin() + 14, blocks.begin() + 18, std::uint8_t{});
+        const auto digest = RegistryHash(blocks);
+        std::uint32_t computed_checksum = 0;
+        unsigned digest_index = 0;
+        for (unsigned shift = 0; shift < 32; shift += 8)
+            for (unsigned i = 0; i < 5; ++i, ++digest_index)
+                computed_checksum ^= std::uint32_t(digest.bytes[digest_index]) << shift;
+        if (computed_checksum != recorded_checksum)
+            throw std::runtime_error("Registry key block checksum mismatch");
+
+        std::optional<Key> result;
+        std::set<std::string> key_names;
+        for (std::uint32_t entry = 1; entry <= occupied_rows; ++entry) {
+            const auto offset = std::size_t(entry) * key_entry_size;
+            const auto type = static_cast<std::uint8_t>(read(blocks, offset, 1));
+            if (type < 1 || type > 4) throw std::runtime_error("unsupported Registry key entry type");
+            std::string key_name;
+            for (unsigned byte = 0; byte < 27 && blocks[offset + 1 + byte]; ++byte)
+                key_name.push_back(static_cast<char>(blocks[offset + 1 + byte]));
+            if (key_name.empty()) throw std::runtime_error("empty Registry key name");
+            if (!key_names.emplace(key_name).second)
+                throw std::runtime_error("duplicate Registry key name");
+            if (key_name != name) continue;
+            result = Key{type, type == 2 ? read(blocks, offset + 28, 4) : 0u};
+        }
+        return result;
+    }
+    std::map<std::string,std::map<std::string,std::uint32_t>> integers(const std::vector<std::uint8_t> &data) const {
+        std::map<std::string,std::map<std::string,std::uint32_t>> result;
+        for(const auto &entry:directories_){
+            // Validate this complete table/checksum before inspecting any rows.
+            (void)find_key(entry.first,"__validate__",data);
+            std::string path;auto id=entry.first;
+            while(id!=0xffff){const auto &d=directories_.at(id);path="/"+d.name+path;id=d.parent;}
+            std::vector<std::uint8_t> bytes;
+            for(auto b:entry.second.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(b)*512,data.begin()+(std::size_t(b)+1)*512);
+            auto count=std::max<std::uint32_t>(entry.second.child_count,read(bytes,8,2)-1);
+            for(std::size_t i=1;i<=count;++i){
+                auto offset=i*32;if(bytes[offset]!=2)continue;std::string name;
+                for(unsigned j=0;j<27 && bytes[offset+1+j];++j)name.push_back(char(bytes[offset+1+j]));
+                result[path][name]=read(bytes,offset+28,4);
+            }
+        }
+        return result;
+    }
+    const std::vector<std::uint16_t> &blocks(std::uint16_t id) const {return directories_.at(id).blocks;}
+
+    // Mutate an existing type-2 key only. New categories/key allocation and
+    // other types retain their separately unqualified adopted implementation.
+    bool write_integer(std::uint16_t directory_id,std::string_view name,std::uint32_t value,
+                       std::vector<std::uint8_t> &data) const {
+        const auto key=find_key(directory_id,name,data);
+        if(!key || key->type!=2)return false;
+        const auto &directory=directories_.at(directory_id);
+        std::vector<std::uint8_t> bytes;
+        for(auto block:directory.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(block)*512,data.begin()+(std::size_t(block)+1)*512);
+        const auto count=std::max<std::uint32_t>(directory.child_count,read(bytes,8,2)-1);
+        bool found=false;
+        for(std::size_t i=1;i<=count;++i){
+            const auto offset=i*32;std::string actual;
+            for(unsigned j=0;j<27 && bytes[offset+1+j];++j)actual.push_back(char(bytes[offset+1+j]));
+            if(actual==name){for(unsigned j=0;j<4;++j)bytes[offset+28+j]=std::uint8_t(value>>(j*8));found=true;break;}
+        }
+        if(!found)throw std::runtime_error("Validated Registry key disappeared");
+        std::fill(bytes.begin()+14,bytes.begin()+18,std::uint8_t{});
+        auto digest=RegistryHash(bytes);std::uint32_t folded=0;
+        for(unsigned i=0;i<20;++i)folded^=std::uint32_t(digest.bytes[i])<<((i/5)*8);
+        for(unsigned j=0;j<4;++j)bytes[14+j]=std::uint8_t(folded>>(j*8));
+        for(std::size_t i=0;i<directory.blocks.size();++i)
+            std::copy_n(bytes.begin()+i*512,512,data.begin()+std::size_t(directory.blocks[i])*512);
+        return true;
+    }
+#endif
+};
+#undef PSP_REGISTRY_KEY_FAMILY
+}

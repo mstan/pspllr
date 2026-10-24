@@ -1,0 +1,270 @@
+{
+  "schema": "psprecomp.adopted-registry-write-milestone.v1",
+  "status": "matched_bounded_slice_and_ui_persistence_fixed",
+  "retention": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-retention-01.json",
+    "sha256": "d2b18e7bdf96914a0f0ebcd2a2fc9101a4af98550f2a322955d9031f3c4605ec",
+    "bytes": 12959
+  },
+  "branch": "strategy/native-services-20261020",
+  "parent_commit": "5a1d1ba",
+  "owning_issue": "beads-tud.30.15.4",
+  "producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\review_native_writer.py",
+    "sha256": "870aded1a43174c112f8b7c6720cb099da1290d2253c5c839654fa1086fd8246",
+    "bytes": 9938
+  },
+  "sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\xmb_registry_store.py",
+      "sha256": "71bdfc77aa352ec84ea05a585b7ef07425f603baff8ec81ed7abf34396d299f2",
+      "bytes": 8425
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\xmb_live_overlay.py",
+      "sha256": "1f7aab4d13b8ef278738a385c690f5f5e9c656497e7def83220c7ada9a931856",
+      "bytes": 27043
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\xmb_build.py",
+      "sha256": "2c972990face77a48f66a2e8cf6e2b7e29e4ab074e62fea00252ed47c47afb69",
+      "bytes": 18036
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\xmb_debug_validate.py",
+      "sha256": "dac85921e2a4ca3eba378240a1008e8dbe91542e05e1e770c04b436e8b359723",
+      "bytes": 28014
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\NOTICE.md",
+      "sha256": "4eaa409bf1c9cdd1f75ea27d9e1f618f6f69e58285b6fca5f538c8c214b6f588",
+      "bytes": 2107
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\adopted_write.mk",
+      "sha256": "54672e842c108096daf2d1fc1d02a4b0779e48d8ee12da94ea3c32f1c492738b",
+      "bytes": 359
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\adopted_write_guest.c",
+      "sha256": "23ff17ae62863f10ad32135fb9d6b86d4a0e3e1d561bd9cf81108faad6fdd79e",
+      "bytes": 4325
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\build_adopted_write.ps1",
+      "sha256": "1a568d6472bd5f19317125a31cf3671e839315b974697c28ac0d7e34b9e1f22a",
+      "bytes": 6866
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\build_integer_image_test.ps1",
+      "sha256": "32c1a88c174b19a4e3ce4b4259efdbb7ba5cea6a841121881f29eea4ba36e959",
+      "bytes": 2946
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\integer_image_test.cpp",
+      "sha256": "c62724fe61589bab003b79b569392c40e6e8746fc28f6bae687956927f2a1434",
+      "bytes": 1997
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\registry_integer_image.h",
+      "sha256": "ee8a7f847a64f894ae93f572fbc62ead990fab251dc9da2dcc08309ba6476f7b",
+      "bytes": 14254
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\run_adopted_write.py",
+      "sha256": "cae1ceacacfa253cf7baf0607901208f0538545029d14fda992de1d16c03e8cc",
+      "bytes": 16317
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\write_compare.py",
+      "sha256": "906daf114ec0e257c9abb285f0411d9bd6e7a809d6705412d52e00db0a5d7ecc",
+      "bytes": 5374
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-native-tools-01\\tools\\pspref\\registry\\write_compare_test.py",
+      "sha256": "c627a88e13c20d28d8d35719a8ca7e91d587a49e66e145c87e3bbc95d35844cc",
+      "bytes": 4068
+    }
+  ],
+  "builds": {
+    "headless": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-headless-01\\receipt.json",
+      "sha256": "f42307f750eaf3d0f5d37090fb69d721572328c1c5dbdb9611f1ba17edd6fd40",
+      "bytes": 15124
+    },
+    "desktop": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-desktop-01\\receipt.json",
+      "sha256": "4df2a7cd429cb5c82a611db19353fb342ce573cc5f8a87e3ecc16b912954cb4a",
+      "bytes": 15206
+    }
+  },
+  "changed_frozen_source_closure": [
+    "Core/HLE/NativeRegistryIntegerImage.h",
+    "Core/HLE/sceReg.cpp"
+  ],
+  "native_cpu_and_portable_renderer_sources_unchanged": true,
+  "new_delivery_default_includes_fix": true,
+  "reference_milestone": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\reference-results\\REGISTRY-WRITE-REFERENCE-20261024.json",
+    "sha256": "0072def607c51cf0765655d8f291666c8ea9242b791c5fdd071c233a45b99066",
+    "bytes": 8905
+  },
+  "pairs": [
+    {
+      "writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-write-01\\receipt.json",
+        "sha256": "673a388bb28c2f962eb101822b78d1411572e518820eb4710f99cd53ac2207b5",
+        "bytes": 60406
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-reload-01\\receipt.json",
+        "sha256": "b7bef87330c6cdfa8915eed853970606aa394e48446dca3767b9d1c9716b1e98",
+        "bytes": 44999
+      },
+      "original_writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-08\\reference.json",
+        "sha256": "e849f785d7b5fbd7273391137f4f245d1b6a2a7d6316f2c374aa60b3d6a6a321",
+        "bytes": 2960794
+      },
+      "original_reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-04\\reference.json",
+        "sha256": "5869aef578d99a78740c8758af558d04d0aa245a015526aa08339f2f65460339",
+        "bytes": 2487308
+      },
+      "calls": [
+        14,
+        9
+      ],
+      "per_call_files_match": true,
+      "caller_windows_bytes": 328,
+      "live_handle_mapping": true
+    },
+    {
+      "writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-write-02\\receipt.json",
+        "sha256": "89f83a8111bab3725396e4c4745c62d0d751400a37d03085b2f6ed9ba37fee0d",
+        "bytes": 60407
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-reload-02\\receipt.json",
+        "sha256": "6c792749fb96d51012fbea4b7984cfac3c580705c09238b8b68e3ff6719b74ea",
+        "bytes": 45004
+      },
+      "original_writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-07\\reference.json",
+        "sha256": "b79ccf78f6793c8628cf0ce248d5cac2e3985faa8384b761cbd17c8b0463e73a",
+        "bytes": 2963199
+      },
+      "original_reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-03\\reference.json",
+        "sha256": "0d0a1ff01c8b74fd68ff24103e462c3686a86b6fb0f31d54c0411164476c1478",
+        "bytes": 2487308
+      },
+      "calls": [
+        14,
+        9
+      ],
+      "per_call_files_match": true,
+      "caller_windows_bytes": 328,
+      "live_handle_mapping": true
+    }
+  ],
+  "ui_pairs": [
+    {
+      "edit": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-edit-01\\receipt.json",
+        "sha256": "882b3871b8a78b754475cf946f7f16878a51c46c17081ead12525cde918ec2f1",
+        "bytes": 512397
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-reload-01\\receipt.json",
+        "sha256": "d57ef2160f2de721f2e23fc5218dbddad41c7674a210408e99325f87fe08ff0e",
+        "bytes": 440662
+      },
+      "before_shutdown": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-edit-01-menu\\fast-reopened.png",
+        "sha256": "4756ab1d01002f7ef631bd02cbab81a11cd87eeda2b935b192a4c54e5f2a70fb",
+        "bytes": 44327
+      },
+      "after_restart": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-reload-01-menu\\photo-submenu.png",
+        "sha256": "b1b457d0f49ccea9479f1fc5270adb5074b5cb341223885e37532db315e787dd",
+        "bytes": 41943
+      },
+      "value": "Fast",
+      "native_pids": [
+        55404,
+        25440
+      ]
+    },
+    {
+      "edit": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-edit-02\\receipt.json",
+        "sha256": "3a9f0d721f1302e64a82aeb8f3a49ba78d0c3803ef934f6f53c725389ce322bc",
+        "bytes": 512619
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-reload-02\\receipt.json",
+        "sha256": "b695ca793b1face8187cf58ced25e0ae27ad1a2929e3f0e16eb86884296487d8",
+        "bytes": 440492
+      },
+      "before_shutdown": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-edit-02-menu\\fast-reopened.png",
+        "sha256": "9a7b241bdef0afa60d86725b947ec37d2b67bf9d639d2fa03ecffc6778df26e2",
+        "bytes": 44207
+      },
+      "after_restart": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-reload-02-menu\\photo-submenu.png",
+        "sha256": "eb6c09a66720763595857dedf3c00e5574d3aa53f9130bd704cfe151e36fac94",
+        "bytes": 41931
+      },
+      "value": "Fast",
+      "native_pids": [
+        56748,
+        58312
+      ]
+    }
+  ],
+  "negative_controls": {
+    "adopted-registry-baseline-01": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-baseline-01\\receipt.json",
+      "sha256": "a58c296c9703553df95568ef8b9987f7d2995a2bc42fff7da69dea076377c14a",
+      "bytes": 42064
+    },
+    "adopted-registry-fault-01": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-fault-01\\receipt.json",
+      "sha256": "3f135ecb49571cf21bd727017efb50b4bc444e248d3ee93afe617e5cadf189af",
+      "bytes": 72376
+    }
+  },
+  "comparator_controls": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-comparison-controls-01\\receipt.json",
+    "sha256": "44ce6f83c54a1ab533bbf4382120bf0aec6e01084b8bf8a13289ff64f46040bd",
+    "bytes": 2726
+  },
+  "host_codec": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-image-host-02\\receipt.json",
+    "sha256": "f072ac3a79e7bc9768ed71d29449c8b84c78fcae87a05eac054179b16f7cc4a5",
+    "bytes": 5826
+  },
+  "sdk_save_load": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-registry-state-01\\receipt.json",
+    "sha256": "9844674f6f0900e4d35b40f0f4168a127a065a6ee66c0d639901e04dd7fb2b81",
+    "bytes": 61143
+  },
+  "vsh_serializer_verification": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-state-02\\receipt.json",
+    "sha256": "a67f4bf387638f01196fe005b03eb2412a638aacc467ac352f7449807644e049",
+    "bytes": 440662
+  },
+  "vsh_save_refusal": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-ui-state-01\\receipt.json",
+    "sha256": "5f3ec0e345d74f508d7057257b74d4bb849957c058005fa142a241fbd4b96e0f",
+    "bytes": 95167
+  },
+  "exact_elapsed_time_callbacks_concurrency_other_types_and_contexts_qualified": false,
+  "physical_flash_durability_qualified": false,
+  "desktop_launched": false,
+  "performance_or_inventory_gate_closed": false,
+  "verified_artifact_pins": 293
+}

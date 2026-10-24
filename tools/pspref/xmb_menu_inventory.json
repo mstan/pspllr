@@ -80,11 +80,16 @@
       "children": [
         {
           "label": "Slideshow Speed",
-          "status": "edit_reopen_cancel_observed_fresh_process_persistence_failed",
+          "status": "edit_reopen_cancel_and_fresh_process_persistence_passed",
           "fresh_edit_reload_pairs": 2,
-          "evidence_receipt": "../../docs/reference-results/XMB-SETTINGS-PERSISTENCE-20261024.json",
+          "evidence_receipt": "../../docs/reference-results/REGISTRY-ADOPTED-WRITE-20261024.json",
           "owning_issue": "beads-tud.30.15.4",
-          "lle_write_flush_contract_qualified": false
+          "lle_write_flush_comparison": {
+            "status": "matched_bounded_slice",
+            "pairs": 2,
+            "scope": "Existing integer writer and fresh file reload: returns, arguments, guarded memory, saved ABI, live opaque handle and per-call files",
+            "unqualified": "Exact elapsed time, concurrency/callbacks, malformed/context cases and broader types"
+          }
         }
       ],
       "fresh_entry_return_runs": 3

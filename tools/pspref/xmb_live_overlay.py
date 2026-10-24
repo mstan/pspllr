@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Compose bounded running-frame diagnostics with an unchanged static CPU batch.
 
-Host observation only. Rendering/readback uses the existing renderer at its
-normal CPU/render boundary; there is no guest service or clock substitution.
+Rendering/readback uses the existing renderer at its normal CPU/render
+boundary. New delivery builds also include the qualified existing-integer
+Registry persistence fix; retained diagnostic overlays remain reproducible.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -383,7 +385,7 @@ def index_dispatch(data):
     return output.encode(),metadata
 
 
-def render(root, base_path, indexed=False, services=False):
+def render(root, base_path, indexed=False, services=False, registry=False):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
@@ -429,6 +431,18 @@ def render(root, base_path, indexed=False, services=False):
             '\tmap["native.xmb.services.read"] = &NativeXmbServicesRead;\n'
             '\tmap["native.xmb.services.configure"] = &NativeXmbServicesConfigure;')
         files[name]=text.encode()
+    if registry:
+        if isinstance(registry,dict):
+            if registry.get('profile')!='existing-integer-owned-image-v1':raise ValueError('Unknown Registry store profile')
+            producer=checked(Path(registry['generator']['path']),registry['generator']['sha256'])
+            spec=importlib.util.spec_from_file_location('frozen_native_registry_store',producer)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            header=checked(Path(registry['header']['path']),registry['header']['sha256']).read_bytes()
+            files.update(module.render(root,header))
+        else:
+            from xmb_registry_store import render as registry_render
+            files.update(registry_render(root))
+        base=dict(base,registry_integer_store=True)
     return base,files
 
 
@@ -441,22 +455,28 @@ def main():
     p.add_argument('--restore-overlay',type=Path)
     p.add_argument('--indexed-dispatch',action='store_true',help='Experimental host entry lookup; compiled CPU operations/guards unchanged')
     p.add_argument('--service-history',action='store_true',help='Build bounded HLE dispatch history; recording remains disabled until requested')
+    registry=p.add_mutually_exclusive_group()
+    registry.add_argument('--registry-integer-store',dest='registry_integer_store',action='store_true',default=True,
+        help='Original-format existing-integer Registry persistence (default for new delivery builds)')
+    registry.add_argument('--legacy-volatile-registry',dest='registry_integer_store',action='store_false',
+        help='Regression control only: retain the known process-local Registry defect')
     args=p.parse_args();root=args.source_root.resolve(strict=True)
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False))
+        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False))
+        tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
         # helper strips whitespace and is unsuitable for exact restoration.
-        originals={name:subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name]) for name in FILES}
+        originals={name:subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name]) for name in tracked}
         for name,data in originals.items():(root/name).write_bytes(data)
-        for name in set(files)-set(FILES):(root/name).unlink()
+        for name in set(files)-set(tracked):(root/name).unlink()
         validate_source(root);print('Restored exact source; retained live diagnostic build');return
     validate_source(root)
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for name,data in files.items():
         target=out/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);(root/name).write_bytes(data)
@@ -465,6 +485,11 @@ def main():
         per_instruction_profiling_default=False,guest_service_or_clock_behavior_changed=False)
     if args.service_history:result.update(service_history=True,service_ring_capacity=4096,
         service_recording_default=False,service_history_format=2,service_filter_capacity=32)
+    if args.registry_integer_store:
+        from xmb_registry_store import HEADER as REGISTRY_HEADER
+        (out/'registry_generator.py').write_bytes(Path(__file__).with_name('xmb_registry_store.py').read_bytes())
+        result.update(guest_service_or_clock_behavior_changed=True,
+            registry_store={'profile':'existing-integer-owned-image-v1','generator':pin(out/'registry_generator.py'),'header':pin(out/REGISTRY_HEADER)})
     write(out/'receipt.json',result);print(json.dumps({'files':len(files),'overlay':str(out/'receipt.json')}))
 
 
