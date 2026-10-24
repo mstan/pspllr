@@ -163,7 +163,7 @@ def donor(root):
     return sys.modules['allegrex'],sys.modules['emitc'],files
 
 
-def selection(profile_path,discovery_path,limit,excluded=()):
+def selection(profile_path,discovery_path,limit,excluded=(),scope='navigation',module_capture=None,reached_blocks=False):
     p=json.loads(profile_path.read_bytes());d=json.loads(discovery_path.read_bytes())
     if p.get('schema')!='psprecomp.xmb-route-profile.v1' or p.get('status')!='captured': raise ValueError('Require original reached profile')
     module=next(m for m in p['snapshots'][-1]['modules']['modules'] if m['name']=='scePaf_Module')
@@ -175,7 +175,8 @@ def selection(profile_path,discovery_path,limit,excluded=()):
         if raw[offset:offset+sample['captured_bytes']]!=base64.b64decode(sample['memory']['base64'],validate=True):
             raise ValueError('Earlier complete code differs from reached sample')
     targets=[]
-    for f in p['post14s_ranking']['functions']:
+    if scope not in ('navigation','whole'):raise ValueError('Invalid coverage scope')
+    for f in p['post14s_ranking' if scope=='navigation' else 'ranking']['functions']:
         if f['module']!='scePaf_Module':continue
         offset=f['address']-module['address']
         if not 0<=offset<module['size'] or f['size']%4 or not 4<=f['size']<=8192 or offset+f['size']>len(raw):continue
@@ -183,8 +184,48 @@ def selection(profile_path,discovery_path,limit,excluded=()):
         if len(targets)==limit:break
     if len(targets)!=limit:raise ValueError('Incomplete reached compilation selection')
     if not set(excluded).issubset({t['address'] for t in targets}):raise ValueError('Excluded function absent from reached selection')
+    blocked={pc for t in targets if t['address'] in excluded for pc in range(t['address'],t['address']+t['size'],4)}
     targets=[t for t in targets if t['address'] not in excluded]
     if not targets:raise ValueError('No selected CPU work remains')
+    if module_capture is not None:
+        capture=json.loads(module_capture.read_bytes())
+        if scope!='whole' or capture.get('schema')!='psprecomp.xmb-route-profile.v1' or capture.get('status')!='captured':
+            raise ValueError('Additional code requires a captured whole-route inventory')
+        modules={}
+        for item in capture['module_captures']:
+            m=item['module'];data=checked(Path(item['file']['path']),item['file']['sha256']).read_bytes()
+            if len(data)!=m['size'] or m['name'] in modules:raise ValueError('Invalid or duplicated module capture')
+            modules[m['name']]=(m,data)
+        for f in p['ranking']['functions']:
+            if f['module']==module['name'] or f['module'] not in modules:continue
+            m,data=modules[f['module']];offset=f['address']-m['address']
+            if not 0<=offset<m['size'] or f['size']%4 or not 4<=f['size']<=8192 or offset+f['size']>len(data):continue
+            targets.append(dict(f,module_info=m,words=list(struct.unpack('<'+'I'*(f['size']//4),data[offset:offset+f['size']]))))
+        if reached_blocks:
+            # Symbols are incomplete in VSH. Compile reached code, rather than
+            # making symbol recovery a prerequisite for otherwise captured PCs.
+            covered={pc for t in targets for pc in range(t['address'],t['address']+4*len(t['words']),4)}
+            hits=dict(p['profiles'][-1]['pcs'])
+            for m,data in modules.values():
+                addresses=set()
+                for pc,n in p['profiles'][-1]['pcs']:
+                    if pc not in covered and pc not in blocked and m['address']<=pc<m['address']+m['size']:
+                        addresses.add(pc)
+                        # Capture real delay words too, even if a likely branch
+                        # did not execute that delay in the recorded route.
+                        if pc+4 not in blocked and pc+4<m['address']+m['size']:addresses.add(pc+4)
+                spans=[]
+                for pc in sorted(addresses):
+                    if spans and pc==spans[-1][0]+spans[-1][1] and spans[-1][1]<1024:spans[-1][1]+=4
+                    else:spans.append([pc,4])
+                for pc,size in spans:
+                    if pc+size not in blocked and pc+size<m['address']+m['size']:size+=4
+                    offset=pc-m['address'];count=sum(hits.get(a,0) for a in range(pc,pc+size,4))
+                    targets.append({'address':pc,'size':size,'name':'reached_block_'+format(pc,'08x'),
+                        'module':m['name'],'module_info':m,'instructions':count,'entry_hits':hits.get(pc,0),
+                        'instruction_share':count/p['profiles'][-1]['instructions'],'origin':'reached_pc_block',
+                        'words':list(struct.unpack('<'+'I'*(size//4),data[offset:offset+size]))})
+    elif reached_blocks:raise ValueError('Reached blocks require complete module captures')
     return module,targets
 
 
@@ -217,12 +258,86 @@ def expression(i,emitter):
     return body
 
 
-def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True):
-    if not 1<=limit<=64 or fault_kind not in ('register','store') or (reference and fault_pc is not None):
+SCALAR_RUNTIME = r'''
+static void HiLo(MIPSState *m,u64 value) { m->lo=(u32)value; m->hi=(u32)(value>>32); }
+static u32 Rotate(u32 value,u32 shift) {
+    shift&=31; return shift ? (value>>shift)|(value<<(32-shift)) : value;
+}
+static u32 LeadingZeroes(u32 value) {
+    u32 n=0; for (u32 mask=0x80000000u; mask && !(value&mask);mask>>=1) ++n;
+    return n;
+}
+static u32 ReverseBits(u32 value) {
+    u32 result=0; for (int n=0;n<32;++n) { result=(result<<1)|(value&1); value>>=1; }
+    return result;
+}
+static void Divide(MIPSState *m,u32 x,u32 y) {
+    const s32 a=(s32)x,b=(s32)y;
+    if (x==0x80000000u && b==-1) { m->lo=0x80000000u; m->hi=0; }
+    else if (b) { m->lo=(u32)(a/b); m->hi=(u32)(a%b); }
+    else { m->lo=a<0 ? 1u : 0xffffffffu; m->hi=x; }
+}
+static void DivideUnsigned(MIPSState *m,u32 a,u32 b) {
+    // Preserve the pinned core's documented Allegrex zero-divisor behavior.
+    m->lo=b ? a/b : a<=0xffffu ? 0xffffu : 0xffffffffu; m->hi=b ? a%b : a;
+}
+'''
+
+STATE_QUERY = r'''
+static void NativeXmbCpuState(DebuggerRequest &req) {
+    if (!Core_IsStepping()) return req.Fail("Pause before reading CPU state");
+    Core_RunOnCPUThread([&] {
+        auto &j=req.Respond(); const auto *m=currentMIPS;
+        j.writeUint("fcr31",m->fcr31); j.writeUint("fpcond",m->fpcond);
+        j.writeUint("lo",m->lo); j.writeUint("hi",m->hi); j.writeUint("nextPC",m->nextPC);
+        j.writeInt("downcount",m->downcount); j.writeInt("llBit",m->llBit);
+        j.writeBool("inDelaySlot",m->inDelaySlot);
+        j.pushArray("vfpuControl"); for (u32 v:m->vfpuCtrl) j.writeUint(v); j.pop();
+        j.pushArray("cop0"); for (u32 v:m->cop0) j.writeUint(v); j.pop();
+        j.pushArray("cop0Control"); for (u32 v:m->cop0Control) j.writeUint(v); j.pop();
+        // Read RAM without a renderer readback, cache flush or guest mutation.
+        const u32 size=Memory::g_MemorySize; j.writeUint("ramBytes",size);
+        j.pushArray("ramPages");
+        for (u32 offset=0;offset<size;offset+=4096) {
+            sha256_context c; sha256_starts(&c);
+            sha256_update(&c,m->space->GetPointerUnchecked(0x08000000u+offset),std::min(4096u,size-offset));
+            u8 hash[32]; sha256_finish(&c,hash); std::string hex;
+            const char *digits="0123456789abcdef";
+            for (u8 v:hash) { hex+=digits[v>>4]; hex+=digits[v&15]; }
+            j.writeString(hex);
+        }
+        j.pop();
+    });
+}
+'''
+
+
+def extended_expression(i,emitter):
+    """Native scalar arithmetic using the pinned core's boundary behavior."""
+    r=lambda n:f'mips->r[{n}]'
+    put=lambda value:'' if i.rd==0 else f'{r(i.rd)}={value};'
+    if i.op in ('mult','multu','madd','maddu','msub','msubu'):
+        signed=i.op in ('mult','madd','msub')
+        product=f'(u64)((s64)(s32){r(i.rs)}*(s64)(s32){r(i.rt)})' if signed else f'(u64){r(i.rs)}*(u64){r(i.rt)}'
+        if i.op not in ('mult','multu'):
+            product=f'((u64)mips->lo|((u64)mips->hi<<32))'+('-' if i.op.startswith('msub') else '+')+'('+product+')'
+        return 'HiLo(mips,'+product+');'
+    if i.op in ('div','divu'):return ('Divide' if i.op=='div' else 'DivideUnsigned')+f'(mips,{r(i.rs)},{r(i.rt)});'
+    if i.op in ('clz','clo'):return put('LeadingZeroes('+('~' if i.op=='clo' else '')+r(i.rs)+')')
+    if i.op in ('rotr','rotrv'):return put(f'Rotate({r(i.rt)},'+(str(i.sa) if i.op=='rotr' else r(i.rs))+')')
+    if i.op=='wsbw':return put(f'(({r(i.rt)}&0xffu)<<24)|(({r(i.rt)}&0xff00u)<<8)|(({r(i.rt)}>>8)&0xff00u)|({r(i.rt)}>>24)')
+    if i.op=='bitrev':return put('ReverseBits('+r(i.rt)+')')
+    return expression(i,emitter)
+
+
+def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False):
+    if not 1<=limit<=2048 or fault_kind not in ('register','store') or (reference and fault_pc is not None):
         raise ValueError('Invalid bounded AOT selection')
     decoder,emitter,_=donor(donor_root)
-    module,targets=selection(profile_path,discovery_path,limit,excluded)
+    module,targets=selection(profile_path,discovery_path,limit,excluded,scope,module_capture,reached_blocks)
+    pruned=reference and module_capture is not None
     generated=RUNTIME;addresses=set();unsupported=[];groups=[];indexed_words=[]
+    if scope=='whole':generated+=SCALAR_RUNTIME
     if word_stores:
         # Preserve the reference's single aligned read/modify/write transaction,
         # including observers sharing RAM, rather than splitting it into bytes.
@@ -253,7 +368,9 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
                     if index+1>=len(target['words']) or decoder.decode(target['words'][index+1],pc+4).has_delay_slot:
                         raise ValueError('Control delay outside captured extent')
                     body=''
-                else:body=expression(i,emitter)
+                    condition=emitter.branch_cond(i).replace('c->','mips->') if i.flow==decoder.BRANCH else 'true'
+                    if 'RT_' in condition:raise ValueError('Unadapted branch helper')
+                else:body=(extended_expression if scope=='whole' else expression)(i,emitter)
             except (ValueError,KeyError,emitter.Untranslatable) as exc:
                 unsupported.append({'pc':pc,'op':i.op,'reason':str(exc)});continue
             statement=f' L_{pc:x}: {{\nconst u32 pc={pc}u, word={w}u;\nif (!Before(mips,pc,word,{str(i.has_delay_slot).lower()},checks,result)) return result;\n'
@@ -267,7 +384,6 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
                 statement+=f'if (g_Config.bEnableFPUExceptionTraps && mips->f[{i.ft}]==0.0f && mips->f[{i.fs}]!=0.0f && std::isfinite(mips->f[{i.fs}])) return result;\n'
             if i.has_delay_slot:
                 statement+=f'if (!mips->space->IsValid4AlignedAddress(pc+4) || mips->space->ReadUnchecked_U32(pc+4)!={target["words"][index+1]}u) {{ ++codeMisses; return result; }}\n'
-                condition=emitter.branch_cond(i).replace('c->','mips->') if i.flow==decoder.BRANCH else 'true'
                 target_expr=f'(mips->r[{i.rs}] & ~3u)' if i.flow in (decoder.JR,decoder.JALR) else f'{i.target}u'
                 statement+=f'const bool taken=({condition}); const u32 destination={target_expr};\nif (taken && (!mips->space->IsValidAddress(destination) || (destination&3))) return result;\n'
             statement+='const bool wasDelay=mips->inDelaySlot;\nNativeXmbProfile::Instruction(mips,pc,word);\nif (NativeXmbProfile::enabled || observing) ++instructions;\n'
@@ -298,9 +414,11 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
         for j,(pc,statement) in enumerate(statements):
             function+=statement
             if j+1==len(statements) or statements[j+1][0]!=pc+4:function+='return result;\n'
-        function+='return result;\n}\n';generated+=function;groups.append((group,[pc for pc,_ in statements]))
+        function+='return result;\n}\n'
+        if not pruned:generated+=function
+        groups.append((group,[pc for pc,_ in statements]))
     if fault_pc is not None and fault_pc not in addresses:raise ValueError('Fault PC is not compiled')
-    if predecode:
+    if predecode and not pruned:
         metadata=f'static int cycleCache[{len(indexed_words)}];\nstatic bool linearCache[{len(indexed_words)}];\nstatic bool metadataReady=false;\n'
         metadata+='static void PrepareMetadata() {\nstatic const u32 words[]={'+','.join(str(w)+'u' for w in indexed_words)+'};\n'
         metadata+=f'for (int i=0;i<{len(indexed_words)};++i) {{\n'
@@ -309,13 +427,15 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
         generated=replace_once(generated,'// NATIVE_METADATA_CACHE',metadata)
     generated+='static Result Run(MIPSState *mips,IRBlockState &block,bool checks) {\n'
     if reference:generated+='return {}; // Build-selected original interpreter counterpart.\n'
-    generated+='if (mips->IsMediaEngine()) return {};\n'
-    if predecode:generated+='if (!metadataReady) PrepareMetadata();\n'
-    generated+='switch(mips->pc) {\n'
-    for group,pcs in groups:
-        for pc in pcs:generated+=f'case {pc}u:\n'
-        generated+=f'return Group{group}(mips,block,checks);\n'
-    generated+='default:return {};\n}\n}\n'
+    if not pruned:
+        generated+='if (mips->IsMediaEngine()) return {};\n'
+        if predecode:generated+='if (!metadataReady) PrepareMetadata();\n'
+        generated+='switch(mips->pc) {\n'
+        for group,pcs in groups:
+            for pc in pcs:generated+=f'case {pc}u:\n'
+            generated+=f'return Group{group}(mips,block,checks);\n'
+        generated+='default:return {};\n}\n'
+    generated+='}\n'
     generated+='void Observe(MIPSState *mips,u32 pc,u32 word) {\nif (!observing || mips->IsMediaEngine()) return;\nswitch(pc) {\n'
     for pc in sorted(addresses):generated+=f'case {pc}u:\n'
     generated+='break;\ndefault:return;\n}\n'
@@ -370,6 +490,8 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
     files[name]=text.encode()
     name='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp';text=files[name].decode()
     query=WITNESS_QUERY
+    if scope=='whole':
+        query='#include "Common/Crypto/sha256.h"\n'+query+STATE_QUERY
     if control_witness:
         query=replace_once(query,'NativeXmbAot::BeginWitness(); req.Respond().writeBool("enabled",true);',
             'NativeXmbAot::BeginWitness(); auto &j=req.Respond(); j.writeBool("enabled",true);\n'
@@ -390,17 +512,24 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
         '\tmap["native.xmb.witness.start"] = &NativeXmbWitnessStart;\n'
         '\tmap["native.xmb.witness.finish"] = &NativeXmbWitnessFinish;\n'
         '\tmap["native.xmb.profile.start"] = &NativeXmbProfileStart;')
+    if scope=='whole':
+        text=replace_once(text,'\tmap["native.xmb.witness.start"] = &NativeXmbWitnessStart;',
+            '\tmap["native.xmb.cpu.state"] = &NativeXmbCpuState;\n\tmap["native.xmb.witness.start"] = &NativeXmbWitnessStart;')
     files[name]=text.encode()
-    return files,{'module':module,'functions':len(groups),'compiled_instructions':len(addresses),
+    summary={'module':module,'functions':len(groups),'compiled_instructions':len(addresses),
                   'unsupported':unsupported,'selected_function_addresses':[t['address'] for t in targets],
                   'excluded_function_addresses':sorted(set(excluded))}
+    if reached_blocks:summary['reached_pc_blocks']=sum(t.get('origin')=='reached_pc_block' for t in targets)
+    return files,summary
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['source-root','compiler-donor']:p.add_argument('--'+name,type=Path,required=True)
-    for name in ['profile','discovery','output','restore-overlay']:p.add_argument('--'+name,type=Path)
-    p.add_argument('--functions',type=int,default=35,choices=range(1,65))
+    for name in ['profile','discovery','output','restore-overlay','module-capture']:p.add_argument('--'+name,type=Path)
+    p.add_argument('--functions',type=int,default=35)
+    p.add_argument('--scope',choices=['navigation','whole'],default='navigation',help='Whole-route ranking plus reached scalar arithmetic extensions')
+    p.add_argument('--reached-blocks',action='store_true',help='Also compile observed PCs missing from the symbol inventory')
     p.add_argument('--fault-pc',type=lambda x:int(x,0));p.add_argument('--fault-kind',choices=['register','store'],default='register')
     p.add_argument('--reference',action='store_true',help='Build the all-interpreted comparable observer')
     p.add_argument('--exclude-function',type=lambda x:int(x,0),action='append',default=[],help='Keep an explicitly unqualified routine interpreted')
@@ -409,7 +538,7 @@ def main():
     root=args.source_root.resolve(strict=True)
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes())
-        files,_=render(root,Path(r['profile']['path']),Path(r['discovery']['path']),args.compiler_donor,r['function_limit'],r['fault_pc'],r['fault_kind'],r['reference'],r['excluded'],r.get('control_witness',False),r.get('predecode',False),r.get('word_stores',False))
+        files,_=render(root,Path(r['profile']['path']),Path(r['discovery']['path']),args.compiler_donor,r['function_limit'],r['fault_pc'],r['fault_kind'],r['reference'],r['excluded'],r.get('control_witness',False),r.get('predecode',False),r.get('word_stores',False),r.get('scope','navigation'),Path(r['module_capture']['path']) if r.get('module_capture') else None,r.get('reached_blocks',False))
         for n,data in files.items():checked(root/n,hashlib.sha256(data).hexdigest())
         for n in FILES:(root/n).write_text(git(root,'show','HEAD:'+n)+'\n',encoding='utf-8',newline='\n')
         for n in [HEADER,'Core/MIPS/NativeXmbProfile.h']:(root/n).unlink()
@@ -420,14 +549,14 @@ def main():
     if out.exists() or root==out or root in out.parents or out in root.parents:raise ValueError('Use a fresh separate output')
     if any((root/n).exists() for n in [HEADER,'Core/MIPS/NativeXmbProfile.h']):raise ValueError('Private header already exists')
     if args.reference and args.fault_pc is not None:raise ValueError('Reference cannot inject a native fault')
-    files,summary=render(root,args.profile,args.discovery,args.compiler_donor,args.functions,args.fault_pc,args.fault_kind,args.reference,args.exclude_function)
+    files,summary=render(root,args.profile,args.discovery,args.compiler_donor,args.functions,args.fault_pc,args.fault_kind,args.reference,args.exclude_function,scope=args.scope,module_capture=args.module_capture,reached_blocks=args.reached_blocks)
     _,_,donor_files=donor(args.compiler_donor)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for n,data in files.items():
         dest=out/n;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data);(root/n).write_bytes(data)
     r={'schema':'psprecomp.xmb-aot-overlay.v1','generator':pin(out/'generator.py'),
-       'profile':pin(args.profile),'discovery':pin(args.discovery),'compiler_donor':str(args.compiler_donor.resolve()),
-       'compiler_sources':donor_files,'function_limit':args.functions,'fault_pc':args.fault_pc,'fault_kind':args.fault_kind,'reference':args.reference,'excluded':args.exclude_function,'control_witness':True,'predecode':True,'word_stores':True,
+       'profile':pin(args.profile),'discovery':pin(args.discovery),'module_capture':pin(args.module_capture) if args.module_capture else None,'compiler_donor':str(args.compiler_donor.resolve()),
+       'compiler_sources':donor_files,'function_limit':args.functions,'fault_pc':args.fault_pc,'fault_kind':args.fault_kind,'reference':args.reference,'excluded':args.exclude_function,'control_witness':True,'predecode':True,'word_stores':True,'scope':args.scope,'reached_blocks':args.reached_blocks,
        'injected_wrong_return':args.fault_pc is not None and args.fault_kind=='register',
        'injected_wrong_store':args.fault_pc is not None and args.fault_kind=='store','summary':summary,
        'files':[pin(out/n) for n in files]}

@@ -24,6 +24,21 @@
             "renderer_contract_evidence": "GE-RTT-PARTIAL-20261023.json: partial-write software GE patterns and corruption rejection reproduced; GPU candidate built only, no native GPU/product/performance pass"
         }
     ],
+    "working_core_native_cpu_milestone": {
+        "date": "2026-10-23",
+        "evidence": "docs/reference-results/XMB-AOT-COVERAGE-EXPANSION-20261023.json",
+        "scope": "Real firmware XMB boot, utility entry/return and category navigation on the adopted working core; main Allegrex CPU translation, not entire OS/provider implementation",
+        "whole_route_native_fraction": 0.9984973218839492,
+        "navigation_native_fraction": 0.9986214626927996,
+        "fresh_interpreted_references": 2,
+        "fresh_native_runs": 3,
+        "full_state_checkpoints_each": 6,
+        "remaining_fallback_accepted_by_owner": true,
+        "strict_package_counts_changed": false,
+        "inherited_hle_qualified": false,
+        "product_qualified": false,
+        "performance_qualified": false
+    },
     "anchor": {
         "pc": "0x88059670",
         "instruction": "SW s2,0x30(at): command 17 unused destination 0 to 0xbde00030",

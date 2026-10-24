@@ -1,0 +1,285 @@
+{
+  "schema": "psprecomp.xmb-aot-coverage-expansion.v1",
+  "date": "2026-10-23",
+  "issue": "beads-tud.30.15",
+  "baseline": "75cc5b5",
+  "status": "bounded_cpu_translation_matched_and_reviewed",
+  "source_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "compiler_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "license": "GPL-3.0-only combined experiment; retain original component notices",
+  "scope": "Executed main Allegrex CPU work during a fixed genuine firmware XMB startup/utility/category route; not full OS/provider or universal ISA coverage",
+  "builds": {
+    "native_headless": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-headless-04\\receipt.json",
+        "sha256": "9a198908627305cf980eae8d352a835668d9d2bfbeae9b0372419550beaa7aeb",
+        "bytes": 12877
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-headless-04\\installation\\PPSSPPHeadless.exe",
+        "sha256": "bc5162ef887211b09ee062f2955322722f66034feb3f5e6c3fe909dfcbe6dcfb",
+        "bytes": 52089856
+      },
+      "wall_seconds": 515.780999999959,
+      "compiler_host": "x64"
+    },
+    "interpreted_headless": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-reference-03\\receipt.json",
+        "sha256": "832bc54557f5fd21f2d0870d1ff2be22889f8573f82bfb14a6673f551d32591a",
+        "bytes": 12839
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-reference-03\\installation\\PPSSPPHeadless.exe",
+        "sha256": "c1578210b2959bacd69ccf1b33db9b73bb3908f47bc35365667671052e0cd4d4",
+        "bytes": 19104256
+      },
+      "wall_seconds": 30.79700000002049,
+      "compiler_host": "default"
+    },
+    "native_desktop": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-desktop-01\\receipt.json",
+        "sha256": "02a0f0eb5dc5b3a6702078a96415f1636ae25eb454e882f360fcd56f1cb5c47f",
+        "bytes": 12961
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-desktop-01\\installation\\PPSSPPWindows64.exe",
+        "sha256": "ea8b72ecf647e163f86029c4815b5c880287d76db91afdc7b844093c7bf7a635",
+        "bytes": 56223232
+      },
+      "wall_seconds": 70.56199999997625,
+      "compiler_host": "x64"
+    }
+  },
+  "native_overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-overlay-03\\receipt.json",
+    "sha256": "f601b84d5b82ffd78cec7d023aad45d1daf59ec2707586872c6658ae26de5345",
+    "bytes": 273213
+  },
+  "reference_overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-reference-overlay-03\\receipt.json",
+    "sha256": "7665a1a8963e691719d7fbd674c63da873a92bf6cf9d0032d2435348a84e30cf",
+    "bytes": 273301
+  },
+  "selection": {
+    "compiled_instruction_sites": 123122,
+    "nonempty_emission_groups": 3164,
+    "selected_symbol_regions": 2125,
+    "selected_reached_pc_blocks": 1089,
+    "emitted_symbol_groups": 2125,
+    "emitted_reached_pc_blocks": 1039,
+    "empty_selected_blocks": 50,
+    "fully_compiled_functions_claimed": false,
+    "runtime_jit_used": false,
+    "semantic_interpreter_calls_inside_native_bodies": false,
+    "module_capture": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-01\\receipt.json",
+      "sha256": "2aafb1d10155593683dff3fbdb18abf816fbc0c3f93a0cfb72e8d5d659321565",
+      "bytes": 50637924
+    },
+    "captured_module_count": 20,
+    "captured_module_bytes": 3050496
+  },
+  "external_comparison_inputs": {
+    "rtc": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-04\\receipt.json",
+      "sha256": "46486d66ee62d747fd7395d59eb536a5d5695214644c436881337c5a4ffa2fb6",
+      "bytes": 46562978
+    },
+    "rtc_effective_epoch_seconds": 1792819292,
+    "metadata": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-06\\input-metadata.json",
+      "sha256": "b22683df85811fa67ce1b085a69740cbec14e6f4389923b2f0715d339d515793",
+      "bytes": 89598
+    },
+    "meaning": "Observed external wall clock and fresh private copied-file/empty Memory Stick directory timestamps. No guest CPU/RAM/register/scheduler overrides. Ordinary IO executes; owner preview uses normal clock and persistent private files."
+  },
+  "fresh_interpreted_references": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-09\\receipt.json",
+      "sha256": "dbc856143f46e93ad23f1d0496ce2b822558c0c1f23ac5fc54f9d40577b41f39",
+      "bytes": 46563427
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-reference-10\\receipt.json",
+      "sha256": "f9746421b62f76b13b012cced20935c37040cdb6a26edef90ae44db70e60f240",
+      "bytes": 46563497
+    }
+  ],
+  "fresh_native_runs": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-native-08\\receipt.json",
+      "sha256": "de532d9a2d97e493a590a8a5a2cebdbbe838cb4c8ee9a0593380d62a990b85d5",
+      "bytes": 46563702
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-native-09\\receipt.json",
+      "sha256": "90a433698a9080e789c6c879f42445c4c4a23f121d4da9b4635d4f8080848aac",
+      "bytes": 46563620
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-native-10\\receipt.json",
+      "sha256": "4ad67da045d5e62aa59bf8391461a744cace2070fbbe27717c74b7bbcf4968ca",
+      "bytes": 46563632
+    }
+  ],
+  "comparisons": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-comparison-07.json",
+      "sha256": "d4dc54c5589747a169922154b8e4987c87f5051e8c409e3623bfeca9301f7d01",
+      "bytes": 2553
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-comparison-08.json",
+      "sha256": "9b70040db6b332aba8cab9fdc132c74e178377f5bd5787d181f770605a223bd3",
+      "bytes": 2553
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-comparison-09.json",
+      "sha256": "12b6a2667f8baaa791ed351d6544264b565b2762ec27be170fcce1f5bd93e9d7",
+      "bytes": 2553
+    }
+  ],
+  "comparison_pairing": "Two independent fresh original/native pairs, plus third fresh native run compared against first original reference",
+  "checkpoints_guest_us": [
+    6000000,
+    10000000,
+    14000000,
+    18000000,
+    22000000,
+    23000000
+  ],
+  "exact_domains": [
+    "exposed GPR/FPR/VFPU bits",
+    "FCR31 and cached FP condition",
+    "HI/LO/nextPC/downcount/delay slot/LL bit",
+    "VFPU/CP0/control banks",
+    "every 4 KiB SHA-256 page of 32 MiB main RAM",
+    "reported threads and modules",
+    "modeled PC/ticks/time/clock",
+    "executed PC counts",
+    "service counts",
+    "indirect edge counts"
+  ],
+  "tolerances": "Exact; no differing main-RAM pages exempted",
+  "coverage": {
+    "whole_route": {
+      "all_instructions": 366502975,
+      "native_instructions": 365952239,
+      "interpreted_instructions": 550736,
+      "native_fraction": 0.9984973218839492
+    },
+    "navigation_14_to_23_guest_seconds": {
+      "all_instructions": 117512235,
+      "native_instructions": 117350240,
+      "interpreted_instructions": 161995,
+      "native_fraction": 0.9986214626927996
+    }
+  },
+  "residual": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-residual-03.json",
+    "sha256": "21c45eceb8823b335b3177b9035b941dd056a39f8f47a39e56ac149c21c6e461",
+    "bytes": 15328
+  },
+  "whole_route_fallback_families": {
+    "captured_syscall:scePaf_Module": 342670,
+    "captured_cache:scePaf_Module": 102747,
+    "uncaptured:unmapped": 61313,
+    "unloaded_before_capture:opening_plugin_module": 19621,
+    "captured_syscall:vsh_module": 10062,
+    "captured_syscall:sceSYSCON_Driver": 5133,
+    "captured_syscall:sceVshBridge_Driver": 4902,
+    "compiled_guard_fallback": 2618,
+    "captured_syscall:impose_plugin_module": 1014,
+    "captured_syscall:sceVshCommonUtil_Module": 325,
+    "captured_syscall:sceLowIO_Driver": 119,
+    "captured_syscall:sceUtility_Driver": 92,
+    "captured_syscall:sceVshSDPlugin_Module": 37,
+    "captured_syscall:sceWlan_Driver": 27,
+    "captured_syscall:sceMpegVsh_library": 13,
+    "captured_syscall:sceDMAManager": 12,
+    "captured_syscall:sceSystimer": 8,
+    "captured_syscall:sceIdStorage_Service": 6,
+    "captured_syscall:sceMemlmd": 5,
+    "captured_sync:sceLowIO_Driver": 3,
+    "captured_mfic:sceSYSCON_Driver": 3,
+    "captured_syscall:sceVshCommonGui_Module": 3,
+    "captured_syscall:sceLoadExec": 2,
+    "captured_syscall:sceRTC_Service": 1
+  },
+  "owner_accepts_approximately_0_15_percent_fallback": true,
+  "further_coverage_expansion_stopped": true,
+  "coverage_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-coverage-review-02\\receipt.json",
+    "sha256": "941ff070ff126dd3f1dce67af0ab14ce196397651f1613bc327680b6471a1a16",
+    "bytes": 5730
+  },
+  "original_linked_fault_and_caller_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-aot-review-03\\receipt.json",
+    "sha256": "b27d4c799d2f73276e4467178d3ec866d2d80f94f71e473939d393dbcb352001",
+    "bytes": 8929
+  },
+  "original_review_checks": 51,
+  "scalar_check": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-scalar-check-01\\receipt.json",
+    "sha256": "adf96212f88ca83463846db5b55238c593f09bb826e1bee17093252703f4d76c",
+    "bytes": 1292
+  },
+  "actual_core_scalar_cases": 10240,
+  "visual_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-visual-review-01.json",
+    "sha256": "e23c9fc25de568661468890d0091954973a85a8917abfd0ef20897e1e3067f56",
+    "bytes": 11589
+  },
+  "native_preview": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-native-preview-03\\prepared.json",
+    "sha256": "ab37d3211c6704888cb22ef030a7408fe37966391e71b299d40d11c543e11630",
+    "bytes": 140821
+  },
+  "native_preview_shortcut": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-native-preview-03\\PSP XMB.lnk",
+  "native_preview_unopened": true,
+  "preserved_failed_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-coverage-review-01\\failure.json",
+    "sha256": "a9fa23c69dfee6f1404cda3c343c7cea4087b6c0b749813782bd9e1b4d9f5a72",
+    "bytes": 575
+  },
+  "compiler_host_failure": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\coverage-headless-03\\receipt.json",
+      "sha256": "9e0257db7848c401d87b03fcacf8df7ded1245c410b9dc27b5662bba70b80520",
+      "bytes": 7476
+    },
+    "cause": "32-bit MSVC host heap exhausted; 64-bit compiler host succeeded without changing native CPU semantics"
+  },
+  "working_source_restored": true,
+  "parked_eight_file_wip_preserved": true,
+  "performance_work_deferred": true,
+  "independent_strict_lle_runtime_still_separate": true,
+  "inherited_hle_services_qualified": false,
+  "desktop_controller_audio_qualified": false,
+  "product_qualified": false,
+  "performance_qualified": false,
+  "strict_gate_counts_changed": false,
+  "storage": {
+    "retained_root": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023",
+    "purpose": "Private owned inputs/captures, reusable source/build cache, runnable reference/native builds, raw observations, failure records and unopened owner previews for ongoing work",
+    "cleanup": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\coverage-cleanup-01.json",
+      "sha256": "e40aae1a9200226abbe63e83accd537e36aa4d636f091e37156e0940cad4e6e9",
+      "bytes": 930
+    },
+    "disposable_failed_run_cleanup_pending": true,
+    "cleanup_policy": "Preserve user files/saves/owner profiles and ongoing evidence. Reassess caches/builds at task completion; no firmware, translations or executables committed."
+  },
+  "coverage_review_checks": 24,
+  "validation": {
+    "stubs": "passed",
+    "purity": "passed",
+    "local_documentation_links": "passed",
+    "strict_package_gates": "unchanged",
+    "parked_eight_file_wip": "hash_preserved",
+    "source_checkout": "restored",
+    "visual_png_matches": 15
+  }
+}

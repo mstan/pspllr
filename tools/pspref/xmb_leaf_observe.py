@@ -83,6 +83,25 @@ def run(args) -> dict:
         raise ValueError('Fault builds require an explicit caller witness, not a menu profile')
     if getattr(args,'profile_control',False) and not getattr(args,'profile',False):
         raise ValueError('--profile-control requires --profile')
+    if getattr(args,'aot_state',False):
+        if not getattr(args,'profile',False) or build['kind']!='xmb-aot':raise ValueError('CPU state requires AOT route profiling')
+        overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+        if overlay.get('scope')!='whole':raise ValueError('CPU state requires the whole-route observer build')
+    if getattr(args,'capture_modules',False) and not getattr(args,'profile',False):
+        raise ValueError('Module capture requires a complete route profile')
+    if getattr(args,'capture_ram',False) and not getattr(args,'profile',False):
+        raise ValueError('RAM capture requires a complete route profile')
+    rtc_reference=getattr(args,'rtc_reference',None)
+    if (getattr(args,'metadata_from',None) or getattr(args,'metadata_input',None)) and not getattr(args,'aot_state',False):
+        raise ValueError('Paired file metadata requires complete CPU state observations')
+    rtc_input=None
+    if rtc_reference:
+        r=json.loads(rtc_reference.read_bytes())
+        if r.get('status')!='captured' or r.get('schema')!='psprecomp.xmb-route-profile.v1' or not r.get('rtc_input'):
+            raise ValueError('RTC comparison input requires an observed original route')
+        rtc_input=r['rtc_input']['effective']['value']
+        if type(rtc_input) is not int or not 0<=rtc_input<=0x7fffffff:raise ValueError('Invalid observed RTC input')
+        if not getattr(args,'aot_state',False):raise ValueError('RTC pairing requires CPU state observations')
     ge = getattr(args,'ge_profile',False)
     graphics = getattr(args,'graphics','software')
     if ge and (selected or getattr(args,'batch',False) or getattr(args,'profile',False) or build['kind']!='xmb-ge'):
@@ -100,6 +119,8 @@ def run(args) -> dict:
         shutil.copyfile(source,target); checked(target,expected)
     config_text=CONFIG.replace('[Graphics]\n','[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nAnisotropyLevel=0\n') if ge else CONFIG
     config = out / 'fixture.ini'; config.write_text(config_text,encoding='utf-8',newline='\n')
+    from xmb_input_metadata import prepare as prepare_metadata
+    metadata=prepare_metadata(out,copies,pin(args.foundation_receipt),getattr(args,'metadata_from',None),getattr(args,'metadata_input',None))
     env = os.environ.copy()
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
         (out/name).mkdir(exist_ok=True); env[key]=str(out/name)
@@ -121,6 +142,10 @@ def run(args) -> dict:
             'wheel':pin(wheel),'command':command,'messages':[], 'calls':[],
             'writes_or_register_overrides':False,'audio_output_muted':True,
             'controlled_inspection_stop':True,'games_or_hardware_used':False}
+    if metadata:
+        record['filesystem_input_metadata']=metadata
+        helper=Path(__file__).with_name('xmb_input_metadata.py');shutil.copyfile(helper,out/'xmb_input_metadata.py')
+        record['filesystem_metadata_producer']=pin(out/'xmb_input_metadata.py')
     if args.target_receipt:
         record['selected_from']=pin(args.target_receipt)
         record['unconfirmed_candidate_index']=args.candidate_index
@@ -149,6 +174,8 @@ def run(args) -> dict:
                     record['messages'].append({k:v for k,v in value.items() if k not in ('events','commandState')})
                 elif value.get('event','').startswith(('memory.read','gpu.buffer.','native.xmb.ge.framebuffer')) and ge:
                     record['messages'].append({k:v for k,v in value.items() if k not in ('base64','uri')})
+                elif getattr(args,'capture_ram',False) and value.get('event')=='memory.read' and len(value.get('base64',''))>0x2000000:
+                    record['messages'].append({k:v for k,v in value.items() if k!='base64'})
                 else:
                     record['messages'].append({k:v for k,v in value.items() if k not in ('pcs','indirectEdges','services')} if value.get('event')=='native.xmb.profile.read' else value)
                 return value
@@ -175,6 +202,20 @@ def run(args) -> dict:
                 raise TimeoutError('CPU stop')
             record['version']=request('version',name='PSPRecomp leaf observation',version='1')
             request('client.config.set',acknowledgeDeferred=True)
+            if getattr(args,'aot_state',False):
+                initial=request('cpu.status')
+                overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+                baseline=json.loads(Path(overlay['profile']['path']).read_bytes())['initial_status']
+                if not initial['stepping'] or any(initial[k]!=baseline[k] for k in ['pc','ticks','us','clockHz']):
+                    raise ValueError('RTC input requires the unchanged first paused firmware entry')
+                counters=request('native.xmb.profile.read')
+                if counters['instructions'] or counters['nativeInstructions']:raise ValueError('RTC input cannot change after CPU execution')
+                before=request('replay.time.get')
+                if rtc_input is not None:request('replay.time.set',value=rtc_input)
+                effective=request('replay.time.get')
+                if rtc_input is not None and effective['value']!=rtc_input:raise ValueError('RTC provider did not retain paired input')
+                record['rtc_input']={'before':before,'effective':effective,'reference':pin(rtc_reference) if rtc_reference else None,
+                    'selection_boundary':initial,'kind':'external wall-clock input via existing replay API; no RAM/register/scheduler overrides'}
             if verify_counts:request('native.xmb.profile.start')
             if aot_calls:
                 from xmb_aot_observe import observe_aot
@@ -301,6 +342,13 @@ def main() -> int:
     p.add_argument('--aot-calls',action='store_true',help='Observe actual original/AOT callers with memory witnesses')
     p.add_argument('--aot-selection',type=Path)
     p.add_argument('--aot-only',type=lambda x:int(x,0),help='Observe one selected function for a fault comparison')
+    p.add_argument('--aot-state',action='store_true',help='Read complete CPU controls and RAM page hashes at route boundaries')
+    p.add_argument('--capture-modules',action='store_true',help='Capture each reached module once for a later static batch')
+    p.add_argument('--capture-ram',action='store_true',help='Retain bounded RAM snapshots at startup and utility checkpoints')
+    p.add_argument('--rtc-reference',type=Path,help='Use a recorded original route wall-clock input before firmware starts')
+    metadata=p.add_mutually_exclusive_group()
+    metadata.add_argument('--metadata-from',type=Path,help='Record private input timestamps from an existing route fixture')
+    metadata.add_argument('--metadata-input',type=Path,help='Reuse a frozen private filesystem metadata input')
     p.add_argument('--route',choices=['navigate','idle'],default='navigate')
     p.add_argument('--verify-profile-counts',action='store_true',help='Check real original leaf counts against its known instruction sequence')
     p.add_argument('--max-functions',type=int,choices=range(2,65),default=32)

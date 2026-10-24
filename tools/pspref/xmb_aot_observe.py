@@ -12,7 +12,8 @@ def observe_aot(record,request,stopped,args):
     overlay=json.loads(args.aot_selection.read_bytes())
     if overlay['schema']!='psprecomp.xmb-aot-overlay.v1':raise ValueError('Require a selected AOT overlay')
     for key in ['profile','discovery']:checked(Path(overlay[key]['path']),overlay[key]['sha256'])
-    module,functions=selection(Path(overlay['profile']['path']),Path(overlay['discovery']['path']),overlay['function_limit'],overlay['excluded'])
+    module,functions=selection(Path(overlay['profile']['path']),Path(overlay['discovery']['path']),overlay['function_limit'],overlay['excluded'],overlay.get('scope','navigation'),Path(overlay['module_capture']['path']) if overlay.get('module_capture') else None,overlay.get('reached_blocks',False))
+    functions=[f for f in functions if f.get('origin')!='reached_pc_block']
     if args.aot_only is not None:functions=[f for f in functions if f['address']==args.aot_only]
     if not functions:raise ValueError('Selected target absent')
     active={f['address']:f for f in functions}
@@ -30,8 +31,9 @@ def observe_aot(record,request,stopped,args):
         if entry['us']>=23000000:break
         target=active.get(entry['pc'])
         if target is None:raise ValueError('Stopped outside actual selected caller entries')
-        actual=next(m for m in request('hle.module.list')['modules'] if m['name']==module['name'])
-        if actual!=module:raise ValueError('Loaded module differs from compilation selection')
+        expected_module=target.get('module_info',module)
+        actual=next(m for m in request('hle.module.list')['modules'] if m['name']==expected_module['name'])
+        if actual!=expected_module:raise ValueError('Loaded module differs from compilation selection')
         for addr in active:request('cpu.breakpoint.remove',address=addr)
         before=snapshot(entry,target)
         category=before['regs']['categories'][0]

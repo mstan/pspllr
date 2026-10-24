@@ -244,8 +244,8 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
-| Working-core XMB migration | Actual donor-core XMB route retained with 32 compiled PAF functions; two fresh pairs match 64 calls and both linked faults are caught | Broader route/cost coverage, inherited HLE contract qualification, owner-approved desktop input/audio and product performance; no product gate closed |
-| Direct XMB preview and measured queue | Unopened desktop launcher prepared; two full-route profiles agree on six leading PAF hotspots; previous 32 functions cover about 0.18% of observed instruction work | Owner-requested desktop QA; meaningful CPU loop/FPU/call batches and GE qualification selected by measured cost |
+| Working-core XMB migration | Real firmware menu/utility/category route; final static CPU batch covers 99.84973% whole-route / 99.86215% navigation. Two fresh interpreted references and three native runs match six full-state checkpoints each; linked return/store faults remain caught | Approximately 0.15% fallback accepted by owner; inherited HLE contract qualification, desktop input/audio and product performance remain open; no product gate closed |
+| Direct XMB preview and measured queue | Final native desktop preview prepared unopened; complete module capture and reached-PC blocks replace one-function rebuilds. 123,122 instruction sites in 3,164 emission groups | Owner-requested desktop QA; reached inherited service contracts and later measured performance. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
@@ -428,36 +428,38 @@ renderer and unopened owner preview. Resolve relevant timing and resource/readba
 contracts before renderer promotion; this need not block CPU conversion on the
 working software route. Do not resume GoW GPU work.
 
-**CPU coverage milestone:** the [34-routine AOT batch](docs/XMB_AOT_COVERAGE_RESULTS.md)
-passes two 34-call comparisons and linked return/store rejection checks. Three
-fresh routes cover about 74.96% of navigation instructions; startup plus
-navigation is about 52.03%. Its 51-check review reconciles compiled PCs and
-native retirements. This does not qualify inherited HLE or performance.
+**CPU coverage milestone:** the [expanded AOT batch](docs/XMB_AOT_COVERAGE_RESULTS.md)
+boots and navigates the real firmware XMB with 99.84973% of whole-route and
+99.86215% of navigation instructions running as static native code. Two fresh
+interpreted references and three fresh native routes match six checkpoints each,
+including complete 32 MiB main RAM, exposed registers/controls, threads/modules,
+guest time and executed PC/service/indirect counts. The third native run reuses
+the first reference. 123,122 sites form 3,164 nonempty emission groups, selected
+from 2,125 symbol regions and 1,089 reached blocks; 50 selected regions emit no
+supported instructions. This is not a fully native OS or an HLE/performance qualification.
+The original 51-check caller/fault review still passes. Structured evidence is
+in [the expansion receipt](docs/reference-results/XMB-AOT-COVERAGE-EXPANSION-20261023.json).
 
 **Owner priority update (October 23): coverage first, performance later.**
-Extend native owned-firmware instruction coverage toward 100% on reached XMB
-routes. Target at least 99% of both whole startup/navigation and the unchanged
-14..23-second interval, then pursue inexpensive remaining gains until the
-measured residual shows diminishing returns. Keep startup and residual
-instruction families explicit. Preserve the all-interpreted reference, exact
-caller effects/time comparisons and injected rejection cases. Batch code and
-semantic families from the complete retained capture, rather than one missing
-function per build. GoW, hardware, visible launches and subagents stay paused.
-Performance tuning and HLE substitutions can follow coverage; their contract
-and performance qualification remains mandatory before product acceptance.
+The at-least-99% target is met for both startup/navigation and the unchanged
+14..23-second interval. The owner accepts the approximately 0.15% fallback and
+ends further expansion for this milestone. Whole-route residual: 550,736
+instructions, principally syscalls/cache operations, uncaptured code and an
+unloaded plugin, plus 2,618 actual guarded retirements. No supported captured
+ordinary instruction family remains uncompiled in this inventory. Preserve the
+all-interpreted reference, exact effects/time comparisons and injected rejection
+cases. GoW, hardware, visible launches and subagents stay paused. Performance
+tuning is deferred; service contracts and performance still require qualification
+before product acceptance.
 
-**Initial CPU implementation (now demonstrated):** qualify the reached integer-loop family including the
-measured 96-byte PAF routine at `0x089a520c`, then adapt existing compiler
-machinery for the measured branch/call/COP1 families (`0x08991014`, `0x0897925c`,
-`0x0899d854`). Compile compatible groups together; preserve scheduler observation
-boundaries rather than treating arbitrary loops as atomic HLE calls.
-The initial coverage target was at least 50% of dynamically executed owned-firmware
-instruction work during the fixed 14..23 guest-second navigation interval from
-the retained route (`PRESSES` and observation points unchanged). Count original
-instruction equivalents retired by AOT blocks; do not count inherited host C++,
-runtime JIT, function totals or repeated presents. Current GE builds compile
-zero owned-firmware functions; the earlier separate 32-function build retains
-its narrow proof and does not meet this target.
+**CPU implementation complete for this coverage milestone:** compatible integer,
+branch/call, scalar HI/LO and COP1 work is compiled in batches while preserving
+scheduler observation boundaries. Initial 50% and subsequent 99% coverage targets
+are superseded by the accepted final result. Counts include startup and actual
+retired guest instruction equivalents; they exclude inherited host C++, runtime
+JIT and repeated presents. One module capture and reached-PC inventory handle
+incomplete symbols without another missing-function/rebuild cycle. Use the
+64-bit compiler host for this batch; the 32-bit host exhausted its heap.
 Continue on this working core and identify its load-bearing inherited HLE
 boundaries for original/native comparison. Use the existing source-build cache,
 single memory/UID/allocator/scheduler authority and portable renderer. Adapt

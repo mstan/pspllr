@@ -20,6 +20,7 @@ def observe_profile(record,request,stopped,args):
     initial=request('cpu.status')
     if not initial['stepping']:raise ValueError('Expected paused initial CPU observation')
     record['initial_status']=initial
+    if getattr(args,'capture_modules',False):record['module_captures']=[]
     if not args.profile_control:request('native.xmb.profile.start')
     else:
         control=request('native.xmb.profile.read')
@@ -35,6 +36,24 @@ def observe_profile(record,request,stopped,args):
         if status['us']<us:raise ValueError('Early route observation')
         record['snapshots'].append({'status':status,'registers':request('cpu.getAllRegs'),
             'threads':request('hle.thread.list'),'modules':request('hle.module.list')})
+        if getattr(args,'aot_state',False):
+            record['snapshots'][-1]['cpu_state']=request('native.xmb.cpu.state')
+        if getattr(args,'capture_ram',False) and us in (6000000,10000000):
+            raw=base64.b64decode(request('memory.read',address=0x08000000,size=0x2000000)['base64'],validate=True)
+            if len(raw)!=0x2000000:raise ValueError('Incomplete main-RAM capture')
+            path=args.output/('ram-'+str(us)+'.bin');path.write_bytes(raw)
+            record.setdefault('ram_captures',[]).append({'us':status['us'],'file':pin(path)})
+            if us==6000000:record['ram_capture']=pin(path)
+        if getattr(args,'capture_modules',False):
+            captured={(m['module']['address'],m['module']['name']) for m in record['module_captures']}
+            for module in record['snapshots'][-1]['modules']['modules']:
+                if (module['address'],module['name']) in captured:continue
+                if (not 0<module['size']<=0x800000 or sum(m['file']['bytes'] for m in record['module_captures'])+module['size']>0x1000000):
+                    raise ValueError('Reached module capture exceeded its 16 MiB bound')
+                raw=base64.b64decode(request('memory.read',address=module['address'],size=module['size'])['base64'],validate=True)
+                if len(raw)!=module['size']:raise ValueError('Incomplete reached module capture')
+                path=args.output/('module-'+format(module['address'],'08x')+'.bin');path.write_bytes(raw)
+                record['module_captures'].append({'module':module,'observation_us':status['us'],'file':pin(path)})
         profile=request('native.xmb.profile.read');profile['observationUs']=status['us']
         validate_profile(profile,not args.profile_control)
         record['profiles'].append(profile)

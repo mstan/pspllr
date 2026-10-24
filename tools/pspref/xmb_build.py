@@ -53,9 +53,9 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     if schema=='psprecomp.xmb-aot-overlay.v1':
         from xmb_aot import FILES,donor,render
         overlay=json.loads(path.read_bytes())
-        for key in ['profile','discovery','generator']:checked(Path(overlay[key]['path']),overlay[key]['sha256'])
+        for key in ['profile','discovery','generator']+(['module_capture'] if overlay.get('module_capture') else []):checked(Path(overlay[key]['path']),overlay[key]['sha256'])
         files,summary=render(root,Path(overlay['profile']['path']),Path(overlay['discovery']['path']),
-            Path(overlay['compiler_donor']),overlay['function_limit'],overlay['fault_pc'],overlay['fault_kind'],overlay['reference'],overlay['excluded'],overlay.get('control_witness',False),overlay.get('predecode',False),overlay.get('word_stores',False))
+            Path(overlay['compiler_donor']),overlay['function_limit'],overlay['fault_pc'],overlay['fault_kind'],overlay['reference'],overlay['excluded'],overlay.get('control_witness',False),overlay.get('predecode',False),overlay.get('word_stores',False),overlay.get('scope','navigation'),Path(overlay['module_capture']['path']) if overlay.get('module_capture') else None,overlay.get('reached_blocks',False))
         if summary!=overlay['summary']:raise ValueError('AOT coverage metadata differs')
         if donor(Path(overlay['compiler_donor']))[2]!=overlay['compiler_sources']:
             raise ValueError('AOT compiler provenance differs')
@@ -204,10 +204,13 @@ def run(args) -> dict:
                '/t:' + target, '/m:1', '/p:Configuration=Release', '/p:Platform=x64',
                '/p:PlatformToolset=v143', '/p:VCToolsVersion=14.41.34120', '/nologo',
                '/v:minimal', '/flp:logfile=' + str(out / 'build.log') + ';verbosity=normal']
+    compiler_host=getattr(args,'compiler_host','x64')
+    if compiler_host=='x64':command.append('/p:PreferredToolArchitecture=x64')
     receipt = {'schema': 'psprecomp.xmb-source-build.v1',
                'source_root': str(root), **provenance, 'frontend': frontend, 'command': command,
                'builder': pin(out / 'builder.py'), 'msbuild': pin(args.msbuild),
                'host_affinity': '0xF', 'compiler_workers': 2, 'msbuild_workers': 1,
+               'compiler_host':compiler_host,
                'audio_or_firmware_launched': False}
     write(out / 'launch.json', receipt)
     affinity = ctypes.windll.kernel32.SetProcessAffinityMask
@@ -250,6 +253,7 @@ def main() -> int:
     parser.add_argument('--msbuild', type=Path, default=MSBUILD)
     parser.add_argument('--overlay', type=Path, help='Exact emitted native-leaf overlay receipt')
     parser.add_argument('--frontend', choices=['headless', 'desktop'], default='headless')
+    parser.add_argument('--compiler-host',choices=['x64','default'],default='x64',help='Use the 64-bit MSVC host for large static firmware batches')
     args = parser.parse_args()
     try:
         receipt = run(args)
