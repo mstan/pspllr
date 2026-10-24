@@ -1,0 +1,1528 @@
+{
+  "schema": "psprecomp.xmb-ge-results.v1",
+  "date": "2026-10-23",
+  "issue": "beads-tud.30.15",
+  "plan": "PLAN.md",
+  "branch": "strategy/native-services-20261020",
+  "baseline": "fe2e5ba",
+  "status": "experimental_accelerated_backend_with_unresolved_differences",
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\ge-headless-02\\receipt.json",
+    "sha256": "67be01464e33ecf8f0c75ef552670de03bab34877b4ee56b0af79b0ebe903a2b",
+    "bytes": 15541
+  },
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\ge-overlay-02\\receipt.json",
+    "sha256": "b15edd02d113c0f53e1e2e4d66a64c05a88c5020ef853e01ee237afbb7169ce6",
+    "bytes": 3595
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-ge-review-01\\receipt.json",
+    "sha256": "9fb42e276bb1c7319c90e70c9389414bc4edbbb4b260c78cbd34dfaa8d74fa3d",
+    "bytes": 9124
+  },
+  "root_review_checks": 76,
+  "profiles": [
+    {
+      "name": "ge-software-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\receipt.json",
+        "sha256": "a9da032fcf4f1ed1f2ca34db0f0098bf5951c58d8a917730dea27b8121e821ec",
+        "bytes": 285484
+      },
+      "status": "captured",
+      "graphics": "software",
+      "observed_through_us": 23000000,
+      "wall_seconds": 18.39100000000326,
+      "process_cpu": {
+        "kernel_seconds": 6.234375,
+        "user_seconds": 18.09375
+      },
+      "gpu": "Software",
+      "costs": [
+        {
+          "name": "queue",
+          "calls": 51741,
+          "inclusiveHostNs": 5512868400,
+          "activeScopes": 0
+        },
+        {
+          "name": "runQueue",
+          "calls": 51741,
+          "inclusiveHostNs": 5507399800,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareFlush",
+          "calls": 1369,
+          "inclusiveHostNs": 596587500,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareWait",
+          "calls": 1369,
+          "inclusiveHostNs": 17908000,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareTiles",
+          "calls": 483510,
+          "inclusiveHostNs": 17202999500,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareSplit",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "hardwareFlush",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "depthWait",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        }
+      ],
+      "events": {
+        "serviceEnter": 51744,
+        "interruptScheduled": 1369,
+        "syncScheduled": 2738,
+        "serviceExit": 51744,
+        "interruptDispatched": 1369,
+        "syncDispatched": 1369
+      },
+      "event_trace": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\ge-events.json",
+        "sha256": "4656d8ef35396ead54c126464a436561302e1e25919bf9539b87c26dd5c5a009",
+        "bytes": 16250845
+      },
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\game-before.png",
+          "sha256": "6ceee01b279fbde9d5c92a4f82baae62d2823f1691d73f6ccf08c70801f18083",
+          "bytes": 23886
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\utility.png",
+          "sha256": "ec524091b21581ef3b0678109233d6a293e9bc03e4a0d723c70685a6f1728451",
+          "bytes": 35894
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\game-return.png",
+          "sha256": "d87401b554b45c4973144d079aa7a435ac3b26f8d73227bd20e4590176453ae9",
+          "bytes": 42426
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\video-category.png",
+          "sha256": "2f39e08948c23946fc0872d99b916baab9a480820bfc36721f2874840275e18d",
+          "bytes": 42985
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-software-02\\game-after.png",
+          "sha256": "94a062fe717551bb25edd79fd7be4858a5441f02c05f14c5d3873647306e45fe",
+          "bytes": 44314
+        }
+      ],
+      "counters_enabled": true
+    },
+    {
+      "name": "ge-d3d11-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\receipt.json",
+        "sha256": "4389047260e0e1cffbd71dc25fcb3fa531c7b357821ed1eab09f4ec78103088a",
+        "bytes": 285906
+      },
+      "status": "captured",
+      "graphics": "d3d11",
+      "observed_through_us": 23000000,
+      "wall_seconds": 11.952999999979511,
+      "process_cpu": {
+        "kernel_seconds": 1.109375,
+        "user_seconds": 5.0
+      },
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "costs": [
+        {
+          "name": "queue",
+          "calls": 51741,
+          "inclusiveHostNs": 483663600,
+          "activeScopes": 0
+        },
+        {
+          "name": "runQueue",
+          "calls": 51741,
+          "inclusiveHostNs": 480665800,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareFlush",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareWait",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareTiles",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareSplit",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "hardwareFlush",
+          "calls": 754767,
+          "inclusiveHostNs": 296251200,
+          "activeScopes": 0
+        },
+        {
+          "name": "depthWait",
+          "calls": 1369,
+          "inclusiveHostNs": 41700,
+          "activeScopes": 0
+        }
+      ],
+      "events": {
+        "serviceEnter": 51744,
+        "interruptScheduled": 1369,
+        "syncScheduled": 2738,
+        "serviceExit": 51744,
+        "interruptDispatched": 1369,
+        "syncDispatched": 1369
+      },
+      "event_trace": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\ge-events.json",
+        "sha256": "382713981916583a8e2881def79fe5cbc66671c6f63c04f02bb822cb622d1d17",
+        "bytes": 16250845
+      },
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\game-before.png",
+          "sha256": "dfbe6fcb80ce16f02b81973bfc053e49bee1d53341ada6fd08327dc1e52db3b1",
+          "bytes": 31531
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\utility.png",
+          "sha256": "8e7840aaa8f541e7f7857aff118d1559b0a9da010bb7aaaa9717f22dd9358075",
+          "bytes": 43384
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\game-return.png",
+          "sha256": "6a10d0e4eebac8003bba6726fbfb439f3572e7326b5e3d10667679e16339cf97",
+          "bytes": 49681
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\video-category.png",
+          "sha256": "25aedf2da4219e28ae9ff58380bde65a83136da80faf5482ef774ca66e23df9c",
+          "bytes": 50713
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-02\\game-after.png",
+          "sha256": "a3266d46cc00cd59599b2bae4ee278a78a742844514cad6dd7b39410bcc08d3b",
+          "bytes": 51484
+        }
+      ],
+      "counters_enabled": true
+    },
+    {
+      "name": "ge-d3d11-03",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\receipt.json",
+        "sha256": "1c288bb281aefe25a66445e12bc53790d6f0ac8b0a4e96dccffc6fc90947ee22",
+        "bytes": 285893
+      },
+      "status": "captured",
+      "graphics": "d3d11",
+      "observed_through_us": 23000000,
+      "wall_seconds": 12.0,
+      "process_cpu": {
+        "kernel_seconds": 0.609375,
+        "user_seconds": 5.34375
+      },
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "costs": [
+        {
+          "name": "queue",
+          "calls": 51741,
+          "inclusiveHostNs": 416891000,
+          "activeScopes": 0
+        },
+        {
+          "name": "runQueue",
+          "calls": 51741,
+          "inclusiveHostNs": 413963500,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareFlush",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareWait",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareTiles",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareSplit",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "hardwareFlush",
+          "calls": 754767,
+          "inclusiveHostNs": 225054900,
+          "activeScopes": 0
+        },
+        {
+          "name": "depthWait",
+          "calls": 1369,
+          "inclusiveHostNs": 38300,
+          "activeScopes": 0
+        }
+      ],
+      "events": {
+        "serviceEnter": 51744,
+        "interruptScheduled": 1369,
+        "syncScheduled": 2738,
+        "serviceExit": 51744,
+        "interruptDispatched": 1369,
+        "syncDispatched": 1369
+      },
+      "event_trace": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\ge-events.json",
+        "sha256": "69fa1c13d4e11a7aab0124bde7807e7ddb61f35c6575a8167ecd5141d46a1de2",
+        "bytes": 16250845
+      },
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\game-before.png",
+          "sha256": "b05588485b3e7039728803cfee901849dfd2b9cc37cb3cd6e05ebe04a017884e",
+          "bytes": 31535
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\utility.png",
+          "sha256": "c8cda7c22ddb25b303b8aec0f43e4fe8d9f059ee418247257009cab3154aa4ef",
+          "bytes": 43374
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\game-return.png",
+          "sha256": "c62e8c796f303a739ef2dfccbf3ab294b4299a8fe595d27bb9d35af49ae8817a",
+          "bytes": 49624
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\video-category.png",
+          "sha256": "a98949ae84a63184610508618a7e3b75ff1f393b5ea54b8bc4a96f67a61e30fa",
+          "bytes": 50720
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-03\\game-after.png",
+          "sha256": "d0ee163cfc316dba4dc0600864c71e5b6e1603b3c9d34994b7731fa87c421798",
+          "bytes": 51428
+        }
+      ],
+      "counters_enabled": true
+    },
+    {
+      "name": "ge-d3d11-04",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\receipt.json",
+        "sha256": "5761d790bf8e733e29d8f52abff5a925ca0fcca683d9f63fd727bbd38d3bff3f",
+        "bytes": 284977
+      },
+      "status": "captured",
+      "graphics": "d3d11",
+      "observed_through_us": 23000000,
+      "wall_seconds": 12.311999999976251,
+      "process_cpu": {
+        "kernel_seconds": 0.96875,
+        "user_seconds": 4.875
+      },
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "costs": [
+        {
+          "name": "queue",
+          "calls": 51758,
+          "inclusiveHostNs": 293594100,
+          "activeScopes": 0
+        },
+        {
+          "name": "runQueue",
+          "calls": 51758,
+          "inclusiveHostNs": 290615700,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareFlush",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareWait",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareTiles",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareSplit",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "hardwareFlush",
+          "calls": 754913,
+          "inclusiveHostNs": 181128300,
+          "activeScopes": 0
+        },
+        {
+          "name": "depthWait",
+          "calls": 1371,
+          "inclusiveHostNs": 41900,
+          "activeScopes": 0
+        }
+      ],
+      "events": {
+        "serviceEnter": 51761,
+        "interruptScheduled": 1371,
+        "syncScheduled": 2742,
+        "serviceExit": 51761,
+        "interruptDispatched": 1371,
+        "syncDispatched": 1371
+      },
+      "event_trace": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\ge-events.json",
+        "sha256": "cae93530ed5f18ba81948b8c5012301ee4dfb69591d00d9fef2ddc061a4ab9ab",
+        "bytes": 16257197
+      },
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\game-before.png",
+          "sha256": "a840e63ea5d7d7c2a96ba8d4e2962fb10deab85c9f8122367f9a03b070b518db",
+          "bytes": 31483
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\utility.png",
+          "sha256": "9a139a853d5ca4a535f513a23a7e73f0020da7af0032320028399a8463212263",
+          "bytes": 43338
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\game-return.png",
+          "sha256": "9cc30671ece069ddcf99129786a753cd3d19ee1d0033300bff68368933e26747",
+          "bytes": 49617
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\video-category.png",
+          "sha256": "f795109ca51e5619779faadd5ea3a4408447b5fd6fe6b0e0d3e7a71e67413929",
+          "bytes": 50455
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-d3d11-04\\game-after.png",
+          "sha256": "b027751005bf860ed83d8a58318c448ed0b1838225ca1eb9c1082933eb0f2765",
+          "bytes": 51450
+        }
+      ],
+      "counters_enabled": true
+    },
+    {
+      "name": "ge-disabled-control-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\receipt.json",
+        "sha256": "184a66e2fe29480105b12f9663e3f2b85f8098401c0cdcf1312df89ab7ee3ca3",
+        "bytes": 283142
+      },
+      "status": "captured",
+      "graphics": "software",
+      "observed_through_us": 23000000,
+      "wall_seconds": 13.73499999998603,
+      "process_cpu": {
+        "kernel_seconds": 9.65625,
+        "user_seconds": 13.375
+      },
+      "gpu": "Software",
+      "costs": [
+        {
+          "name": "queue",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "runQueue",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareFlush",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareWait",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareTiles",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "softwareSplit",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "hardwareFlush",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        },
+        {
+          "name": "depthWait",
+          "calls": 0,
+          "inclusiveHostNs": 0,
+          "activeScopes": 0
+        }
+      ],
+      "events": {},
+      "event_trace": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\ge-events.json",
+        "sha256": "f1e31819ee9d17690b2b3a2c77cef48a8032cd3374fb37117b2848fe1c6472b6",
+        "bytes": 345
+      },
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\game-before.png",
+          "sha256": "e582b7e829c9b3ac11cd8fe29f5ded8f3a0e6402e0a0cfbaac19a891979e93b9",
+          "bytes": 23981
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\utility.png",
+          "sha256": "4b8f22f952c2f1bb83aebc381840eb0c8003e14a31581371fa84c740a823eeae",
+          "bytes": 35983
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\game-return.png",
+          "sha256": "d550c4fcda43b954b606562f2047f61c80968538345221a271bd770689cb544b",
+          "bytes": 42528
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\video-category.png",
+          "sha256": "21452d57fac892b0e09f3a06cfbd4256fa807204e9f47f2f27f60fec9858a9a8",
+          "bytes": 43077
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-disabled-control-01\\game-after.png",
+          "sha256": "5bc5a1a17705c8903dd4a3f4db546e6ef448b7909a7479ed8db77cd18a4f006a",
+          "bytes": 44412
+        }
+      ],
+      "counters_enabled": false
+    }
+  ],
+  "comparisons": [
+    {
+      "candidate": "ge-d3d11-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-ge-review-01\\ge-d3d11-02-comparison.json",
+        "sha256": "19cfcc55082256bee87ff0f5ffbb8eb79a7fe1ce4990f9050b47edf45b3033f5",
+        "bytes": 5916
+      },
+      "status": "differences_recorded",
+      "reference_events": 110333,
+      "candidate_events": 110333,
+      "first_event_value_difference": {
+        "index": 106965,
+        "reference": [
+          4,
+          56,
+          144971632,
+          690454072,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "candidate": [
+          4,
+          56,
+          144971632,
+          690457836,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "first_event_timing_difference": {
+        "index": 106868,
+        "reference": [
+          1,
+          4985215999,
+          2873747306,
+          1218703936,
+          1218703936,
+          4294967295,
+          0,
+          144315560,
+          144315560,
+          167766528
+        ],
+        "candidate": [
+          1,
+          4985218960,
+          2873747306,
+          1218703936,
+          1218703936,
+          4294967295,
+          0,
+          144315560,
+          144315560,
+          167766528
+        ]
+      },
+      "snapshots": [
+        {
+          "reference_us": 6000000,
+          "candidate_us": 6000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 103929,
+            "different_pixel_fraction": 0.7960248161764706,
+            "channel_extrema": [
+              [
+                0,
+                9
+              ],
+              [
+                0,
+                17
+              ],
+              [
+                0,
+                30
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.41066750919117645
+          }
+        },
+        {
+          "reference_us": 10000000,
+          "candidate_us": 10000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 103538,
+            "different_pixel_fraction": 0.793030024509804,
+            "channel_extrema": [
+              [
+                0,
+                9
+              ],
+              [
+                0,
+                17
+              ],
+              [
+                0,
+                33
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.45379710477941176
+          }
+        },
+        {
+          "reference_us": 14000000,
+          "candidate_us": 14000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 107213,
+            "different_pixel_fraction": 0.8211780024509804,
+            "channel_extrema": [
+              [
+                0,
+                15
+              ],
+              [
+                0,
+                17
+              ],
+              [
+                0,
+                35
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.49794538909313724
+          }
+        },
+        {
+          "reference_us": 18000000,
+          "candidate_us": 18000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 109418,
+            "different_pixel_fraction": 0.8380667892156862,
+            "channel_extrema": [
+              [
+                0,
+                15
+              ],
+              [
+                0,
+                17
+              ],
+              [
+                0,
+                31
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.5222464767156862
+          }
+        },
+        {
+          "reference_us": 22000000,
+          "candidate_us": 22000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 106295,
+            "different_pixel_fraction": 0.8141467524509803,
+            "channel_extrema": [
+              [
+                0,
+                15
+              ],
+              [
+                0,
+                17
+              ],
+              [
+                0,
+                35
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.49451401654411764
+          }
+        },
+        {
+          "reference_us": 23000000,
+          "candidate_us": 23000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 105604,
+            "different_pixel_fraction": 0.8088541666666667,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.5014993106617647
+          }
+        }
+      ]
+    },
+    {
+      "candidate": "ge-d3d11-03",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-ge-review-01\\ge-d3d11-03-comparison.json",
+        "sha256": "35b801cdccb63089a0bac009735763b05ffed9c90ebc10a5f53dfb5ce291b7f9",
+        "bytes": 5919
+      },
+      "status": "differences_recorded",
+      "reference_events": 110333,
+      "candidate_events": 110333,
+      "first_event_value_difference": {
+        "index": 9055,
+        "reference": [
+          4,
+          18,
+          144964620,
+          1270478271,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "candidate": [
+          4,
+          18,
+          144964620,
+          1270478274,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "first_event_timing_difference": {
+        "index": 9034,
+        "reference": [
+          1,
+          1270391252,
+          2873747306,
+          1218703936,
+          1218703936,
+          4294967295,
+          0,
+          144315560,
+          144315560,
+          167766528
+        ],
+        "candidate": [
+          1,
+          1270391255,
+          2873747306,
+          1218703936,
+          1218703936,
+          4294967295,
+          0,
+          144315560,
+          144315560,
+          167766528
+        ]
+      },
+      "snapshots": [
+        {
+          "reference_us": 6000000,
+          "candidate_us": 6000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 103959,
+            "different_pixel_fraction": 0.7962545955882353,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.4205020680147059
+          }
+        },
+        {
+          "reference_us": 10000000,
+          "candidate_us": 10000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 103568,
+            "different_pixel_fraction": 0.7932598039215686,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.46363166360294117
+          }
+        },
+        {
+          "reference_us": 14000000,
+          "candidate_us": 14000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 107243,
+            "different_pixel_fraction": 0.8214077818627451,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.5077799479166667
+          }
+        },
+        {
+          "reference_us": 18000000,
+          "candidate_us": 18000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 109448,
+            "different_pixel_fraction": 0.8382965686274509,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.5320810355392157
+          }
+        },
+        {
+          "reference_us": 22000000,
+          "candidate_us": 22000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 106325,
+            "different_pixel_fraction": 0.8143765318627451,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.5043485753676471
+          }
+        },
+        {
+          "reference_us": 23000000,
+          "candidate_us": 23000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": true,
+          "command_state_equal": true,
+          "lists_equal": true,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 105604,
+            "different_pixel_fraction": 0.8088541666666667,
+            "channel_extrema": [
+              [
+                0,
+                24
+              ],
+              [
+                0,
+                68
+              ],
+              [
+                0,
+                140
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.5014993106617647
+          }
+        }
+      ]
+    },
+    {
+      "candidate": "ge-d3d11-04",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-ge-review-01\\ge-d3d11-04-comparison.json",
+        "sha256": "ab312b778a08ad9c88b8fc718d5f0729b4035017c28a38451c89356790106f49",
+        "bytes": 5841
+      },
+      "status": "differences_recorded",
+      "reference_events": 110333,
+      "candidate_events": 110377,
+      "first_event_value_difference": {
+        "index": 9055,
+        "reference": [
+          4,
+          18,
+          144964620,
+          1270478271,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "candidate": [
+          4,
+          18,
+          144964620,
+          1270478273,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "first_event_timing_difference": {
+        "index": 9034,
+        "reference": [
+          1,
+          1270391252,
+          2873747306,
+          1218703936,
+          1218703936,
+          4294967295,
+          0,
+          144315560,
+          144315560,
+          167766528
+        ],
+        "candidate": [
+          1,
+          1270391254,
+          2873747306,
+          1218703936,
+          1218703936,
+          4294967295,
+          0,
+          144315560,
+          144315560,
+          167766528
+        ]
+      },
+      "snapshots": [
+        {
+          "reference_us": 6000000,
+          "candidate_us": 6000000,
+          "registers_equal": false,
+          "threads_equal": false,
+          "time_and_pc_equal": false,
+          "command_state_equal": false,
+          "lists_equal": false,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 130560,
+            "different_pixel_fraction": 1.0,
+            "channel_extrema": [
+              [
+                0,
+                29
+              ],
+              [
+                0,
+                86
+              ],
+              [
+                0,
+                186
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "mean_absolute_rgba_error": 0.7340762867647059
+          }
+        },
+        {
+          "reference_us": 10000000,
+          "candidate_us": 10000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": false,
+          "command_state_equal": true,
+          "lists_equal": false,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 130560,
+            "different_pixel_fraction": 1.0,
+            "channel_extrema": [
+              [
+                0,
+                29
+              ],
+              [
+                0,
+                86
+              ],
+              [
+                0,
+                186
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "mean_absolute_rgba_error": 1.0310297947303921
+          }
+        },
+        {
+          "reference_us": 14000000,
+          "candidate_us": 14000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": false,
+          "command_state_equal": true,
+          "lists_equal": false,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 130560,
+            "different_pixel_fraction": 1.0,
+            "channel_extrema": [
+              [
+                0,
+                29
+              ],
+              [
+                0,
+                86
+              ],
+              [
+                0,
+                186
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "mean_absolute_rgba_error": 1.079800474877451
+          }
+        },
+        {
+          "reference_us": 18000000,
+          "candidate_us": 18000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": false,
+          "command_state_equal": true,
+          "lists_equal": false,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 130560,
+            "different_pixel_fraction": 1.0,
+            "channel_extrema": [
+              [
+                0,
+                29
+              ],
+              [
+                0,
+                86
+              ],
+              [
+                0,
+                186
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "mean_absolute_rgba_error": 1.0935891544117646
+          }
+        },
+        {
+          "reference_us": 22000000,
+          "candidate_us": 22000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": false,
+          "command_state_equal": true,
+          "lists_equal": false,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 130560,
+            "different_pixel_fraction": 1.0,
+            "channel_extrema": [
+              [
+                0,
+                29
+              ],
+              [
+                0,
+                86
+              ],
+              [
+                0,
+                186
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "mean_absolute_rgba_error": 1.062341069240196
+          }
+        },
+        {
+          "reference_us": 23000000,
+          "candidate_us": 23000000,
+          "registers_equal": true,
+          "threads_equal": true,
+          "time_and_pc_equal": false,
+          "command_state_equal": true,
+          "lists_equal": false,
+          "queue_equal": true,
+          "raw_vram_equal": false,
+          "framebuffer": {
+            "equal": false,
+            "size": [
+              480,
+              272
+            ],
+            "different_pixels": 130560,
+            "different_pixel_fraction": 1.0,
+            "channel_extrema": [
+              [
+                0,
+                29
+              ],
+              [
+                0,
+                86
+              ],
+              [
+                0,
+                186
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "mean_absolute_rgba_error": 1.0572342218137254
+          }
+        }
+      ]
+    }
+  ],
+  "reference_independence": "Both backends share the same inherited GE service/queue model. This is not an independent LLE service comparison.",
+  "coverage": {
+    "three_fresh_accelerated_navigation_routes": true,
+    "original_firmware_aot_in_this_build": 0,
+    "native_cpu_coverage_advanced": false,
+    "callback_registration_or_execution_exercised": false,
+    "guest_wait_or_resume_exercised": false,
+    "native_product_gate_advanced": false,
+    "performance_gate_advanced": false,
+    "independent_lle_service_qualified": false
+  },
+  "visual_review": {
+    "actual_private_images_reviewed": [
+      "ge-d3d11-02/utility.png",
+      "ge-d3d11-02/video-category.png",
+      "ge-d3d11-02/game-after.png",
+      "ge-d3d11-03/utility.png",
+      "ge-d3d11-03/video-category.png",
+      "ge-d3d11-03/game-after.png",
+      "ge-d3d11-04/utility.png",
+      "ge-d3d11-04/video-category.png",
+      "ge-d3d11-04/game-after.png"
+    ],
+    "observations": "Each shows real empty Saved Data Utility, Video category, and return to Game. No desktop, audible or controller QA."
+  },
+  "source_audit": {
+    "clock_estimates": "Software SoftGpu.cpp:984 estimates every primitive; GPUCommonHW.cpp:945 caches vertexCost_ when vertex-shader state is dirty. This is a lead, not established cause of the observed timing difference.",
+    "display_readback": "Generic debugger screenshot prefers the unpresented hidden D3D11 host backbuffer. Dedicated request reads GPU_DBG_FRAMEBUF_DISPLAY.",
+    "software_wait": "Explicit BinWaitable::Wait scope only. Tile times aggregate across workers; all counters are inclusive elapsed, not additive exclusive CPU."
+  },
+  "negative_evidence": "Root review rejects dropped/invalid events, cost rows, enabled selection, and missing command state. A mutated return artifact is detected. No linked bad-renderer execution is claimed.",
+  "earlier_observations": {
+    "superseded_build": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\ge-headless-01",
+    "profiles": [
+      "ge-software-01",
+      "ge-d3d11-01"
+    ],
+    "comparison": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ge-comparison-01.json",
+    "reason": "Generic debugger screenshot read an unpresented host backbuffer. Retained as an observation-method rejection, excluded from final route count and framebuffer evidence."
+  },
+  "remaining": [
+    "Resolve/backend-independent GE completion timing and qualify relevant ownership/readback cases before promotion.",
+    "Establish justified rasterization tolerances; do not accept pixel differences by changing a threshold after observation.",
+    "Qualify runnable bounded original-firmware/device counterparts for promoted inherited HLE contracts.",
+    "Compile measured loop/branch/call/COP1 families; reach 50% dynamic owned-firmware AOT coverage in the fixed 14..23-second navigation interval.",
+    "Measure original-cadence fresh-frame/input/audio costs; current traced unpaced runs are diagnostic only."
+  ],
+  "retention": {
+    "root": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023",
+    "new_builds": [
+      "source-build/ge-overlay-01",
+      "source-build/ge-headless-01",
+      "source-build/ge-overlay-02",
+      "source-build/ge-headless-02"
+    ],
+    "new_profiles": [
+      "ge-software-01",
+      "ge-d3d11-01",
+      "ge-software-02",
+      "ge-d3d11-02",
+      "ge-d3d11-03",
+      "ge-d3d11-04",
+      "ge-disabled-control-01"
+    ],
+    "reviews": [
+      "root-ge-review-01"
+    ],
+    "cleanup": "Keep campaign sources, owned-input copies and receipts for reproduction. Remove disposable profiles/builds when superseded and no longer required; preserve owner preview settings and parked game work."
+  }
+}

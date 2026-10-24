@@ -246,6 +246,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Working-core XMB migration | Actual donor-core XMB route retained with 32 compiled PAF functions; two fresh pairs match 64 calls and both linked faults are caught | Broader route/cost coverage, inherited HLE contract qualification, owner-approved desktop input/audio and product performance; no product gate closed |
 | Direct XMB preview and measured queue | Unopened desktop launcher prepared; two full-route profiles agree on six leading PAF hotspots; previous 32 functions cover about 0.18% of observed instruction work | Owner-requested desktop QA; meaningful CPU loop/FPU/call batches and GE qualification selected by measured cost |
+| XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
@@ -415,15 +416,30 @@ offset and a different startup checkpoint; no byte-identical claim is made.
 Four real original leaf calls independently verify exact instruction-counter
 deltas. The old 32-function comparisons remain exact and separately retained.
 
-**Next implementation:** in the reached GE path, separate processing/wait cost
-and qualify an existing accelerated
-backend against software VRAM/resource/completion/callback observations before
-promotion. Keep the working portable renderer. Do not resume GoW GPU work.
-For the next CPU batch, qualify the reached integer-loop family including the
+**GE cost experiment completed, qualification open:** the
+[D3D11/software differential](docs/XMB_GE_DIFFERENTIAL_RESULTS.md) completes three
+fresh hidden navigation routes. Explicit software-worker waiting is small;
+tile processing and queue work account for substantial elapsed scopes. The
+accelerated path uses less diagnostic host work, but exact comparison retains
+completion-timing, rasterization and raw-VRAM differences. No callback or
+guest wait/wakeup executes in this route. Both paths share inherited services;
+no independent LLE, performance or product gate advances. Keep the portable
+renderer and unopened owner preview. Resolve relevant timing and resource/readback
+contracts before renderer promotion; this need not block CPU conversion on the
+working software route. Do not resume GoW GPU work.
+
+**Next CPU implementation:** qualify the reached integer-loop family including the
 measured 96-byte PAF routine at `0x089a520c`, then adapt existing compiler
 machinery for the measured branch/call/COP1 families (`0x08991014`, `0x0897925c`,
 `0x0899d854`). Compile compatible groups together; preserve scheduler observation
 boundaries rather than treating arbitrary loops as atomic HLE calls.
+The next coverage target is at least 50% of dynamically executed owned-firmware
+instruction work during the fixed 14..23 guest-second navigation interval from
+the retained route (`PRESSES` and observation points unchanged). Count original
+instruction equivalents retired by AOT blocks; do not count inherited host C++,
+runtime JIT, function totals or repeated presents. Current GE builds compile
+zero owned-firmware functions; the earlier separate 32-function build retains
+its narrow proof and does not meet this target.
 Continue on this working core and identify its load-bearing inherited HLE
 boundaries for original/native comparison. Use the existing source-build cache,
 single memory/UID/allocator/scheduler authority and portable renderer. Adapt

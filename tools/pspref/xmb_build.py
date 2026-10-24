@@ -50,7 +50,14 @@ def git(root: Path, *args: str) -> str:
 
 def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     schema=json.loads(path.read_bytes()).get('schema')
-    if schema=='psprecomp.xmb-delivery-overlay.v1':
+    if schema=='psprecomp.xmb-ge-overlay.v1':
+        from xmb_ge_overlay import FILES,render
+        overlay=json.loads(path.read_bytes())
+        if overlay.get('injected_wrong_return') is not False or overlay.get('injected_wrong_store') is not False:
+            raise ValueError('Unexpected GE injection')
+        checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
+        files=render(root)
+    elif schema=='psprecomp.xmb-delivery-overlay.v1':
         from xmb_delivery_overlay import FILES,render
         overlay=json.loads(path.read_bytes())
         if overlay.get('injected_wrong_return') is not False or overlay.get('injected_wrong_store') is not False:
@@ -109,7 +116,7 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
             raise ValueError('Unexpected dependency: ' + relative)
         git(dep, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
         dependencies.append({'path': relative, 'revision': expected})
-    kind = {'psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+    kind = {'psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
             'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']] if overlay else 'pristine-interpreter'
     return {'revision': REVISION, 'dependencies': dependencies,
             'kind': kind,
@@ -139,7 +146,7 @@ def validate_build(path: Path, frontend: str = 'headless') -> dict:
     if overlay_path:
         overlay,files,_=overlay_material(root,overlay_path)
         expected.update({n:hashlib.sha256(data).hexdigest() for n,data in files.items()})
-        kind={'psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+        kind={'psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
               'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']]
         wrong_return=overlay['injected_wrong_return'];wrong_store=overlay['injected_wrong_store']
     if (build['kind'],build['injected_wrong_return'],build.get('injected_wrong_store',False))!=(kind,wrong_return,wrong_store):

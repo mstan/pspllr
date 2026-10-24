@@ -76,6 +76,12 @@ def run(args) -> dict:
         raise ValueError('Route profiling requires the delivery interpreter build without a leaf/batch selection')
     if getattr(args,'profile_control',False) and not getattr(args,'profile',False):
         raise ValueError('--profile-control requires --profile')
+    ge = getattr(args,'ge_profile',False)
+    graphics = getattr(args,'graphics','software')
+    if ge and (selected or getattr(args,'batch',False) or getattr(args,'profile',False) or build['kind']!='xmb-ge'):
+        raise ValueError('GE observation requires its dedicated build without another observation mode')
+    if not ge and (graphics!='software' or getattr(args,'ge_control',False)):
+        raise ValueError('Accelerated graphics/control requires --ge-profile')
     verify_counts=getattr(args,'verify_profile_counts',False)
     if verify_counts and (getattr(args,'profile',False) or getattr(args,'batch',False) or selected is None or build['kind']!='xmb-delivery'):
         raise ValueError('Counter verification requires a selected original leaf on the delivery interpreter')
@@ -85,17 +91,21 @@ def run(args) -> dict:
         target = out / relative
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,target); checked(target,expected)
-    config = out / 'fixture.ini'; config.write_text(CONFIG,encoding='utf-8',newline='\n')
+    config_text=CONFIG.replace('[Graphics]\n','[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nAnisotropyLevel=0\n') if ge else CONFIG
+    config = out / 'fixture.ini'; config.write_text(config_text,encoding='utf-8',newline='\n')
     env = os.environ.copy()
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
         (out/name).mkdir(exist_ok=True); env[key]=str(out/name)
+    if ge:
+        (out/'cache').mkdir(exist_ok=True)
+        env.update(SDL_AUDIODRIVER='dummy',XDG_CACHE_HOME=str(out/'cache'))
     with socket.socket() as server:
         server.bind(('127.0.0.1',0)); port=server.getsockname()[1]
-    command=[str(exe),'--vsh','--cpu=interpreter','--graphics=software',
+    command=[str(exe),'--vsh','--cpu=interpreter','--graphics='+graphics,
              '--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),
              '--appendconfig='+str(config),'--debugger='+str(port),
              '--timeout-wall=100','--timeout-emulated=24','--press='+PRESSES]
-    if getattr(args,'profile',False):
+    if getattr(args,'profile',False) or ge:
         from xmb_foundation import SHOTS
         if args.route=='idle':command.remove('--press='+PRESSES)
         command.append('--screenshot-at='+','.join(f'{t}:{n}' for t,n in SHOTS.items()))
@@ -110,7 +120,7 @@ def run(args) -> dict:
     with (out/'stdout').open('wb') as so,(out/'stderr').open('wb') as se:
         started=time.monotonic()
         child=subprocess.Popen(command,cwd=out,env=env,stdout=so,stderr=se,
-                               creationflags=subprocess.CREATE_NO_WINDOW|(subprocess.NORMAL_PRIORITY_CLASS if getattr(args,'profile',False) else subprocess.BELOW_NORMAL_PRIORITY_CLASS))
+                               creationflags=subprocess.CREATE_NO_WINDOW|(subprocess.NORMAL_PRIORITY_CLASS if getattr(args,'profile',False) or ge else subprocess.BELOW_NORMAL_PRIORITY_CLASS))
         affinity=ctypes.windll.kernel32.SetProcessAffinityMask
         affinity.argtypes=[ctypes.c_void_p,ctypes.c_size_t]
         ws=None
@@ -128,7 +138,12 @@ def run(args) -> dict:
             ticket=0
             def receive():
                 value=json.loads(ws.recv())
-                record['messages'].append({k:v for k,v in value.items() if k not in ('pcs','indirectEdges','services')} if value.get('event')=='native.xmb.profile.read' else value)
+                if value.get('event')=='native.xmb.ge.read':
+                    record['messages'].append({k:v for k,v in value.items() if k not in ('events','commandState')})
+                elif value.get('event','').startswith(('memory.read','gpu.buffer.','native.xmb.ge.framebuffer')) and ge:
+                    record['messages'].append({k:v for k,v in value.items() if k not in ('base64','uri')})
+                else:
+                    record['messages'].append({k:v for k,v in value.items() if k not in ('pcs','indirectEdges','services')} if value.get('event')=='native.xmb.profile.read' else value)
                 return value
             def request(event,**values):
                 nonlocal ticket
@@ -154,7 +169,10 @@ def run(args) -> dict:
             record['version']=request('version',name='PSPRecomp leaf observation',version='1')
             request('client.config.set',acknowledgeDeferred=True)
             if verify_counts:request('native.xmb.profile.start')
-            if getattr(args,'profile',False):
+            if ge:
+                from xmb_ge_observe import observe_ge
+                observe_ge(record,request,stopped,args)
+            elif getattr(args,'profile',False):
                 from xmb_route_profile import observe_profile
                 observe_profile(record,request,stopped,args)
             elif getattr(args,'batch',False):
@@ -267,6 +285,9 @@ def main() -> int:
     p.add_argument('--batch',action='store_true',help='Capture a route-wide batch instead of one leaf')
     p.add_argument('--profile',action='store_true',help='Collect a full XMB route with host-only execution counters')
     p.add_argument('--profile-control',action='store_true',help='Run the same observation with counters disabled')
+    p.add_argument('--ge-profile',action='store_true',help='Observe GE costs, ordering and resource snapshots')
+    p.add_argument('--ge-control',action='store_true',help='Keep GE observation counters disabled')
+    p.add_argument('--graphics',choices=['software','d3d11'],default='software')
     p.add_argument('--route',choices=['navigate','idle'],default='navigate')
     p.add_argument('--verify-profile-counts',action='store_true',help='Check real original leaf counts against its known instruction sequence')
     p.add_argument('--max-functions',type=int,choices=range(2,65),default=32)

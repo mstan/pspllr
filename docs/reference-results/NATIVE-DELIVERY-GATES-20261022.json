@@ -221,5 +221,10 @@
     "qualified_product_or_performance_or_inherited_hle": false,
     "counter_leaf_witness_calls": 4,
     "actual_next_queue": "PLAN.md; measured GE path and integer-loop/branch/call/COP1 CPU families"
+  },
+  "xmb_ge_backend_differential": {
+    "receipt": "XMB-GE-DIFFERENTIAL-20261023.json",
+    "status": "experimental_accelerated_backend_with_unresolved_differences",
+    "independent_lle_or_native_cpu_or_product_or_performance_gate_advanced": false
   }
 }
