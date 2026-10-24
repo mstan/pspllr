@@ -1,0 +1,115 @@
+{
+  "schema": "psprecomp.xmb-aot-results.v1",
+  "issue": "beads-tud.30.15",
+  "baseline": "a620667",
+  "status": "bounded_cpu_translation_matched",
+  "source_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "compiler_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "license": "GPL-3.0-only combined experiment; retain component notices",
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\aot-headless-06\\receipt.json",
+    "sha256": "e8a7608a34d7ce8b1b67504c8fc4f3f3628e02eaa617e227f4baf5b0ccd7d5db",
+    "bytes": 12696
+  },
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\aot-overlay-06\\receipt.json",
+    "sha256": "578d015d3ebad8ab9a438b457d9f7edb7ea1a883f97bcba3b2488f8eb5cda2ee",
+    "bytes": 4736
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-aot-review-02\\receipt.json",
+    "sha256": "9fb8eacfa40623ee4eb3ef5899252757a62dde0cccea172a91ff4fd6047aa901",
+    "bytes": 8929
+  },
+  "root_review_checks": 51,
+  "compiled_functions": 34,
+  "compiled_instructions": 4197,
+  "unsupported": [
+    {
+      "pc": 144264948,
+      "op": "mult",
+      "reason": "Unadapted compiler helper mult"
+    }
+  ],
+  "excluded": [
+    143959980
+  ],
+  "fresh_call_pairs": 2,
+  "actual_matched_calls": 68,
+  "linked_faults": [
+    "registers",
+    "memory"
+  ],
+  "profiles": [
+    {
+      "profile": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\aot-profile-08\\receipt.json",
+        "sha256": "9f5d02c5fc7004fc6d8c02486fc96cf1a4cafdb1c480bd80389e3ee891e6cc73",
+        "bytes": 38973620
+      },
+      "native_instructions": 88087887,
+      "all_instructions": 117512235,
+      "native_fraction_of_all_instructions": 0.7496060899531015,
+      "wall_seconds": 18.030999999959022,
+      "process_cpu": {
+        "kernel_seconds": 13.9375,
+        "user_seconds": 14.546875
+      }
+    },
+    {
+      "profile": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\aot-profile-09\\receipt.json",
+        "sha256": "23e0c56f2517a93c28af20d2e1bf6edfdcf20960a6bf1eaad02c02f1363c1118",
+        "bytes": 38973655
+      },
+      "native_instructions": 88087887,
+      "all_instructions": 117512235,
+      "native_fraction_of_all_instructions": 0.7496060899531015,
+      "wall_seconds": 19.68699999997625,
+      "process_cpu": {
+        "kernel_seconds": 13.5625,
+        "user_seconds": 14.765625
+      }
+    },
+    {
+      "profile": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\aot-profile-10\\receipt.json",
+        "sha256": "58d59194741fb1d8fcf4fb928b5a413efab27a4480a94e4c04ae800d12319f73",
+        "bytes": 38974664
+      },
+      "native_instructions": 88087887,
+      "all_instructions": 117510712,
+      "native_fraction_of_all_instructions": 0.7496158052382492,
+      "wall_seconds": 18.73399999999674,
+      "process_cpu": {
+        "kernel_seconds": 13.234375,
+        "user_seconds": 15.453125
+      }
+    }
+  ],
+  "whole_route_fraction": 0.5202573361164461,
+  "latest_preview": null,
+  "visual_review": {
+    "profile": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\aot-profile-08\\receipt.json",
+      "sha256": "9f5d02c5fc7004fc6d8c02486fc96cf1a4cafdb1c480bd80389e3ee891e6cc73",
+      "bytes": 38973620
+    },
+    "inspected": [
+      "utility.png",
+      "game-return.png",
+      "video-category.png",
+      "game-after.png"
+    ],
+    "desktop_launched": false
+  },
+  "hle_qualified": false,
+  "performance_qualified": false,
+  "product_qualified": false,
+  "retained_data": {
+    "root": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023",
+    "purpose": "private builds, firmware, source closures and raw comparison evidence for ongoing XMB work",
+    "cleanup": "retain primary receipts/builds; remove superseded agent-created trials after final coverage promotion; preserve owner profiles/saves"
+  },
+  "next_priority": "owner-directed coverage toward 100%, whole route and navigation; performance later"
+}

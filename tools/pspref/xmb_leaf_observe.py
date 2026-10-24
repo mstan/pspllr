@@ -72,8 +72,15 @@ def run(args) -> dict:
             raise ValueError('A fault prefix requires an existing batch selection')
     elif getattr(args,'stop_after',None) is not None:
         raise ValueError('--stop-after requires --batch')
-    if getattr(args,'profile',False) and (selected or getattr(args,'batch',False) or build['kind']!='xmb-delivery'):
+    if getattr(args,'profile',False) and (selected or getattr(args,'batch',False) or build['kind'] not in ('xmb-delivery','xmb-aot')):
         raise ValueError('Route profiling requires the delivery interpreter build without a leaf/batch selection')
+    aot_calls=getattr(args,'aot_calls',False)
+    if aot_calls and (build['kind']!='xmb-aot' or not args.aot_selection or selected or getattr(args,'batch',False) or getattr(args,'profile',False) or getattr(args,'ge_profile',False)):
+        raise ValueError('AOT callers require their selected build and standalone observation mode')
+    if not aot_calls and (getattr(args,'aot_selection',None) or getattr(args,'aot_only',None) is not None):
+        raise ValueError('AOT caller selection requires --aot-calls')
+    if getattr(args,'profile',False) and (build['injected_wrong_return'] or build.get('injected_wrong_store',False)):
+        raise ValueError('Fault builds require an explicit caller witness, not a menu profile')
     if getattr(args,'profile_control',False) and not getattr(args,'profile',False):
         raise ValueError('--profile-control requires --profile')
     ge = getattr(args,'ge_profile',False)
@@ -169,7 +176,10 @@ def run(args) -> dict:
             record['version']=request('version',name='PSPRecomp leaf observation',version='1')
             request('client.config.set',acknowledgeDeferred=True)
             if verify_counts:request('native.xmb.profile.start')
-            if ge:
+            if aot_calls:
+                from xmb_aot_observe import observe_aot
+                observe_aot(record,request,stopped,args)
+            elif ge:
                 from xmb_ge_observe import observe_ge
                 observe_ge(record,request,stopped,args)
             elif getattr(args,'profile',False):
@@ -288,6 +298,9 @@ def main() -> int:
     p.add_argument('--ge-profile',action='store_true',help='Observe GE costs, ordering and resource snapshots')
     p.add_argument('--ge-control',action='store_true',help='Keep GE observation counters disabled')
     p.add_argument('--graphics',choices=['software','d3d11'],default='software')
+    p.add_argument('--aot-calls',action='store_true',help='Observe actual original/AOT callers with memory witnesses')
+    p.add_argument('--aot-selection',type=Path)
+    p.add_argument('--aot-only',type=lambda x:int(x,0),help='Observe one selected function for a fault comparison')
     p.add_argument('--route',choices=['navigate','idle'],default='navigate')
     p.add_argument('--verify-profile-counts',action='store_true',help='Check real original leaf counts against its known instruction sequence')
     p.add_argument('--max-functions',type=int,choices=range(2,65),default=32)

@@ -428,12 +428,30 @@ renderer and unopened owner preview. Resolve relevant timing and resource/readba
 contracts before renderer promotion; this need not block CPU conversion on the
 working software route. Do not resume GoW GPU work.
 
-**Next CPU implementation:** qualify the reached integer-loop family including the
+**CPU coverage milestone:** the [34-routine AOT batch](docs/XMB_AOT_COVERAGE_RESULTS.md)
+passes two 34-call comparisons and linked return/store rejection checks. Three
+fresh routes cover about 74.96% of navigation instructions; startup plus
+navigation is about 52.03%. Its 51-check review reconciles compiled PCs and
+native retirements. This does not qualify inherited HLE or performance.
+
+**Owner priority update (October 23): coverage first, performance later.**
+Extend native owned-firmware instruction coverage toward 100% on reached XMB
+routes. Target at least 99% of both whole startup/navigation and the unchanged
+14..23-second interval, then pursue inexpensive remaining gains until the
+measured residual shows diminishing returns. Keep startup and residual
+instruction families explicit. Preserve the all-interpreted reference, exact
+caller effects/time comparisons and injected rejection cases. Batch code and
+semantic families from the complete retained capture, rather than one missing
+function per build. GoW, hardware, visible launches and subagents stay paused.
+Performance tuning and HLE substitutions can follow coverage; their contract
+and performance qualification remains mandatory before product acceptance.
+
+**Initial CPU implementation (now demonstrated):** qualify the reached integer-loop family including the
 measured 96-byte PAF routine at `0x089a520c`, then adapt existing compiler
 machinery for the measured branch/call/COP1 families (`0x08991014`, `0x0897925c`,
 `0x0899d854`). Compile compatible groups together; preserve scheduler observation
 boundaries rather than treating arbitrary loops as atomic HLE calls.
-The next coverage target is at least 50% of dynamically executed owned-firmware
+The initial coverage target was at least 50% of dynamically executed owned-firmware
 instruction work during the fixed 14..23 guest-second navigation interval from
 the retained route (`PRESSES` and observation points unchanged). Count original
 instruction equivalents retired by AOT blocks; do not count inherited host C++,

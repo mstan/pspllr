@@ -50,7 +50,19 @@ def git(root: Path, *args: str) -> str:
 
 def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     schema=json.loads(path.read_bytes()).get('schema')
-    if schema=='psprecomp.xmb-ge-overlay.v1':
+    if schema=='psprecomp.xmb-aot-overlay.v1':
+        from xmb_aot import FILES,donor,render
+        overlay=json.loads(path.read_bytes())
+        for key in ['profile','discovery','generator']:checked(Path(overlay[key]['path']),overlay[key]['sha256'])
+        files,summary=render(root,Path(overlay['profile']['path']),Path(overlay['discovery']['path']),
+            Path(overlay['compiler_donor']),overlay['function_limit'],overlay['fault_pc'],overlay['fault_kind'],overlay['reference'],overlay['excluded'],overlay.get('control_witness',False),overlay.get('predecode',False),overlay.get('word_stores',False))
+        if summary!=overlay['summary']:raise ValueError('AOT coverage metadata differs')
+        if donor(Path(overlay['compiler_donor']))[2]!=overlay['compiler_sources']:
+            raise ValueError('AOT compiler provenance differs')
+        if (overlay['injected_wrong_return']!=(overlay['fault_pc'] is not None and overlay['fault_kind']=='register') or
+                overlay['injected_wrong_store']!=(overlay['fault_pc'] is not None and overlay['fault_kind']=='store')):
+            raise ValueError('AOT fault selection differs')
+    elif schema=='psprecomp.xmb-ge-overlay.v1':
         from xmb_ge_overlay import FILES,render
         overlay=json.loads(path.read_bytes())
         if overlay.get('injected_wrong_return') is not False or overlay.get('injected_wrong_store') is not False:
@@ -116,7 +128,7 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
             raise ValueError('Unexpected dependency: ' + relative)
         git(dep, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
         dependencies.append({'path': relative, 'revision': expected})
-    kind = {'psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+    kind = {'psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
             'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']] if overlay else 'pristine-interpreter'
     return {'revision': REVISION, 'dependencies': dependencies,
             'kind': kind,
@@ -146,7 +158,7 @@ def validate_build(path: Path, frontend: str = 'headless') -> dict:
     if overlay_path:
         overlay,files,_=overlay_material(root,overlay_path)
         expected.update({n:hashlib.sha256(data).hexdigest() for n,data in files.items()})
-        kind={'psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+        kind={'psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
               'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']]
         wrong_return=overlay['injected_wrong_return'];wrong_store=overlay['injected_wrong_store']
     if (build['kind'],build['injected_wrong_return'],build.get('injected_wrong_store',False))!=(kind,wrong_return,wrong_store):
