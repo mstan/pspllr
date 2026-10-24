@@ -1,0 +1,128 @@
+{
+  "schema": "psprecomp.xmb-menu-actions.v1",
+  "selected_labels": [
+    "Photo Settings",
+    "Slideshow Speed"
+  ],
+  "actions": [
+    {
+      "press": "left",
+      "repeat": 7,
+      "settle_guest_us": 250000
+    },
+    {
+      "press": "up",
+      "repeat": 20,
+      "settle_guest_us": 250000
+    },
+    {
+      "press": "down",
+      "repeat": 3,
+      "settle_guest_us": 250000,
+      "capture": "photo-parent",
+      "expect_text": [
+        "Photo Settings"
+      ]
+    },
+    {
+      "press": "cross",
+      "capture": "photo-submenu",
+      "expect_regions": [
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "text": "Normal",
+          "choices": [
+            "Fast",
+            "Normal",
+            "Slow"
+          ]
+        }
+      ]
+    },
+    {
+      "press": "cross",
+      "capture": "normal-picker"
+    },
+    {
+      "press": "up"
+    },
+    {
+      "press": "cross",
+      "capture": "fast-applied",
+      "expect_regions": [
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "text": "Fast",
+          "choices": [
+            "Fast",
+            "Normal",
+            "Slow"
+          ]
+        }
+      ]
+    },
+    {
+      "press": "circle",
+      "capture": "photo-parent-after-change"
+    },
+    {
+      "press": "cross",
+      "capture": "fast-reopened",
+      "expect_regions": [
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "text": "Fast",
+          "choices": [
+            "Fast",
+            "Normal",
+            "Slow"
+          ]
+        }
+      ]
+    },
+    {
+      "press": "cross",
+      "capture": "fast-picker"
+    },
+    {
+      "press": "circle",
+      "capture": "fast-picker-cancelled",
+      "expect_regions": [
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "text": "Fast",
+          "choices": [
+            "Fast",
+            "Normal",
+            "Slow"
+          ]
+        }
+      ]
+    },
+    {
+      "press": "circle",
+      "capture": "photo-parent-final"
+    }
+  ],
+  "purpose": "Change the actual private XMB Slideshow Speed from Normal to Fast; reopen and cancel the picker, then leave Fast committed for fresh-process reload."
+}

@@ -249,6 +249,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | XMB menu inventory | Eight categories, 35 top-level entries and 46 Settings controls/modes reviewed; twelve submenus enter/return in three fresh processes (36 visits/108 images); one 20-minute headless discovery session retains progress/resource evidence | Three full fresh inventory sweeps, control editing/persistence, reached utilities/device/error behavior and remaining contracts; listing is not execution coverage |
 | Native service diagnostics | Actual dispatch entry/exit ring and retained TCP history, explicit NID filters/omission counts, real process-loss retention and four native invalid-filter rejections; recording on/off each retain six exact CPU/RAM checkpoints | Dispatch boundaries are not ABI returns/completion; qualified caller/LLE cases, full collector overhead and reached provider fixes remain open |
 | Adopted XMB SysMem contract | Two fresh original/native 35-call/seven-payload pairs match; legal guest API preparation retains loader reservations; executed caller payload corruption rejects | Synchronous partition-2 slice only; timing/interrupt context, broader allocator families and performance remain open |
+| XMB setting edit and reload | Slideshow Speed applies/reopens/cancels in two independent native contexts; both fresh processes using copied private persistent files lose Fast and show Normal | Fix the reached persistence defect under an original-firmware write/flush/read/reload contract; other 45 Settings controls remain unexercised |
 | Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
@@ -281,6 +282,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
 | XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
+| Reached XMB settings persistence | `beads-tud.30.15.4` | **Reproduced defect:** two independent edits display Fast; two same-build fresh processes copy the terminal private persistent files and display Normal | Capture the reached writer/flush boundary, qualify original integer write/flush/read/reload behavior and adapt the actual adopted provider; retain the failing UI reload regression until fixed |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -440,8 +442,26 @@ compiled caller corrupts the surviving allocation and rejects at exactly one
 readback. Sixteen adversarial checker tests pass. Synchronous valid partition-2
 scope only: exact time, native interrupt preservation/context, callbacks, other
 allocator families and performance remain open. No HLE implementation or native
-CPU body changed. Keep the broader goal and synchronization/GE/performance
-packages open; close only the validated allocator fixture issue after review.
+CPU body changed. The bounded fixture issue closed with reviewed/pushed
+`cc98435`; the broader goal and synchronization/GE/performance packages stay open.
+
+**Reached functional defect:** [Slideshow Speed edit/reload](docs/XMB_SETTINGS_PERSISTENCE_RESULTS.md)
+now exercises a real control rather than only entering its submenu. Both
+independent edit contexts display Fast after apply/reopen/cancel; both fresh
+native reloads preserve the terminal private files but display Normal. The
+two Registry files remain byte-identical to the owned inputs. Value-region
+recognition catches the wrong value; initial full-screen OCR false rejections
+are retained. A bounded profile copier accepts terminal isolated same-build
+sessions, rejects live/owner/foreign-build/reparse/oversized sources and uses
+fresh processes with no save state or RAM seeds; fourteen boundary tests pass.
+Next under `beads-tud.30.15.4`: capture the actual writer/flush arguments, extend
+the runnable original Registry fixture to the reached integer write/flush/read
+and durable-reload contract, then fix the actual adopted provider and repeat
+the UI pairs. Source inspection finds an in-memory write overlay and nonpersistent
+flush operations, but the retained partial service samples do not establish the
+complete writer/flush sequence. Do not substitute a guessed persistence sidecar
+for that comparison. No product, inventory, performance or Registry-family gate
+closes. Other Settings controls, waits/callbacks, GE and desktop metrics remain open.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and

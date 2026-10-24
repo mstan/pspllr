@@ -80,7 +80,11 @@
       "children": [
         {
           "label": "Slideshow Speed",
-          "status": "listed_not_exercised"
+          "status": "edit_reopen_cancel_observed_fresh_process_persistence_failed",
+          "fresh_edit_reload_pairs": 2,
+          "evidence_receipt": "../../docs/reference-results/XMB-SETTINGS-PERSISTENCE-20261024.json",
+          "owning_issue": "beads-tud.30.15.4",
+          "lle_write_flush_contract_qualified": false
         }
       ],
       "fresh_entry_return_runs": 3

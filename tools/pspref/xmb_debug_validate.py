@@ -21,6 +21,7 @@ from xmb_build import validate_build
 from xmb_debug_client import Client
 from xmb_debug_server import WebSocketBackend, Ring, WHEEL_SHA
 from xmb_foundation import checked, pin, write, cpu_times
+from xmb_profile_seed import freeze_seed
 
 
 def wait_until(predicate, seconds=30):
@@ -134,7 +135,7 @@ def run(args):
         raise ValueError('Use at most 32 distinct unsigned NIDs')
     producer_names=['xmb_debug_server.py','xmb_debug_client.py','xmb_debug_validate.py',
         'xmb_build.py','xmb_foundation.py','xmb_aot.py','xmb_live_overlay.py',
-        'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
+        'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py','xmb_profile_seed.py']
     if args.menu_actions:
         if not args.session_seconds:raise ValueError('--menu-actions requires --session-seconds')
         producer_names.append('xmb_menu_driver.py')
@@ -158,8 +159,9 @@ def run(args):
             raise ValueError('Invalid owned input destination')
         copies.append((checked(Path(row['source']['path']),row['source']['sha256']),relative,row['source']['sha256']))
     if len(copies)!=409 or len({r for _,r,_ in copies})!=409:raise ValueError('Incomplete owned inputs')
+    seed=freeze_seed(args.profile_from_session,pin(args.build_receipt),pin(args.foundation_receipt)) if args.profile_from_session else None
     protected=[Path(build['source_root']),Path(build['executable']['path']).parent,args.foundation_receipt.resolve().parent,
-               *[p.parent for p,_,_ in copies]]
+               *[p.parent for p,_,_ in copies],*([Path(seed['root'])] if seed else [])]
     if any(out==p or p in out.parents or out in p.parents for p in protected):raise ValueError('Output overlaps retained inputs/build')
     wheel=checked(args.websocket_wheel,WHEEL_SHA);sys.path.insert(0,str(wheel))
     import websocket
@@ -168,8 +170,14 @@ def run(args):
     for name,data in producer_bytes.items():(tools/name).write_bytes(data)
     if args.menu_actions:(out/'menu-actions.json').write_bytes(menu_bytes)
     for source,relative,sha in copies:
+        if seed and relative.parts[:2]==('nand','flash1'):continue
         target=out/relative;target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,target);checked(target,sha)
+    if seed:
+        for relative in seed['directories']:(out/relative).mkdir(parents=True,exist_ok=True)
+        for row in seed['files']:
+            source=checked(Path(row['source']['path']),row['source']['sha256'])
+            target=out/row['relative'];shutil.copyfile(source,target);checked(target,row['source']['sha256'])
     env=os.environ.copy()
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
         (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
@@ -188,6 +196,7 @@ def run(args):
     record={'schema':'psprecomp.xmb-tcp-validation.v1','status':'started','build':pin(args.build_receipt),
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
         'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
+        'persistent_profile_seed':seed,
         'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
         'service_recording_requested':args.service_history,
         'python_host_clocks':{name:vars(time.get_clock_info(name)) for name in ('monotonic','perf_counter')},
@@ -380,6 +389,7 @@ def main():
     for name in ('build-receipt','foundation-receipt','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--session-seconds',type=int,choices=range(60,1801),help='Supervise an isolated menu session; session-ready.json exposes its local TCP port')
     p.add_argument('--menu-actions',type=Path,help='Run frozen bounded menu actions and stop after they complete')
+    p.add_argument('--profile-from-session',type=Path,help='Copy persistent files from a terminal isolated same-build session into this fresh profile; never reuse its live process or save state')
     p.add_argument('--service-history',action='store_true',help='Explicitly enable bounded dispatch recording before releasing the initial boot stop')
     p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[],help='Explicitly omit this hot NID from detailed history; counts remain visible (repeat up to 32)')
     r=run(p.parse_args());print(json.dumps({k:r.get(k) for k in ('status','error','wall_seconds')}))

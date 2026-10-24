@@ -60,6 +60,45 @@ def canonical_label(row,labels):
             'distances':distances,'rule':'unique minimum edit distance <=2 over reviewed vocabulary'}
 
 
+def validate_regions(expectations):
+    if not isinstance(expectations,list) or not 1<=len(expectations)<=8:
+        raise ValueError('Use 1..8 reviewed text regions')
+    for item in expectations:
+        box=item.get('box') if isinstance(item,dict) else None
+        if (not isinstance(box,list) or len(box)!=4 or any(type(v) is not int for v in box) or
+            not (0<=box[0]<box[2]<=480 and 0<=box[1]<box[3]<=272) or
+            box[2]-box[0]<8 or box[3]-box[1]<8):
+            raise ValueError('Text region must be inside the native-resolution image')
+        if not isinstance(item.get('text'),str) or not 1<=len(item['text'])<=100:
+            raise ValueError('Text region requires an explicit reviewed expectation')
+        if not re.findall(r'[a-z0-9]+',item['text'].casefold()):
+            raise ValueError('Text region expectation requires letters or digits')
+        choices=item.get('choices')
+        if 'choices' in item and (not isinstance(choices,list) or not 2<=len(choices)<=32 or
+            any(not isinstance(s,str) or not 3<=len(s)<=100 for s in choices) or
+            len(set(choices))!=len(choices) or item['text'] not in choices):
+            raise ValueError('Region choices require a reviewed vocabulary containing the expectation')
+
+
+def check_regions(image_path,expectations,out_prefix):
+    """Check reviewed text boxes; retain actual OCR and any label classification.
+
+    Operational UI assertions only, with no rendering or LLE tolerance implied.
+    """
+    validate_regions(expectations)
+    checks=[]
+    normalize=lambda s:' '.join(re.findall(r'[a-z0-9]+',s.casefold()))
+    for index,item in enumerate(expectations):
+        observed=ocr(image_path,out_prefix.with_name(out_prefix.stem+'-region-'+str(index)+'.png'),
+                     item['box'],psm='7')
+        text=normalize(' '.join(observed['lines']));expected=normalize(item['text'])
+        classification=canonical_label({'selected_text':observed},item['choices']) if 'choices' in item else None
+        checks.append({'box':item['box'],'expected':expected,'observed':text,
+                       'passed':classification['label']==item['text'] if classification else text==expected,
+                       'classification':classification,'ocr':observed})
+    return checks
+
+
 def ocr(image_path,out,region=None,psm=None):
     with Image.open(image_path) as im:
         if im.size!=(480,272):raise ValueError('Require real native-resolution menu image')
@@ -96,6 +135,10 @@ def run(args):
     spec_bytes=args.actions.read_bytes();spec=json.loads(spec_bytes)
     if spec.get('schema')!='psprecomp.xmb-menu-actions.v1' or not 1<=len(spec.get('actions',[]))<=1000:
         raise ValueError('Require bounded menu action specification')
+    for action in spec['actions']:
+        if 'expect_regions' in action:
+            if 'capture' not in action:raise ValueError('Text region expectation requires a capture')
+            validate_regions(action['expect_regions'])
     labels=spec.get('selected_labels',[])
     if (not isinstance(labels,list) or len(labels)>128 or
         any(not isinstance(s,str) or not 3<=len(s)<=100 for s in labels) or len(set(labels))!=len(labels)):
@@ -266,6 +309,11 @@ def run(args):
                 if type(settle) is not int or not 100000<=settle<=5000000:raise ValueError('Invalid settle interval')
                 for _ in range(repeat):pulse(button,settle)
             image=capture(action['capture']) if 'capture' in action else None
+            if 'expect_regions' in action:
+                image['region_checks']=check_regions(Path(image['file']['path']),action['expect_regions'],
+                                                     out/(action['capture']+'.png'))
+                if not all(c['passed'] for c in image['region_checks']):
+                    raise ValueError('Reviewed visible text region differs; inspect actual image and OCR')
             if 'expect_text' in action:
                 if image is None:raise ValueError('Text expectation requires a capture')
                 text=' '.join(image['ocr']['lines']).casefold()
