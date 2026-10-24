@@ -4,7 +4,8 @@
 
 Rendering/readback uses the existing renderer at its normal CPU/render
 boundary. New delivery builds also include the qualified existing-integer
-Registry persistence fix; retained diagnostic overlays remain reproducible.
+Registry persistence and configured kernel-model fixes; retained diagnostic
+overlays remain reproducible.
 """
 import argparse
 import hashlib
@@ -385,7 +386,7 @@ def index_dispatch(data):
     return output.encode(),metadata
 
 
-def render(root, base_path, indexed=False, services=False, registry=False):
+def render(root, base_path, indexed=False, services=False, registry=False, model=False):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
@@ -443,6 +444,18 @@ def render(root, base_path, indexed=False, services=False, registry=False):
             from xmb_registry_store import render as registry_render
             files.update(registry_render(root))
         base=dict(base,registry_integer_store=True)
+    if model:
+        if isinstance(model,dict):
+            if model.get('profile')!='configured-kernel-model-v1':raise ValueError('Unknown kernel model profile')
+            producer=checked(Path(model['generator']['path']),model['generator']['sha256'])
+            spec=importlib.util.spec_from_file_location('frozen_native_model_identity',producer)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            files.update(module.render(root))
+        elif model is True:
+            from xmb_model_identity import render as model_render
+            files.update(model_render(root))
+        else:raise ValueError('Invalid kernel model source identity')
+        base=dict(base,configured_model_identity=True)
     return base,files
 
 
@@ -460,11 +473,13 @@ def main():
         help='Original-format existing-integer Registry persistence (default for new delivery builds)')
     registry.add_argument('--legacy-volatile-registry',dest='registry_integer_store',action='store_false',
         help='Regression control only: retain the known process-local Registry defect')
+    p.add_argument('--legacy-slim-model',dest='configured_model_identity',action='store_false',default=True,
+        help='Regression control only: retain the getter that always reports Slim')
     args=p.parse_args();root=args.source_root.resolve(strict=True)
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False))
-        tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])
+        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False))
+        tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])+(['Core/HLE/sceKernelHeap.cpp'] if r.get('configured_model_identity') else [])
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
         # helper strips whitespace and is unsuitable for exact restoration.
@@ -476,7 +491,7 @@ def main():
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for name,data in files.items():
         target=out/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);(root/name).write_bytes(data)
@@ -490,6 +505,10 @@ def main():
         (out/'registry_generator.py').write_bytes(Path(__file__).with_name('xmb_registry_store.py').read_bytes())
         result.update(guest_service_or_clock_behavior_changed=True,
             registry_store={'profile':'existing-integer-owned-image-v1','generator':pin(out/'registry_generator.py'),'header':pin(out/REGISTRY_HEADER)})
+    if args.configured_model_identity:
+        (out/'model_generator.py').write_bytes(Path(__file__).with_name('xmb_model_identity.py').read_bytes())
+        result.update(guest_service_or_clock_behavior_changed=True,
+            model_identity={'profile':'configured-kernel-model-v1','generator':pin(out/'model_generator.py')})
     write(out/'receipt.json',result);print(json.dumps({'files':len(files),'overlay':str(out/'receipt.json')}))
 
 

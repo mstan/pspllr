@@ -6,6 +6,8 @@
     "theme": "original orange",
     "firmware_config": 661,
     "psp_model_config": 0,
+    "historical_adopted_kernel_getter": 1,
+    "model_qualification_note": "These inventory captures predate the configured-model fix: configuration 0 with kernel getter 1. Preserve the observed list; do not treat it as a retail PSP-1000 or all-model inventory. Recheck model-dependent items for each qualified profile.",
     "native_resolution": [
       480,
       272

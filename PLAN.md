@@ -1,6 +1,6 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-10-23. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-24. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -249,7 +249,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | XMB menu inventory | Eight categories, 35 top-level entries and 46 Settings controls/modes reviewed; twelve submenus enter/return in three fresh processes (36 visits/108 images); one 20-minute headless discovery session retains progress/resource evidence | Three full fresh inventory sweeps, control editing/persistence, reached utilities/device/error behavior and remaining contracts; listing is not execution coverage |
 | Native service diagnostics | Actual dispatch entry/exit ring and retained TCP history, explicit NID filters/omission counts, real process-loss retention and four native invalid-filter rejections; recording on/off each retain six exact CPU/RAM checkpoints | Dispatch boundaries are not ABI returns/completion; qualified caller/LLE cases, full collector overhead and reached provider fixes remain open |
 | Adopted XMB SysMem contract | Two fresh original/native 35-call/seven-payload pairs match; legal guest API preparation retains loader reservations; executed caller payload corruption rejects | Synchronous partition-2 slice only; timing/interrupt context, broader allocator families and performance remain open |
-| XMB setting edit and reload | Slideshow Speed applies/reopens/cancels in two independent native contexts; both fresh processes using copied private persistent files lose Fast and show Normal | Fix the reached persistence defect under an original-firmware write/flush/read/reload contract; other 45 Settings controls remain unexercised |
+| XMB setting edit and reload | Reached integer persistence fixed: two actual adopted/original 14-call writes and nine-call reloads match per-call file effects; two UI edit/restarts retain Fast | Other 45 Settings controls, types, caller context and timing remain unqualified |
 | Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
@@ -283,7 +283,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
 | XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
 | Reached XMB settings persistence | `beads-tud.30.15.4` | **Fixed reached integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Reviewed/pushed checkpoint; broader types, context, timing, dirty snapshots, inventory and performance remain open |
-| Reached XMB hardware-model identity | `beads-tud.30.15.5` | Source discrepancy: configured PSP-1000 fixture uses an adopted getter that always reports Slim; Skype reaches a stalled launch transition, without a demonstrated causal link | Run original SysMem getter with documented bootstrap inputs, compare actual adopted calls and fix admitted model behavior by default; recheck affected menus and preserve broader identity limits |
+| Reached XMB hardware-model identity | `beads-tud.30.15.5` | Configured getter fix: two fresh actual adopted callers match two original PSP-1000 getter runs; the actual old Slim result rejects; short native Game/Video route passes | Qualify coherent Slim/64 MB default and reached model/memory boundaries; 3000/Go/Street remain targets; full inventory, Skype causality and broader identity remain unqualified |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -357,6 +357,22 @@ history for normal runs and separate detailed correctness captures. The existing
 WebSocket debugger is the first transport backend; preserve one authoritative
 CPU/memory/allocator/UID/scheduler domain. The LLE matching requirement is unchanged.
 
+**Owner model policy (October 24):** target the whole PSP family: 1000, 2000,
+3000, Go and Street, including reached model-specific firmware/providers,
+storage and input behavior. The connected PSP-1000 is one hardware oracle,
+not the product's only supported configuration. Prefer a coherent PSP-2000
+64 MB default once its identity, memory and owned-XMB route are qualified;
+retain the 1000's 32 MB compatibility profile and existing reproducible fixtures.
+Do not combine incompatible model features or automatically grant games all
+physical RAM. The model getter must report the selected initialized model.
+Track qualification per model; the current donor's Fat/Slim selector and a
+passing getter alone do not establish 3000/Go/Street support. Preserve existing
+owner profiles rather than silently converting them. `beads-tud.30.15.5` owns
+the reached identity fix and initial Fat/Slim qualification; further model
+providers remain reached follow-up work, not prerequisites for the active XMB.
+Use bounded original model-initialization/getter and memory contracts where
+needed; a full cold boot of every model is not a prerequisite for delivery.
+
 **Implementation checkpoint:** [TCP/live diagnostics](docs/XMB_TCP_DEBUG.md)
 now have 22 adversarial transport checks and three fresh native utility/category
 captures. The latest run rejects an incorrect native PID, observes actual button
@@ -407,9 +423,9 @@ recognized visible entry. The later [wizard/error follow-up](docs/XMB_MENU_CANCE
 passes LocationFree's guarded Yes/cancel/parent route and Game Sharing's disabled-
 wireless error/return route. Its error is FFFFFFFF rather than the earlier80410B10;
 network error semantics remain unqualified. Skype modules load but visible entry
-is not recognized while guest time progresses. The model getter always reports
-Slim despite configured PSP-1000; `beads-tud.30.15.5` owns the original-contract
-check, without assuming that this causes Skype's failure. Preserve these observations rather
+is not recognized while guest time progresses. That build's model getter reports
+Slim despite configured PSP-1000; the subsequent getter correction below does
+not establish that this caused Skype's failure. Preserve these observations rather
 than claiming universal navigation success. The first supervised discovery
 session spans 1,200.443 host seconds with 1,199 progress/resource samples, no
 recorded CPU stop/backend error and about 1.8 MB private-memory growth. This
@@ -424,6 +440,24 @@ visibly guarded confirmation steps. Four automation regressions pass, including
 wrong-dialog rejection before input. The new Registry desktop preview is
 prepared with normal window/audio defaults and remains unopened. No native CPU,
 HLE or renderer change accompanies this inventory follow-up.
+
+**Configured-model checkpoint:** [the actual adopted kernel getter](docs/XMB_MODEL_IDENTITY_RESULTS.md)
+now uses the existing initialized memory-domain model. Two fresh SDK callers
+match two original PSP-1000 runs (two calls/three original instructions each),
+with exact returns, saved ABI/GP/K1 and guards. The actual old provider returns
+Slim and rejects both calls; fourteen report-corruption controls also reject.
+Three complete original runs remain reproducible, with the latest driver bases
+read from pinned Git history rather than parked SysMem work. A muted native
+XMB route passes Saved Data Utility empty-state/return and Video navigation;
+five actual images were reviewed. Only the getter file changes in the frozen
+source closure; dynamic coverage/performance are not inferred from that.
+The attempted Slim reference with existing 1000 inputs stops before SysMem, so
+it provides no getter comparison. Preserve that failed experiment and use
+bounded original initialization/memory contracts to qualify the planned 64 MB
+default; full Slim cold boot is not required. The historical menu inventory
+now records its mixed configured-0/reported-1 identity. The model issue remains
+open for Slim/default qualification; the other families remain explicit targets.
+No product/strict gate advances. [Structured evidence](docs/reference-results/XMB-MODEL-IDENTITY-20261024.json).
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,

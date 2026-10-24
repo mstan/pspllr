@@ -1,0 +1,732 @@
+{
+  "schema": "psprecomp.xmb-model-identity-milestone.v1",
+  "status": "bounded_psp1000_getter_matched",
+  "parent_commit": "a45dff52958cf49446c01b6151d9cc9c79ac8386",
+  "branch": "strategy/native-services-20261020",
+  "owning_issue": "beads-tud.30.15.5",
+  "pairs": [
+    {
+      "adopted": "adopted-model-01",
+      "original": "model-original-04",
+      "returns": [
+        0,
+        0
+      ],
+      "abi": [
+        0,
+        0
+      ]
+    },
+    {
+      "adopted": "adopted-model-02",
+      "original": "model-original-03",
+      "returns": [
+        0,
+        0
+      ],
+      "abi": [
+        0,
+        0
+      ]
+    }
+  ],
+  "original_runs": 3,
+  "original_calls_per_run": 2,
+  "original_instructions_per_call": 3,
+  "legacy_actual_mismatch": [
+    {
+      "call": 0,
+      "field": "return",
+      "expected": "0x00000000",
+      "observed": "0x00000001"
+    },
+    {
+      "call": 1,
+      "field": "return",
+      "expected": "0x00000000",
+      "observed": "0x00000001"
+    }
+  ],
+  "report_controls": [
+    {
+      "injection": "return",
+      "detected": "return_mismatch",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "magic",
+      "detected": "Incomplete authored model report",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "done",
+      "detected": "Incomplete authored model report",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "count",
+      "detected": "Incomplete authored model report",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "before_guard",
+      "detected": "Model caller guards changed",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "after_guard",
+      "detected": "Model caller guards changed",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "nid",
+      "detected": "Model import/ABI/caller differs",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "ABI",
+      "detected": "Model import/ABI/caller differs",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "caller_zero",
+      "detected": "Model import/ABI/caller differs",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "caller_changed",
+      "detected": "Model import/ABI/caller differs",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "time_inside_call",
+      "detected": "Guest time regressed",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "time_between_calls",
+      "detected": "Guest time regressed",
+      "scope": "report mutation, not linked HLE fault"
+    },
+    {
+      "injection": "truncated",
+      "detected": "Model report extent differs",
+      "scope": "report mutation"
+    },
+    {
+      "injection": "extra_byte",
+      "detected": "Model report extent differs",
+      "scope": "report mutation"
+    }
+  ],
+  "source_changes_from_registry_build": [
+    "Core/HLE/sceKernelHeap.cpp"
+  ],
+  "models": {
+    "qualified_slice": "PSP-1000 getter only",
+    "intended_default": "coherent PSP-2000 64 MB after qualification",
+    "targets": [
+      "PSP-1000",
+      "PSP-2000",
+      "PSP-3000",
+      "PSP Go",
+      "PSP Street"
+    ],
+    "slim_reference_attempt": "did not reach tested getter",
+    "existing_owner_profiles_preserved": true
+  },
+  "visual_review": {
+    "run": "model-ui-01",
+    "images": 5,
+    "observed": [
+      "Game/Saved Data Utility",
+      "empty state",
+      "Game return",
+      "Video/Memory Stick",
+      "Game return"
+    ],
+    "scope": "short native headless route, not full inventory or desktop performance"
+  },
+  "limitations": [
+    "Original qualified bootstrap dependencies retained",
+    "Only legal kernel getter caller compared",
+    "Volatile registers/private addresses/instruction counts need not match",
+    "Exact elapsed time and adopted CP0 preservation not compared",
+    "No full model/device/partition qualification",
+    "Slim/default qualification remains open",
+    "Other models are targets, not qualified",
+    "No complete inventory sweeps, formal soak or desktop cadence/performance qualification",
+    "No product or strict research gate advances"
+  ],
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02-tools\\run_reference.py",
+      "sha256": "543f6c1e9b18050cefee95323a33080c66fb82b67c95dcf5cdb390c12537a898",
+      "bytes": 2933
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02-tools\\fixture.py",
+      "sha256": "a1c9f8ee9cf2e77bfae96a236fd50b53018a0aef2fb8a58a270961f6f548eeea",
+      "bytes": 3613
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02-tools\\SysMemContractReference.java",
+      "sha256": "bc7c8d3af5d29ea5794150e12a0ebe0bfd9430cdbce5d06e3ad5cb721da2d2bf",
+      "bytes": 12762
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02-tools\\base_recipe.py",
+      "sha256": "f37471a76f6e880e05f200672e2ce52ac1a8698c4b00ffa0bf06b9974b13df2e",
+      "bytes": 11737
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\lle-tools-01\\sysmem\\SysMemContractReference.java",
+      "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+      "bytes": 13837
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02\\receipt.json",
+      "sha256": "7386ef2a9f84703e0ef5123c448e2d58c0ff4e0c276257ded9c46d0d5cff8d5e",
+      "bytes": 19693
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02\\reference.json",
+      "sha256": "f09c48e9e468e3da916ee4152526f6b74bbf4b6c630bcd5bfd4a5f06672f2a75",
+      "bytes": 4943
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02\\launch.json",
+      "sha256": "9d96521f921596cdf0a2c3fc9d678818bf37a3f3bdf536f8d11a579c0f1af8bc",
+      "bytes": 5507
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02\\process.stderr",
+      "sha256": "826ff81f2b14dff4d7456efa006eb125f247782516e0f3e6cacfe595de09d09d",
+      "bytes": 332
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03-tools\\run_reference.py",
+      "sha256": "543f6c1e9b18050cefee95323a33080c66fb82b67c95dcf5cdb390c12537a898",
+      "bytes": 2933
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03-tools\\fixture.py",
+      "sha256": "a1c9f8ee9cf2e77bfae96a236fd50b53018a0aef2fb8a58a270961f6f548eeea",
+      "bytes": 3613
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03-tools\\SysMemContractReference.java",
+      "sha256": "bc7c8d3af5d29ea5794150e12a0ebe0bfd9430cdbce5d06e3ad5cb721da2d2bf",
+      "bytes": 12762
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03-tools\\base_recipe.py",
+      "sha256": "f37471a76f6e880e05f200672e2ce52ac1a8698c4b00ffa0bf06b9974b13df2e",
+      "bytes": 11737
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03\\receipt.json",
+      "sha256": "61b8782227d6440e80c464fcb746ff3b6f049f24836bdc93821a761ce7df7631",
+      "bytes": 19693
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03\\reference.json",
+      "sha256": "b76237f2e99063f14877fdc67740203c62b89ea6d7adb3baac02bbbe222e3cfa",
+      "bytes": 4943
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03\\launch.json",
+      "sha256": "d9c7be02959ebc686d82da1274cdbd02637c44de8303d7936773faf0a90ac96a",
+      "bytes": 5507
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03\\process.stderr",
+      "sha256": "026b565eccefb2fa865a58ff104b49d056ba954bdf805001d3a70542daecee9b",
+      "bytes": 332
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04-tools\\run_reference.py",
+      "sha256": "78f2397cf18f8a304cdf3a247de0490701c8b60021ac2059631280ef3d681a4a",
+      "bytes": 3916
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04-tools\\fixture.py",
+      "sha256": "808aa1119d484880fa0da9a6cce104607744857af48fd76173d42bffc871adf6",
+      "bytes": 3935
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04-tools\\SysMemContractReference.java",
+      "sha256": "bc7c8d3af5d29ea5794150e12a0ebe0bfd9430cdbce5d06e3ad5cb721da2d2bf",
+      "bytes": 12762
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04-tools\\base_recipe.py",
+      "sha256": "037cc54bd6cc932d6fa2972aefdc48c32dddd88a6ba7f633cefd1cde46404fd4",
+      "bytes": 11617
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04-tools\\base_driver.java",
+      "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+      "bytes": 13837
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04\\receipt.json",
+      "sha256": "2ad953c73c5d5c07ad6e6bb162f7ba394458f87956eed77ff9ce3957db4a275c",
+      "bytes": 20011
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04\\reference.json",
+      "sha256": "169c839b2d1a925bb7ecf80744b70c95f0ffae3c76db7e841eda6a2f82440cac",
+      "bytes": 4943
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04\\launch.json",
+      "sha256": "fb698c6ee7213ac3e9b8637800a0a00114b27aee7ff52ef57cbff0de40e8c940",
+      "bytes": 5507
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04\\process.stderr",
+      "sha256": "8419ac1343da426e6fe6d245e55802870055b44732d7543d5e5cf8b283d01d6f",
+      "bytes": 332
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\receipt.json",
+      "sha256": "273fd88db71d78b7bd692b276cff4c64f343f189b0938d7197056748584bf212",
+      "bytes": 12614
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\report.bin",
+      "sha256": "80930ead06e6b3d97a10613c1b45a1b2f55ad46ccc45132dddf0e94143a3519d",
+      "bytes": 144
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\fixture.ini",
+      "sha256": "74c6f063a53a18630b57a89f1a3f86f11eafdb8139349ddb726156f43937de3c",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\stderr",
+      "sha256": "39997a07e593bed64b1f40b1facfd2fae20f02783dfc4725047c5eda821107b1",
+      "bytes": 140
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-02\\receipt.json",
+      "sha256": "77bf961c92b4ba3b7a654b961e87b332271b22673772f3feecc9358be5978595",
+      "bytes": 12618
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-02\\report.bin",
+      "sha256": "80930ead06e6b3d97a10613c1b45a1b2f55ad46ccc45132dddf0e94143a3519d",
+      "bytes": 144
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-02\\fixture.ini",
+      "sha256": "74c6f063a53a18630b57a89f1a3f86f11eafdb8139349ddb726156f43937de3c",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-02\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-02\\stderr",
+      "sha256": "39997a07e593bed64b1f40b1facfd2fae20f02783dfc4725047c5eda821107b1",
+      "bytes": 140
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-baseline-02\\receipt.json",
+      "sha256": "b03e2be024626625f527bf1182931c8991e2915e3396f9ce4e9259a4c1ad9496",
+      "bytes": 11900
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-baseline-02\\report.bin",
+      "sha256": "65c43d00a89457d462dddd210115b94f9f0a45c3456602b501602e91655b4008",
+      "bytes": 144
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-baseline-02\\fixture.ini",
+      "sha256": "74c6f063a53a18630b57a89f1a3f86f11eafdb8139349ddb726156f43937de3c",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-headless-01\\receipt.json",
+      "sha256": "ce5e1daeafb4beb13232e0ce5d25581e224fc663f77c20e35e79b0f644e10af9",
+      "bytes": 15595
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-headless-01\\installation\\PPSSPPHeadless.exe",
+      "sha256": "e5f26e468011542429032ace13accc76ec5c2089103f9c0cb5c6a82ffb7f957b",
+      "bytes": 51329536
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-desktop-01\\receipt.json",
+      "sha256": "4933c4f0bf55b1dcf29416e48dc99e22aef4c49744ba7ef3a9b1cf057280566b",
+      "bytes": 15687
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-desktop-01\\installation\\PPSSPPWindows64.exe",
+      "sha256": "7586889ae0974eea070fd1eff87f695497031076302da52ab6c7f058b1d3ffe1",
+      "bytes": 55463424
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\game-before.png",
+      "sha256": "e733658375350cf39c5dbac2281b19b7ff332999a65444e125172efeeb289b44",
+      "bytes": 42459
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\utility.png",
+      "sha256": "257ecaa5937ab5b59de8d1a0b3c8f808652856f48aa4d503fb6391612cdae0f2",
+      "bytes": 32910
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\game-return.png",
+      "sha256": "1fc09e6e07b9b72aee46a09c06f6481d0b2782071bdd09ebaf7b06420b4097dd",
+      "bytes": 40688
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\video-category.png",
+      "sha256": "f5c4464686a1ef3e30a7ff9e3115420d1e737a7618afa8aeb2372aac7e99dcee",
+      "bytes": 44029
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\game-after.png",
+      "sha256": "b27e772253b4bae48545d59d2122cb69ad6fd3709fa14cc8731d53412b2ed5d9",
+      "bytes": 38689
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\receipt.json",
+      "sha256": "99edc883c7592e13307fd1810f896b278d1d0cfe79ee20ebadc36bbefe8773a9",
+      "bytes": 476145
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\fixture.ini",
+      "sha256": "11e3a7d6d561ecfcf7f2ef224fd273786b6c7ca42600cddafab73d76de7f2e1d",
+      "bytes": 192
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01\\server\\receipt.json",
+      "sha256": "42f79b15b2e725a860909e19e9e7cd855cfabcc11c68e9c77931f65f1f708b9c",
+      "bytes": 158928
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01\\receipt.json",
+      "sha256": "07d32d0f7babbeb37096bb5a80ecc32bba606ba2620d594f957941725302c16c",
+      "bytes": 19952
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01\\boot-boundaries.jsonl",
+      "sha256": "26525c121976a36da5715f5c4e7b095341afa4af79a5aee4822ece9bd1bb8cde",
+      "bytes": 11749
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01\\process.stderr",
+      "sha256": "1073f22124c9f9e031748e3fe22a813203dc5a1bce39d76f5ccd8b355ab9f2a6",
+      "bytes": 285
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01\\run\\Settings.properties",
+      "sha256": "a53dda6c94acffbaec06112c8f912457991bf19ddde9f9383d6d9733fa096ba7",
+      "bytes": 171
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-01\\receipt.json",
+      "sha256": "2f3831c99c42ca397232327bd23b00edd6fdddbbc131d712464cea06e7b76f41",
+      "bytes": 19643
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-baseline-01\\receipt.json",
+      "sha256": "6cab682245207002da995585cf2240e95f682c4434d3d054a6031455755d5b90",
+      "bytes": 8244
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-model-preview-01\\prepared.json",
+      "sha256": "f21aa468727f2f55ef618f36dcc24fcb787ac7c8bf6b5be51c31089a019294e6",
+      "bytes": 141080
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-model-preview-01\\launch.json",
+      "sha256": "e75d1ddbc8afccc59088e60997155e956cc2c8659227b747b45398d97eda69e0",
+      "bytes": 139023
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-model-preview-01\\xmb.ini",
+      "sha256": "5d0e4056c11877218b6a740857049e8112cbb2464b5589c6204d287d245b0850",
+      "bytes": 442
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\comparison-tests.txt",
+      "sha256": "a49c57a2431e9160f63bb762105c6de2d2b36cf52815929f79e07a18dc9183a4",
+      "bytes": 848
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\policy-stubs.txt",
+      "sha256": "57d27b219c493747ba8b9195430c728dd9525d63a5343fec48e6ca66dcf0e63b",
+      "bytes": 44
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\policy-purity.txt",
+      "sha256": "993869a7759e04542ab455e84148ff9f8dfbcfbfb49e9cbb0e5f79f4031914ff",
+      "bytes": 46
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\syntax-json.txt",
+      "sha256": "0d7693b149d5754ec4a1285e94cb9d85bd78d9ccfde477ae3e7e56c1ed69fe68",
+      "bytes": 56
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\restore.txt",
+      "sha256": "d922ef69959a99533bb3bfa396a9e6889acdb3ca4e5f01a01623beaf9b9bfe28",
+      "bytes": 112
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\adopted_model.mk",
+      "sha256": "270866ed9a73319c26ac8a279998249b0bcb58e06cae23000ca0a11d5e60a389",
+      "bytes": 372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\adopted_model_guest.c",
+      "sha256": "fa6366cb1b9a972d41d5dfa346c2eec97923f6abeb3120b4bf5c2aa4d3184cce",
+      "bytes": 1558
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\build_adopted_model.ps1",
+      "sha256": "5f90d86205eb6c91f29655a5d01c01dcde6f4dd52ec78c6e7c14f7ac582d1038",
+      "bytes": 4712
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\comparison_test.py",
+      "sha256": "236a8c14b6c0bc75cd3d68f5a8fdec159613df634f42acb6e298ccc33b218839",
+      "bytes": 1721
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\fixture.py",
+      "sha256": "808aa1119d484880fa0da9a6cce104607744857af48fd76173d42bffc871adf6",
+      "bytes": 3935
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\NOTICE.md",
+      "sha256": "82049a7fb3e37f0905c8bb19c2ad2ea7faa76fef0ebed9fcf0d82cc58a19def0",
+      "bytes": 1487
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\README.md",
+      "sha256": "69fa7a70d11206d7c0608ed889eac5d19344fc993ed00b743f641cba3c3972ed",
+      "bytes": 3216
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\run_adopted.py",
+      "sha256": "eb8e9d7a06d1a573157ade8b1f9b5c88cdd5141bb4a4d09980fb33cccd47b172",
+      "bytes": 10097
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\model\\run_reference.py",
+      "sha256": "2190c4d32e828dbb4a19b8d19e0af41038b4da792d6c3df22308320d069180bb",
+      "bytes": 3908
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\PLAN.md",
+      "sha256": "651a87cdd2ab2d374dfbc98bcec5ac14485f569dc3f6d4fadd6aa697da6f81c6",
+      "bytes": 84505
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\xmb_model_identity.py",
+      "sha256": "92cad663826010330e048b201a8265677767506f205ee5d53f0cac3ceb788e11",
+      "bytes": 871
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\xmb_build.py",
+      "sha256": "d4f1b41daf3c8ec888f43f96d4846fd995066f6fa9889559fd93706ea503d9de",
+      "bytes": 18303
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\xmb_live_overlay.py",
+      "sha256": "39d06ce0e1f05dc5df0769c09346f8924d91a3744e5b2b9970654104dc1b3b05",
+      "bytes": 28500
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\tools\\pspref\\xmb_menu_inventory.json",
+      "sha256": "3231ba0c8882218ce3d9d02d8b4a88ed0a329d10da3aa6ff86674e8ab1dda9c2",
+      "bytes": 14334
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\docs\\XMB_MODEL_IDENTITY_RESULTS.md",
+      "sha256": "81aa832d925f14ec1c14b7ea94a9a4439d2a869880dbbc74f11345f3656495a4",
+      "bytes": 7083
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\sources\\docs\\XMB_MENU_INVENTORY_RESULTS.md",
+      "sha256": "cbe23c794c73af53f8a04cdf8b74978c8d732390197f92f91531063c8e265ba0",
+      "bytes": 9911
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\hardware-660me-flash1-02\\flash1\\registry\\system.ireg",
+      "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9",
+      "bytes": 14940
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\hardware-660me-flash1-02\\flash1\\registry\\system.dreg",
+      "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827",
+      "bytes": 131072
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01\\review.py",
+      "sha256": "aeedd34f99e2631b69920f7e80da18e4955d9b6645855da2db9d477dd90ac000",
+      "bytes": 10567
+    }
+  ],
+  "retained_directories": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-01",
+      "files": 437,
+      "bytes": 26268299,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02",
+      "files": 437,
+      "bytes": 26269515,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03",
+      "files": 437,
+      "bytes": 26269517,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04",
+      "files": 437,
+      "bytes": 26269836,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01",
+      "files": 438,
+      "bytes": 26101089,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-01-tools",
+      "files": 4,
+      "bytes": 30510,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-02-tools",
+      "files": 4,
+      "bytes": 31045,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-03-tools",
+      "files": 4,
+      "bytes": 31045,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-original-04-tools",
+      "files": 6,
+      "bytes": 57804,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-original-01-tools",
+      "files": 4,
+      "bytes": 31732,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-guest-01",
+      "files": 19,
+      "bytes": 1752579,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-baseline-01",
+      "files": 13,
+      "bytes": 175616,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-baseline-02",
+      "files": 14,
+      "bytes": 179810,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-overlay-01",
+      "files": 18,
+      "bytes": 76895248,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-headless-01",
+      "files": 191,
+      "bytes": 143063104,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01",
+      "files": 14,
+      "bytes": 183826,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-02",
+      "files": 14,
+      "bytes": 183830,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-ui-01",
+      "files": 433,
+      "bytes": 52862272,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-desktop-01",
+      "files": 191,
+      "bytes": 147189094,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-model-preview-01",
+      "files": 421,
+      "bytes": 52266496,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-checks-01",
+      "files": 22,
+      "bytes": 206186,
+      "reason": "Reproducible ongoing contract/build/UI evidence; clean disposable caches/build scratch after goal completion"
+    }
+  ],
+  "retention": "Named model/reference/build/capture/preview/check directories retained on G: for ongoing reproducibility; clean disposable caches/build scratch at goal completion; private donor checkout/build cache is shared by existing receipts"
+}

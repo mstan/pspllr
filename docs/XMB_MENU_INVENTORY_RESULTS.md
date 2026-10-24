@@ -8,6 +8,13 @@ development-mode identity still need original-firmware contract qualification.
 Debug Settings and Connected Display are observed menus, not evidence of retail
 PSP-1000 hardware equivalence.
 
+**Model follow-up:** these historical inventory captures configured model 0,
+while the inherited kernel getter returned 1. The
+[configured-model correction](XMB_MODEL_IDENTITY_RESULTS.md) qualifies the
+reached getter for the PSP-1000 fixture and rechecks a short Game/Video route;
+it does not retroactively make this list a retail 1000 inventory. Retain the
+observations and recheck model-dependent entries under each qualified profile.
+
 The twelve Settings submenus enter and return to their selected parents in
 three fresh isolated processes: 36 visits and 108 actual screenshots. Their
 44 scrollable controls and the two visible Network modes were reviewed in actual
