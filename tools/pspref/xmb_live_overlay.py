@@ -173,6 +173,159 @@ static void NativeXmbLiveCaptureRead(DebuggerRequest &req) {
 '''
 
 
+SERVICE_HEADER=r'''
+#include <optional>
+#include "Core/HLE/sceKernelThread.h"
+namespace NativeXmbLive {
+// Actual dispatcher boundaries, not guest completion/ABI-return witnesses.
+// hleFinishSyscall can reschedule, deliver callbacks or split a call over GE.
+struct ServiceEvent {
+    u32 seq=0, callId=0, code=0, nid=0, entryPc=0, pc=0, thread=0, caller=0;
+    u32 filterEpoch=0;
+    u32 v0=0, v1=0, sp=0, ra=0;
+    u64 hostNs=0, guestUs=0, ticks=0;
+    bool exit=false, hasFunction=false;
+    std::array<u32,8> entryArgs{};
+    std::array<char,64> name{};
+};
+inline std::mutex serviceLock;
+inline std::array<ServiceEvent,4096> serviceEvents;
+inline u32 serviceSequence=0;
+inline u64 serviceDropped=0;
+inline std::atomic<bool> serviceEnabled{false};
+inline std::array<u32,32> serviceExcluded{};
+inline std::array<u64,32> serviceFiltered{};
+inline u32 serviceExcludedCount=0,serviceFilterEpoch=0;
+inline u64 serviceCalls=0;
+inline bool AcceptService(u32 nid,u32 &epoch) {
+    std::lock_guard<std::mutex> guard(serviceLock);
+    if (!serviceEnabled.load(std::memory_order_relaxed)) return false;
+    ++serviceCalls;epoch=serviceFilterEpoch;
+    for (u32 i=0;i<serviceExcludedCount;++i) {
+        if (serviceExcluded[i]==nid) { ++serviceFiltered[i];return false; }
+    }
+    return true;
+}
+inline u32 AppendService(ServiceEvent event) {
+    std::lock_guard<std::mutex> guard(serviceLock);
+    if (serviceSequence==0xffffffffu) { ++serviceDropped; return 0; }
+    event.seq=++serviceSequence;
+    if (!event.callId) event.callId=event.seq;
+    serviceEvents[(event.seq-1)%serviceEvents.size()]=event;
+    return event.seq;
+}
+struct ServiceScope {
+    MIPSState *mips; std::optional<ServiceEvent> value;
+    void Snapshot() {
+        auto &event=*value;
+        event.hostNs=Ns();event.guestUs=(u64)CoreTiming::PeekGlobalTimeUs();
+        event.ticks=CoreTiming::GetTicks(mips);event.pc=mips->pc;
+        event.thread=(u32)__KernelGetCurThread();
+        event.v0=mips->r[2];event.v1=mips->r[3];event.sp=mips->r[29];event.ra=mips->r[31];
+    }
+    ServiceScope(MIPSState *cpu,u32 code,u32 pc,u32 nid,const char *name,bool hasFunction):mips(cpu) {
+        if (!serviceEnabled.load(std::memory_order_relaxed)) return;
+        u32 epoch;
+        if (!AcceptService(nid,epoch)) return;
+        value.emplace();auto &event=*value;
+        event.filterEpoch=epoch;
+        event.code=code;event.nid=nid;event.entryPc=pc ? pc : cpu->pc;event.hasFunction=hasFunction;
+        const char *sourceName=name ? name : "unresolved";
+        std::copy_n(sourceName,std::min(std::strlen(sourceName),event.name.size()-1),event.name.begin());
+        std::copy_n(cpu->r+4,8,event.entryArgs.begin());
+        Snapshot();event.caller=event.thread;event.callId=AppendService(event);
+    }
+    ~ServiceScope() {
+        if (!value || !value->callId) return;
+        auto &event=*value;
+        // Finish already-observed entries even if recording is toggled off.
+        event.exit=true;Snapshot();AppendService(event);
+    }
+};
+}
+'''
+
+SERVICE_QUERY=r'''
+static void NativeXmbServicesConfigure(DebuggerRequest &req) {
+    bool value;std::string excluded;
+    if (!req.ParamBool("enabled",&value) ||
+        !req.ParamString("exclude",&excluded,DebuggerParamType::OPTIONAL)) return;
+    std::array<u32,32> nids{};u32 count=0;
+    if (excluded.size()>32*9) return req.Fail("At most 32 excluded NIDs");
+    for (size_t pos=0;pos<excluded.size();) {
+        if (count==32 || excluded.size()-pos<8) return req.Fail("Excluded NIDs require eight hex digits");
+        u32 nid=0;
+        for (size_t i=0;i<8;++i) {
+            char c=excluded[pos++];u32 digit;
+            if (c>='0' && c<='9') digit=c-'0';
+            else if (c>='a' && c<='f') digit=c-'a'+10;
+            else if (c>='A' && c<='F') digit=c-'A'+10;
+            else return req.Fail("Invalid excluded NID hex digit");
+            nid=(nid<<4)|digit;
+        }
+        if (std::find(nids.begin(),nids.begin()+count,nid)!=nids.begin()+count) return req.Fail("Duplicate excluded NID");
+        nids[count++]=nid;
+        if (pos<excluded.size() && (excluded[pos++]!=',' || pos==excluded.size())) return req.Fail("Invalid excluded NID separator");
+    }
+    using namespace NativeXmbLive;
+    u32 epoch;
+    {
+        std::lock_guard<std::mutex> guard(serviceLock);
+        const bool changed=serviceFilterEpoch==0 || serviceExcludedCount!=count ||
+            !std::equal(nids.begin(),nids.begin()+count,serviceExcluded.begin());
+        if (changed) {
+            if (serviceFilterEpoch==0xffffffffu) return req.Fail("Service filter epoch exhausted");
+            serviceExcluded=nids;serviceExcludedCount=count;serviceFiltered.fill(0);serviceCalls=0;++serviceFilterEpoch;
+        }
+        epoch=serviceFilterEpoch;serviceEnabled.store(value);
+    }
+    auto &j=req.Respond();j.writeBool("enabled",value);j.writeUint("filterEpoch",epoch);
+    j.pushArray("excludedNids");for(u32 i=0;i<count;++i)j.writeUint(nids[i]);j.pop();
+}
+static void NativeXmbServicesRead(DebuggerRequest &req) {
+    u32 after=0,count=64;
+    if (!req.ParamU32("after",&after,false,DebuggerParamType::OPTIONAL) ||
+        !req.ParamU32("count",&count,false,DebuggerParamType::OPTIONAL)) return;
+    if (count<1 || count>256) return req.Fail("count must be 1..256");
+    using namespace NativeXmbLive;
+    std::vector<ServiceEvent> rows;u32 newest,oldest,excludedCount,epoch;u64 dropped,calls;bool active;
+    std::array<u32,32> excluded;std::array<u64,32> filtered;
+    {
+        std::lock_guard<std::mutex> guard(serviceLock);
+        newest=serviceSequence;oldest=newest>=serviceEvents.size() ? newest-(u32)serviceEvents.size()+1 : 1;
+        dropped=serviceDropped;
+        excluded=serviceExcluded;filtered=serviceFiltered;excludedCount=serviceExcludedCount;
+        epoch=serviceFilterEpoch;calls=serviceCalls;active=serviceEnabled.load();
+        u64 first=std::max<u64>(oldest,(u64)after+1);
+        for (u64 n=first;n<=newest && rows.size()<count;++n) rows.push_back(serviceEvents[(n-1)%serviceEvents.size()]);
+    }
+    auto &j=req.Respond();j.writeBool("enabled",active);
+    j.writeUint("filterEpoch",epoch);j.writeFloat("callsInFilterEpoch",(double)calls);
+    j.pushArray("exclusions");
+    for(u32 i=0;i<excludedCount;++i) {
+        j.pushDict();j.writeUint("nid",excluded[i]);j.writeFloat("omittedCalls",(double)filtered[i]);j.pop();
+    }
+    j.pop();
+    j.writeUint("oldestSeq",oldest);j.writeUint("newestSeq",newest);j.writeFloat("dropped",(double)dropped);
+    j.writeFloat("evicted",(double)(oldest-1));j.writeBool("gap",(u64)after+1<oldest);
+    j.writeString("kind","HLE host dispatch entry/exit; not guest operation completion or qualified ABI returns");
+    j.pushArray("rows");
+    for (const auto &e:rows) {
+        j.pushDict();j.writeUint("seq",e.seq);j.writeUint("callId",e.callId);
+        j.writeUint("filterEpoch",e.filterEpoch);
+        j.writeString("phase",e.exit ? "dispatch_exit" : "dispatch_entry");
+        j.writeFloat("hostNs",(double)e.hostNs);j.writeFloat("guestUs",(double)e.guestUs);j.writeFloat("ticks",(double)e.ticks);
+        j.writeUint("code",e.code);j.writeUint("nid",e.nid);j.writeString("name",e.name.data());
+        j.writeBool("hasFunction",e.hasFunction);j.writeUint("entryPc",e.entryPc);j.writeUint("pc",e.pc);
+        j.writeUint("callerThread",e.caller);j.writeUint("currentThread",e.thread);j.writeBool("sameThread",e.caller==e.thread);
+        j.writeUint("v0",e.v0);j.writeUint("v1",e.v1);j.writeUint("sp",e.sp);j.writeUint("ra",e.ra);
+        j.pushArray("entryArgs");for(u32 v:e.entryArgs)j.writeUint(v);j.pop();j.pop();
+    }
+    j.pop();
+}
+'''
+
+
 def index_dispatch(data):
     """Replace only the host entry switch; preserve every compiled group byte.
 
@@ -230,7 +383,7 @@ def index_dispatch(data):
     return output.encode(),metadata
 
 
-def render(root, base_path, indexed=False):
+def render(root, base_path, indexed=False, services=False):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
@@ -259,6 +412,23 @@ def render(root, base_path, indexed=False):
     text=replace_once(text,'\t\tif (coreState == CORE_NEXTFRAME) {',
         '\t\tif (coreState == CORE_NEXTFRAME) {\n\t\t\tNativeXmbLive::FrameEnd();')
     files[name]=text.encode();files[HEADER]=LIVE_HEADER.encode()
+    if services:
+        files[HEADER]+=SERVICE_HEADER.encode()
+        name='Core/HLE/HLE.cpp';text=files[name].decode()
+        text=replace_once(text,'#include "Core/HLE/HLE.h"',
+            '#include "Core/HLE/HLE.h"\n#include "Core/MIPS/NativeXmbLive.h"')
+        text=replace_once(text,'\tconst HLEFunction *info = GetSyscallFunctionData(op, pc);',
+            '\tconst HLEFunction *info = GetSyscallFunctionData(op, pc);\n'
+            '\tNativeXmbLive::ServiceScope liveService(mips,(op.encoding >> 6) & 0xfffffu,pc,\n'
+            '\t\tinfo ? info->ID : 0,info ? info->name : nullptr,info && info->func);')
+        files[name]=text.encode()
+        name='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp';text=files[name].decode()
+        text=replace_once(text,LIVE_QUERY,LIVE_QUERY+SERVICE_QUERY)
+        text=replace_once(text,'\tmap["native.xmb.live.read"] = &NativeXmbLiveRead;',
+            '\tmap["native.xmb.live.read"] = &NativeXmbLiveRead;\n'
+            '\tmap["native.xmb.services.read"] = &NativeXmbServicesRead;\n'
+            '\tmap["native.xmb.services.configure"] = &NativeXmbServicesConfigure;')
+        files[name]=text.encode()
     return base,files
 
 
@@ -270,10 +440,11 @@ def main():
     p.add_argument('--output',type=Path)
     p.add_argument('--restore-overlay',type=Path)
     p.add_argument('--indexed-dispatch',action='store_true',help='Experimental host entry lookup; compiled CPU operations/guards unchanged')
+    p.add_argument('--service-history',action='store_true',help='Build bounded HLE dispatch history; recording remains disabled until requested')
     args=p.parse_args();root=args.source_root.resolve(strict=True)
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base,'dispatch_index' in r)
+        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False))
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
         # helper strips whitespace and is unsuitable for exact restoration.
@@ -285,13 +456,15 @@ def main():
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay,args.indexed_dispatch)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for name,data in files.items():
         target=out/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);(root/name).write_bytes(data)
     result=dict(base,schema='psprecomp.xmb-live-overlay.v1',base_overlay=pin(args.base_overlay),generator=pin(out/'generator.py'),
         files=[pin(out/name) for name in files],live_ring_capacity=4096,live_sampling_default=True,
         per_instruction_profiling_default=False,guest_service_or_clock_behavior_changed=False)
+    if args.service_history:result.update(service_history=True,service_ring_capacity=4096,
+        service_recording_default=False,service_history_format=2,service_filter_capacity=32)
     write(out/'receipt.json',result);print(json.dumps({'files':len(files),'overlay':str(out/'receipt.json')}))
 
 

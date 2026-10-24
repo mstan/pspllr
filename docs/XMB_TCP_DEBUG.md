@@ -51,6 +51,8 @@ deadlines. `ping` and cached history remain available during upstream stalls.
 | `frame` | None | Cached CPU/render boundary, including GPR/PC/HI/LO context; available after the upstream stops responding |
 | `live_frames` | `count` 1..256, optional `after` sequence | Native boundary ring; carries guest time/ticks/clock, vblanks/flips, button state and explicit capture cost |
 | `live_config` | Boolean `enabled` | Enable/disable boundary recording for overhead comparisons; changes host instrumentation only |
+| `services` | `count` 1..256, optional `after` cache sequence | Retained dispatch entry/exit records, native/cache gap and eviction metadata, filter epochs and omission counts; stays available after core loss |
+| `services_config` | Boolean `enabled`, optional `exclude_nids` array of at most 32 distinct u32 values | Explicit opt-in on a capable build; native acknowledgement required; no guest operation is skipped |
 | `set_input` | Button-name array `buttons`, `duration_ms` 20..2000 | Lease tied to this connection; expiry/disconnect/explicit clear release it |
 | `press_input` | `button` name, `frames` 1..4 (default 2) | Running core required; existing controller counts guest vblank samples; response arrives after release; exclusive with a held lease |
 | `clear_input` | None | Clear this client's lease; another client's input remains owned by that client |
@@ -76,9 +78,11 @@ routes use four-sample pulses and actual controller-frame down/up observations;
 capture that the packet-only route had accepted as Video.
 
 There is no arbitrary memory/register write command, automatic CPU pause or
-instruction-profiler enable command. Native service-call history and the broader
-functional inventory are still pending; existing detailed profiler captures
-remain separate evidence.
+instruction-profiler enable command. [Bounded service history](XMB_SERVICE_HISTORY_RESULTS.md)
+now records actual dispatch boundaries without that profiler. Dispatch exit can
+observe another scheduled thread and is not a qualified guest API return or
+completion. The [menu inventory](XMB_MENU_INVENTORY_RESULTS.md) remains partial;
+existing detailed profiler captures remain separate evidence.
 
 ## Native frame recorder
 

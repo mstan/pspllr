@@ -86,6 +86,7 @@ def supervise_session(args,out,record,core,server,client,ready):
     record['final_status']=client.call('status');record['threads']=client.call('threads');record['modules']=client.call('modules')
     record['live_frames']=client.call('live_frames',count=256);record['history']=client.call('history',count=256)
     record['events']=client.call('events',count=256)
+    record['services']=client.call('services',count=256)
     if record['final_status']['input_lease'] is not None:raise ValueError('Session stop requested with held input')
     client.call('server.stop')
     if server.wait(timeout=15)!=0:raise ValueError('Session TCP server did not close cleanly')
@@ -127,6 +128,10 @@ def _supervise_session_loop(args,out,record,core,server,client,start,last_progre
 
 
 def run(args):
+    excluded=args.service_exclude_nid
+    if excluded and not args.service_history:raise ValueError('Service exclusions require explicit recording')
+    if len(excluded)>32 or len(set(excluded))!=len(excluded) or any(not 0<=n<=0xffffffff for n in excluded):
+        raise ValueError('Use at most 32 distinct unsigned NIDs')
     producer_names=['xmb_debug_server.py','xmb_debug_client.py','xmb_debug_validate.py',
         'xmb_build.py','xmb_foundation.py','xmb_aot.py','xmb_live_overlay.py',
         'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
@@ -142,6 +147,8 @@ def run(args):
         raise ValueError('Require final non-fault native headless build')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
     if overlay['reference']:raise ValueError('This validation must exercise static native CPU execution')
+    if args.service_history and not overlay.get('service_history'):
+        raise ValueError('Service recording requires its explicit build capability')
     foundation=json.loads(args.foundation_receipt.read_bytes())
     if not foundation.get('observations_complete'):raise ValueError('Require captured owned-input foundation')
     copies=[]
@@ -182,6 +189,7 @@ def run(args):
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
         'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
         'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
+        'service_recording_requested':args.service_history,
         'python_host_clocks':{name:vars(time.get_clock_info(name)) for name in ('monotonic','perf_counter')},
         'normal_cadence_or_performance_or_lle_qualified':False,'checks':[],'images':[]}
     core=None;server=None;client=None;bootstrap=None
@@ -230,6 +238,20 @@ def run(args):
         # Explicitly release the initial debugger boot stop. No RAM/register seed
         # or repeated pause is used to steer the route.
         bootstrap=WebSocketBackend(upstream,core.pid,vsh,websocket,Ring(16))
+        if overlay.get('service_history'):
+            record['initial_native_services']=bootstrap.request('native.xmb.services.read',count=1,after=0)
+            if record['initial_native_services']['enabled'] or record['initial_native_services']['rows']:
+                raise ValueError('Service recording was not disabled at fresh startup')
+            record['service_invalid_filter_rejections']=[]
+            for bad in ('00000000,','gggggggg','00000001,00000001',','.join(f'{i:08x}' for i in range(33))):
+                try:bootstrap.request('native.xmb.services.configure',enabled=True,exclude=bad)
+                except ValueError as exc:record['service_invalid_filter_rejections'].append(str(exc))
+                else:raise ValueError('Invalid native service filter was admitted')
+            unchanged=bootstrap.request('native.xmb.services.read',count=1,after=0)
+            if unchanged['enabled'] or unchanged['filterEpoch'] or unchanged['rows']:
+                raise ValueError('Rejected filters changed native recorder state')
+        if args.service_history:
+            record['service_configuration']=client.call('services_config',enabled=True,exclude_nids=excluded)
         bootstrap.request('cpu.status');bootstrap.ws.send(json.dumps({'event':'cpu.resume'}))
         wait_until(lambda:not bootstrap.request('cpu.status')['stepping'],5)
         bootstrap.close();bootstrap=None
@@ -301,6 +323,9 @@ def run(args):
         if len(times)<2 or max(times)<=min(times):raise ValueError('Retained history did not record guest progress')
         record['checks'].append('Bounded history contains live guest progress without pausing')
         record['final_status']=client.call('status')
+        record['services']=client.call('services',count=256)
+        if args.service_history and not record['services']['rows']:
+            raise ValueError('No actual native service history was retained')
         # Deliberately lose only this owned core after the successful route.
         # The gateway must retain useful context and keep serving health.
         core.terminate();core.wait(timeout=15)
@@ -310,6 +335,9 @@ def run(args):
         else:raise ValueError('Dead native backend was reported as available')
         record['after_process_loss']=client.call('ping')
         record['retained_frame_after_loss']=client.call('frame')
+        record['retained_services_after_loss']=client.call('services',count=256)
+        if args.service_history and not record['retained_services_after_loss']['rows']:
+            raise ValueError('Native service history was lost with its process')
         if record['after_process_loss']['upstream_verified'] or record['retained_frame_after_loss']['render_boundary'] is None:
             raise ValueError('Gateway did not retain context or invalidate lost backend identity')
         record['checks'].append('Health and retained boundary context remain available after injected native process loss')
@@ -322,7 +350,7 @@ def run(args):
         record.update(status='failed',error=repr(exc))
         if client is not None:
             record['failure_context']={}
-            for cmd in ('status','events','live_frames'):
+            for cmd in ('status','events','live_frames','services','threads','modules'):
                 try:record['failure_context'][cmd]=client.call(cmd)
                 except Exception as query_error:record['failure_context'][cmd]={'error':str(query_error)}
     finally:
@@ -352,6 +380,8 @@ def main():
     for name in ('build-receipt','foundation-receipt','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--session-seconds',type=int,choices=range(60,1801),help='Supervise an isolated menu session; session-ready.json exposes its local TCP port')
     p.add_argument('--menu-actions',type=Path,help='Run frozen bounded menu actions and stop after they complete')
+    p.add_argument('--service-history',action='store_true',help='Explicitly enable bounded dispatch recording before releasing the initial boot stop')
+    p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[],help='Explicitly omit this hot NID from detailed history; counts remain visible (repeat up to 32)')
     r=run(p.parse_args());print(json.dumps({k:r.get(k) for k in ('status','error','wall_seconds')}))
     return 0 if r['status']=='captured' else 1
 

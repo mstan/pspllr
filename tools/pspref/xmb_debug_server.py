@@ -128,6 +128,10 @@ class Bridge:
     def __init__(self, backend, identity, sample_interval=0.5):
         self.backend, self.identity = backend, identity
         self.history, self.events = Ring(4096), Ring(2048)
+        self.services = Ring(2048)
+        self.service_state = dict(enabled=False,native_cursor=0,native_newest=0,native_evicted=0,
+                                  native_gap_events=0,native_dropped=0,last_poll_host_ns=None,error=None,
+                                  filter_epoch=0,exclusions=[],calls_in_filter_epoch=0)
         self.jobs = queue.PriorityQueue(maxsize=32)
         self.counter = 0
         self.lock = threading.RLock()
@@ -188,6 +192,8 @@ class Bridge:
                 with self.lock:
                     self.latest = dict(row, host_monotonic_ns=time.perf_counter_ns())
                 self.history.add(**row)
+                if self.identity.get('service_history') and self.service_state['enabled']:
+                    self.collect_services()
             except Exception: pass  # Failure is retained by the worker; health stays available.
             self.stop.wait(self.sample_interval)
 
@@ -202,7 +208,51 @@ class Bridge:
                     'upstream_connected':self.backend.ws is not None,
                     'upstream_verified':getattr(self.backend,'identity',None) is not None,
                     'instruction_profiler_started_by_server':False,
+                    'service_history':dict(self.service_state),
                     'performance_or_lle_qualified':False}
+
+    def collect_services(self):
+        """Bounded cursor drain, retaining explicit gaps and context after loss."""
+        try:
+            for _ in range(4):
+                with self.lock:after=self.service_state['native_cursor']
+                result=self.call('native.xmb.services.read',priority=4,count=256,after=after)
+                rows=result['rows']
+                if not isinstance(rows,list) or len(rows)>256:raise ValueError('Invalid bounded service reply')
+                newest=integer(result['newestSeq'],0,2**32-1,'native newest')
+                cursor=after
+                for row in rows:
+                    seq=integer(row['seq'],cursor+1,newest,'native service sequence')
+                    if row.get('phase') not in ('dispatch_entry','dispatch_exit'):
+                        raise ValueError('Invalid service phase')
+                    if not isinstance(row.get('name'),str) or len(row['name'])>63:
+                        raise ValueError('Invalid bounded service name')
+                    if not isinstance(row.get('entryArgs'),list) or len(row['entryArgs'])!=8:
+                        raise ValueError('Invalid bounded service arguments')
+                    cursor=seq
+                # Validate the complete batch before retaining any row or
+                # advancing its cursor; a rejected reply cannot duplicate rows.
+                for row in rows:self.services.add(service=row)
+                with self.lock:
+                    self.service_state.update(native_cursor=cursor,native_newest=newest,
+                        native_evicted=result['evicted'],native_dropped=result['dropped'],
+                        last_poll_host_ns=time.perf_counter_ns(),error=None)
+                    # A higher-priority configuration acknowledgement may land
+                    # before the sampler consumes an earlier native reply.
+                    if result['filterEpoch']>=self.service_state['filter_epoch']:
+                        self.service_state.update(filter_epoch=result['filterEpoch'],exclusions=result['exclusions'],
+                                                  calls_in_filter_epoch=result['callsInFilterEpoch'])
+                    if result['gap']:self.service_state['native_gap_events']+=1
+                if result['gap']:self.events.add(kind='native_service_gap',after=after,oldest=result['oldestSeq'])
+                if not rows or cursor>=newest:break
+        except Exception as exc:
+            with self.lock:self.service_state['error']=str(exc)
+
+    def service_history(self,count=64,after=0):
+        result=self.services.read(count,after)
+        with self.lock:result['sampling']=dict(self.service_state)
+        result['kind']='retained HLE host dispatch boundaries; not guest completion/qualified ABI returns'
+        return result
 
     def set_input(self, owner, buttons, duration):
         if not isinstance(buttons, list) or len(buttons) > len(BUTTONS) or any(b not in BUTTONS for b in buttons):
@@ -295,6 +345,24 @@ class Bridge:
             value=request.get('enabled')
             if type(value) is not bool:raise ValueError('enabled must be boolean')
             return self.call('native.xmb.live.configure',enabled=value)
+        if cmd=='services':return self.service_history(request.get('count',64),request.get('after',0))
+        if cmd=='services_config':
+            if not self.identity.get('service_history'):raise ValueError('Build has no service-history capability')
+            value=request.get('enabled')
+            if type(value) is not bool:raise ValueError('enabled must be boolean')
+            excluded=request.get('exclude_nids',[])
+            if not isinstance(excluded,list) or len(excluded)>32:
+                raise ValueError('exclude_nids must contain at most 32 integer NIDs')
+            for nid in excluded:integer(nid,0,2**32-1,'excluded NID')
+            if len(set(excluded))!=len(excluded):raise ValueError('Duplicate excluded NID')
+            result=self.call('native.xmb.services.configure',enabled=value,exclude=','.join(f'{n:08x}' for n in excluded))
+            if result.get('enabled') is not value or result.get('excludedNids')!=excluded:
+                raise ValueError('Service configuration was not acknowledged')
+            with self.lock:
+                if self.service_state['filter_epoch']!=result['filterEpoch']:
+                    self.service_state.update(exclusions=[dict(nid=n,omittedCalls=0) for n in excluded],calls_in_filter_epoch=0)
+                self.service_state.update(enabled=value,filter_epoch=result['filterEpoch'])
+            return result
         if cmd=='set_input': return self.set_input(owner,request.get('buttons'),request.get('duration_ms',150))
         if cmd=='press_input': return self.press_input(owner,request.get('button'),request.get('frames',2))
         if cmd=='clear_input': return self.release(owner)
@@ -420,6 +488,7 @@ def run(args):
               'native_selected':not overlay['reference'],'compiled_instruction_sites':overlay['summary']['compiled_instructions'],
               'expected_pid':args.expected_pid,'expected_vsh':str(args.expected_vsh.resolve(strict=True)),
               'live_debug':build['kind']=='xmb-live',
+              'service_history':overlay.get('service_history',False),
               'live_native_instruction_counts':'not collected; instruction profiler remains disabled'}
     args.output.mkdir(parents=True)
     events=Ring(2048)
@@ -431,7 +500,7 @@ def run(args):
     ready={'schema':'psprecomp.xmb-tcp-debug.v1','status':'listening','host':'127.0.0.1',
            'port':server.server_address[1],'pid':os.getpid(),'identity':identity,'producer':pin(Path(__file__)),
            'websocket_wheel':pin(wheel),'max_clients':8,'max_request_bytes':MAX_REQUEST,
-           'max_response_bytes':MAX_RESPONSE,'history_capacity':4096,'events_capacity':2048,
+           'max_response_bytes':MAX_RESPONSE,'history_capacity':4096,'events_capacity':2048,'services_capacity':2048,
            'host_clock':'Python perf_counter_ns; compare native steady_clock timestamps only after causal bracket validation',
            'emulator_launched_by_server':False,'performance_or_lle_qualified':False}
     write(args.output/'ready.json',ready)
@@ -446,7 +515,7 @@ def run(args):
         server.stopping.set();server.server_close();bridge.close()
         if timer: timer.cancel()
         write(args.output/'receipt.json',dict(ready,status='closed',final=bridge.health(),
-              history=bridge.history.read(256),events=bridge.events.read(256)))
+              history=bridge.history.read(256),events=bridge.events.read(256),services=bridge.service_history(256)))
 
 
 def main():

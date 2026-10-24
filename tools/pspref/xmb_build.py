@@ -56,8 +56,15 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
         checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
         if 'dispatch_index' in overlay and not isinstance(overlay['dispatch_index'],dict):
             raise ValueError('Invalid compiled entry dispatch identity')
+        if type(overlay.get('service_history',False)) is not bool:
+            raise ValueError('Invalid service history build identity')
+        if overlay.get('service_history') and (overlay.get('service_ring_capacity')!=4096 or
+                                               overlay.get('service_recording_default') is not False or
+                                               overlay.get('service_history_format')!=2 or
+                                               overlay.get('service_filter_capacity')!=32):
+            raise ValueError('Service history bounds/default differ')
         base,files=render(root,checked(Path(overlay['base_overlay']['path']),overlay['base_overlay']['sha256']),
-                          'dispatch_index' in overlay)
+                          'dispatch_index' in overlay,overlay.get('service_history',False))
         for key,value in base.items():
             if key not in ('schema','generator','files') and overlay.get(key)!=value:
                 raise ValueError('Live overlay differs from frozen CPU selection: '+key)

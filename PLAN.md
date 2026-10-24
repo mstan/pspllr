@@ -245,8 +245,9 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Working-core XMB migration | Real firmware menu/utility/category route; final static CPU batch covers 99.84973% whole-route / 99.86215% navigation. Two fresh interpreted references and three native runs match six full-state checkpoints each; linked return/store faults remain caught | Approximately 0.15% fallback accepted by owner; inherited HLE contract qualification, desktop input/audio and product performance remain open; no product gate closed |
-| Native XMB entry dispatch | Indexed lookup cuts counter-disabled unpaced route duration from about 45s to 13.49–13.69s; two fresh native routes retain six exact state checkpoints each and unchanged coverage; three short guest-frame-input routes pass visible label checks | Normal desktop cadence/latency/audio, full menu inventory/soak, service history and remaining LLE contracts |
-| XMB menu inventory | Eight categories, 35 top-level entries and 46 Settings controls/modes reviewed; twelve submenus enter/return in three fresh processes (36 visits/108 images); one 20-minute headless discovery session retains progress/resource evidence | Three full fresh inventory sweeps, control editing/persistence, reached utilities/device/error behavior, service history and remaining contracts; listing is not execution coverage |
+| Native XMB entry dispatch | Indexed lookup cuts counter-disabled unpaced route duration from about 45s to 13.49–13.69s; two fresh native routes retain six exact state checkpoints each and unchanged coverage; three short guest-frame-input routes pass visible label checks | Normal desktop cadence/latency/audio, full menu inventory/soak and remaining LLE contracts |
+| XMB menu inventory | Eight categories, 35 top-level entries and 46 Settings controls/modes reviewed; twelve submenus enter/return in three fresh processes (36 visits/108 images); one 20-minute headless discovery session retains progress/resource evidence | Three full fresh inventory sweeps, control editing/persistence, reached utilities/device/error behavior and remaining contracts; listing is not execution coverage |
+| Native service diagnostics | Actual dispatch entry/exit ring and retained TCP history, explicit NID filters/omission counts, real process-loss retention and four native invalid-filter rejections; recording on/off each retain six exact CPU/RAM checkpoints | Dispatch boundaries are not ABI returns/completion; qualified caller/LLE cases, full collector overhead and reached provider fixes remain open |
 | Direct XMB preview and measured queue | Final native desktop preview opened at owner's request, windowed with audio. Owner: "A bit sluggish but honestly not bad." Complete module capture/reached-PC blocks replace one-function rebuilds; 123,122 sites in 3,164 emission groups | Formal desktop input/audio and performance QA; reached inherited service contracts still need matching runnable LLE. Coverage expansion stops at accepted residual |
 | XMB accelerated GE differential | Three fresh hidden D3D11 navigation routes complete; diagnostic process CPU about 5.84–6.11s versus 24.33s software; two runs match all six sampled CPU/thread/time checkpoints | Completion timing, pixel/VRAM ownership and independent LLE service qualification remain open; software stays available and no renderer is promoted |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
@@ -362,8 +363,8 @@ pins both successful frontend builds and the raw observations; the new desktop
 build remains unopened.
 The instrumented native build matches the retained interpreted reference at all
 six CPU/control/32 MiB RAM/time checkpoints, with unchanged 99.84973%/99.86215%
-coverage. Normal desktop performance, observer-overhead qualification, service
-history, full menu inventory/soak and reached LLE/HLE comparisons remain open.
+coverage. Normal desktop performance, observer-overhead qualification,
+full menu inventory/soak and reached LLE/HLE comparisons remain open.
 
 **Adopted HLE contract checkpoint:** [lightweight mutex lifecycle](docs/XMB_LWMUTEX_CONTRACT_RESULTS.md)
 now matches two fresh bounded original-firmware runs against two fresh authored
@@ -387,7 +388,7 @@ adopted mutex comparison still passes. Three fresh short TCP routes now use
 guest-sample input pulses and pass visible label checks; the older incorrect
 Music-as-Video capture rejects. Twenty-six transport checks pass. Both
 frontend builds pass and an updated windowed/audio preview is prepared but
-unopened. Next: reached service history, full menu inventory, normal desktop
+unopened. Next: full menu inventory, normal desktop
 fresh-frame/latency/audio measurement, further LLE contracts and the 15-minute
 soak. These headless measurements do not qualify desktop cadence or overhead.
 
@@ -408,6 +409,23 @@ and freezes bounded action manifests; raw OCR/masks remain operational checks,
 not LLE or rendering tolerances. Next inventory work: fresh complete sweeps,
 deeper control/persistence/utility cases and service context for the unverified
 entries. No product/strict gate or issue closes on this checkpoint.
+
+**Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
+now retain actual NID/argument/thread/context records after native process loss,
+with explicit gaps/eviction and visible exclusion counts. Recording is disabled
+by default; 34 transport and 13 supervisor checks pass. Two final-build runs,
+recording on/off, match retained interpreted references at all six full-state
+checkpoints each; compiled bodies/guards/timing/frame-observer bytes are
+unchanged. Seven counter-disabled unpaced diagnostics have overlapping cost
+ranges; full collector and desktop performance remain unqualified. The Camera
+failure now reaches `sceUsbCamGetLensDirection`, whose adopted handler explicitly
+returns an unimplemented zero, plus worker and device-control boundaries. This
+does not prove causality or correct missing-camera behavior. Keep that provider
+unqualified and use original-firmware/device evidence before changing semantics.
+Actual exit/delete dispatch can switch threads, so never treat its final v0 as
+an API return to the deleted caller. Next: reached provider/caller LLE comparisons,
+remaining utility/error paths, full sweeps and normal desktop performance; no
+product/strict gate or issue closes.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and

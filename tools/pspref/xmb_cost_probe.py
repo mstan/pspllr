@@ -26,6 +26,10 @@ from xmb_input_metadata import prepare
 
 
 def run(args):
+    excluded=args.service_exclude_nid
+    if excluded and args.services!='on':raise ValueError('Service exclusions need explicit recording on')
+    if len(excluded)>32 or len(set(excluded))!=len(excluded) or any(not 0<=n<=0xffffffff for n in excluded):
+        raise ValueError('Use at most 32 distinct unsigned NIDs')
     names=['xmb_cost_probe.py','xmb_build.py','xmb_debug_server.py','xmb_foundation.py',
            'xmb_input_metadata.py','xmb_aot.py','xmb_live_overlay.py','xmb_delivery_overlay.py',
            'xmb_native_leaf.py','xmb_batch.py']
@@ -36,6 +40,10 @@ def run(args):
     if args.recording!='absent' and build['kind']!='xmb-live':raise ValueError('Recorder selection needs live overlay')
     if args.recording=='absent' and build['kind']=='xmb-live':raise ValueError('Live build must explicitly select recorder on/off')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    if args.services!='absent' and not overlay.get('service_history'):
+        raise ValueError('Service recording selection needs its explicit build capability')
+    if args.services=='absent' and overlay.get('service_history'):
+        raise ValueError('Service-capable builds must select recording on/off')
     foundation=json.loads(args.foundation_receipt.read_bytes())
     if not foundation.get('observations_complete'):raise ValueError('Require complete owned-input foundation')
     copies=[]
@@ -74,6 +82,7 @@ def run(args):
     record={'schema':'psprecomp.xmb-headless-cost-diagnostic.v1','status':'started','build':pin(args.build_receipt),
         'cpu_selection':'original' if overlay['reference'] else 'static_native',
         'recording':args.recording,'command':command,'foundation':pin(args.foundation_receipt),
+        'service_recording':args.services,
         'rtc_reference':pin(args.rtc_reference),'filesystem_input_metadata':metadata,
         'producers':[pin(out/'tools'/n) for n in producers],
         'native_resolution':True,'software_renderer':True,'per_instruction_profiling_enabled':False,
@@ -109,6 +118,9 @@ def run(args):
             if record['rtc_effective']['value']!=epoch:raise ValueError('Paired external RTC not retained')
             if build['kind']=='xmb-live':
                 record['recorder_configuration']=backend.request('native.xmb.live.configure',enabled=args.recording=='on')
+            if args.services!='absent':
+                record['service_configuration']=backend.request('native.xmb.services.configure',enabled=args.services=='on',
+                    exclude=','.join(f'{n:08x}' for n in excluded))
             before_cpu=cpu_times(core);before=time.perf_counter_ns()
             backend.ws.send(json.dumps({'event':'cpu.resume'}))
             record['resume_cpu']=before_cpu;record['resume_host_ns']=before
@@ -165,4 +177,6 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['build-receipt','foundation-receipt','rtc-reference','metadata-input','websocket-wheel','output']:p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--recording',choices=['on','off','absent'],required=True)
+    p.add_argument('--services',choices=['on','off','absent'],default='absent')
+    p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[])
     raise SystemExit(run(p.parse_args()))

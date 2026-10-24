@@ -29,6 +29,7 @@ class Backend:
         self.entered=threading.Event();self.fail_release=False
         self.fail_press=False
         self.paused=False
+        self.service_rows=[];self.service_enabled=False;self.fail_services=False
 
     def request(self,event,**params):
         self.sent.append((event,params))
@@ -43,6 +44,18 @@ class Backend:
             self.buttons={params['button']:False};return {}
         if event=='gpu.stats.get':return {'fps':{'actual':1}}
         if event=='native.xmb.live.read':return {'enabled':True,'rows':[{'seq':1,'gpr':[0]*32,'transport_test_only':True}]}
+        if event=='native.xmb.services.configure':
+            self.service_enabled=params['enabled']
+            return {'enabled':self.service_enabled,'filterEpoch':1,
+                    'excludedNids':[int(n,16) for n in params.get('exclude','').split(',') if n]}
+        if event=='native.xmb.services.read':
+            if self.fail_services:raise TimeoutError('Injected service observation loss')
+            after=params['after'];oldest=self.service_rows[0]['seq'] if self.service_rows else 1
+            newest=self.service_rows[-1]['seq'] if self.service_rows else 0
+            return {'rows':[r for r in self.service_rows if r['seq']>after][:params['count']],
+                'enabled':self.service_enabled,'oldestSeq':oldest,'newestSeq':newest,
+                'filterEpoch':1,'exclusions':[],'callsInFilterEpoch':len(self.service_rows)//2,
+                'evicted':oldest-1,'gap':after+1<oldest,'dropped':0}
         raise ValueError('Injected unavailable observation')
 
     def close(self):self.ws=None
@@ -62,6 +75,84 @@ class RunningServer(unittest.TestCase):
 
 
 class Transport(RunningServer):
+    @staticmethod
+    def service(seq):
+        return {'seq':seq,'callId':1,'phase':'dispatch_entry' if seq%2 else 'dispatch_exit',
+                'name':'authored_transport_only','entryArgs':[0]*8}
+
+    def test_service_history_requires_capability_and_explicit_enable(self):
+        with Client(self.port) as c:
+            with self.assertRaisesRegex(ValueError,'no service-history capability'):
+                c.call('services_config',enabled=True)
+            self.bridge.identity['service_history']=True
+            time.sleep(.1)
+            self.assertFalse(any(e=='native.xmb.services.read' for e,_ in self.backend.sent))
+            for value in (1,'true',None):
+                with self.assertRaisesRegex(ValueError,'enabled must be boolean'):
+                    c.call('services_config',enabled=value)
+            self.assertTrue(c.call('services_config',enabled=True)['enabled'])
+            until(lambda:any(e=='native.xmb.services.read' for e,_ in self.backend.sent))
+
+    def test_services_remain_cached_after_observation_loss(self):
+        self.bridge.identity['service_history']=True
+        self.backend.service_rows=[self.service(i) for i in (1,2)]
+        with Client(self.port) as c:
+            c.call('services_config',enabled=True)
+            until(lambda:self.bridge.services.sequence==2)
+            self.backend.fail_services=True
+            until(lambda:self.bridge.service_state['error'] is not None)
+            rows=c.call('services')['rows']
+            self.assertEqual([x['service']['seq'] for x in rows],[1,2])
+            self.assertIn('not guest completion',c.call('services')['kind'])
+            self.assertTrue(c.call('ping')['ok'])
+
+    def test_service_native_gap_and_cache_eviction_are_explicit(self):
+        self.backend.service_rows=[self.service(i) for i in range(100,2200)]
+        for _ in range(3):self.bridge.collect_services()
+        with Client(self.port) as c:
+            data=c.call('services',after=1,count=256)
+            self.assertTrue(data['gap']);self.assertEqual(data['evicted'],52)
+            self.assertEqual(data['sampling']['native_gap_events'],1)
+            self.assertEqual(data['sampling']['native_cursor'],2199)
+            self.assertEqual(len(data['rows']),256)
+
+    def test_service_drain_is_bounded_to_four_pages(self):
+        self.backend.service_rows=[self.service(i) for i in range(1,1200)]
+        self.bridge.collect_services()
+        self.assertEqual(self.bridge.service_state['native_cursor'],1024)
+        self.assertEqual(sum(e=='native.xmb.services.read' for e,_ in self.backend.sent),4)
+
+    def test_malformed_service_batch_is_transactionally_rejected(self):
+        self.backend.service_rows=[self.service(1),self.service(1)]
+        self.bridge.collect_services()
+        self.assertIsNotNone(self.bridge.service_state['error'])
+        self.assertEqual(self.bridge.services.sequence,0)
+        self.assertEqual(self.bridge.service_state['native_cursor'],0)
+
+    def test_service_request_bounds(self):
+        with Client(self.port) as c:
+            for count in (0,257,True):
+                with self.assertRaises(ValueError):c.call('services',count=count)
+            for after in (-1,True,2**63):
+                with self.assertRaises(ValueError):c.call('services',after=after)
+
+    def test_service_filter_bounds_and_acknowledgement(self):
+        self.bridge.identity['service_history']=True
+        with Client(self.port) as c:
+            for excluded in ([True],[-1],[2**32],[1,1],list(range(33)),'00000001'):
+                with self.assertRaises(ValueError):c.call('services_config',enabled=True,exclude_nids=excluded)
+            r=c.call('services_config',enabled=True,exclude_nids=[1,0xffffffff])
+            self.assertEqual(r['excludedNids'],[1,0xffffffff])
+            self.assertIn(('native.xmb.services.configure',{'enabled':True,'exclude':'00000001,ffffffff'}),self.backend.sent)
+
+    def test_older_sample_does_not_roll_back_acknowledged_filter_epoch(self):
+        self.bridge.service_state.update(filter_epoch=2,exclusions=[{'nid':42,'omittedCalls':0}])
+        self.backend.service_rows=[self.service(1),self.service(2)]
+        self.bridge.collect_services()
+        self.assertEqual(self.bridge.service_state['native_cursor'],2)
+        self.assertEqual(self.bridge.service_state['filter_epoch'],2)
+        self.assertEqual(self.bridge.service_state['exclusions'],[{'nid':42,'omittedCalls':0}])
+
     def test_guest_frame_press_rejects_paused_core_before_injection(self):
         self.backend.paused=True
         with Client(self.port) as c:

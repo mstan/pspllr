@@ -1,0 +1,694 @@
+{
+  "schema": "psprecomp.xmb-service-history-milestone.v1",
+  "status": "reviewed_bounded_diagnostics",
+  "parent_commit": "c507bd8",
+  "branch": "strategy/native-services-20261020",
+  "owning_issue": "beads-tud.30.15.1",
+  "sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_live_overlay.py",
+      "sha256": "7aa9b65a6b3150efc0ba3bacbe7398fc6a07d526c524bf378db3bdfe8befd8c1",
+      "bytes": 25083
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_build.py",
+      "sha256": "28f0d0ccab6510df3b442ede8d7a8c96303d3c6a5fe65ed958283fae2616ce7d",
+      "bytes": 17800
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_debug_server.py",
+      "sha256": "6e93ce9fc19dca1a6f29ca2d45cf321bf947b34daf5e224a574f0ef5543f6a43",
+      "bytes": 28959
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_debug_server_test.py",
+      "sha256": "8a5bbc10d13a8107e16c6d9ead17275410646f9121959f8a0943d66aed85b71e",
+      "bytes": 19668
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_debug_validate.py",
+      "sha256": "18399fe7c01cd7a8d7049f23604476bbf649fc2387cd04532264fbb9bb142264",
+      "bytes": 26082
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_debug_validate_test.py",
+      "sha256": "f8a8bc2c45744bccc967eb0f0aa5ade7e1f0a10fc2c1222674020af0ce36fb81",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_debug_client.py",
+      "sha256": "e2822030e72158df59efb63d3e8f9a6fc71f983b5a898cb415463c6b92354326",
+      "bytes": 3171
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_menu_driver.py",
+      "sha256": "30fd6697a1f013eab211440d849cf1f9c6006ac64c9fe69052f80461bdaed060",
+      "bytes": 18451
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_leaf_observe.py",
+      "sha256": "cb454d1697d3f4f6f8624631e6acc7a1408368b5ac072c85d3c531e9ed7980cc",
+      "bytes": 26478
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_cost_probe.py",
+      "sha256": "991c6f075de344983edd0fd67598fda12de49e194a3373c866a56b9328f23bfa",
+      "bytes": 12529
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-milestone-tools-01\\xmb_foundation.py",
+      "sha256": "11176e705e80d27e84362f7bdd2705370bf35ba207a8857087855982d45e4c14",
+      "bytes": 12406
+    }
+  ],
+  "builds": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-headless-02\\receipt.json",
+        "sha256": "af20534cf0e27cb68938f30f3eafc0b88f08d70eebfda9914ee524e2de614d2b",
+        "bytes": 13961
+      },
+      "build_wall_seconds": 183.079000000027,
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-headless-02\\installation\\PPSSPPHeadless.exe",
+        "sha256": "8ce213c74fd5de2ec149ccff333e8be81e780373939bf2ae1a5d03593c09f93b",
+        "bytes": 51305472
+      }
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-desktop-02\\receipt.json",
+        "sha256": "406f0e65c3ea24e36b40cddd7a695ae1c729cbcee58a3cfcdff852ffe7cd3ba3",
+        "bytes": 14045
+      },
+      "build_wall_seconds": 7.563000000023749,
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-desktop-02\\installation\\PPSSPPWindows64.exe",
+        "sha256": "d5973f62784898c2e1a531a01ecbb6a2a9138108c0eb16b6a4b2b3db438162fb",
+        "bytes": 55439872
+      }
+    }
+  ],
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-overlay-02\\receipt.json",
+    "sha256": "e0f8a26b26f2bf58b2b95199282b3b264cb5bf6606f46ac4cdfa56d28de9ab5c",
+    "bytes": 274880
+  },
+  "source_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-source-review-01.json",
+    "sha256": "0e084153b9edc5d3a09b53c1953d757802594a98847c31d7babc53f7cee7b776",
+    "bytes": 1785
+  },
+  "cpu_state_comparisons": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-cpu-comparison-03.json",
+      "sha256": "cc459ab66342837de9c8f2340bc724ea21073ce6f6457edbae4fcbd5849461ac",
+      "bytes": 2555
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-cpu-comparison-04.json",
+      "sha256": "ac4b96e701f06128468e9d9b97b65db7e60025a9663bf31cb88bf2a244612074",
+      "bytes": 2555
+    }
+  ],
+  "tcp_routes": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-services-02\\receipt.json",
+        "sha256": "e93c700cc8f62e9d31b09982ba49caedd8c5c8f59d4090a87adfb2f437815a16",
+        "bytes": 848888
+      },
+      "sampling": {
+        "enabled": true,
+        "native_cursor": 280722,
+        "native_newest": 284240,
+        "native_evicted": 280144,
+        "native_gap_events": 34,
+        "native_dropped": 0,
+        "last_poll_host_ns": 307305958938000,
+        "error": null,
+        "filter_epoch": 1,
+        "exclusions": [
+          {
+            "nid": 364266603,
+            "omittedCalls": 69004
+          },
+          {
+            "nid": 3198444569,
+            "omittedCalls": 69004
+          },
+          {
+            "nid": 1055066145,
+            "omittedCalls": 33679
+          },
+          {
+            "nid": 3772154184,
+            "omittedCalls": 43359
+          }
+        ],
+        "calls_in_filter_epoch": 357166
+      },
+      "retained_after_loss_rows": 256,
+      "invalid_native_filter_rejections": [
+        "Invalid excluded NID separator",
+        "Invalid excluded NID hex digit",
+        "Duplicate excluded NID",
+        "At most 32 excluded NIDs"
+      ]
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-services-03\\receipt.json",
+        "sha256": "ae1a21cf72961575868b434aadd440a0c9ecb877baa7f6994ffad63c3d7983ac",
+        "bytes": 840415
+      },
+      "sampling": {
+        "enabled": true,
+        "native_cursor": 40116,
+        "native_newest": 40116,
+        "native_evicted": 36020,
+        "native_gap_events": 4,
+        "native_dropped": 0,
+        "last_poll_host_ns": 307654626399400,
+        "error": null,
+        "filter_epoch": 1,
+        "exclusions": [
+          {
+            "nid": 364266603,
+            "omittedCalls": 66647
+          },
+          {
+            "nid": 3198444569,
+            "omittedCalls": 66648
+          },
+          {
+            "nid": 1055066145,
+            "omittedCalls": 32379
+          },
+          {
+            "nid": 3772154184,
+            "omittedCalls": 41665
+          },
+          {
+            "nid": 2624498391,
+            "omittedCalls": 2405
+          },
+          {
+            "nid": 531716658,
+            "omittedCalls": 6198
+          },
+          {
+            "nid": 1076875042,
+            "omittedCalls": 3696
+          },
+          {
+            "nid": 494804350,
+            "omittedCalls": 17115
+          },
+          {
+            "nid": 821905648,
+            "omittedCalls": 2413
+          },
+          {
+            "nid": 681411326,
+            "omittedCalls": 1199
+          },
+          {
+            "nid": 3135045845,
+            "omittedCalls": 1210
+          },
+          {
+            "nid": 153708788,
+            "omittedCalls": 34073
+          },
+          {
+            "nid": 1594938374,
+            "omittedCalls": 34067
+          },
+          {
+            "nid": 3325647875,
+            "omittedCalls": 1203
+          },
+          {
+            "nid": 4131550821,
+            "omittedCalls": 2060
+          },
+          {
+            "nid": 3921114814,
+            "omittedCalls": 1148
+          },
+          {
+            "nid": 2166572772,
+            "omittedCalls": 1231
+          },
+          {
+            "nid": 2023860118,
+            "omittedCalls": 848
+          },
+          {
+            "nid": 252083734,
+            "omittedCalls": 849
+          },
+          {
+            "nid": 2873747306,
+            "omittedCalls": 1205
+          },
+          {
+            "nid": 2995240289,
+            "omittedCalls": 1203
+          },
+          {
+            "nid": 916379037,
+            "omittedCalls": 6414
+          },
+          {
+            "nid": 882732396,
+            "omittedCalls": 1202
+          }
+        ],
+        "calls_in_filter_epoch": 347136
+      },
+      "retained_after_loss_rows": 256,
+      "invalid_native_filter_rejections": [
+        "Invalid excluded NID separator",
+        "Invalid excluded NID hex digit",
+        "Duplicate excluded NID",
+        "At most 32 excluded NIDs"
+      ]
+    }
+  ],
+  "authored_tests": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-transport-tests-01\\receipt.json",
+    "sha256": "1f73f35553b6201641027b3292e312ebcb7f2a8e04522bf2910b54878ac3663f",
+    "bytes": 2156
+  },
+  "build_admission_negatives": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-negative-controls-01\\receipt.json",
+    "sha256": "c091e268a4411dddbc0edc151a6e5f4b9faf1a1d71f5ac0a913a14c32bfe9630",
+    "bytes": 2150
+  },
+  "cost_runs": [
+    {
+      "label": "indexed-control",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-indexed-control\\receipt.json",
+        "sha256": "6b423565e2b18ddf947219bb219ca390df6fdef31c8065506448ac1794fa976d",
+        "bytes": 25128
+      },
+      "host_seconds": 13.4825768,
+      "process_cpu_seconds": 25.984375,
+      "flips_not_fresh": 1380
+    },
+    {
+      "label": "service-off-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-service-off-01\\receipt.json",
+        "sha256": "ab8d2df78b79166955e4be6777780b97a544140e57c71c94457896f84b5473e8",
+        "bytes": 24896
+      },
+      "host_seconds": 12.865993,
+      "process_cpu_seconds": 26.796875,
+      "flips_not_fresh": 1380
+    },
+    {
+      "label": "service-focused-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-service-focused-01\\receipt.json",
+        "sha256": "c602748bfe11fe6dbd815c0d0233c7d2a1b4227ad7ad2e461e6a68f7e41ed666",
+        "bytes": 25928
+      },
+      "host_seconds": 13.4936523,
+      "process_cpu_seconds": 27.0,
+      "flips_not_fresh": 1380
+    },
+    {
+      "label": "service-off-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-service-off-02\\receipt.json",
+        "sha256": "5c4150706c1dfe9c6aa86fe624fd5879c23bf67fad71b3d667451ef9af17d060",
+        "bytes": 25755
+      },
+      "host_seconds": 14.087435,
+      "process_cpu_seconds": 26.859375,
+      "flips_not_fresh": 1380
+    },
+    {
+      "label": "service-focused-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-service-focused-02\\receipt.json",
+        "sha256": "472509edaf0d358734b0ca1960b90cca955863a5b03db466779e4820c0860542",
+        "bytes": 26261
+      },
+      "host_seconds": 14.0803386,
+      "process_cpu_seconds": 26.796875,
+      "flips_not_fresh": 1380
+    },
+    {
+      "label": "service-off-03",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-service-off-03\\receipt.json",
+        "sha256": "92eee8b6c6b9a2f2ce361ad0b34ac72a928092b525169409be313888608e05a8",
+        "bytes": 24896
+      },
+      "host_seconds": 12.88329,
+      "process_cpu_seconds": 26.5,
+      "flips_not_fresh": 1380
+    },
+    {
+      "label": "service-focused-03",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cost-service-focused-03\\receipt.json",
+        "sha256": "ee93c86071e118cbabec45ca5a15cb942ab9141fa254e3748f63d67804e9420d",
+        "bytes": 25595
+      },
+      "host_seconds": 13.0606826,
+      "process_cpu_seconds": 25.75,
+      "flips_not_fresh": 1380
+    }
+  ],
+  "cost_summary": {
+    "control": {
+      "runs": 1,
+      "wall_min": 13.4825768,
+      "wall_max": 13.4825768,
+      "wall_median": 13.4825768,
+      "cpu_min": 25.984375,
+      "cpu_max": 25.984375,
+      "cpu_median": 25.984375
+    },
+    "off": {
+      "runs": 3,
+      "wall_min": 12.865993,
+      "wall_max": 14.087435,
+      "wall_median": 12.88329,
+      "cpu_min": 26.5,
+      "cpu_max": 26.859375,
+      "cpu_median": 26.796875
+    },
+    "focused_on": {
+      "runs": 3,
+      "wall_min": 13.0606826,
+      "wall_max": 14.0803386,
+      "wall_median": 13.4936523,
+      "cpu_min": 25.75,
+      "cpu_max": 27.0,
+      "cpu_median": 26.796875
+    }
+  },
+  "camera_observations": [
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\camera-services-01\\receipt.json",
+        "sha256": "fefb23ec8cde174ee3600a6e0aea8bf462d88616847251a5ded658f363e4dcae",
+        "bytes": 307203
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\camera-services-01-menu\\receipt.json",
+        "sha256": "6da21ce7e7a465800f3fb1b0e9df9be7dce63a654219ea194a0d102bb4bcf60e",
+        "bytes": 1263625
+      },
+      "classification": "unverified visible entry; not an engine crash or passed Camera function",
+      "native_sampling": {
+        "enabled": true,
+        "native_cursor": 46928,
+        "native_newest": 46928,
+        "native_evicted": 42832,
+        "native_gap_events": 5,
+        "native_dropped": 0,
+        "last_poll_host_ns": 307727394665400,
+        "error": null,
+        "filter_epoch": 1,
+        "exclusions": [
+          {
+            "nid": 364266603,
+            "omittedCalls": 124948
+          },
+          {
+            "nid": 3198444569,
+            "omittedCalls": 124949
+          },
+          {
+            "nid": 1055066145,
+            "omittedCalls": 65036
+          },
+          {
+            "nid": 3772154184,
+            "omittedCalls": 83068
+          },
+          {
+            "nid": 2624498391,
+            "omittedCalls": 4289
+          },
+          {
+            "nid": 531716658,
+            "omittedCalls": 10908
+          },
+          {
+            "nid": 1076875042,
+            "omittedCalls": 6519
+          },
+          {
+            "nid": 494804350,
+            "omittedCalls": 29975
+          },
+          {
+            "nid": 821905648,
+            "omittedCalls": 4297
+          },
+          {
+            "nid": 681411326,
+            "omittedCalls": 2141
+          },
+          {
+            "nid": 3135045845,
+            "omittedCalls": 2152
+          },
+          {
+            "nid": 153708788,
+            "omittedCalls": 45297
+          },
+          {
+            "nid": 1594938374,
+            "omittedCalls": 45291
+          },
+          {
+            "nid": 3325647875,
+            "omittedCalls": 2145
+          },
+          {
+            "nid": 4131550821,
+            "omittedCalls": 3946
+          },
+          {
+            "nid": 3921114814,
+            "omittedCalls": 2090
+          },
+          {
+            "nid": 2166572772,
+            "omittedCalls": 2173
+          },
+          {
+            "nid": 2023860118,
+            "omittedCalls": 1791
+          },
+          {
+            "nid": 252083734,
+            "omittedCalls": 1792
+          },
+          {
+            "nid": 2873747306,
+            "omittedCalls": 2147
+          },
+          {
+            "nid": 2995240289,
+            "omittedCalls": 2145
+          },
+          {
+            "nid": 916379037,
+            "omittedCalls": 7399
+          },
+          {
+            "nid": 882732396,
+            "omittedCalls": 2144
+          }
+        ],
+        "calls_in_filter_epoch": 600106
+      }
+    },
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\camera-services-02\\receipt.json",
+        "sha256": "2f14e9eabc6af5f5232c455c0186265670ff6c3c660e7362dfb391b3c3f4c860",
+        "bytes": 316163
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\camera-services-02-menu\\receipt.json",
+        "sha256": "acb80ad6560bc10bb7b44e86a8fb77ee096f1f6aaba9f776012fe6bb4e20ced9",
+        "bytes": 1272066
+      },
+      "classification": "unverified visible entry; not an engine crash or passed Camera function",
+      "native_sampling": {
+        "enabled": true,
+        "native_cursor": 9718,
+        "native_newest": 9718,
+        "native_evicted": 5622,
+        "native_gap_events": 1,
+        "native_dropped": 0,
+        "last_poll_host_ns": 308681819723900,
+        "error": null,
+        "filter_epoch": 1,
+        "exclusions": [
+          {
+            "nid": 364266603,
+            "omittedCalls": 126270
+          },
+          {
+            "nid": 3198444569,
+            "omittedCalls": 126271
+          },
+          {
+            "nid": 1055066145,
+            "omittedCalls": 65768
+          },
+          {
+            "nid": 3772154184,
+            "omittedCalls": 84041
+          },
+          {
+            "nid": 2624498391,
+            "omittedCalls": 4337
+          },
+          {
+            "nid": 531716658,
+            "omittedCalls": 11028
+          },
+          {
+            "nid": 1076875042,
+            "omittedCalls": 6591
+          },
+          {
+            "nid": 494804350,
+            "omittedCalls": 30313
+          },
+          {
+            "nid": 821905648,
+            "omittedCalls": 4345
+          },
+          {
+            "nid": 681411326,
+            "omittedCalls": 2165
+          },
+          {
+            "nid": 3135045845,
+            "omittedCalls": 2176
+          },
+          {
+            "nid": 153708788,
+            "omittedCalls": 45409
+          },
+          {
+            "nid": 1594938374,
+            "omittedCalls": 45403
+          },
+          {
+            "nid": 3325647875,
+            "omittedCalls": 2169
+          },
+          {
+            "nid": 4131550821,
+            "omittedCalls": 3994
+          },
+          {
+            "nid": 3921114814,
+            "omittedCalls": 2114
+          },
+          {
+            "nid": 2166572772,
+            "omittedCalls": 2197
+          },
+          {
+            "nid": 2023860118,
+            "omittedCalls": 1815
+          },
+          {
+            "nid": 252083734,
+            "omittedCalls": 1816
+          },
+          {
+            "nid": 2873747306,
+            "omittedCalls": 2171
+          },
+          {
+            "nid": 2995240289,
+            "omittedCalls": 2169
+          },
+          {
+            "nid": 916379037,
+            "omittedCalls": 7424
+          },
+          {
+            "nid": 882732396,
+            "omittedCalls": 2168
+          },
+          {
+            "nid": 2693393572,
+            "omittedCalls": 2282
+          },
+          {
+            "nid": 406422826,
+            "omittedCalls": 16325
+          }
+        ],
+        "calls_in_filter_epoch": 605620
+      }
+    }
+  ],
+  "camera_frontier": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\camera-service-frontier-01.json",
+    "sha256": "81131bddb8185bf127dce93adc6f08515ed919a242b2369d036eba0176da6356",
+    "bytes": 9148
+  },
+  "focus_manifests": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-focus-01.json",
+      "sha256": "bb3f00a630af07e2b9b5d870cca3b79e1a5cf719fc2571e47dfc685cc1e9c9eb",
+      "bytes": 1574
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\service-focus-02.json",
+      "sha256": "226484ee96ebe8ec9ce61105b27f363e068fec75e21b0b649be20ccfccd172ab",
+      "bytes": 1522
+    }
+  ],
+  "all_call_prototype": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-services-01\\receipt.json",
+      "sha256": "b024bcdbb3f1478108c64662249d3635f5b97370792cefa5db0b7d48e0a50643",
+      "bytes": 839185
+    },
+    "native_gap_events": 83,
+    "scope": "superseded unfiltered diagnostic; reproduce with its retained version-one producer closure, not the final format-two checker"
+  },
+  "verified_artifact_pins": 222,
+  "bounds": {
+    "native_events": 4096,
+    "cached_events": 2048,
+    "rows_per_request": 256,
+    "sampler_pages_per_iteration": 4,
+    "maximum_excluded_nids": 32,
+    "recording_default": false,
+    "instruction_profiler_default": false
+  },
+  "limitations": [
+    "Host dispatch exit can observe a new thread; it is not a guest API completion/ABI witness",
+    "Retained gaps are explicit; focus excludes named NIDs with per-epoch omission counts",
+    "Cost measures native writing without continuous collection; full collector/desktop overhead remains unqualified",
+    "Camera case includes navigation into Photo/Camera; provider occurrence alone does not prove why entry is absent",
+    "USB-camera handler presence/return-zero is unqualified, not a completed LLE/HLE contract",
+    "Expanded menu native coverage, full sweeps, desktop cadence/input/audio and broader contracts remain open"
+  ],
+  "owner_profiles_games_hardware_or_visible_launches_used": false,
+  "hle_models_or_compiled_cpu_guards_or_timing_changed": false,
+  "product_strict_gates_or_issues_closed": false,
+  "retention": "Known G: build/source/fixture/capture directories retained for active evidence; no firmware, keys, binaries or user profiles committed"
+}

@@ -83,6 +83,13 @@ def run(args) -> dict:
         raise ValueError('Fault builds require an explicit caller witness, not a menu profile')
     if getattr(args,'profile_control',False) and not getattr(args,'profile',False):
         raise ValueError('--profile-control requires --profile')
+    if getattr(args,'service_history',False):
+        overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+        if not overlay.get('service_history'):raise ValueError('Service recording needs its explicit build capability')
+    excluded=getattr(args,'service_exclude_nid',[])
+    if excluded and not getattr(args,'service_history',False):raise ValueError('Exclusions require service recording')
+    if len(excluded)>32 or len(set(excluded))!=len(excluded) or any(not 0<=n<=0xffffffff for n in excluded):
+        raise ValueError('Use at most 32 distinct unsigned NIDs')
     if getattr(args,'aot_state',False):
         if not getattr(args,'profile',False) or build['kind'] not in ('xmb-aot','xmb-live'):raise ValueError('CPU state requires AOT route profiling')
         overlay=json.loads(Path(build['overlay']['path']).read_bytes())
@@ -201,6 +208,9 @@ def run(args) -> dict:
                         return status
                 raise TimeoutError('CPU stop')
             record['version']=request('version',name='PSPRecomp leaf observation',version='1')
+            if getattr(args,'service_history',False):
+                record['service_configuration']=request('native.xmb.services.configure',enabled=True,
+                    exclude=','.join(f'{n:08x}' for n in excluded))
             request('client.config.set',acknowledgeDeferred=True)
             if getattr(args,'aot_state',False):
                 initial=request('cpu.status')
@@ -310,6 +320,10 @@ def run(args) -> dict:
                         if observed!=expected or counts_after['instructions']-counts_before['instructions']!=len(target['words']):
                             raise ValueError('Counters differ from the actual original leaf instruction sequence')
                         record['calls'][-1]['profile_counter_witness']={'pcs':sorted(observed.items()),'instructions':len(target['words'])}
+            if getattr(args,'service_history',False):
+                record['service_tail']=request('native.xmb.services.read',count=256,after=0)
+                if not record['service_tail']['enabled'] or not record['service_tail']['rows']:
+                    raise ValueError('No actual host dispatch history captured')
             record['status']='captured'
         except Exception as exc:
             record.update(status='failed',error=repr(exc))
@@ -336,6 +350,8 @@ def main() -> int:
     p.add_argument('--batch',action='store_true',help='Capture a route-wide batch instead of one leaf')
     p.add_argument('--profile',action='store_true',help='Collect a full XMB route with host-only execution counters')
     p.add_argument('--profile-control',action='store_true',help='Run the same observation with counters disabled')
+    p.add_argument('--service-history',action='store_true',help='Record bounded host dispatch boundaries during this correctness capture')
+    p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[])
     p.add_argument('--ge-profile',action='store_true',help='Observe GE costs, ordering and resource snapshots')
     p.add_argument('--ge-control',action='store_true',help='Keep GE observation counters disabled')
     p.add_argument('--graphics',choices=['software','d3d11'],default='software')

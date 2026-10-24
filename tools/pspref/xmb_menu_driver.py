@@ -178,6 +178,7 @@ def run(args):
                                         'foreground_pixels':sum(selected_mask)},
                  'ui_foreground_sha256':hashlib.sha256(ui_mask).hexdigest()}
             if labels:row['selected_classification']=canonical_label(row,labels)
+            if identity.get('service_history'):row['services']=client.call('services',count=64)
             record['images'].append(row);write(out/'progress.json',record)
             return row
         def walk_menu(direction,maximum,prefix):
@@ -276,7 +277,7 @@ def run(args):
         record.update(status='failed',error=repr(exc))
         if client:
             record['failure_context']={}
-            for cmd in ('status','events','frame'):
+            for cmd in ('status','events','frame','services','threads','modules'):
                 try:record['failure_context'][cmd]=client.call(cmd)
                 except Exception as e:record['failure_context'][cmd]={'error':str(e)}
     finally:
