@@ -1,0 +1,201 @@
+{
+  "schema": "psprecomp.registry-write-reference-milestone.v1",
+  "status": "runnable_original_counterpart_native_fix_open",
+  "branch": "strategy/native-services-20261020",
+  "parent_commit": "68debcc",
+  "owning_issue": "beads-tud.30.15.4",
+  "producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-tools-02\\review_reference.py",
+    "sha256": "55ee12cfff92d48bba5ad5f7c709a28ca0f41d36f9720a411362379a904e975e",
+    "bytes": 8581
+  },
+  "sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-tools-02\\run_write_reference.py",
+      "sha256": "faab34a6f0b7090de0c50bf93b475661a9f941c8fdc44d53a117a0691ce48813",
+      "bytes": 10560
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-tools-02\\write_fixture.py",
+      "sha256": "15552bccca49d99cb7d9e4c394288ac2d42601529be056f98ed8478194ebdea9",
+      "bytes": 10268
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-tools-02\\capture_writer.py",
+      "sha256": "2ee526b76657e1a71914f4f55a28217c13ac8b3b43992cf99ba3d94d1e1d1bb4",
+      "bytes": 4579
+    }
+  ],
+  "actual_native_writer_capture": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\settings-writer-capture-01\\receipt.json",
+    "sha256": "2823bd60e420acc3f08797b7000afad4182d78711339df4cd0e3dc9f4826ac6e",
+    "bytes": 1887809
+  },
+  "native_capture_events": 2198,
+  "new_gap_in_action_window": false,
+  "later_ram_reads_are_entry_payload_witnesses": false,
+  "pairs": [
+    {
+      "write": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-07\\receipt.json",
+        "sha256": "28f5a1339056cc93d000d7f3312597cd654011a757bd5823c9b90ac8fc06ef66",
+        "bytes": 119122
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-07\\reference.json",
+        "sha256": "b79ccf78f6793c8628cf0ce248d5cac2e3985faa8384b761cbd17c8b0463e73a",
+        "bytes": 2963199
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-03\\receipt.json",
+        "sha256": "883169cf828fb9d2cde4b34fd89846a532ed71d6dd045d19679815c313c53a04",
+        "bytes": 86789
+      },
+      "reload_reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-03\\reference.json",
+        "sha256": "0d0a1ff01c8b74fd68ff24103e462c3686a86b6fb0f31d54c0411164476c1478",
+        "bytes": 2487308
+      },
+      "write_api_calls": 14,
+      "reload_api_calls": 9,
+      "write_original_api_instructions": 6750,
+      "module_start_instructions": 106,
+      "all_traces_complete": true,
+      "changed_dreg_offsets": [
+        1550,
+        1551,
+        1552,
+        1553,
+        1596
+      ],
+      "ireg_and_other_files_unchanged": true,
+      "fresh_reload_value_hex": "00000000",
+      "saved_dreg": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-07\\work\\flash1\\registry\\system.dreg",
+        "sha256": "277f009e5dacf38481d24827e53291c1bde731c6d135657d9788546becf8c810",
+        "bytes": 131072
+      }
+    },
+    {
+      "write": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-08\\receipt.json",
+        "sha256": "68c2076718f23260f3ef10d59298d4a4e1d0e0beca66b2d06f8d8a2e7eb728eb",
+        "bytes": 119010
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-08\\reference.json",
+        "sha256": "e849f785d7b5fbd7273391137f4f245d1b6a2a7d6316f2c374aa60b3d6a6a321",
+        "bytes": 2960794
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-04\\receipt.json",
+        "sha256": "3769a6044863a108d5c6ac69d7fd18abdc1e5b4b55349f08be8481e3f15c175c",
+        "bytes": 86789
+      },
+      "reload_reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-04\\reference.json",
+        "sha256": "5869aef578d99a78740c8758af558d04d0aa245a015526aa08339f2f65460339",
+        "bytes": 2487308
+      },
+      "write_api_calls": 14,
+      "reload_api_calls": 9,
+      "write_original_api_instructions": 6750,
+      "module_start_instructions": 106,
+      "all_traces_complete": true,
+      "changed_dreg_offsets": [
+        1550,
+        1551,
+        1552,
+        1553,
+        1596
+      ],
+      "ireg_and_other_files_unchanged": true,
+      "fresh_reload_value_hex": "00000000",
+      "saved_dreg": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-08\\work\\flash1\\registry\\system.dreg",
+        "sha256": "277f009e5dacf38481d24827e53291c1bde731c6d135657d9788546becf8c810",
+        "bytes": 131072
+      }
+    }
+  ],
+  "helper_negative": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-helper-negative-01\\receipt.json",
+    "sha256": "4dbf1c4417f884d3d299f9dd70b474e6b38f12f8b1909d76adfe9ce10ad2bd97",
+    "bytes": 16804
+  },
+  "input_controls": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\receipt.json",
+    "sha256": "a9dc8569edd139cf9735025eda097edee4bb72571cb66b2d4efe81fe520482b2",
+    "bytes": 2176
+  },
+  "input_control_artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\unverified_backend.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\unverified_backend.stderr",
+      "sha256": "8183834ac1300c7ce1c8919650f2987592945a73dd4eb6c5b0dabab644fc0c9b",
+      "bytes": 582
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\changed_file.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\changed_file.stderr",
+      "sha256": "93bf8d0f0c3f9ba0bae4c22ef91abef09df19de9611d307976f8f4775c5a27b5",
+      "bytes": 568
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\live_parent.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-input-controls-01\\live_parent.stderr",
+      "sha256": "8183834ac1300c7ce1c8919650f2987592945a73dd4eb6c5b0dabab644fc0c9b",
+      "bytes": 582
+    }
+  ],
+  "retained_nonqualified_attempts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-01",
+      "reason": "legacy file ioctl5001 error despite persisted data"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-02",
+      "reason": "ambiguous source anchor; no firmware executed"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-03",
+      "reason": "early VFS mount ineffective at later file use; not accepted"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-04",
+      "reason": "early VFS mount; excluded"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-05",
+      "reason": "diagnostic proves file backend null; excluded"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-06",
+      "reason": "checked exception rejected at compilation; no firmware executed"
+    }
+  ],
+  "reference_dependencies": "Pinned HLE ThreadMan/Sysclib/I/O and scheduler bridge; original Registry exports execute hash-guarded instructions",
+  "limits": [
+    "Host file persistence, not physical flash/power-loss durability",
+    "Exact guest time, callbacks, concurrency, other contexts/types unqualified",
+    "328-byte caller windows, not a complete arbitrary write footprint",
+    "Native provider remains unfixed and no matching adopted writer pair is claimed"
+  ],
+  "product_or_performance_or_registry_family_gate_closed": false,
+  "native_cpu_or_hle_provider_changed": false,
+  "games_hardware_owner_profile_or_visible_window_used": false,
+  "verified_source_and_overlay_pins": 128,
+  "retention": "Exact private G: reference/capture/corruption/rejection directories retained for the ongoing provider fix; owned source files unchanged; no firmware/binaries committed"
+}

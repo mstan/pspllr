@@ -58,6 +58,13 @@ complete writer/flush sequence or its payload. They cannot prove every call or
 substitute for an original-firmware write/flush/reload counterpart. That reached
 contract and its matching provider fix are the next execution item in PLAN.md.
 
+The subsequent [original write/reload checkpoint](REGISTRY_WRITE_REFERENCE_RESULTS.md)
+now captures the reached dispatch sequence and supplies two fresh 14-call
+original-firmware writes plus two independent file reloads. It also fixes a
+reference file-backend dependency without replacing the Registry exports. The
+adopted provider fix and paired native write contract remain unfinished; the
+lost-setting regression above is still current.
+
 The two reload supervisors fail because their menu clients detect the lost value;
 the harness then terminates its own server/core. Those exit codes are not
 spontaneous application crashes. Failure context and input-release observations

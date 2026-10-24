@@ -282,7 +282,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
 | XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
-| Reached XMB settings persistence | `beads-tud.30.15.4` | **Reproduced defect:** two independent edits display Fast; two same-build fresh processes copy the terminal private persistent files and display Normal | Capture the reached writer/flush boundary, qualify original integer write/flush/read/reload behavior and adapt the actual adopted provider; retain the failing UI reload regression until fixed |
+| Reached XMB settings persistence | `beads-tud.30.15.4` | **Reproduced defect with runnable reference:** native edit/flush sequence captured; two original-firmware 14-call writes and two fresh file reloads preserve the setting, while native reloads still lose it | Match the actual adopted writer's returns/memory/ownership/errors and saved-file effects, fix persistence and repeat the UI pairs; timing/context scope remains explicit |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -454,14 +454,20 @@ recognition catches the wrong value; initial full-screen OCR false rejections
 are retained. A bounded profile copier accepts terminal isolated same-build
 sessions, rejects live/owner/foreign-build/reparse/oversized sources and uses
 fresh processes with no save state or RAM seeds; fourteen boundary tests pass.
-Next under `beads-tud.30.15.4`: capture the actual writer/flush arguments, extend
-the runnable original Registry fixture to the reached integer write/flush/read
-and durable-reload contract, then fix the actual adopted provider and repeat
-the UI pairs. Source inspection finds an in-memory write overlay and nonpersistent
-flush operations, but the retained partial service samples do not establish the
-complete writer/flush sequence. Do not substitute a guessed persistence sidecar
-for that comparison. No product, inventory, performance or Registry-family gate
-closes. Other Settings controls, waits/callbacks, GE and desktop metrics remain open.
+The [original write/reload counterpart](docs/REGISTRY_WRITE_REFERENCE_RESULTS.md)
+now records the actual native Set/FlushCategory/FlushRegistry sequence and runs
+two fresh original 14-call contexts (6,750 API instructions plus106 initializer
+instructions each), followed by two separate fresh reads of their saved files.
+Set/flush/read/close succeed with the verified pinned local VFS dependency;
+the legacy-backend ioctl failure and ineffective early mount are retained.
+Original API/memory/error/ABI and exact five-byte DREG effects now guide the fix.
+Next under `beads-tud.30.15.4`: implement the actual adopted writer against those
+observations, pair its returns/caller effects/saved files and rejection cases,
+then repeat the genuine UI edit/reload pairs. Keep one authoritative filesystem
+and Registry domain, preserving the original-format observable file effects;
+do not substitute a guessed sidecar. Timing/context and broader types remain
+explicitly open. No product, inventory, performance or Registry-family gate closes.
+Other Settings controls, waits/callbacks, GE and desktop metrics remain open.
 
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and
