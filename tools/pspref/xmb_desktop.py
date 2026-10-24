@@ -105,7 +105,8 @@ PSPFirmwareVersion=661
         record['profile_root']=str(out)
         tools=out/'tools';tools.mkdir()
         names=['xmb_desktop.py','xmb_build.py','xmb_foundation.py','xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
-        if build['kind']=='xmb-aot':names.append('xmb_aot.py')
+        if build['kind'] in ('xmb-aot','xmb-live'):names.append('xmb_aot.py')
+        if build['kind']=='xmb-live':names.append('xmb_live_overlay.py')
         for name in names:shutil.copyfile(Path(__file__).with_name(name),tools/name)
         record['launcher_producers']=[pin(tools/name) for name in names]
         write(out/'prepared.json',record)

@@ -328,6 +328,40 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
+**Active owner goal (native XMB):** execute
+[the performance/LLE/debug brief](docs/handoffs/XMB-NATIVE-HLE-GOAL.md).
+The coverage milestone is preserved; performance work is now authorized.
+Continue serially on the working native + borrowed-HLE core, without GoW,
+new hardware captures or subagents. Keep the owner's profile/window untouched.
+
+| Order | Active package | Exit evidence |
+|---|---|---|
+| 1 | TCP/debug and benchmark foundation (`beads-tud.30.15.1`) | Localhost newline-JSON server/client reusing the existing debugger, bounded histories/requests, reliable input release, actual native XMB validation and diagnostic overhead measurement |
+| 2 | Normal-clock performance | Counter-disabled baseline and measured improvements; fresh frames, frame-time percentiles, response latency, audio and CPU/GPU/I/O attribution; normal menu cadence established from evidence |
+| 3 | Reached LLE/HLE qualification | Actual adopted implementation versus runnable bounded LLE counterparts, matched effects/errors/lifetime/time/order and detected injected faults; prioritize the families implicated by profiling and failures |
+| 4 | Functional/stability inventory | Three fresh reachable-menu sweeps and a 15-minute soak; actual visible outcomes, crash/hang/resource evidence, explicit failed/unavailable/unverified scope |
+| 5 | Reviewed delivery | Updated owner preview, structured receipts and maintained references, updated burndown/Beads, reviewed commits pushed; no unproven product/strict gate advances |
+
+These packages share evidence and may expose reached dependencies; they do not
+make exhaustive CPU/kernel coverage a new prerequisite. Use low-overhead retained
+history for normal runs and separate detailed correctness captures. The existing
+WebSocket debugger is the first transport backend; preserve one authoritative
+CPU/memory/allocator/UID/scheduler domain. The LLE matching requirement is unchanged.
+
+**Implementation checkpoint:** [TCP/live diagnostics](docs/XMB_TCP_DEBUG.md)
+now have 22 adversarial transport checks and three fresh native utility/category
+captures. The latest run rejects an incorrect native PID, observes actual button
+press/release, and retains health/register context after deliberately losing only
+its own native process. Non-pausing images come from the displayed PSP framebuffer.
+The first failed capture (inherited debugger required stepping) is retained.
+The [milestone receipt](docs/reference-results/XMB-TCP-LIVE-DEBUG-20261024.json)
+pins both successful frontend builds and the raw observations; the new desktop
+build remains unopened.
+The instrumented native build matches the retained interpreted reference at all
+six CPU/control/32 MiB RAM/time checkpoints, with unchanged 99.84973%/99.86215%
+coverage. Normal desktop performance, observer-overhead qualification, service
+history, full menu inventory/soak and reached LLE/HLE comparisons remain open.
+
 **Owner focus change (October 23): work serially on XMB only.** GoW work,
 including bounded renderer experiments, integration, CPU optimization and
 playtests, is paused at the [recorded checkpoint](docs/reference-results/NATIVE-XMB-FOCUS-20261023.json).
@@ -458,7 +492,8 @@ ordinary instruction family remains uncompiled in this inventory. Preserve the
 all-interpreted reference, exact effects/time comparisons and injected rejection
 cases. GoW, hardware and subagents stay paused; the visible XMB preview was an
 explicit owner-requested handoff. Performance
-tuning is deferred; service contracts and performance still require qualification
+tuning was deferred during coverage and is now active under the owner goal above;
+service contracts and performance still require qualification
 before product acceptance.
 
 **CPU implementation complete for this coverage milestone:** compatible integer,

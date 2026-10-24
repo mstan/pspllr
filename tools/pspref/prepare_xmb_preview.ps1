@@ -43,7 +43,7 @@ if (@($taskLicense).Count -ne 1) { throw 'Expected the frozen core license' }
 Copy-Item -LiteralPath $taskLicense.file.path -Destination (Join-Path $taskProfileRoot 'LICENSE-core.txt')
 Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $taskProfileRoot 'prepare_preview.ps1')
 $taskExecution = 'the instruction interpreter'
-if ($taskBuild.kind -eq 'xmb-aot') {
+if ($taskBuild.kind -in @('xmb-aot','xmb-live')) {
     $taskOverlay = Get-Content -LiteralPath $taskBuild.overlay.path -Raw | ConvertFrom-Json
     if (-not $taskOverlay.reference) { $taskExecution = 'a static native firmware batch with interpreted fallback' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\..\docs\licenses\GPL-3.0.txt') -Destination (Join-Path $taskProfileRoot 'LICENSE-native-aot.txt')

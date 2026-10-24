@@ -72,7 +72,7 @@ def run(args) -> dict:
             raise ValueError('A fault prefix requires an existing batch selection')
     elif getattr(args,'stop_after',None) is not None:
         raise ValueError('--stop-after requires --batch')
-    if getattr(args,'profile',False) and (selected or getattr(args,'batch',False) or build['kind'] not in ('xmb-delivery','xmb-aot')):
+    if getattr(args,'profile',False) and (selected or getattr(args,'batch',False) or build['kind'] not in ('xmb-delivery','xmb-aot','xmb-live')):
         raise ValueError('Route profiling requires the delivery interpreter build without a leaf/batch selection')
     aot_calls=getattr(args,'aot_calls',False)
     if aot_calls and (build['kind']!='xmb-aot' or not args.aot_selection or selected or getattr(args,'batch',False) or getattr(args,'profile',False) or getattr(args,'ge_profile',False)):
@@ -84,7 +84,7 @@ def run(args) -> dict:
     if getattr(args,'profile_control',False) and not getattr(args,'profile',False):
         raise ValueError('--profile-control requires --profile')
     if getattr(args,'aot_state',False):
-        if not getattr(args,'profile',False) or build['kind']!='xmb-aot':raise ValueError('CPU state requires AOT route profiling')
+        if not getattr(args,'profile',False) or build['kind'] not in ('xmb-aot','xmb-live'):raise ValueError('CPU state requires AOT route profiling')
         overlay=json.loads(Path(build['overlay']['path']).read_bytes())
         if overlay.get('scope')!='whole':raise ValueError('CPU state requires the whole-route observer build')
     if getattr(args,'capture_modules',False) and not getattr(args,'profile',False):

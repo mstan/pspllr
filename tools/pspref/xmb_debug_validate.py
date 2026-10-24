@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Exercise the real TCP CLI against a fresh, muted static-native XMB.
+
+This is a bounded transport/navigation capture, not an original-cadence
+performance pass or an independent LLE/HLE contract qualification.
+"""
+import argparse
+import base64
+import ctypes
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+from xmb_build import validate_build
+from xmb_debug_client import Client
+from xmb_debug_server import WebSocketBackend, Ring, WHEEL_SHA
+from xmb_foundation import checked, pin, write, cpu_times
+
+
+def wait_until(predicate, seconds=30):
+    deadline=time.monotonic()+seconds
+    while True:
+        result=predicate()
+        if result:return result
+        if time.monotonic()>deadline:raise TimeoutError('Bounded validation observation expired')
+        time.sleep(0.05)
+
+
+def run(args):
+    producer_names=['xmb_debug_server.py','xmb_debug_client.py','xmb_debug_validate.py',
+        'xmb_build.py','xmb_foundation.py','xmb_aot.py','xmb_live_overlay.py',
+        'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
+    producer_bytes={name:Path(__file__).with_name(name).read_bytes() for name in producer_names}
+    out=args.output.resolve()
+    if out.exists():raise ValueError('Preserve prior evidence; use fresh output')
+    build=validate_build(args.build_receipt,'headless')
+    if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
+        raise ValueError('Require final non-fault native headless build')
+    overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    if overlay['reference']:raise ValueError('This validation must exercise static native CPU execution')
+    foundation=json.loads(args.foundation_receipt.read_bytes())
+    if not foundation.get('observations_complete'):raise ValueError('Require captured owned-input foundation')
+    copies=[]
+    for row in foundation['staged_files']:
+        relative=Path(row['relative'])
+        if relative.is_absolute() or '..' in relative.parts or relative.parts[:2] not in (('nand','flash0'),('nand','flash1')):
+            raise ValueError('Invalid owned input destination')
+        copies.append((checked(Path(row['source']['path']),row['source']['sha256']),relative,row['source']['sha256']))
+    if len(copies)!=409 or len({r for _,r,_ in copies})!=409:raise ValueError('Incomplete owned inputs')
+    protected=[Path(build['source_root']),Path(build['executable']['path']).parent,args.foundation_receipt.resolve().parent,
+               *[p.parent for p,_,_ in copies]]
+    if any(out==p or p in out.parents or out in p.parents for p in protected):raise ValueError('Output overlaps retained inputs/build')
+    wheel=checked(args.websocket_wheel,WHEEL_SHA);sys.path.insert(0,str(wheel))
+    import websocket
+    out.mkdir(parents=True)
+    tools=out/'tools';tools.mkdir()
+    for name,data in producer_bytes.items():(tools/name).write_bytes(data)
+    for source,relative,sha in copies:
+        target=out/relative;target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(source,target);checked(target,sha)
+    env=os.environ.copy()
+    for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
+        (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
+    config=out/'fixture.ini'
+    config.write_text('[CPU]\nFunctionReplacements=False\n[Graphics]\nVertexDecJit=False\nInternalResolution=1\n'
+        '[Sound]\nEnable=True\nGameVolume=0\n[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8',newline='\n')
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1',0));upstream=probe.getsockname()[1]
+    command=[build['executable']['path'],'--vsh','--cpu=interpreter','--graphics=software',
+        '--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),'--appendconfig='+str(config),
+        '--debugger='+str(upstream),'--timeout-wall=180','--timeout-emulated=300']
+    record={'schema':'psprecomp.xmb-tcp-validation.v1','status':'started','build':pin(args.build_receipt),
+        'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
+        'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
+        'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
+        'python_host_clocks':{name:vars(time.get_clock_info(name)) for name in ('monotonic','perf_counter')},
+        'normal_cadence_or_performance_or_lle_qualified':False,'checks':[],'images':[]}
+    core=None;server=None;client=None;bootstrap=None
+    opened=[];started=time.monotonic()
+    try:
+        coreout=(out/'core-stdout').open('wb');coreerr=(out/'core-stderr').open('wb');opened.extend([coreout,coreerr])
+        core=subprocess.Popen(command,cwd=out,env=env,stdout=coreout,stderr=coreerr,creationflags=subprocess.CREATE_NO_WINDOW)
+        affinity=ctypes.windll.kernel32.SetProcessAffinityMask
+        affinity.argtypes=[ctypes.c_void_p,ctypes.c_size_t]
+        if not affinity(int(core._handle),15):raise ctypes.WinError()
+        record['native_pid']=core.pid
+        vsh=out/'nand/flash0/vsh/module/vshmain.prx'
+        server_command=[sys.executable,'-X','utf8','-B',str(tools/'xmb_debug_server.py'),
+            '--build-receipt',str(args.build_receipt.resolve()),'--websocket-wheel',str(wheel),
+            '--expected-pid',str(core.pid),'--expected-vsh',str(vsh),'--upstream-port',str(upstream),
+            '--port','0','--output',str(out/'server'),'--wall-limit','90']
+        sout=(out/'server-stdout').open('wb');serr=(out/'server-stderr').open('wb');opened.extend([sout,serr])
+        server=subprocess.Popen(server_command,cwd=Path.cwd(),env=env,stdout=sout,stderr=serr,creationflags=subprocess.CREATE_NO_WINDOW)
+        record['server_command']=server_command
+        def ready():
+            if core.poll() is not None:raise ValueError('Native core ended before gateway became ready')
+            if server.poll() is not None:raise ValueError('Gateway ended before readiness')
+            path=out/'server/ready.json'
+            return json.loads(path.read_bytes()) if path.exists() else None
+        ready_record=wait_until(ready,90)
+        client=Client(ready_record['port'])
+        def observed():
+            h=client.call('status')
+            return h if h['latest'] is not None else None
+        initial=wait_until(observed,10)
+        if not initial['latest']['status']['stepping']:raise ValueError('Expected unchanged first paused boot entry')
+        profile=client.call('native_profile')
+        if profile['enabled'] or profile['instructions'] or profile['nativeInstructions']:
+            raise ValueError('Instruction counters were enabled before this run')
+        record['initial_status']=initial;record['initial_native_profile']=profile
+        record['checks'].append('Exact native PID/VSH identity and disabled counters verified through actual CLI gateway')
+        wrong=WebSocketBackend(upstream,core.pid+1,vsh,websocket,Ring(8))
+        try:
+            wrong.request('cpu.status')
+        except ValueError as exc:
+            if 'PID or owned VSH path differs' not in str(exc):raise
+            record['wrong_pid_rejected']=str(exc)
+        else:raise ValueError('Wrong native process identity was accepted')
+        finally:wrong.close()
+        record['checks'].append('Actual native debugger rejects an incorrect expected PID before input control')
+        # Explicitly release the initial debugger boot stop. No RAM/register seed
+        # or repeated pause is used to steer the route.
+        bootstrap=WebSocketBackend(upstream,core.pid,vsh,websocket,Ring(16))
+        bootstrap.request('cpu.status');bootstrap.ws.send(json.dumps({'event':'cpu.resume'}))
+        wait_until(lambda:not bootstrap.request('cpu.status')['stepping'],5)
+        bootstrap.close();bootstrap=None
+        def guest_time():
+            h=client.call('status')
+            return h['latest']['status']['us'] if h['latest'] else 0
+        wait_until(lambda:guest_time()>=8000000,60)
+        record['threads']=client.call('threads');record['modules']=client.call('modules')
+        def shot(name):
+            before=time.perf_counter_ns();result=client.call('screenshot');after=time.perf_counter_ns()
+            prefix='data:image/png;base64,'
+            if not result.get('uri','').startswith(prefix):raise ValueError('Expected actual PNG screenshot')
+            data=base64.b64decode(result['uri'][len(prefix):],validate=True)
+            if not data.startswith(b'\x89PNG\r\n\x1a\n'):raise ValueError('Invalid PNG capture')
+            p=out/name;p.write_bytes(data)
+            native_host=result.get('hostNs')
+            if native_host is not None and not before<=native_host<=after:
+                raise ValueError('Native capture timestamp is outside Python perf-counter causal bracket')
+            record['images'].append({'file':pin(p),'width':result['width'],'height':result['height'],'guest_us':guest_time(),
+                'before_perf_counter_ns':before,'native_host_ns':native_host,'after_perf_counter_ns':after,
+                'frame_seq':result.get('frameSeq'),'source':result.get('source')})
+        def press(button):
+            before=guest_time()
+            client.call('set_input',buttons=[button],duration_ms=150)
+            time.sleep(0.2);client.call('clear_input')
+            wait_until(lambda:guest_time()>=before+2000000,15)
+            if client.call('status')['input_lease'] is not None:raise ValueError('Input lease did not release')
+        shot('game-before.png')
+        for button,name in [('cross','utility.png'),('circle','game-return.png'),('left','video-category.png'),('right','game-after.png')]:
+            press(button);shot(name)
+        # Prove that disconnect releases a longer lease, not just the TTL path.
+        with Client(ready_record['port']) as temporary:
+            temporary.call('set_input',buttons=['triangle'],duration_ms=2000)
+        wait_until(lambda:client.call('status')['input_lease'] is None,5)
+        record['checks'].append('Real input leases cleared after press, explicit clear and client disconnect')
+        record['events']=client.call('events',count=256)
+        observed_input=[r['value'] for r in record['events']['rows'] if r['kind']=='backend_event' and r['value'].get('event')=='input.buttons']
+        if not any(any(v['changed'].values()) for v in observed_input):raise ValueError('No actual pressed-input broadcast observed')
+        if not any(any(value is False for value in v['changed'].values()) for v in observed_input):raise ValueError('No actual released-input broadcast observed')
+        record['checks'].append('Actual core button broadcasts include pressed and released states')
+        record['history']=client.call('history',count=256)
+        if build['kind']=='xmb-live':
+            record['live_frames']=client.call('live_frames',count=256)
+            rows=record['live_frames']['rows']
+            if not rows or any(len(row['gpr'])!=32 for row in rows):raise ValueError('Incomplete native boundary context')
+            record['checks'].append('Native frame ring returns complete GPR context and causally bracketed capture timestamps')
+        times=[r['status']['us'] for r in record['history']['rows']]
+        if len(times)<2 or max(times)<=min(times):raise ValueError('Retained history did not record guest progress')
+        record['checks'].append('Bounded history contains live guest progress without pausing')
+        record['final_status']=client.call('status')
+        # Deliberately lose only this owned core after the successful route.
+        # The gateway must retain useful context and keep serving health.
+        core.terminate();core.wait(timeout=15)
+        record['injected_native_process_loss']=True
+        try:client.call('threads')
+        except ValueError as exc:record['expected_backend_loss_error']=str(exc)
+        else:raise ValueError('Dead native backend was reported as available')
+        record['after_process_loss']=client.call('ping')
+        record['retained_frame_after_loss']=client.call('frame')
+        if record['after_process_loss']['upstream_verified'] or record['retained_frame_after_loss']['render_boundary'] is None:
+            raise ValueError('Gateway did not retain context or invalidate lost backend identity')
+        record['checks'].append('Health and retained boundary context remain available after injected native process loss')
+        client.call('server.stop');client.close();client=None
+        if server.wait(timeout=15)!=0:raise ValueError('Gateway did not shut down cleanly')
+        final=json.loads((out/'server/receipt.json').read_bytes())
+        if final['final']['input_lease'] is not None:raise ValueError('Gateway shutdown left input pending')
+        record['server_receipt']=pin(out/'server/receipt.json');record['status']='captured'
+    except Exception as exc:
+        record.update(status='failed',error=repr(exc))
+    finally:
+        if bootstrap is not None:bootstrap.close()
+        if client is not None:client.close()
+        for child,name in [(server,'server'),(core,'native')]:
+            if child is None:continue
+            if child.poll() is None:child.terminate()
+            try:record[name+'_exit_code']=child.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                record.update(status='failed',error='Owned '+name+' child did not terminate',remaining_pid=child.pid)
+            record[name+'_process_cpu']=cpu_times(child)
+        for stream in opened:stream.close()
+        record['wall_seconds']=time.monotonic()-started
+        record['raw_outputs']=[pin(out/name) for name in ['core-stdout','core-stderr','server-stdout','server-stderr'] if (out/name).exists()]
+        record['sources']=[pin(tools/name) for name in producer_names]
+        write(out/'receipt.json',record)
+    return record
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ('build-receipt','foundation-receipt','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
+    r=run(p.parse_args());print(json.dumps({k:r.get(k) for k in ('status','error','wall_seconds')}))
+    return 0 if r['status']=='captured' else 1
+
+
+if __name__=='__main__':raise SystemExit(main())

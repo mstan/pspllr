@@ -1,0 +1,380 @@
+{
+  "schema": "psprecomp.xmb-tcp-live-debug-milestone.v1",
+  "date": "2026-10-24",
+  "issue": "beads-tud.30.15.1",
+  "status": "bounded_native_debug_navigation_demonstrated_remaining_scope_open",
+  "raw_evidence_root": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024",
+  "builds": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-headless-01\\receipt.json",
+        "sha256": "190510726071e5e2a514a8dd8fb23715a1cef4dd43bb7b08cbcf7a5e18149238",
+        "bytes": 13889
+      },
+      "frontend": "headless",
+      "kind": "xmb-live",
+      "exit_code": 0,
+      "wall_seconds": 268.219000000041,
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-headless-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "2dee0af50f30cd4daa332225daf454376f83078b0e68a8eb40ed963dcc089e05",
+        "bytes": 52102144
+      }
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-desktop-01\\receipt.json",
+        "sha256": "c7b150ba92c1610987de9f36cf332061a8f9033be5d5527c359a7c173e7c5db0",
+        "bytes": 13974
+      },
+      "frontend": "desktop",
+      "kind": "xmb-live",
+      "exit_code": 0,
+      "wall_seconds": 23.485000000044238,
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-desktop-01\\installation\\PPSSPPWindows64.exe",
+        "sha256": "12176034a33b70e28a414721523783b40848ef93e176773b5f78c6c9acbb01a6",
+        "bytes": 56237056
+      }
+    }
+  ],
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-overlay-01\\receipt.json",
+    "sha256": "56caa1def1d47325fb2fad33bf93c45408f515ac645dd8f1ebb58d010dff888c",
+    "bytes": 274174
+  },
+  "unchanged_static_cpu_base_files": [
+    "Core/MIPS/MIPSTables.cpp",
+    "Core/MIPS/Interpreter.cpp",
+    "Core/HLE/HLE.cpp",
+    "UI/NativeApp.cpp",
+    "Windows/main.cpp",
+    "Core/MIPS/NativeXmbProfile.h",
+    "Core/MIPS/NativeXmbAot.inl"
+  ],
+  "transport_tests": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\transport-tests-02\\receipt.json",
+    "sha256": "4bce7bb84cc4112105fb2ee02739d3ca4dc00f6dfb7f0936ee3cd5609eef0788",
+    "bytes": 5382
+  },
+  "transport_tests_passed": 22,
+  "transport_tests_execute_emulator_or_lle": false,
+  "native_runs": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-01\\receipt.json",
+        "sha256": "b7832b8228582b99003ce78018bae9c4f7fd3606a19f6c96fdf063b561861265",
+        "bytes": 12070
+      },
+      "status": "failed",
+      "error": "ValueError('Neither CPU or GPU is stepping')",
+      "images": [],
+      "checks": [
+        "Exact native PID/VSH identity and disabled counters verified through actual CLI gateway"
+      ],
+      "wall_seconds": 56.56300000002375,
+      "instruction_profile_enabled": false
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-02\\receipt.json",
+        "sha256": "57693ef59dd5075c5b9d7ad291bf17b6103677dced7e1282db44f8132cfb19a5",
+        "bytes": 137991
+      },
+      "status": "captured",
+      "error": null,
+      "images": [
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-02\\game-before.png",
+            "sha256": "44ec8dcca7e47ec8fcc9bf5ce9fcd75db1f0a106464854096a77affb91aeba93",
+            "bytes": 41244
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 8157742
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-02\\utility.png",
+            "sha256": "64ebb4d65e2c8d6c193d2fd9b2a8b3484ad4923bc77bad351b29c1879da8b7dd",
+            "bytes": 31703
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 10327401
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-02\\game-return.png",
+            "sha256": "66da8c9cc70307e46eba5b968bf46dae2283b00e0f8f8cda58291a8a6d9ef90a",
+            "bytes": 39586
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 12562956
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-02\\video-category.png",
+            "sha256": "8718fdb7a7872e9f19d9b13a5991e2dd595029c8d507c27a638d3bf3b2761463",
+            "bytes": 42383
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 14665577
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-02\\game-after.png",
+            "sha256": "510288346edab356c5b9513b0c5d44c7bf03428d526465c71b36fbb0576a6a8a",
+            "bytes": 37735
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 16833515
+        }
+      ],
+      "checks": [
+        "Exact native PID/VSH identity and disabled counters verified through actual CLI gateway",
+        "Real input leases cleared after press, explicit clear and client disconnect",
+        "Actual core button broadcasts include pressed and released states",
+        "Bounded history contains live guest progress without pausing"
+      ],
+      "wall_seconds": 65.14000000001397,
+      "instruction_profile_enabled": false
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-03\\receipt.json",
+        "sha256": "15d22f510b48bf909311fcd694ac184091a9e8c1d6ad12cc89e6ed47c5fc6e39",
+        "bytes": 379598
+      },
+      "status": "captured",
+      "error": null,
+      "images": [
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-03\\game-before.png",
+            "sha256": "bf2788f34e9fb673110a75b9d257b3088d4833b2acc213107850288e3bfa8c3e",
+            "bytes": 41481
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 8008091,
+          "before_perf_counter_ns": 293806005609600,
+          "native_host_ns": 293806029667800,
+          "after_perf_counter_ns": 293806157011800,
+          "frame_seq": 485,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-03\\utility.png",
+            "sha256": "422f4d406be44a1155dc096227d8d04be1a236d87007fad84e7e6d12cf8a4bb0",
+            "bytes": 32011
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 10260669,
+          "before_perf_counter_ns": 293809998235500,
+          "native_host_ns": 293810000131600,
+          "after_perf_counter_ns": 293810127507500,
+          "frame_seq": 616,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-03\\game-return.png",
+            "sha256": "af3ec0c87d0b4a1c0ee01d282bc70407f25bd8aa42785c14a679e7fe495bb854",
+            "bytes": 40396
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 12263218,
+          "before_perf_counter_ns": 293813568280300,
+          "native_host_ns": 293813577085100,
+          "after_perf_counter_ns": 293813699950800,
+          "frame_seq": 738,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-03\\video-category.png",
+            "sha256": "d02b2b6fe267c0b237bfef4ccbd481be60580e2b4a73ffbde0449ae3a547a878",
+            "bytes": 42309
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 14364776,
+          "before_perf_counter_ns": 293817085591500,
+          "native_host_ns": 293817088118900,
+          "after_perf_counter_ns": 293817216545200,
+          "frame_seq": 862,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-03\\game-after.png",
+            "sha256": "807eb1127905e8f135dc37819087a06292065d5b393d29e52ca468a7626a8314",
+            "bytes": 37948
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 16500200,
+          "before_perf_counter_ns": 293820703314400,
+          "native_host_ns": 293820729012000,
+          "after_perf_counter_ns": 293820832167200,
+          "frame_seq": 992,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        }
+      ],
+      "checks": [
+        "Exact native PID/VSH identity and disabled counters verified through actual CLI gateway",
+        "Real input leases cleared after press, explicit clear and client disconnect",
+        "Actual core button broadcasts include pressed and released states",
+        "Native frame ring returns complete GPR context and causally bracketed capture timestamps",
+        "Bounded history contains live guest progress without pausing"
+      ],
+      "wall_seconds": 54.375,
+      "instruction_profile_enabled": false
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-04\\receipt.json",
+        "sha256": "145eaa6124d1af5bc7a7fa5cd42b086225daa6c646e24a12335b03b71a8833ac",
+        "bytes": 381399
+      },
+      "status": "captured",
+      "error": null,
+      "images": [
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-04\\game-before.png",
+            "sha256": "e95793432f86e02e600002942643c6d211e9f025e4761084695f7f258f78c7ee",
+            "bytes": 41194
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 8291755,
+          "before_perf_counter_ns": 294442296543300,
+          "native_host_ns": 294442320219200,
+          "after_perf_counter_ns": 294442450411900,
+          "frame_seq": 500,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-04\\utility.png",
+            "sha256": "fdf75c34c0701c02cb629dfe4b7f7477447bc29ce333007a5f243cdcd5c20a73",
+            "bytes": 31812
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 10344591,
+          "before_perf_counter_ns": 294445881062100,
+          "native_host_ns": 294445895224100,
+          "after_perf_counter_ns": 294446008772200,
+          "frame_seq": 624,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-04\\game-return.png",
+            "sha256": "d7c5be28bd4fcec7977cdb4fcaf7f758172ee784d099b9d7222708459abefe3c",
+            "bytes": 39604
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 12630320,
+          "before_perf_counter_ns": 294449440430700,
+          "native_host_ns": 294449456646600,
+          "after_perf_counter_ns": 294449569738200,
+          "frame_seq": 760,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-04\\video-category.png",
+            "sha256": "935056bab96d286d1a94689f3bbcd973b8bb400b7ba06f5b39ef4ce4a8f9c085",
+            "bytes": 43257
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 14881965,
+          "before_perf_counter_ns": 294453001973600,
+          "native_host_ns": 294453017420300,
+          "after_perf_counter_ns": 294453130724400,
+          "frame_seq": 894,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        },
+        {
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\tcp-native-04\\game-after.png",
+            "sha256": "cba95ec2545f72dfdf6d67854aa95d58e80d3e7dd104616bda060929931782ab",
+            "bytes": 37526
+          },
+          "width": 480,
+          "height": 272,
+          "guest_us": 17067648,
+          "before_perf_counter_ns": 294456566603000,
+          "native_host_ns": 294456570302400,
+          "after_perf_counter_ns": 294456674707200,
+          "frame_seq": 1024,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary"
+        }
+      ],
+      "checks": [
+        "Exact native PID/VSH identity and disabled counters verified through actual CLI gateway",
+        "Actual native debugger rejects an incorrect expected PID before input control",
+        "Real input leases cleared after press, explicit clear and client disconnect",
+        "Actual core button broadcasts include pressed and released states",
+        "Native frame ring returns complete GPR context and causally bracketed capture timestamps",
+        "Bounded history contains live guest progress without pausing",
+        "Health and retained boundary context remain available after injected native process loss"
+      ],
+      "wall_seconds": 52.40600000001723,
+      "instruction_profile_enabled": false
+    }
+  ],
+  "cpu_full_state_comparison": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\live-cpu-comparison-01.json",
+    "sha256": "c3bc8f6ed4a0d6c44a99c69df01fac27f491b6f09af796999d3331533a809856",
+    "bytes": 2561
+  },
+  "cpu_comparison": {
+    "status": "matched",
+    "differences": [],
+    "checkpoints": 6,
+    "main_ram_bytes_per_checkpoint": 33554432,
+    "whole_route_native_fraction": 0.9984973218839492,
+    "navigation_native_fraction": 0.9986214626927996
+  },
+  "comparison_scope": "One fresh live native route versus retained interpreted reference; six checkpoints, not two new reference runs",
+  "visible_review": "Latest utility.png shows genuine Game category saved-data empty state (There is no data); prior live-run Video/Game captures reviewed. This is bounded route evidence, not full inventory.",
+  "injected_process_loss": {
+    "deliberate_own_child_only": true,
+    "retained_cpu_context_available": true,
+    "last_retained_seq": 1023,
+    "upstream_verified_after_loss": false
+  },
+  "timestamp_scope": "Fine timing uses Python perf_counter and native steady_clock after actual screenshot causal brackets. Earlier coarse monotonic data are not fine-latency evidence.",
+  "cleanup": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\cleanup-01.json",
+    "sha256": "4cb7c1efb80132fa38e05d9969c645de13c1ae7dd06a438dd638507a96e228c7",
+    "bytes": 3751
+  },
+  "restore_fix": "Restore original raw Git bytes; text helper strip removed the leading blank line of Headless.cpp. Exact source-pin and clean-diff regression rerun after correction.",
+  "limitations": [
+    "Desktop build compiled but not launched; owner screen/profile untouched.",
+    "Observer overhead, original desktop cadence, fresh-content performance, input latency and audio costs unqualified.",
+    "Native service history is pending.",
+    "Three short utility/category routes are not three full inventory sweeps or the 15-minute soak.",
+    "Inherited HLE families still require runnable bounded LLE comparisons against this adopted implementation.",
+    "Crash-loss test is an intentional own-child shutdown, not an unplanned-crash or stability acceptance."
+  ],
+  "games_or_hardware_used": false,
+  "subagents_used": false,
+  "strict_or_product_gate_advanced": false,
+  "goal_complete": false
+}

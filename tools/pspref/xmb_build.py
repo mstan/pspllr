@@ -50,7 +50,15 @@ def git(root: Path, *args: str) -> str:
 
 def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     schema=json.loads(path.read_bytes()).get('schema')
-    if schema=='psprecomp.xmb-aot-overlay.v1':
+    if schema=='psprecomp.xmb-live-overlay.v1':
+        from xmb_live_overlay import FILES,render
+        overlay=json.loads(path.read_bytes())
+        checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
+        base,files=render(root,checked(Path(overlay['base_overlay']['path']),overlay['base_overlay']['sha256']))
+        for key,value in base.items():
+            if key not in ('schema','generator','files') and overlay.get(key)!=value:
+                raise ValueError('Live overlay differs from frozen CPU selection: '+key)
+    elif schema=='psprecomp.xmb-aot-overlay.v1':
         from xmb_aot import FILES,donor,render
         overlay=json.loads(path.read_bytes())
         for key in ['profile','discovery','generator']+(['module_capture'] if overlay.get('module_capture') else []):checked(Path(overlay[key]['path']),overlay[key]['sha256'])
@@ -128,7 +136,7 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
             raise ValueError('Unexpected dependency: ' + relative)
         git(dep, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
         dependencies.append({'path': relative, 'revision': expected})
-    kind = {'psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+    kind = {'psprecomp.xmb-live-overlay.v1':'xmb-live','psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
             'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']] if overlay else 'pristine-interpreter'
     return {'revision': REVISION, 'dependencies': dependencies,
             'kind': kind,
@@ -158,7 +166,7 @@ def validate_build(path: Path, frontend: str = 'headless') -> dict:
     if overlay_path:
         overlay,files,_=overlay_material(root,overlay_path)
         expected.update({n:hashlib.sha256(data).hexdigest() for n,data in files.items()})
-        kind={'psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+        kind={'psprecomp.xmb-live-overlay.v1':'xmb-live','psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
               'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']]
         wrong_return=overlay['injected_wrong_return'];wrong_store=overlay['injected_wrong_store']
     if (build['kind'],build['injected_wrong_return'],build.get('injected_wrong_store',False))!=(kind,wrong_return,wrong_store):

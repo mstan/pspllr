@@ -37,7 +37,7 @@ def compare(a,b,threshold=0.99):
                 record['observed_through_us']<23000000 or len(record['snapshots'])!=6 or len(record['profiles'])!=6):
             raise ValueError('Require complete fresh navigation profiles')
         build=validate_build(checked(Path(record['build']['path']),record['build']['sha256']))
-        if build['kind']!='xmb-aot' or build['injected_wrong_return'] or build['injected_wrong_store']:
+        if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
             raise ValueError('Require non-fault static native/original builds')
         overlay=json.loads(checked(Path(build['overlay']['path']),build['overlay']['sha256']).read_bytes())
         if overlay.get('scope')!='whole':raise ValueError('Require whole-route scalar selection')
