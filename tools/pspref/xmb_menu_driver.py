@@ -76,6 +76,18 @@ def canonical_label(row,labels,prefix=False):
                 (' at the start of the selected row, excluding its value' if prefix else '')}
 
 
+def heuristic_entry_changed(before,after):
+    """Candidate entry only: reviewed vocabulary must override OCR spelling noise.
+
+    Explicit text/widget proofs and actual image review remain stronger evidence.
+    A changed OCR spelling of the same recognized selection is never an entry.
+    """
+    if before['ui_foreground_sha256']==after['ui_foreground_sha256']:return False
+    label=before.get('selected_classification',{}).get('label')
+    if label is not None and after.get('selected_classification',{}).get('label')==label:return False
+    return label_key(before)!=label_key(after)
+
+
 def validate_regions(expectations):
     if not isinstance(expectations,list) or not 1<=len(expectations)<=8:
         raise ValueError('Use 1..8 reviewed text regions')
@@ -141,8 +153,12 @@ def validate_cancel_steps(steps):
     if not isinstance(steps,list) or not 1<=len(steps)<=4:
         raise ValueError('Cancel confirmation requires 1..4 guarded steps')
     for step in steps:
-        if not isinstance(step,dict) or set(step)!={'press','expect_text'}:
+        if (not isinstance(step,dict) or not {'press','expect_text'}<=set(step) or
+            set(step)-{'press','expect_text','guard_timeout_seconds'}):
             raise ValueError('Cancel confirmation requires a button and explicit visible guard')
+        timeout=step.get('guard_timeout_seconds',0)
+        if type(timeout) is not int or not 0<=timeout<=10:
+            raise ValueError('Cancel guard observation limit must be 0..10 seconds')
         if step['press'] not in ('left','right','cross','circle'):
             raise ValueError('Unsupported confirmation button')
         guards=step['expect_text']
@@ -189,6 +205,10 @@ def run(args):
         raise ValueError('Require bounded menu action specification')
     pixel_templates={}
     for index,action in enumerate(spec['actions']):
+        minimum=action.get('minimum_entry_observation_seconds',0)
+        if (type(minimum) is not int or not 0<=minimum<=60 or
+            minimum and ('visit' not in action or minimum>action.get('entry_timeout_seconds',10))):
+            raise ValueError('Minimum entry observation must fit a bounded visit timeout')
         selection_timeout=action.get('selection_timeout_seconds',0)
         if type(selection_timeout) is not int or not 0<=selection_timeout<=10:
             raise ValueError('Selection observation limit must be 0..10 seconds')
@@ -353,12 +373,13 @@ def run(args):
                     if expected:
                         return all(' '.join(re.findall(r'[a-z0-9]+',t.casefold())) in text for t in expected)
                     if template:return True
-                    return (before['ui_foreground_sha256']!=row['ui_foreground_sha256'] and
-                            label_key(before)!=label_key(row))
+                    return heuristic_entry_changed(before,row)
                 # Guest time can advance while an asynchronous host/module load
                 # remains pending. Wait for visible content before cancellation.
-                deadline=time.perf_counter()+entry_timeout;observations=[entered['name']]
-                while not entry_ready(entered) and time.perf_counter()<deadline:
+                now=time.perf_counter();deadline=now+entry_timeout
+                observe_until=now+action.get('minimum_entry_observation_seconds',0)
+                observations=[entered['name']]
+                while (not entry_ready(entered) or time.perf_counter()<observe_until) and time.perf_counter()<deadline:
                     wait_guest(500000);time.sleep(.1)
                     entered=capture(prefix+'-entry-wait-'+str(len(observations)))
                     observations.append(entered['name'])
@@ -374,7 +395,15 @@ def run(args):
                 if action.get('cancel_steps'):
                     row=capture(prefix+'-cancel-dialog')
                     for step_index,step in enumerate(action['cancel_steps']):
-                        check_cancel_guard(row,step)
+                        deadline=time.perf_counter()+step.get('guard_timeout_seconds',0)
+                        observation=0
+                        while True:
+                            try:check_cancel_guard(row,step)
+                            except ValueError:
+                                if time.perf_counter()>=deadline:raise
+                                wait_guest(250000);time.sleep(.1);observation+=1
+                                row=capture(prefix+'-cancel-wait-'+str(step_index)+'-'+str(observation))
+                            else:break
                         guard=row['file'];pulse(step['press'],1500000)
                         row=capture(prefix+'-cancel-step-'+str(step_index+1))
                         confirmations.append({'guard':guard,'step':step,'after':row['file']})

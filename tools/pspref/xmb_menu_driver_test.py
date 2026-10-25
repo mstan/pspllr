@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: MIT
 """Literal OCR cells and bounded, visibly guarded cancellation regression tests."""
 import unittest
-from xmb_menu_driver import parse_ocr_tsv,validate_cancel_steps,check_cancel_guard
+from xmb_menu_driver import parse_ocr_tsv,validate_cancel_steps,check_cancel_guard,heuristic_entry_changed
 
 
 class MenuDriverChecks(unittest.TestCase):
+    def test_same_recognized_item_with_changed_ocr_is_not_entry(self):
+        before={'selected_text':{'lines':['Oniine Instruction Manuals']},
+                'selected_classification':{'label':'Online Instruction Manuals'},'ui_foreground_sha256':'before'}
+        after={'selected_text':{'lines':['Online Instruction Manuals']},
+               'selected_classification':{'label':'Online Instruction Manuals'},'ui_foreground_sha256':'after'}
+        self.assertFalse(heuristic_entry_changed(before,after))
+        self.assertTrue(heuristic_entry_changed(before,dict(after,
+            selected_text={'lines':['New dialog']},selected_classification={'label':None})))
+
     def test_literal_quote_does_not_consume_later_rows(self):
         text='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
         text+='5\t1\t1\t1\t1\t1\t0\t4\t8\t12\t95\t"Yes\n'
@@ -19,6 +28,16 @@ class MenuDriverChecks(unittest.TestCase):
         step={'press':'left','expect_text':['Do you want to cancel?']}
         validate_cancel_steps([step])
         check_cancel_guard({'ocr':{'lines':['Do you want to cancel?','Yes No']}},step)
+
+    def test_async_confirmation_still_requires_a_bounded_visible_guard(self):
+        step={'press':'circle','expect_text':['80020134'],'guard_timeout_seconds':5}
+        validate_cancel_steps([step])
+        with self.assertRaisesRegex(ValueError,'no further button'):
+            check_cancel_guard({'ocr':{'lines':['Network Connection','Cancel']}},step)
+        check_cancel_guard({'ocr':{'lines':['An internal error has occurred.','80020134']}},step)
+        for timeout in (-1,11,True,1.5):
+            with self.subTest(timeout=timeout),self.assertRaises(ValueError):
+                validate_cancel_steps([dict(step,guard_timeout_seconds=timeout)])
 
     def test_wrong_dialog_rejects_before_button(self):
         with self.assertRaisesRegex(ValueError,'no further button'):
