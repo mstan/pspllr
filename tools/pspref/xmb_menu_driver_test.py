@@ -4,10 +4,28 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from xmb_menu_driver import (parse_ocr_tsv,validate_cancel_steps,check_cancel_guard,
-                             heuristic_entry_changed,validate_regions,check_regions)
+                             heuristic_entry_changed,validate_regions,check_regions,classify_selected)
 
 
 class MenuDriverChecks(unittest.TestCase):
+    def test_retained_unreadable_row_uses_same_bound_on_second_mask(self):
+        labels=['UMD Menu Language','UMD Volume','Audio Language']
+        primary={'selected_text':{'lines':['UNMoO™','MWe','nu Languare']}}
+        alternate={'lines':['UMO™ Menu Languaz#e']}
+        result,attempt=classify_selected(primary,labels,True,lambda:alternate)
+        self.assertEqual(result['label'],'UMD Menu Language')
+        self.assertIsNone(attempt['primary_classification']['label'])
+        self.assertEqual(attempt['ocr'],alternate)
+
+    def test_second_mask_cannot_overwrite_recognized_neighbor_or_ambiguity(self):
+        def unexpected():self.fail('A recognized or ambiguous primary must not use another mask')
+        result,attempt=classify_selected({'selected_text':{'lines':['PlayStation Store']}},
+            ['Sign Up','PlayStation Store','Information Board'],True,unexpected)
+        self.assertEqual(result['label'],'PlayStation Store');self.assertIsNone(attempt)
+        result,attempt=classify_selected({'selected_text':{'lines':['Mode C']}},
+            ['Mode A','Mode B'],False,unexpected)
+        self.assertIsNone(result['label']);self.assertIsNone(attempt)
+
     def test_reviewed_highlight_region_threshold_preserves_text_guard(self):
         region={'box':[155,115,340,137],'text':'Ad Hoc Mode',
                 'choices':['Ad Hoc Mode','Infrastructure Mode'],'white_threshold':180}

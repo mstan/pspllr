@@ -88,6 +88,21 @@ def heuristic_entry_changed(before,after):
     return label_key(before)!=label_key(after)
 
 
+def classify_selected(row,labels,prefix,fallback_reader):
+    """Retain a second mask only for unreadable text, never override a label.
+
+    Both attempts use the same vocabulary and distance bound. Ambiguous primary
+    text still rejects; an expected action label is deliberately not an input.
+    """
+    primary=canonical_label(row,labels,prefix)
+    if primary['label'] is not None or sum(x['distance']<=2 for x in primary['distances'])>1:
+        return primary,None
+    observed=fallback_reader()
+    alternate=canonical_label({'selected_text':observed},labels,prefix)
+    return (alternate if alternate['label'] is not None else primary),dict(
+        white_threshold=180,ocr=observed,classification=alternate,primary_classification=primary)
+
+
 def validate_regions(expectations):
     if not isinstance(expectations,list) or not 1<=len(expectations)<=8:
         raise ValueError('Use 1..8 reviewed text regions')
@@ -320,7 +335,11 @@ def run(args):
                  'selected_foreground':{'box':list(selected_box),'sha256':hashlib.sha256(selected_mask).hexdigest(),
                                         'foreground_pixels':sum(selected_mask)},
                  'ui_foreground_sha256':hashlib.sha256(ui_mask).hexdigest()}
-            if labels:row['selected_classification']=canonical_label(row,labels,prefix=label_mode=='prefix')
+            if labels:
+                selected_classification,fallback=classify_selected(row,labels,label_mode=='prefix',
+                    lambda:ocr(path,out/(name+'-selected-fallback.png'),selected_box,psm='6',white_threshold=180))
+                row['selected_classification']=selected_classification
+                if fallback:row['selected_ocr_fallback']=fallback
             if identity.get('service_history'):row['services']=client.call('services',count=64)
             record['images'].append(row);write(out/'progress.json',record)
             return row
