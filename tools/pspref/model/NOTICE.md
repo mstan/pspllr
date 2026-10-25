@@ -22,3 +22,17 @@ materials must accompany distribution of the combined GPL component. These
 tools supply source and private validation, not a firmware distribution.
 Owned firmware, device data, binaries and keys remain private inputs. Strict
 runtime targets do not acquire these reference dependencies.
+
+The Slim extension selects the existing model-specific loader in the pinned
+reference's `reboot.java`; it does not replace the original SysMem getter.
+`StageModelInputs.java` is GPL-3.0-or-later developer tooling invoking existing
+reference CMD5/CMD8 implementations and the pinned private verifier. It embeds
+no key bytes. Their upstream notices remain applicable; compatibility staging
+is not a hardware-key claim or a shipping runtime dependency.
+
+The source-backed SysMemConfig/model/partition interpretation was checked against
+[uOFW](https://github.com/uofw/uofw/tree/28306bb5bd4fcdcc0c1d469bf1f3bdb885dde3e9/src/kd/sysmem)
+at `28306bb5bd4fcdcc0c1d469bf1f3bdb885dde3e9`. Its COPYING declares the uOFW
+team's MIT terms and included PSPSDK BSD notices. Selected source and license
+hashes are retained privately. These sources support interpretation; the
+counterpart executes owned original firmware rather than compiled uOFW code.

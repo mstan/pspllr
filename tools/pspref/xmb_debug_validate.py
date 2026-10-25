@@ -129,6 +129,8 @@ def _supervise_session_loop(args,out,record,core,server,client,start,last_progre
 
 
 def run(args):
+    model=getattr(args,'psp_model',0)
+    if model not in (0,1):raise ValueError('Only Fat/Slim model profiles are currently admitted')
     excluded=args.service_exclude_nid
     if excluded and not args.service_history:raise ValueError('Service exclusions require explicit recording')
     if len(excluded)>32 or len(set(excluded))!=len(excluded) or any(not 0<=n<=0xffffffff for n in excluded):
@@ -184,7 +186,7 @@ def run(args):
     config=out/'fixture.ini'
     config.write_text('[CPU]\nFunctionReplacements=False\n[Graphics]\nVertexDecJit=False\nInternalResolution=1\n'
         '[Sound]\nEnable=True\nGameVolume=0\n[Network]\nEnableWlan=False\n'
-        '[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8',newline='\n')
+        f'[SystemParam]\nPSPModel={model}\nPSPFirmwareVersion=661\n',encoding='utf-8',newline='\n')
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',0));upstream=probe.getsockname()[1]
     session_seconds=getattr(args,'session_seconds',None)
@@ -198,6 +200,7 @@ def run(args):
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
         'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
         'persistent_profile_seed':seed,
+        'configured_model':model,
         'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
         'service_recording_requested':args.service_history,
         'python_host_clocks':{name:vars(time.get_clock_info(name)) for name in ('monotonic','perf_counter')},
@@ -406,6 +409,7 @@ def main():
     p.add_argument('--verify-state-serializer',action='store_true',help='Check current-build measure/write/verify consistency before the route; VSH save/load remains refused')
     p.add_argument('--service-history',action='store_true',help='Explicitly enable bounded dispatch recording before releasing the initial boot stop')
     p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[],help='Explicitly omit this hot NID from detailed history; counts remain visible (repeat up to 32)')
+    p.add_argument('--psp-model',type=int,choices=(0,1),default=0,help='0=1000, 1=Slim; selection alone is not model/memory qualification')
     r=run(p.parse_args());print(json.dumps({k:r.get(k) for k in ('status','error','wall_seconds')}))
     return 0 if r['status']=='captured' else 1
 

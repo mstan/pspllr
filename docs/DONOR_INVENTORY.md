@@ -1,11 +1,13 @@
 # PSP donor information and investigation findings
 
-Updated 2026-10-24 under `beads-tud.30.12` / `beads-tud.30.15`. [PLAN.md](../PLAN.md) owns work
+Updated 2026-10-25 under `beads-tud.30.12` / `beads-tud.30.15`. [PLAN.md](../PLAN.md) owns work
 order and burndown. This catalog records candidates, not adopted correctness.
 Exact revisions and hashed selected files are in the
 [source inventory](reference-results/PSP-DONOR-INVENTORY-20261022.json).
 The October 23 PPSSPP addition is pinned in its separate
 [foundation receipt](reference-results/PPSSPP-XMB-FOUNDATION-20261023.json).
+The later uOFW source/license selection is pinned in the
+[Slim counterpart receipt](reference-results/XMB-SLIM-MODEL-20261025.json).
 
 **HLE must match our runnable LLE contract and meet its performance gate.**
 Many LLE instructions, calls or device interactions may become one HLE operation.
@@ -21,6 +23,7 @@ when capability and integration cost are comparable; GPL is acceptable.
 
 | Donor | Frozen revision | Declared terms | Useful components and first investigation |
 |---|---|---|---|
+| [uOFW](https://github.com/uofw/uofw) | `28306bb5bd4fcdcc0c1d469bf1f3bdb885dde3e9` | MIT project with included PSPSDK BSD notices | SysMem boot-argument and partition interpretation for the [bounded Slim counterpart](XMB_SLIM_MODEL_RESULTS.md). Selected source/license hashes retained privately. The counterpart executes owned original firmware, not compiled uOFW; no new shipping dependency |
 | [hrydgard/ppsspp](https://github.com/hrydgard/ppsspp) | `31e94fcf68e55d4794e436236dfcde10c817c0fb` | GPL-2.0-or-later project; separate component terms | **Working XMB foundation:** real owned-firmware menu/navigation. [Native CPU expansion](XMB_AOT_COVERAGE_RESULTS.md) covers 99.84973% whole-route / 99.86215% navigation with exact full-state route comparisons; owner accepts the residual. [D3D11 differential](XMB_GE_DIFFERENTIAL_RESULTS.md) has lower diagnostic host cost and unresolved timing/pixel/ownership differences; software stays available. Owner tried the prior native desktop preview: "A bit sluggish but honestly not bad." The [indexed CPU lookup](XMB_NATIVE_DISPATCH_RESULTS.md) later reduces unpaced native route duration from about 45s to 13.5s with unchanged sampled state/coverage; desktop timing remains open. [Adoption limits](XMB_FOUNDATION_RESULTS.md): the [uncontended mutex comparison](XMB_LWMUTEX_CONTRACT_RESULTS.md) now exercises this actual kernel; broader HLE and product performance remain unqualified |
 | [DrummingBird1/gow-psp-recomp](https://github.com/DrummingBird1/gow-psp-recomp) | `ef886b037bf936921835f563e03008dea87dfa3e` | GPL-3.0 project; PPSSPP-derived GPL and other component terms | Game-neutral Allegrex decoder/scalar emitter adapted into the [XMB static CPU generator](XMB_AOT_COVERAGE_RESULTS.md), retaining attribution and GPL-3.0-only combined terms. Exact-game runtime remains an independent donor; GoW work is paused. Renderer/kernel/media candidates remain recorded below |
 | [Tzeentchnet/KillzoneLiberation-Recomp](https://github.com/Tzeentchnet/KillzoneLiberation-Recomp) | `39a23a3c452d1379e5a1569511f615a3d992ed5b` | GPL-2.0-or-later source; secure-save libkirk adds GPL-3.0-or-later terms | Priority D3D12 GE candidate, plus XAudio2, Media Foundation and savedata work. Actual runtime is a separate pinned submodule; see below |

@@ -1,0 +1,3177 @@
+{
+  "schema": "psprecomp.xmb-slim-model-milestone.v1",
+  "status": "bounded_fat_slim_getters_matched",
+  "parent_commit": "6efe175690e58a9e1971193826420f4816d457fb",
+  "branch": "strategy/native-services-20261020",
+  "owning_issue": "beads-tud.30.15.5",
+  "memory_default_followup": "beads-tud.30.15.6",
+  "pairs": [
+    {
+      "adopted": "adopted-model-slim-01",
+      "original": "model-slim-loadexec-03",
+      "returns": [
+        1,
+        1
+      ],
+      "abi": [
+        0,
+        0
+      ]
+    },
+    {
+      "adopted": "adopted-model-slim-02",
+      "original": "model-slim-loadexec-04",
+      "returns": [
+        1,
+        1
+      ],
+      "abi": [
+        0,
+        0
+      ]
+    }
+  ],
+  "original_runs": [
+    {
+      "name": "model-slim-loadexec-03",
+      "execution_seconds": 8.594,
+      "classes": 95,
+      "partition_observations": 0
+    },
+    {
+      "name": "model-slim-loadexec-04",
+      "execution_seconds": 7.218,
+      "classes": 95,
+      "partition_observations": 0
+    },
+    {
+      "name": "model-slim-partitions-01",
+      "execution_seconds": 6.86,
+      "classes": 95,
+      "partition_observations": 13
+    },
+    {
+      "name": "model-slim-partitions-02",
+      "execution_seconds": 6.61,
+      "classes": 95,
+      "partition_observations": 13
+    }
+  ],
+  "cross_profile_control": [
+    {
+      "call": 0,
+      "field": "return",
+      "expected": "0x00000001",
+      "observed": "0x00000000"
+    },
+    {
+      "call": 1,
+      "field": "return",
+      "expected": "0x00000001",
+      "observed": "0x00000000"
+    }
+  ],
+  "geometry": {
+    "0": {
+      "boundary": "vsh_module.module_start@0x09c1fef0",
+      "queries": [
+        {
+          "partition": 0,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 1,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88000000",
+            "0x00300000",
+            "0x0000000c"
+          ]
+        },
+        {
+          "partition": 2,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x08800000",
+            "0x01800000",
+            "0x0000000f"
+          ]
+        },
+        {
+          "partition": 3,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88000000",
+            "0x00300000",
+            "0x0000000c"
+          ]
+        },
+        {
+          "partition": 4,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88300000",
+            "0x00100000",
+            "0x0000000c"
+          ]
+        },
+        {
+          "partition": 5,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x08400000",
+            "0x00400000",
+            "0x0000000f"
+          ]
+        },
+        {
+          "partition": 6,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x08800000",
+            "0x01800000",
+            "0x0000000f"
+          ]
+        },
+        {
+          "partition": 7,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 8,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 9,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 10,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 11,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 12,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88000000",
+            "0x00300000",
+            "0x0000000c"
+          ]
+        }
+      ],
+      "original_instructions": 792,
+      "scope": "Original-only observations, not a matched HLE memory contract"
+    },
+    "1": {
+      "boundary": "sceInterruptManager.module_bootstart@0x88023de8",
+      "queries": [
+        {
+          "partition": 0,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 1,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88000000",
+            "0x00600000",
+            "0x0000000c"
+          ]
+        },
+        {
+          "partition": 2,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x08800000",
+            "0x03000000",
+            "0x0000000f"
+          ]
+        },
+        {
+          "partition": 3,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88000000",
+            "0x00600000",
+            "0x0000000c"
+          ]
+        },
+        {
+          "partition": 4,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88600000",
+            "0x00200000",
+            "0x0000000c"
+          ]
+        },
+        {
+          "partition": 5,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x0b800000",
+            "0x00800000",
+            "0x0000000f"
+          ]
+        },
+        {
+          "partition": 6,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x08800000",
+            "0x03000000",
+            "0x0000000f"
+          ]
+        },
+        {
+          "partition": 7,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 8,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 9,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 10,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 11,
+          "result": "0x800200d2",
+          "words": [
+            "0x00000010",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5",
+            "0xa5a5a5a5"
+          ]
+        },
+        {
+          "partition": 12,
+          "result": "0x00000000",
+          "words": [
+            "0x00000010",
+            "0x88000000",
+            "0x00600000",
+            "0x0000000c"
+          ]
+        }
+      ],
+      "original_instructions": 757,
+      "scope": "Original-only observations, not a matched HLE memory contract"
+    }
+  },
+  "geometry_qualified_as_hle": false,
+  "bootstrap_guard_controls": 16,
+  "report_controls": 14,
+  "missing_loader_control": {
+    "exit_code": 4,
+    "wall_seconds": 2.8059209999628365,
+    "tested_getter_executed": false
+  },
+  "excluded": [
+    {
+      "name": "model-slim-loadexec-01",
+      "reason": "Did not reach requested tested boundary",
+      "elapsed_seconds": 60.125
+    },
+    {
+      "name": "model-slim-loadexec-02",
+      "reason": "Did not reach requested tested boundary",
+      "elapsed_seconds": 120.172
+    },
+    {
+      "name": "model-slim-vsh-01",
+      "reason": "Did not reach requested tested boundary",
+      "elapsed_seconds": 45.156
+    }
+  ],
+  "visual_review": {
+    "images": 5,
+    "route": "Saved Data Utility empty/return, Video/Memory Stick, Game return",
+    "configured_model": 1,
+    "owner_window_opened": false,
+    "headless": true,
+    "muted": true
+  },
+  "native_build_unchanged": true,
+  "product_default_changed": false,
+  "existing_profiles_preserved": true,
+  "strict_targets_changed": false,
+  "limitations": [
+    "Original source-backed bootstrap dependencies and compatibility staging remain",
+    "Bounded initialized-kernel getter scope only",
+    "Original and adopted caller contexts differ; permissions/exact elapsed guest time/adopted CP0 not matched",
+    "Original partition phases differ; no adopted-memory agreement claim",
+    "Broader original Slim prefix did not reach VSH",
+    "3000/Go/Street and memory/default qualification remain open",
+    "No desktop performance, native coverage percentage, complete sweeps/soak or product gate claim"
+  ],
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\run_reference.py",
+      "sha256": "33024c3f9ee2c6e991cc587db93483dc9bdbf8553ea5218c629df4c123cdffa6",
+      "bytes": 10943
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\fixture.py",
+      "sha256": "560217da8898114d96486abc12e0244d838d5cad3bcba4f1808eb64e4550b540",
+      "bytes": 5233
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\SysMemContractReference.java",
+      "sha256": "e5215a1f7c1428510dccdc535f57b19445e44c55b89b1870b286f32311c83bde",
+      "bytes": 13712
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\StageModelInputs.java",
+      "sha256": "7ac35d088bcde452e76bb2dd162eb4ae4519575f5ae40ebe6f0e117614c9a3ad",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\JpcspCmd8ConsumerValidate.java",
+      "sha256": "f325cee62aff5a6da033e267b7383d0c83239aec6d0560788001051035c6aac9",
+      "bytes": 7372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\model-paths.txt",
+      "sha256": "ede225c0fa97c678cbfcd034b59c107d6f16b06565ccbe52784b904c7033506f",
+      "bytes": 227
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\base_recipe.py",
+      "sha256": "e21d71c281862ba4115076e105c7f0ebd4449a8b45e94fb38196ba4d4156d0c0",
+      "bytes": 15126
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools\\base_driver.java",
+      "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+      "bytes": 13837
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\reference.json.bootstrap.json",
+      "sha256": "b3a25c77153bbd4f23c81d03e374ded9c78feec475b80e3614546308ca3fd0ee",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\model-input-stage.json",
+      "sha256": "ad3633a49997d7a9f36b7159f1c0e158ed1dad6acd7ea0bb58f8ebb3cbf5505c",
+      "bytes": 3275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$1.class",
+      "sha256": "ec44b6f3308a100ec23c10963abff17c9b2c1c0ab557c4c13ca6c465f41f5ffe",
+      "bytes": 238
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CodeBlockList.class",
+      "sha256": "9b93e1d7afe872ed48cfc009cb7a7018b4e5b45cf7d72502ff7bda1d202056cd",
+      "bytes": 631
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CompilerEnabledSettingsListerner.class",
+      "sha256": "48a026af44e306f7ef9295f9383568e079fb99299144eff16ebe66828cbbc79b",
+      "bytes": 646
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext.class",
+      "sha256": "10ffc0a1b222a2fb1a7644c56bba166f535dec66676f76546bd2604fce1fb7e5",
+      "bytes": 34961
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\HLE\\modules\\reboot$1.class",
+      "sha256": "8f1d4d7129d63eb79daf287f20ce11c9c7d8e55a3dd42d9ffdeb3d22c52e0b94",
+      "bytes": 202
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\HLE\\modules\\reboot$SetLog4jMDC.class",
+      "sha256": "ce6f7e028fffbc38d2abf4d2d65f87b4eb458563f29566e34c2472530de3a1b8",
+      "bytes": 624
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\HLE\\modules\\reboot.class",
+      "sha256": "4d400c5978660c3fd3cc91c80f06621d185a701da19bcce68298372eee0782d2",
+      "bytes": 35079
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$1.class",
+      "sha256": "fb9cdb2fb28ca45dd1e809fcf4859a5fec7c8e053b9ca0e54e99feb0d3bcd277",
+      "bytes": 737
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$10.class",
+      "sha256": "c0cfa3cbfc634a12a32deab11d12ab3161571cabcc1f5656f37a5ab90347f4bd",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$11.class",
+      "sha256": "3c196e40dfd3e53c28fa248261df15652e8ef0c96a8022fa84125e44cf154611",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$12.class",
+      "sha256": "8ca9f35b26eb9233f3ab6d29a342f571eb143573baac6505a8690843fca4bede",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$13.class",
+      "sha256": "5951ebd9d610f281450ae63818b669bd2ac04ff9c1fd99f8d66c28dfa2b29406",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$14.class",
+      "sha256": "0eace3d833183a0283348397626d2a154d3e186acaf3ea18a4cce4d60c0c25ae",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$15.class",
+      "sha256": "4378c03f6cf92d5d778371518c7964ae9e298b7eae34c15d855722a653d82b3d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$16.class",
+      "sha256": "45dd430479486b3050584e4de14bf653353fb668ad3933e4e2f7af629a93471b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$17.class",
+      "sha256": "d426f80e185bf5b409ee844409ca77a42bbd58f5fab8ffd72103dd7066198ad7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$18.class",
+      "sha256": "e20e10b6e3fb5a83f97fa4b506a208469d72d9b09bad74e07214ee762458ac60",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$19.class",
+      "sha256": "79eb629e694559999dcda07465eab220b02026511f1fcd9e6646c65225e2a35d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$2.class",
+      "sha256": "738f525e88b625701a5430ead2b4d423b3675220fa501907cc68cb9718b493cd",
+      "bytes": 552
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$20.class",
+      "sha256": "682e87a832bf99d1fcdcb139d3c71d7704ad9724a8dfb732fc26977865523110",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$21.class",
+      "sha256": "b3c3179d28e9f07b949b5d4b749680a8e0392dd2dbd5c6ebfaeddc006f0fcb9d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$22.class",
+      "sha256": "2fde7ac74ba1e2c21dc70b07ebc7f9b86e32e191b7521b9f17c552e22752cb36",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$23.class",
+      "sha256": "c6763fe009f5c661099758a6378cb3745a68aacae01a76fa59904633789fde94",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$24.class",
+      "sha256": "245946985ac8de7602cbb0d838ae58a3e953fa8c9f17d1065ff9b2ec37e75ca2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$25.class",
+      "sha256": "2cf910d42dfb6ed20a8bc0ff3cdf7c8923bad79dfd71adc6b43775acd8169b71",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$26.class",
+      "sha256": "f6e7f18697e762d1b1458eaa66d44d4de94afd45ffc2bc36ea33ec56a5575a4c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$27.class",
+      "sha256": "8ca3847b5bf9d9662fe9dfc483b8563ba261b7e5edeb6d136e785368fd9a3374",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$28.class",
+      "sha256": "03299c756e203bb125d42948c9878e811efd4d1acf7224a81b87e4f99de4adec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$29.class",
+      "sha256": "412c480b75396d23981dd4e1d5ba44f9e0ca157c76d2fb569e05cafe9d44ba2f",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$3.class",
+      "sha256": "b5c3cdc55e7dac677886d06e75ba78693523b1306c74f7060116f540fed9d97b",
+      "bytes": 564
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$30.class",
+      "sha256": "a3821750dcfceeff9652e42f9724cd62fdbfa4343f550228a48d2253337b310c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$31.class",
+      "sha256": "94345bd56267782346e388adf4a9bf30188fa2f5c10e39d4db9e2d1b6f1c7ec2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$32.class",
+      "sha256": "89a0e07076a8282777a327334ea92618f099319241dba889a79ab862f8d368da",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$33.class",
+      "sha256": "648ffe064801541a86d91ab2069b4d6bf7d2f7a6c06cd44e15a0ec9de1d79551",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$34.class",
+      "sha256": "3f5b652f55ecad627bbf7f3932e6ebd59683e5f700bb95b8eb5e4c30323c8bd5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$35.class",
+      "sha256": "c8ad862d1b07d5a049bd8afa6c0de1f9adab4a89c481d39d0da8246f7cbe1992",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$36.class",
+      "sha256": "a64b0f5373a26414b312e9ed4bdd08337b240c908d2595458822b7967532274d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$37.class",
+      "sha256": "b569a2731c609925b877ee7e40b8761bbae54fea9c8e119c1ae6d11bcdbdf5ec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$38.class",
+      "sha256": "02c583da6eb64f352360c5ef002c969184ca300dcbd16633d76ab526f1c92cad",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$39.class",
+      "sha256": "6cb61d48c7b30bfd2c88641d21267039ac617aeddec0dac623e919b66c0f04ac",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$4.class",
+      "sha256": "9e1f630adaf6a4ad43571d6307970b62f70737a6aea19a44785c24b9308fc842",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$40.class",
+      "sha256": "41f03108bbe32d646ce130425c3b00850c2fc9ff474bf4cc92265fa549463789",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$41.class",
+      "sha256": "8c04a091dc8c6800a51188c0c92cafb256f37c266f90338c56344a306232d9a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$42.class",
+      "sha256": "a03c083cffb4ab18a2e1dc8cd43beefba33384eaaa7ecdf3121ffc02c1855712",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$43.class",
+      "sha256": "bfb65f78c012aa6dbbdb8e90063ea556b4564b374e3f0f15712f60271ad503f7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$44.class",
+      "sha256": "3272b20585759747cf569fdeee97274ebc07921269760d2ccd1aa8652c07830a",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$45.class",
+      "sha256": "ec237337945b0fecd987e38f0620d26801e8b50b17f92399c6a589be0f281f62",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$46.class",
+      "sha256": "08e6c4dd6e80b8ec4cb8f5a8b1a0ac733c3c9d29d61065b7be1154c0b5d3bf77",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$47.class",
+      "sha256": "d8b4b91ef19cdb7f03c42eba6e3a7efcd18d7a796e3603949f7dbc7925c8fa1e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$48.class",
+      "sha256": "556c289e4ab547b5313a10e03166675cee571065cf98f4e8997381532f752bf0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$49.class",
+      "sha256": "20a3980d61a2fe6c417f1db709d13f9340a47b41d80e763bdb68f31e0fb547ff",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$5.class",
+      "sha256": "6e349f696832cb349dcf2e0f0f05642f5e9f80fa096ce01cdc5ff5576e88ab04",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$50.class",
+      "sha256": "df60ca45f92f6a962752a618a68670ad502b00a10b507c920c4e2395f262a817",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$51.class",
+      "sha256": "201f2bafc58ebf256244299434a06ad09d94b9bcec5c162dca4d0ff5ce7b83a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$52.class",
+      "sha256": "16c89470ede91ad4c4637227d8142d2a9bd534e6f470a8e8e93973e2d566a249",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$53.class",
+      "sha256": "6851d31199f3ed362f3e71c1d244c0dbfffc29c715291cc55f0b2b0b28c60718",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$54.class",
+      "sha256": "f6b00aeecf2722453c23a900c81475e4546bdfb11888da671595b795633a2f02",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$55.class",
+      "sha256": "071d0d158f66dd5b4c2212f494f7d20e5a22e7427aa9c9390c4b31d3baabbdf9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$56.class",
+      "sha256": "fe4346a6537c2cbeff6848c77c60c68a707325e0b9560eb138c347cd36df9b31",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$57.class",
+      "sha256": "15d28f6343f515c82fb5e28c296fb0f33aa400e4743ca9561e098ef9923e0e0c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$58.class",
+      "sha256": "b4fb99a125a96f6832cac30f56d7034ab53d44cb2a6e6755c912482c64099e50",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$59.class",
+      "sha256": "2e0e67316e7f8d3162638e5f52cad1ddee115244dcae01c2f1b80bb4b6acb8e9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$6.class",
+      "sha256": "8a2f6a08e6d98227d61e7b8bfc87dbda185babe878aabff1e694eecdb49a93db",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$60.class",
+      "sha256": "88026c7e7f809bb9ef0e2ad449f3832cb2d892e2f74f6db08bd20493355da419",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$61.class",
+      "sha256": "65d133a08c717ef595f90dc617618f5c097b0635754cc5a8f87ca1f7e68fbc06",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$62.class",
+      "sha256": "a005bcce7d69e9f224a3c885131677847b1eddf881e82b80fff74cfdb916d0a8",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$63.class",
+      "sha256": "bdafbba692220c006fdbf7f6d7a7bdfa1b12f2a94167f29ec76b593456ea1ab5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$64.class",
+      "sha256": "96f82e32ca5f5d23af7a6c11639073b5c46257e50df2389627ff060d0628abea",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$65.class",
+      "sha256": "a80a51a4370a0a9ed755865b332c175fc83ddaefff9e245ea477b1270ef544e0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$66.class",
+      "sha256": "6766c07275e2e75dc11a74d487102133595934f0eb1b44ee4b11aeb78caf1d47",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$67.class",
+      "sha256": "cfe0fa9113b85ee0b2c1440255ba76d1c49cc21a0fd5de196b8b38dfed92d9d3",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$68.class",
+      "sha256": "7bdd81370494d20afa07d4ea492a1d5e0512d55ea379186f47243f52a0e6d4af",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$69.class",
+      "sha256": "8adf41e3766878a64116f1c8ba37e062a3a6ca69802b2a12013e61a076c9c0d9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$7.class",
+      "sha256": "ec0905c7559b3f6c786c2cdb5c284ecf020844407950eaee25417cb36ee43392",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$70.class",
+      "sha256": "b3aa0f654edb715292486be3c5b135df56952603d26116d70f55f7de01948a0b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$71.class",
+      "sha256": "6672a286f1fa9d411cac358013e17b70f32d92e5fecf58d7371206b11210986c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$72.class",
+      "sha256": "7a5466572d1f383dd56808ec849d1c75bdcf3b0350ca41d13b64c14effbc6c03",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$73.class",
+      "sha256": "88569305a3855f037aee7a116d42dfd93243409ca00954edb48873b3c4346517",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$74.class",
+      "sha256": "9aba36b308e9a919299f2681f3bfff6144ff97401b051a72783820e87a419d89",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$75.class",
+      "sha256": "0525e58d16c8f7564e088246e65696da50c0ece4c02cc9b64af209979295f8e5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$76.class",
+      "sha256": "718adb695b2006561171beae99b725cb47a2852b6d99b485f28054b7326c0a9e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$77.class",
+      "sha256": "48d13768b12da4de6365800f55eed640fbe0246b7797b9699a6e7fc02954ca68",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$78.class",
+      "sha256": "072017ad8fbacbfa0409fe3d1258c9f27053e9088119b3511078b7e1811906f2",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$79.class",
+      "sha256": "c37f238121857bd5caeb9e42325d8ddebf11a455ca292f4f4a977c915b99fa90",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$8.class",
+      "sha256": "14e9c99e64e5f2c8ae77c073b56da5c8945f02454c8735b2a5ea3c22ceb72022",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$80.class",
+      "sha256": "48274a3ca8852269c78acfabb6a984ad5a9fe8e5b20b267a65b81ff3aa521ffa",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$81.class",
+      "sha256": "3a406b165ed47a2fbf15a028f0c51d7c10fd71d9223c58f26945fbadd9f117d4",
+      "bytes": 1240
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$9.class",
+      "sha256": "d583902c193d32d882aaa97e076e69f559a38d1c3f18656eda9417ea02ffca1c",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$RecentElementActionListener.class",
+      "sha256": "6ec8906f285536a13851b4cafbb1ea0ed8e0a8a9038c307eac396b84d7b24d9b",
+      "bytes": 1819
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI$SetLocationThread.class",
+      "sha256": "04829a8940631f180d57c91b2468665c04d990e90a4a9e8e8145805dde04fda4",
+      "bytes": 683
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\MainGUI.class",
+      "sha256": "5491b1a464b3451213aeae8e7b1f4369ea11387440fd6a6b2d1c180646b0cc43",
+      "bytes": 89272
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\Processor.class",
+      "sha256": "20bc79cc04ec5e4a73dd19f95abfd674c14c18f53bfbd3d41804c73a52e99f9a",
+      "bytes": 5672
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\jpcsp\\trace\\SysMemContractReference.class",
+      "sha256": "11e1db5a45bc3791822c26e532100acc498fade943299a57ba10892532a5aae6",
+      "bytes": 11484
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\JpcspCmd8ConsumerValidate.class",
+      "sha256": "c7bf8afdd926e155dd6c5f181cfb735689950d21bb4a5bc248e08420dd0a88c9",
+      "bytes": 6335
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\classes\\StageModelInputs.class",
+      "sha256": "fce639e38f6fe4c5b3d83fdd5f1dcad6a7cfa49d431bbedd4093bc7330e74066",
+      "bytes": 5883
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\receipt.json",
+      "sha256": "b160cd0fa5b087196e05bf63fe224dd6898ada7b73c98ff2c142221e2a65440c",
+      "bytes": 26275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\reference.json",
+      "sha256": "7098c4ddc86cc8f954384b86bf672c73811cc8b928edc23a8b24f6de387d4ab8",
+      "bytes": 4956
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\launch.json",
+      "sha256": "9ccdcb62bb4c934954a49bf5fbb977a366b831a1f617f4f1365ee48e323c0b97",
+      "bytes": 5878
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\build.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\build.stderr",
+      "sha256": "da14379f3aa49f3499f8f22279e51c8eade5844cd93674d069944dd7b06febe9",
+      "bytes": 281
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\model-stage.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\model-stage.stderr",
+      "sha256": "2f014a45aeccfee1d4a65ec6f27099acedb4562cb746c5fb4f7c3528b873c016",
+      "bytes": 119
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03\\process.stderr",
+      "sha256": "6fb12d69c3514550a3b899750e7d286f8d272abc59e85985e70326f25de8faef",
+      "bytes": 334
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\run_reference.py",
+      "sha256": "33024c3f9ee2c6e991cc587db93483dc9bdbf8553ea5218c629df4c123cdffa6",
+      "bytes": 10943
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\fixture.py",
+      "sha256": "560217da8898114d96486abc12e0244d838d5cad3bcba4f1808eb64e4550b540",
+      "bytes": 5233
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\SysMemContractReference.java",
+      "sha256": "e5215a1f7c1428510dccdc535f57b19445e44c55b89b1870b286f32311c83bde",
+      "bytes": 13712
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\StageModelInputs.java",
+      "sha256": "7ac35d088bcde452e76bb2dd162eb4ae4519575f5ae40ebe6f0e117614c9a3ad",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\JpcspCmd8ConsumerValidate.java",
+      "sha256": "f325cee62aff5a6da033e267b7383d0c83239aec6d0560788001051035c6aac9",
+      "bytes": 7372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\model-paths.txt",
+      "sha256": "ede225c0fa97c678cbfcd034b59c107d6f16b06565ccbe52784b904c7033506f",
+      "bytes": 227
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\base_recipe.py",
+      "sha256": "e21d71c281862ba4115076e105c7f0ebd4449a8b45e94fb38196ba4d4156d0c0",
+      "bytes": 15126
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools\\base_driver.java",
+      "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+      "bytes": 13837
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\reference.json.bootstrap.json",
+      "sha256": "b3a25c77153bbd4f23c81d03e374ded9c78feec475b80e3614546308ca3fd0ee",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\model-input-stage.json",
+      "sha256": "ad3633a49997d7a9f36b7159f1c0e158ed1dad6acd7ea0bb58f8ebb3cbf5505c",
+      "bytes": 3275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$1.class",
+      "sha256": "ec44b6f3308a100ec23c10963abff17c9b2c1c0ab557c4c13ca6c465f41f5ffe",
+      "bytes": 238
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CodeBlockList.class",
+      "sha256": "9b93e1d7afe872ed48cfc009cb7a7018b4e5b45cf7d72502ff7bda1d202056cd",
+      "bytes": 631
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CompilerEnabledSettingsListerner.class",
+      "sha256": "48a026af44e306f7ef9295f9383568e079fb99299144eff16ebe66828cbbc79b",
+      "bytes": 646
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext.class",
+      "sha256": "10ffc0a1b222a2fb1a7644c56bba166f535dec66676f76546bd2604fce1fb7e5",
+      "bytes": 34961
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\HLE\\modules\\reboot$1.class",
+      "sha256": "8f1d4d7129d63eb79daf287f20ce11c9c7d8e55a3dd42d9ffdeb3d22c52e0b94",
+      "bytes": 202
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\HLE\\modules\\reboot$SetLog4jMDC.class",
+      "sha256": "ce6f7e028fffbc38d2abf4d2d65f87b4eb458563f29566e34c2472530de3a1b8",
+      "bytes": 624
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\HLE\\modules\\reboot.class",
+      "sha256": "4d400c5978660c3fd3cc91c80f06621d185a701da19bcce68298372eee0782d2",
+      "bytes": 35079
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$1.class",
+      "sha256": "fb9cdb2fb28ca45dd1e809fcf4859a5fec7c8e053b9ca0e54e99feb0d3bcd277",
+      "bytes": 737
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$10.class",
+      "sha256": "c0cfa3cbfc634a12a32deab11d12ab3161571cabcc1f5656f37a5ab90347f4bd",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$11.class",
+      "sha256": "3c196e40dfd3e53c28fa248261df15652e8ef0c96a8022fa84125e44cf154611",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$12.class",
+      "sha256": "8ca9f35b26eb9233f3ab6d29a342f571eb143573baac6505a8690843fca4bede",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$13.class",
+      "sha256": "5951ebd9d610f281450ae63818b669bd2ac04ff9c1fd99f8d66c28dfa2b29406",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$14.class",
+      "sha256": "0eace3d833183a0283348397626d2a154d3e186acaf3ea18a4cce4d60c0c25ae",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$15.class",
+      "sha256": "4378c03f6cf92d5d778371518c7964ae9e298b7eae34c15d855722a653d82b3d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$16.class",
+      "sha256": "45dd430479486b3050584e4de14bf653353fb668ad3933e4e2f7af629a93471b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$17.class",
+      "sha256": "d426f80e185bf5b409ee844409ca77a42bbd58f5fab8ffd72103dd7066198ad7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$18.class",
+      "sha256": "e20e10b6e3fb5a83f97fa4b506a208469d72d9b09bad74e07214ee762458ac60",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$19.class",
+      "sha256": "79eb629e694559999dcda07465eab220b02026511f1fcd9e6646c65225e2a35d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$2.class",
+      "sha256": "738f525e88b625701a5430ead2b4d423b3675220fa501907cc68cb9718b493cd",
+      "bytes": 552
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$20.class",
+      "sha256": "682e87a832bf99d1fcdcb139d3c71d7704ad9724a8dfb732fc26977865523110",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$21.class",
+      "sha256": "b3c3179d28e9f07b949b5d4b749680a8e0392dd2dbd5c6ebfaeddc006f0fcb9d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$22.class",
+      "sha256": "2fde7ac74ba1e2c21dc70b07ebc7f9b86e32e191b7521b9f17c552e22752cb36",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$23.class",
+      "sha256": "c6763fe009f5c661099758a6378cb3745a68aacae01a76fa59904633789fde94",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$24.class",
+      "sha256": "245946985ac8de7602cbb0d838ae58a3e953fa8c9f17d1065ff9b2ec37e75ca2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$25.class",
+      "sha256": "2cf910d42dfb6ed20a8bc0ff3cdf7c8923bad79dfd71adc6b43775acd8169b71",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$26.class",
+      "sha256": "f6e7f18697e762d1b1458eaa66d44d4de94afd45ffc2bc36ea33ec56a5575a4c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$27.class",
+      "sha256": "8ca3847b5bf9d9662fe9dfc483b8563ba261b7e5edeb6d136e785368fd9a3374",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$28.class",
+      "sha256": "03299c756e203bb125d42948c9878e811efd4d1acf7224a81b87e4f99de4adec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$29.class",
+      "sha256": "412c480b75396d23981dd4e1d5ba44f9e0ca157c76d2fb569e05cafe9d44ba2f",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$3.class",
+      "sha256": "b5c3cdc55e7dac677886d06e75ba78693523b1306c74f7060116f540fed9d97b",
+      "bytes": 564
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$30.class",
+      "sha256": "a3821750dcfceeff9652e42f9724cd62fdbfa4343f550228a48d2253337b310c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$31.class",
+      "sha256": "94345bd56267782346e388adf4a9bf30188fa2f5c10e39d4db9e2d1b6f1c7ec2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$32.class",
+      "sha256": "89a0e07076a8282777a327334ea92618f099319241dba889a79ab862f8d368da",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$33.class",
+      "sha256": "648ffe064801541a86d91ab2069b4d6bf7d2f7a6c06cd44e15a0ec9de1d79551",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$34.class",
+      "sha256": "3f5b652f55ecad627bbf7f3932e6ebd59683e5f700bb95b8eb5e4c30323c8bd5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$35.class",
+      "sha256": "c8ad862d1b07d5a049bd8afa6c0de1f9adab4a89c481d39d0da8246f7cbe1992",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$36.class",
+      "sha256": "a64b0f5373a26414b312e9ed4bdd08337b240c908d2595458822b7967532274d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$37.class",
+      "sha256": "b569a2731c609925b877ee7e40b8761bbae54fea9c8e119c1ae6d11bcdbdf5ec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$38.class",
+      "sha256": "02c583da6eb64f352360c5ef002c969184ca300dcbd16633d76ab526f1c92cad",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$39.class",
+      "sha256": "6cb61d48c7b30bfd2c88641d21267039ac617aeddec0dac623e919b66c0f04ac",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$4.class",
+      "sha256": "9e1f630adaf6a4ad43571d6307970b62f70737a6aea19a44785c24b9308fc842",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$40.class",
+      "sha256": "41f03108bbe32d646ce130425c3b00850c2fc9ff474bf4cc92265fa549463789",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$41.class",
+      "sha256": "8c04a091dc8c6800a51188c0c92cafb256f37c266f90338c56344a306232d9a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$42.class",
+      "sha256": "a03c083cffb4ab18a2e1dc8cd43beefba33384eaaa7ecdf3121ffc02c1855712",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$43.class",
+      "sha256": "bfb65f78c012aa6dbbdb8e90063ea556b4564b374e3f0f15712f60271ad503f7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$44.class",
+      "sha256": "3272b20585759747cf569fdeee97274ebc07921269760d2ccd1aa8652c07830a",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$45.class",
+      "sha256": "ec237337945b0fecd987e38f0620d26801e8b50b17f92399c6a589be0f281f62",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$46.class",
+      "sha256": "08e6c4dd6e80b8ec4cb8f5a8b1a0ac733c3c9d29d61065b7be1154c0b5d3bf77",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$47.class",
+      "sha256": "d8b4b91ef19cdb7f03c42eba6e3a7efcd18d7a796e3603949f7dbc7925c8fa1e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$48.class",
+      "sha256": "556c289e4ab547b5313a10e03166675cee571065cf98f4e8997381532f752bf0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$49.class",
+      "sha256": "20a3980d61a2fe6c417f1db709d13f9340a47b41d80e763bdb68f31e0fb547ff",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$5.class",
+      "sha256": "6e349f696832cb349dcf2e0f0f05642f5e9f80fa096ce01cdc5ff5576e88ab04",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$50.class",
+      "sha256": "df60ca45f92f6a962752a618a68670ad502b00a10b507c920c4e2395f262a817",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$51.class",
+      "sha256": "201f2bafc58ebf256244299434a06ad09d94b9bcec5c162dca4d0ff5ce7b83a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$52.class",
+      "sha256": "16c89470ede91ad4c4637227d8142d2a9bd534e6f470a8e8e93973e2d566a249",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$53.class",
+      "sha256": "6851d31199f3ed362f3e71c1d244c0dbfffc29c715291cc55f0b2b0b28c60718",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$54.class",
+      "sha256": "f6b00aeecf2722453c23a900c81475e4546bdfb11888da671595b795633a2f02",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$55.class",
+      "sha256": "071d0d158f66dd5b4c2212f494f7d20e5a22e7427aa9c9390c4b31d3baabbdf9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$56.class",
+      "sha256": "fe4346a6537c2cbeff6848c77c60c68a707325e0b9560eb138c347cd36df9b31",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$57.class",
+      "sha256": "15d28f6343f515c82fb5e28c296fb0f33aa400e4743ca9561e098ef9923e0e0c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$58.class",
+      "sha256": "b4fb99a125a96f6832cac30f56d7034ab53d44cb2a6e6755c912482c64099e50",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$59.class",
+      "sha256": "2e0e67316e7f8d3162638e5f52cad1ddee115244dcae01c2f1b80bb4b6acb8e9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$6.class",
+      "sha256": "8a2f6a08e6d98227d61e7b8bfc87dbda185babe878aabff1e694eecdb49a93db",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$60.class",
+      "sha256": "88026c7e7f809bb9ef0e2ad449f3832cb2d892e2f74f6db08bd20493355da419",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$61.class",
+      "sha256": "65d133a08c717ef595f90dc617618f5c097b0635754cc5a8f87ca1f7e68fbc06",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$62.class",
+      "sha256": "a005bcce7d69e9f224a3c885131677847b1eddf881e82b80fff74cfdb916d0a8",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$63.class",
+      "sha256": "bdafbba692220c006fdbf7f6d7a7bdfa1b12f2a94167f29ec76b593456ea1ab5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$64.class",
+      "sha256": "96f82e32ca5f5d23af7a6c11639073b5c46257e50df2389627ff060d0628abea",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$65.class",
+      "sha256": "a80a51a4370a0a9ed755865b332c175fc83ddaefff9e245ea477b1270ef544e0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$66.class",
+      "sha256": "6766c07275e2e75dc11a74d487102133595934f0eb1b44ee4b11aeb78caf1d47",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$67.class",
+      "sha256": "cfe0fa9113b85ee0b2c1440255ba76d1c49cc21a0fd5de196b8b38dfed92d9d3",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$68.class",
+      "sha256": "7bdd81370494d20afa07d4ea492a1d5e0512d55ea379186f47243f52a0e6d4af",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$69.class",
+      "sha256": "8adf41e3766878a64116f1c8ba37e062a3a6ca69802b2a12013e61a076c9c0d9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$7.class",
+      "sha256": "ec0905c7559b3f6c786c2cdb5c284ecf020844407950eaee25417cb36ee43392",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$70.class",
+      "sha256": "b3aa0f654edb715292486be3c5b135df56952603d26116d70f55f7de01948a0b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$71.class",
+      "sha256": "6672a286f1fa9d411cac358013e17b70f32d92e5fecf58d7371206b11210986c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$72.class",
+      "sha256": "7a5466572d1f383dd56808ec849d1c75bdcf3b0350ca41d13b64c14effbc6c03",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$73.class",
+      "sha256": "88569305a3855f037aee7a116d42dfd93243409ca00954edb48873b3c4346517",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$74.class",
+      "sha256": "9aba36b308e9a919299f2681f3bfff6144ff97401b051a72783820e87a419d89",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$75.class",
+      "sha256": "0525e58d16c8f7564e088246e65696da50c0ece4c02cc9b64af209979295f8e5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$76.class",
+      "sha256": "718adb695b2006561171beae99b725cb47a2852b6d99b485f28054b7326c0a9e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$77.class",
+      "sha256": "48d13768b12da4de6365800f55eed640fbe0246b7797b9699a6e7fc02954ca68",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$78.class",
+      "sha256": "072017ad8fbacbfa0409fe3d1258c9f27053e9088119b3511078b7e1811906f2",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$79.class",
+      "sha256": "c37f238121857bd5caeb9e42325d8ddebf11a455ca292f4f4a977c915b99fa90",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$8.class",
+      "sha256": "14e9c99e64e5f2c8ae77c073b56da5c8945f02454c8735b2a5ea3c22ceb72022",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$80.class",
+      "sha256": "48274a3ca8852269c78acfabb6a984ad5a9fe8e5b20b267a65b81ff3aa521ffa",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$81.class",
+      "sha256": "3a406b165ed47a2fbf15a028f0c51d7c10fd71d9223c58f26945fbadd9f117d4",
+      "bytes": 1240
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$9.class",
+      "sha256": "d583902c193d32d882aaa97e076e69f559a38d1c3f18656eda9417ea02ffca1c",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$RecentElementActionListener.class",
+      "sha256": "6ec8906f285536a13851b4cafbb1ea0ed8e0a8a9038c307eac396b84d7b24d9b",
+      "bytes": 1819
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI$SetLocationThread.class",
+      "sha256": "04829a8940631f180d57c91b2468665c04d990e90a4a9e8e8145805dde04fda4",
+      "bytes": 683
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\MainGUI.class",
+      "sha256": "5491b1a464b3451213aeae8e7b1f4369ea11387440fd6a6b2d1c180646b0cc43",
+      "bytes": 89272
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\Processor.class",
+      "sha256": "20bc79cc04ec5e4a73dd19f95abfd674c14c18f53bfbd3d41804c73a52e99f9a",
+      "bytes": 5672
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\jpcsp\\trace\\SysMemContractReference.class",
+      "sha256": "11e1db5a45bc3791822c26e532100acc498fade943299a57ba10892532a5aae6",
+      "bytes": 11484
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\JpcspCmd8ConsumerValidate.class",
+      "sha256": "c7bf8afdd926e155dd6c5f181cfb735689950d21bb4a5bc248e08420dd0a88c9",
+      "bytes": 6335
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\classes\\StageModelInputs.class",
+      "sha256": "fce639e38f6fe4c5b3d83fdd5f1dcad6a7cfa49d431bbedd4093bc7330e74066",
+      "bytes": 5883
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\receipt.json",
+      "sha256": "dac7fe3953596dc666148f37601d5d7a99470b24aeb46bfc24f82f21cc0d6995",
+      "bytes": 26275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\reference.json",
+      "sha256": "7098c4ddc86cc8f954384b86bf672c73811cc8b928edc23a8b24f6de387d4ab8",
+      "bytes": 4956
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\launch.json",
+      "sha256": "e22fbeef9850e07300c6c47109ab350d88639000d70ea8d06bb962b44054e9aa",
+      "bytes": 5878
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\build.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\build.stderr",
+      "sha256": "249c3d5304b87d426eaf1cce7ba4330df0a4ce33ae54938e4d645c2b95b21c32",
+      "bytes": 281
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\model-stage.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\model-stage.stderr",
+      "sha256": "2f014a45aeccfee1d4a65ec6f27099acedb4562cb746c5fb4f7c3528b873c016",
+      "bytes": 119
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04\\process.stderr",
+      "sha256": "ed5c92e87e4ae26cc3968b6347d805086c3aa41f0873209401007ee86bc6e4b8",
+      "bytes": 334
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\run_reference.py",
+      "sha256": "bb9bd9ab868d838481923960c2a633da5c14ead1abe683c922cf2ba66505fe6c",
+      "bytes": 11196
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\fixture.py",
+      "sha256": "5c8ed9e798de6529de6e351ad5d5d43965f1f4850415742808d05858a46de137",
+      "bytes": 7974
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\SysMemContractReference.java",
+      "sha256": "a7170517938018fd48d1f0dc215ce24bf9a8df654f236c1e62459cb77d4e06d4",
+      "bytes": 15729
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\StageModelInputs.java",
+      "sha256": "7ac35d088bcde452e76bb2dd162eb4ae4519575f5ae40ebe6f0e117614c9a3ad",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\JpcspCmd8ConsumerValidate.java",
+      "sha256": "f325cee62aff5a6da033e267b7383d0c83239aec6d0560788001051035c6aac9",
+      "bytes": 7372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\model-paths.txt",
+      "sha256": "ede225c0fa97c678cbfcd034b59c107d6f16b06565ccbe52784b904c7033506f",
+      "bytes": 227
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\base_recipe.py",
+      "sha256": "e21d71c281862ba4115076e105c7f0ebd4449a8b45e94fb38196ba4d4156d0c0",
+      "bytes": 15126
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools\\base_driver.java",
+      "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+      "bytes": 13837
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\reference.json.bootstrap.json",
+      "sha256": "b3a25c77153bbd4f23c81d03e374ded9c78feec475b80e3614546308ca3fd0ee",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\model-input-stage.json",
+      "sha256": "ad3633a49997d7a9f36b7159f1c0e158ed1dad6acd7ea0bb58f8ebb3cbf5505c",
+      "bytes": 3275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$1.class",
+      "sha256": "ec44b6f3308a100ec23c10963abff17c9b2c1c0ab557c4c13ca6c465f41f5ffe",
+      "bytes": 238
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CodeBlockList.class",
+      "sha256": "9b93e1d7afe872ed48cfc009cb7a7018b4e5b45cf7d72502ff7bda1d202056cd",
+      "bytes": 631
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CompilerEnabledSettingsListerner.class",
+      "sha256": "48a026af44e306f7ef9295f9383568e079fb99299144eff16ebe66828cbbc79b",
+      "bytes": 646
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext.class",
+      "sha256": "10ffc0a1b222a2fb1a7644c56bba166f535dec66676f76546bd2604fce1fb7e5",
+      "bytes": 34961
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\HLE\\modules\\reboot$1.class",
+      "sha256": "8f1d4d7129d63eb79daf287f20ce11c9c7d8e55a3dd42d9ffdeb3d22c52e0b94",
+      "bytes": 202
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\HLE\\modules\\reboot$SetLog4jMDC.class",
+      "sha256": "ce6f7e028fffbc38d2abf4d2d65f87b4eb458563f29566e34c2472530de3a1b8",
+      "bytes": 624
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\HLE\\modules\\reboot.class",
+      "sha256": "4d400c5978660c3fd3cc91c80f06621d185a701da19bcce68298372eee0782d2",
+      "bytes": 35079
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$1.class",
+      "sha256": "fb9cdb2fb28ca45dd1e809fcf4859a5fec7c8e053b9ca0e54e99feb0d3bcd277",
+      "bytes": 737
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$10.class",
+      "sha256": "c0cfa3cbfc634a12a32deab11d12ab3161571cabcc1f5656f37a5ab90347f4bd",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$11.class",
+      "sha256": "3c196e40dfd3e53c28fa248261df15652e8ef0c96a8022fa84125e44cf154611",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$12.class",
+      "sha256": "8ca9f35b26eb9233f3ab6d29a342f571eb143573baac6505a8690843fca4bede",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$13.class",
+      "sha256": "5951ebd9d610f281450ae63818b669bd2ac04ff9c1fd99f8d66c28dfa2b29406",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$14.class",
+      "sha256": "0eace3d833183a0283348397626d2a154d3e186acaf3ea18a4cce4d60c0c25ae",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$15.class",
+      "sha256": "4378c03f6cf92d5d778371518c7964ae9e298b7eae34c15d855722a653d82b3d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$16.class",
+      "sha256": "45dd430479486b3050584e4de14bf653353fb668ad3933e4e2f7af629a93471b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$17.class",
+      "sha256": "d426f80e185bf5b409ee844409ca77a42bbd58f5fab8ffd72103dd7066198ad7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$18.class",
+      "sha256": "e20e10b6e3fb5a83f97fa4b506a208469d72d9b09bad74e07214ee762458ac60",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$19.class",
+      "sha256": "79eb629e694559999dcda07465eab220b02026511f1fcd9e6646c65225e2a35d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$2.class",
+      "sha256": "738f525e88b625701a5430ead2b4d423b3675220fa501907cc68cb9718b493cd",
+      "bytes": 552
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$20.class",
+      "sha256": "682e87a832bf99d1fcdcb139d3c71d7704ad9724a8dfb732fc26977865523110",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$21.class",
+      "sha256": "b3c3179d28e9f07b949b5d4b749680a8e0392dd2dbd5c6ebfaeddc006f0fcb9d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$22.class",
+      "sha256": "2fde7ac74ba1e2c21dc70b07ebc7f9b86e32e191b7521b9f17c552e22752cb36",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$23.class",
+      "sha256": "c6763fe009f5c661099758a6378cb3745a68aacae01a76fa59904633789fde94",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$24.class",
+      "sha256": "245946985ac8de7602cbb0d838ae58a3e953fa8c9f17d1065ff9b2ec37e75ca2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$25.class",
+      "sha256": "2cf910d42dfb6ed20a8bc0ff3cdf7c8923bad79dfd71adc6b43775acd8169b71",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$26.class",
+      "sha256": "f6e7f18697e762d1b1458eaa66d44d4de94afd45ffc2bc36ea33ec56a5575a4c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$27.class",
+      "sha256": "8ca3847b5bf9d9662fe9dfc483b8563ba261b7e5edeb6d136e785368fd9a3374",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$28.class",
+      "sha256": "03299c756e203bb125d42948c9878e811efd4d1acf7224a81b87e4f99de4adec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$29.class",
+      "sha256": "412c480b75396d23981dd4e1d5ba44f9e0ca157c76d2fb569e05cafe9d44ba2f",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$3.class",
+      "sha256": "b5c3cdc55e7dac677886d06e75ba78693523b1306c74f7060116f540fed9d97b",
+      "bytes": 564
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$30.class",
+      "sha256": "a3821750dcfceeff9652e42f9724cd62fdbfa4343f550228a48d2253337b310c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$31.class",
+      "sha256": "94345bd56267782346e388adf4a9bf30188fa2f5c10e39d4db9e2d1b6f1c7ec2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$32.class",
+      "sha256": "89a0e07076a8282777a327334ea92618f099319241dba889a79ab862f8d368da",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$33.class",
+      "sha256": "648ffe064801541a86d91ab2069b4d6bf7d2f7a6c06cd44e15a0ec9de1d79551",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$34.class",
+      "sha256": "3f5b652f55ecad627bbf7f3932e6ebd59683e5f700bb95b8eb5e4c30323c8bd5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$35.class",
+      "sha256": "c8ad862d1b07d5a049bd8afa6c0de1f9adab4a89c481d39d0da8246f7cbe1992",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$36.class",
+      "sha256": "a64b0f5373a26414b312e9ed4bdd08337b240c908d2595458822b7967532274d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$37.class",
+      "sha256": "b569a2731c609925b877ee7e40b8761bbae54fea9c8e119c1ae6d11bcdbdf5ec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$38.class",
+      "sha256": "02c583da6eb64f352360c5ef002c969184ca300dcbd16633d76ab526f1c92cad",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$39.class",
+      "sha256": "6cb61d48c7b30bfd2c88641d21267039ac617aeddec0dac623e919b66c0f04ac",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$4.class",
+      "sha256": "9e1f630adaf6a4ad43571d6307970b62f70737a6aea19a44785c24b9308fc842",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$40.class",
+      "sha256": "41f03108bbe32d646ce130425c3b00850c2fc9ff474bf4cc92265fa549463789",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$41.class",
+      "sha256": "8c04a091dc8c6800a51188c0c92cafb256f37c266f90338c56344a306232d9a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$42.class",
+      "sha256": "a03c083cffb4ab18a2e1dc8cd43beefba33384eaaa7ecdf3121ffc02c1855712",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$43.class",
+      "sha256": "bfb65f78c012aa6dbbdb8e90063ea556b4564b374e3f0f15712f60271ad503f7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$44.class",
+      "sha256": "3272b20585759747cf569fdeee97274ebc07921269760d2ccd1aa8652c07830a",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$45.class",
+      "sha256": "ec237337945b0fecd987e38f0620d26801e8b50b17f92399c6a589be0f281f62",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$46.class",
+      "sha256": "08e6c4dd6e80b8ec4cb8f5a8b1a0ac733c3c9d29d61065b7be1154c0b5d3bf77",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$47.class",
+      "sha256": "d8b4b91ef19cdb7f03c42eba6e3a7efcd18d7a796e3603949f7dbc7925c8fa1e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$48.class",
+      "sha256": "556c289e4ab547b5313a10e03166675cee571065cf98f4e8997381532f752bf0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$49.class",
+      "sha256": "20a3980d61a2fe6c417f1db709d13f9340a47b41d80e763bdb68f31e0fb547ff",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$5.class",
+      "sha256": "6e349f696832cb349dcf2e0f0f05642f5e9f80fa096ce01cdc5ff5576e88ab04",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$50.class",
+      "sha256": "df60ca45f92f6a962752a618a68670ad502b00a10b507c920c4e2395f262a817",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$51.class",
+      "sha256": "201f2bafc58ebf256244299434a06ad09d94b9bcec5c162dca4d0ff5ce7b83a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$52.class",
+      "sha256": "16c89470ede91ad4c4637227d8142d2a9bd534e6f470a8e8e93973e2d566a249",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$53.class",
+      "sha256": "6851d31199f3ed362f3e71c1d244c0dbfffc29c715291cc55f0b2b0b28c60718",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$54.class",
+      "sha256": "f6b00aeecf2722453c23a900c81475e4546bdfb11888da671595b795633a2f02",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$55.class",
+      "sha256": "071d0d158f66dd5b4c2212f494f7d20e5a22e7427aa9c9390c4b31d3baabbdf9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$56.class",
+      "sha256": "fe4346a6537c2cbeff6848c77c60c68a707325e0b9560eb138c347cd36df9b31",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$57.class",
+      "sha256": "15d28f6343f515c82fb5e28c296fb0f33aa400e4743ca9561e098ef9923e0e0c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$58.class",
+      "sha256": "b4fb99a125a96f6832cac30f56d7034ab53d44cb2a6e6755c912482c64099e50",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$59.class",
+      "sha256": "2e0e67316e7f8d3162638e5f52cad1ddee115244dcae01c2f1b80bb4b6acb8e9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$6.class",
+      "sha256": "8a2f6a08e6d98227d61e7b8bfc87dbda185babe878aabff1e694eecdb49a93db",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$60.class",
+      "sha256": "88026c7e7f809bb9ef0e2ad449f3832cb2d892e2f74f6db08bd20493355da419",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$61.class",
+      "sha256": "65d133a08c717ef595f90dc617618f5c097b0635754cc5a8f87ca1f7e68fbc06",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$62.class",
+      "sha256": "a005bcce7d69e9f224a3c885131677847b1eddf881e82b80fff74cfdb916d0a8",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$63.class",
+      "sha256": "bdafbba692220c006fdbf7f6d7a7bdfa1b12f2a94167f29ec76b593456ea1ab5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$64.class",
+      "sha256": "96f82e32ca5f5d23af7a6c11639073b5c46257e50df2389627ff060d0628abea",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$65.class",
+      "sha256": "a80a51a4370a0a9ed755865b332c175fc83ddaefff9e245ea477b1270ef544e0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$66.class",
+      "sha256": "6766c07275e2e75dc11a74d487102133595934f0eb1b44ee4b11aeb78caf1d47",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$67.class",
+      "sha256": "cfe0fa9113b85ee0b2c1440255ba76d1c49cc21a0fd5de196b8b38dfed92d9d3",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$68.class",
+      "sha256": "7bdd81370494d20afa07d4ea492a1d5e0512d55ea379186f47243f52a0e6d4af",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$69.class",
+      "sha256": "8adf41e3766878a64116f1c8ba37e062a3a6ca69802b2a12013e61a076c9c0d9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$7.class",
+      "sha256": "ec0905c7559b3f6c786c2cdb5c284ecf020844407950eaee25417cb36ee43392",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$70.class",
+      "sha256": "b3aa0f654edb715292486be3c5b135df56952603d26116d70f55f7de01948a0b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$71.class",
+      "sha256": "6672a286f1fa9d411cac358013e17b70f32d92e5fecf58d7371206b11210986c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$72.class",
+      "sha256": "7a5466572d1f383dd56808ec849d1c75bdcf3b0350ca41d13b64c14effbc6c03",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$73.class",
+      "sha256": "88569305a3855f037aee7a116d42dfd93243409ca00954edb48873b3c4346517",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$74.class",
+      "sha256": "9aba36b308e9a919299f2681f3bfff6144ff97401b051a72783820e87a419d89",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$75.class",
+      "sha256": "0525e58d16c8f7564e088246e65696da50c0ece4c02cc9b64af209979295f8e5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$76.class",
+      "sha256": "718adb695b2006561171beae99b725cb47a2852b6d99b485f28054b7326c0a9e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$77.class",
+      "sha256": "48d13768b12da4de6365800f55eed640fbe0246b7797b9699a6e7fc02954ca68",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$78.class",
+      "sha256": "072017ad8fbacbfa0409fe3d1258c9f27053e9088119b3511078b7e1811906f2",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$79.class",
+      "sha256": "c37f238121857bd5caeb9e42325d8ddebf11a455ca292f4f4a977c915b99fa90",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$8.class",
+      "sha256": "14e9c99e64e5f2c8ae77c073b56da5c8945f02454c8735b2a5ea3c22ceb72022",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$80.class",
+      "sha256": "48274a3ca8852269c78acfabb6a984ad5a9fe8e5b20b267a65b81ff3aa521ffa",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$81.class",
+      "sha256": "3a406b165ed47a2fbf15a028f0c51d7c10fd71d9223c58f26945fbadd9f117d4",
+      "bytes": 1240
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$9.class",
+      "sha256": "d583902c193d32d882aaa97e076e69f559a38d1c3f18656eda9417ea02ffca1c",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$RecentElementActionListener.class",
+      "sha256": "6ec8906f285536a13851b4cafbb1ea0ed8e0a8a9038c307eac396b84d7b24d9b",
+      "bytes": 1819
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI$SetLocationThread.class",
+      "sha256": "04829a8940631f180d57c91b2468665c04d990e90a4a9e8e8145805dde04fda4",
+      "bytes": 683
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\MainGUI.class",
+      "sha256": "5491b1a464b3451213aeae8e7b1f4369ea11387440fd6a6b2d1c180646b0cc43",
+      "bytes": 89272
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\Processor.class",
+      "sha256": "20bc79cc04ec5e4a73dd19f95abfd674c14c18f53bfbd3d41804c73a52e99f9a",
+      "bytes": 5672
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\jpcsp\\trace\\SysMemContractReference.class",
+      "sha256": "f2e39c7815f8de2882e030df614fc92fbeb6903a7ca3496761210181d6b89f1e",
+      "bytes": 12865
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\JpcspCmd8ConsumerValidate.class",
+      "sha256": "c7bf8afdd926e155dd6c5f181cfb735689950d21bb4a5bc248e08420dd0a88c9",
+      "bytes": 6335
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\classes\\StageModelInputs.class",
+      "sha256": "fce639e38f6fe4c5b3d83fdd5f1dcad6a7cfa49d431bbedd4093bc7330e74066",
+      "bytes": 5883
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\receipt.json",
+      "sha256": "e43e36faf7e6fd4b099f5528453d6354dda640d23ae874cb6f2247767d988948",
+      "bytes": 26373
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\reference.json",
+      "sha256": "38fa385a1d0af2a4148cdd57a901898800d2b6b77ac1e53b413a2b9a16eba60e",
+      "bytes": 76425
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\launch.json",
+      "sha256": "1032831ec8360b1f3d5fc9bcd03f63aadd5d0732f1ca3bb236164ace09f9a152",
+      "bytes": 5912
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\build.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\build.stderr",
+      "sha256": "5f9524c08deb8fc670bb471c056cd7116ccde55591a51d9b04cd2990ebe6b525",
+      "bytes": 283
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\model-stage.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\model-stage.stderr",
+      "sha256": "2f014a45aeccfee1d4a65ec6f27099acedb4562cb746c5fb4f7c3528b873c016",
+      "bytes": 119
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01\\process.stderr",
+      "sha256": "7adaf3374e138102190fac130b43143322b8c079b75ce4b3ace05af6752d3022",
+      "bytes": 334
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\run_reference.py",
+      "sha256": "5b6114163c0ecabe0cfedbade388ae49cf0aca0b6a5630155e63bc7cd93cb33d",
+      "bytes": 11829
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\fixture.py",
+      "sha256": "5c8ed9e798de6529de6e351ad5d5d43965f1f4850415742808d05858a46de137",
+      "bytes": 7974
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\SysMemContractReference.java",
+      "sha256": "a7170517938018fd48d1f0dc215ce24bf9a8df654f236c1e62459cb77d4e06d4",
+      "bytes": 15729
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\StageModelInputs.java",
+      "sha256": "7ac35d088bcde452e76bb2dd162eb4ae4519575f5ae40ebe6f0e117614c9a3ad",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\JpcspCmd8ConsumerValidate.java",
+      "sha256": "f325cee62aff5a6da033e267b7383d0c83239aec6d0560788001051035c6aac9",
+      "bytes": 7372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\model-paths.txt",
+      "sha256": "ede225c0fa97c678cbfcd034b59c107d6f16b06565ccbe52784b904c7033506f",
+      "bytes": 227
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\base_recipe.py",
+      "sha256": "175b1995a89a0bc3b44081c26fba4d6c80fd1552b02405464a1bd8b8b1f541a9",
+      "bytes": 16539
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools\\base_driver.java",
+      "sha256": "4975ea92c33f945fbb7d1a9affb77b3a0591232db9ceb538cfd7ff3325d43d89",
+      "bytes": 13837
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\reference.json.bootstrap.json",
+      "sha256": "b3a25c77153bbd4f23c81d03e374ded9c78feec475b80e3614546308ca3fd0ee",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\model-input-stage.json",
+      "sha256": "ad3633a49997d7a9f36b7159f1c0e158ed1dad6acd7ea0bb58f8ebb3cbf5505c",
+      "bytes": 3275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$1.class",
+      "sha256": "ec44b6f3308a100ec23c10963abff17c9b2c1c0ab557c4c13ca6c465f41f5ffe",
+      "bytes": 238
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CodeBlockList.class",
+      "sha256": "9b93e1d7afe872ed48cfc009cb7a7018b4e5b45cf7d72502ff7bda1d202056cd",
+      "bytes": 631
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext$CompilerEnabledSettingsListerner.class",
+      "sha256": "48a026af44e306f7ef9295f9383568e079fb99299144eff16ebe66828cbbc79b",
+      "bytes": 646
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\Allegrex\\compiler\\RuntimeContext.class",
+      "sha256": "10ffc0a1b222a2fb1a7644c56bba166f535dec66676f76546bd2604fce1fb7e5",
+      "bytes": 34961
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\HLE\\modules\\reboot$1.class",
+      "sha256": "8f1d4d7129d63eb79daf287f20ce11c9c7d8e55a3dd42d9ffdeb3d22c52e0b94",
+      "bytes": 202
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\HLE\\modules\\reboot$SetLog4jMDC.class",
+      "sha256": "ce6f7e028fffbc38d2abf4d2d65f87b4eb458563f29566e34c2472530de3a1b8",
+      "bytes": 624
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\HLE\\modules\\reboot.class",
+      "sha256": "4d400c5978660c3fd3cc91c80f06621d185a701da19bcce68298372eee0782d2",
+      "bytes": 35079
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$1.class",
+      "sha256": "fb9cdb2fb28ca45dd1e809fcf4859a5fec7c8e053b9ca0e54e99feb0d3bcd277",
+      "bytes": 737
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$10.class",
+      "sha256": "c0cfa3cbfc634a12a32deab11d12ab3161571cabcc1f5656f37a5ab90347f4bd",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$11.class",
+      "sha256": "3c196e40dfd3e53c28fa248261df15652e8ef0c96a8022fa84125e44cf154611",
+      "bytes": 580
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$12.class",
+      "sha256": "8ca9f35b26eb9233f3ab6d29a342f571eb143573baac6505a8690843fca4bede",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$13.class",
+      "sha256": "5951ebd9d610f281450ae63818b669bd2ac04ff9c1fd99f8d66c28dfa2b29406",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$14.class",
+      "sha256": "0eace3d833183a0283348397626d2a154d3e186acaf3ea18a4cce4d60c0c25ae",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$15.class",
+      "sha256": "4378c03f6cf92d5d778371518c7964ae9e298b7eae34c15d855722a653d82b3d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$16.class",
+      "sha256": "45dd430479486b3050584e4de14bf653353fb668ad3933e4e2f7af629a93471b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$17.class",
+      "sha256": "d426f80e185bf5b409ee844409ca77a42bbd58f5fab8ffd72103dd7066198ad7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$18.class",
+      "sha256": "e20e10b6e3fb5a83f97fa4b506a208469d72d9b09bad74e07214ee762458ac60",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$19.class",
+      "sha256": "79eb629e694559999dcda07465eab220b02026511f1fcd9e6646c65225e2a35d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$2.class",
+      "sha256": "738f525e88b625701a5430ead2b4d423b3675220fa501907cc68cb9718b493cd",
+      "bytes": 552
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$20.class",
+      "sha256": "682e87a832bf99d1fcdcb139d3c71d7704ad9724a8dfb732fc26977865523110",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$21.class",
+      "sha256": "b3c3179d28e9f07b949b5d4b749680a8e0392dd2dbd5c6ebfaeddc006f0fcb9d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$22.class",
+      "sha256": "2fde7ac74ba1e2c21dc70b07ebc7f9b86e32e191b7521b9f17c552e22752cb36",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$23.class",
+      "sha256": "c6763fe009f5c661099758a6378cb3745a68aacae01a76fa59904633789fde94",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$24.class",
+      "sha256": "245946985ac8de7602cbb0d838ae58a3e953fa8c9f17d1065ff9b2ec37e75ca2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$25.class",
+      "sha256": "2cf910d42dfb6ed20a8bc0ff3cdf7c8923bad79dfd71adc6b43775acd8169b71",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$26.class",
+      "sha256": "f6e7f18697e762d1b1458eaa66d44d4de94afd45ffc2bc36ea33ec56a5575a4c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$27.class",
+      "sha256": "8ca3847b5bf9d9662fe9dfc483b8563ba261b7e5edeb6d136e785368fd9a3374",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$28.class",
+      "sha256": "03299c756e203bb125d42948c9878e811efd4d1acf7224a81b87e4f99de4adec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$29.class",
+      "sha256": "412c480b75396d23981dd4e1d5ba44f9e0ca157c76d2fb569e05cafe9d44ba2f",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$3.class",
+      "sha256": "b5c3cdc55e7dac677886d06e75ba78693523b1306c74f7060116f540fed9d97b",
+      "bytes": 564
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$30.class",
+      "sha256": "a3821750dcfceeff9652e42f9724cd62fdbfa4343f550228a48d2253337b310c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$31.class",
+      "sha256": "94345bd56267782346e388adf4a9bf30188fa2f5c10e39d4db9e2d1b6f1c7ec2",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$32.class",
+      "sha256": "89a0e07076a8282777a327334ea92618f099319241dba889a79ab862f8d368da",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$33.class",
+      "sha256": "648ffe064801541a86d91ab2069b4d6bf7d2f7a6c06cd44e15a0ec9de1d79551",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$34.class",
+      "sha256": "3f5b652f55ecad627bbf7f3932e6ebd59683e5f700bb95b8eb5e4c30323c8bd5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$35.class",
+      "sha256": "c8ad862d1b07d5a049bd8afa6c0de1f9adab4a89c481d39d0da8246f7cbe1992",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$36.class",
+      "sha256": "a64b0f5373a26414b312e9ed4bdd08337b240c908d2595458822b7967532274d",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$37.class",
+      "sha256": "b569a2731c609925b877ee7e40b8761bbae54fea9c8e119c1ae6d11bcdbdf5ec",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$38.class",
+      "sha256": "02c583da6eb64f352360c5ef002c969184ca300dcbd16633d76ab526f1c92cad",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$39.class",
+      "sha256": "6cb61d48c7b30bfd2c88641d21267039ac617aeddec0dac623e919b66c0f04ac",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$4.class",
+      "sha256": "9e1f630adaf6a4ad43571d6307970b62f70737a6aea19a44785c24b9308fc842",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$40.class",
+      "sha256": "41f03108bbe32d646ce130425c3b00850c2fc9ff474bf4cc92265fa549463789",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$41.class",
+      "sha256": "8c04a091dc8c6800a51188c0c92cafb256f37c266f90338c56344a306232d9a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$42.class",
+      "sha256": "a03c083cffb4ab18a2e1dc8cd43beefba33384eaaa7ecdf3121ffc02c1855712",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$43.class",
+      "sha256": "bfb65f78c012aa6dbbdb8e90063ea556b4564b374e3f0f15712f60271ad503f7",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$44.class",
+      "sha256": "3272b20585759747cf569fdeee97274ebc07921269760d2ccd1aa8652c07830a",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$45.class",
+      "sha256": "ec237337945b0fecd987e38f0620d26801e8b50b17f92399c6a589be0f281f62",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$46.class",
+      "sha256": "08e6c4dd6e80b8ec4cb8f5a8b1a0ac733c3c9d29d61065b7be1154c0b5d3bf77",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$47.class",
+      "sha256": "d8b4b91ef19cdb7f03c42eba6e3a7efcd18d7a796e3603949f7dbc7925c8fa1e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$48.class",
+      "sha256": "556c289e4ab547b5313a10e03166675cee571065cf98f4e8997381532f752bf0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$49.class",
+      "sha256": "20a3980d61a2fe6c417f1db709d13f9340a47b41d80e763bdb68f31e0fb547ff",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$5.class",
+      "sha256": "6e349f696832cb349dcf2e0f0f05642f5e9f80fa096ce01cdc5ff5576e88ab04",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$50.class",
+      "sha256": "df60ca45f92f6a962752a618a68670ad502b00a10b507c920c4e2395f262a817",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$51.class",
+      "sha256": "201f2bafc58ebf256244299434a06ad09d94b9bcec5c162dca4d0ff5ce7b83a6",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$52.class",
+      "sha256": "16c89470ede91ad4c4637227d8142d2a9bd534e6f470a8e8e93973e2d566a249",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$53.class",
+      "sha256": "6851d31199f3ed362f3e71c1d244c0dbfffc29c715291cc55f0b2b0b28c60718",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$54.class",
+      "sha256": "f6b00aeecf2722453c23a900c81475e4546bdfb11888da671595b795633a2f02",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$55.class",
+      "sha256": "071d0d158f66dd5b4c2212f494f7d20e5a22e7427aa9c9390c4b31d3baabbdf9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$56.class",
+      "sha256": "fe4346a6537c2cbeff6848c77c60c68a707325e0b9560eb138c347cd36df9b31",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$57.class",
+      "sha256": "15d28f6343f515c82fb5e28c296fb0f33aa400e4743ca9561e098ef9923e0e0c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$58.class",
+      "sha256": "b4fb99a125a96f6832cac30f56d7034ab53d44cb2a6e6755c912482c64099e50",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$59.class",
+      "sha256": "2e0e67316e7f8d3162638e5f52cad1ddee115244dcae01c2f1b80bb4b6acb8e9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$6.class",
+      "sha256": "8a2f6a08e6d98227d61e7b8bfc87dbda185babe878aabff1e694eecdb49a93db",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$60.class",
+      "sha256": "88026c7e7f809bb9ef0e2ad449f3832cb2d892e2f74f6db08bd20493355da419",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$61.class",
+      "sha256": "65d133a08c717ef595f90dc617618f5c097b0635754cc5a8f87ca1f7e68fbc06",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$62.class",
+      "sha256": "a005bcce7d69e9f224a3c885131677847b1eddf881e82b80fff74cfdb916d0a8",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$63.class",
+      "sha256": "bdafbba692220c006fdbf7f6d7a7bdfa1b12f2a94167f29ec76b593456ea1ab5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$64.class",
+      "sha256": "96f82e32ca5f5d23af7a6c11639073b5c46257e50df2389627ff060d0628abea",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$65.class",
+      "sha256": "a80a51a4370a0a9ed755865b332c175fc83ddaefff9e245ea477b1270ef544e0",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$66.class",
+      "sha256": "6766c07275e2e75dc11a74d487102133595934f0eb1b44ee4b11aeb78caf1d47",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$67.class",
+      "sha256": "cfe0fa9113b85ee0b2c1440255ba76d1c49cc21a0fd5de196b8b38dfed92d9d3",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$68.class",
+      "sha256": "7bdd81370494d20afa07d4ea492a1d5e0512d55ea379186f47243f52a0e6d4af",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$69.class",
+      "sha256": "8adf41e3766878a64116f1c8ba37e062a3a6ca69802b2a12013e61a076c9c0d9",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$7.class",
+      "sha256": "ec0905c7559b3f6c786c2cdb5c284ecf020844407950eaee25417cb36ee43392",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$70.class",
+      "sha256": "b3aa0f654edb715292486be3c5b135df56952603d26116d70f55f7de01948a0b",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$71.class",
+      "sha256": "6672a286f1fa9d411cac358013e17b70f32d92e5fecf58d7371206b11210986c",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$72.class",
+      "sha256": "7a5466572d1f383dd56808ec849d1c75bdcf3b0350ca41d13b64c14effbc6c03",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$73.class",
+      "sha256": "88569305a3855f037aee7a116d42dfd93243409ca00954edb48873b3c4346517",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$74.class",
+      "sha256": "9aba36b308e9a919299f2681f3bfff6144ff97401b051a72783820e87a419d89",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$75.class",
+      "sha256": "0525e58d16c8f7564e088246e65696da50c0ece4c02cc9b64af209979295f8e5",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$76.class",
+      "sha256": "718adb695b2006561171beae99b725cb47a2852b6d99b485f28054b7326c0a9e",
+      "bytes": 581
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$77.class",
+      "sha256": "48d13768b12da4de6365800f55eed640fbe0246b7797b9699a6e7fc02954ca68",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$78.class",
+      "sha256": "072017ad8fbacbfa0409fe3d1258c9f27053e9088119b3511078b7e1811906f2",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$79.class",
+      "sha256": "c37f238121857bd5caeb9e42325d8ddebf11a455ca292f4f4a977c915b99fa90",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$8.class",
+      "sha256": "14e9c99e64e5f2c8ae77c073b56da5c8945f02454c8735b2a5ea3c22ceb72022",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$80.class",
+      "sha256": "48274a3ca8852269c78acfabb6a984ad5a9fe8e5b20b267a65b81ff3aa521ffa",
+      "bytes": 584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$81.class",
+      "sha256": "3a406b165ed47a2fbf15a028f0c51d7c10fd71d9223c58f26945fbadd9f117d4",
+      "bytes": 1240
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$9.class",
+      "sha256": "d583902c193d32d882aaa97e076e69f559a38d1c3f18656eda9417ea02ffca1c",
+      "bytes": 579
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$RecentElementActionListener.class",
+      "sha256": "6ec8906f285536a13851b4cafbb1ea0ed8e0a8a9038c307eac396b84d7b24d9b",
+      "bytes": 1819
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI$SetLocationThread.class",
+      "sha256": "04829a8940631f180d57c91b2468665c04d990e90a4a9e8e8145805dde04fda4",
+      "bytes": 683
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\MainGUI.class",
+      "sha256": "5491b1a464b3451213aeae8e7b1f4369ea11387440fd6a6b2d1c180646b0cc43",
+      "bytes": 89272
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\Processor.class",
+      "sha256": "20bc79cc04ec5e4a73dd19f95abfd674c14c18f53bfbd3d41804c73a52e99f9a",
+      "bytes": 5672
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\jpcsp\\trace\\SysMemContractReference.class",
+      "sha256": "f2e39c7815f8de2882e030df614fc92fbeb6903a7ca3496761210181d6b89f1e",
+      "bytes": 12865
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\JpcspCmd8ConsumerValidate.class",
+      "sha256": "c7bf8afdd926e155dd6c5f181cfb735689950d21bb4a5bc248e08420dd0a88c9",
+      "bytes": 6335
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\classes\\StageModelInputs.class",
+      "sha256": "fce639e38f6fe4c5b3d83fdd5f1dcad6a7cfa49d431bbedd4093bc7330e74066",
+      "bytes": 5883
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\receipt.json",
+      "sha256": "532870ec671b03289b9d9cbbef96bd97df4c6740366a51df668667c9b16e8e2d",
+      "bytes": 50018
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\reference.json",
+      "sha256": "38fa385a1d0af2a4148cdd57a901898800d2b6b77ac1e53b413a2b9a16eba60e",
+      "bytes": 76425
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\launch.json",
+      "sha256": "6d7df6fba651e45130811c02fcaa91a305b96407fb5beef9fb2b424b255b4122",
+      "bytes": 5912
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\build.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\build.stderr",
+      "sha256": "fa8bd2b993234be1d031670d2008b513394b4caad33831cf74f894cc71652074",
+      "bytes": 283
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\model-stage.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\model-stage.stderr",
+      "sha256": "2f014a45aeccfee1d4a65ec6f27099acedb4562cb746c5fb4f7c3528b873c016",
+      "bytes": 119
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02\\process.stderr",
+      "sha256": "d1c0f11dd6215829d5022753d24ae4f7a97cc2c80c76e32219c3a9253455014e",
+      "bytes": 334
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-01\\receipt.json",
+      "sha256": "80bf0729850eda6fc9c1c7d756ca4036e1c42c177796e9b6a06683998a1c994f",
+      "bytes": 12708
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-01\\report.bin",
+      "sha256": "65c43d00a89457d462dddd210115b94f9f0a45c3456602b501602e91655b4008",
+      "bytes": 144
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-01\\fixture.ini",
+      "sha256": "bf9532770078065e3892c4a7026bee9edc597d668bea28920b099b0ebb0586bf",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-01\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-01\\stderr",
+      "sha256": "39997a07e593bed64b1f40b1facfd2fae20f02783dfc4725047c5eda821107b1",
+      "bytes": 140
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-02\\receipt.json",
+      "sha256": "84807e13d8290121343373a3463b49875a908b8e96ba64d15bd9455bc969ff0b",
+      "bytes": 12708
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-02\\report.bin",
+      "sha256": "65c43d00a89457d462dddd210115b94f9f0a45c3456602b501602e91655b4008",
+      "bytes": 144
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-02\\fixture.ini",
+      "sha256": "bf9532770078065e3892c4a7026bee9edc597d668bea28920b099b0ebb0586bf",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-02\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-02\\stderr",
+      "sha256": "39997a07e593bed64b1f40b1facfd2fae20f02783dfc4725047c5eda821107b1",
+      "bytes": 140
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\receipt.json",
+      "sha256": "273fd88db71d78b7bd692b276cff4c64f343f189b0938d7197056748584bf212",
+      "bytes": 12614
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-01\\report.bin",
+      "sha256": "80930ead06e6b3d97a10613c1b45a1b2f55ad46ccc45132dddf0e94143a3519d",
+      "bytes": 144
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-partitions-01\\receipt.json",
+      "sha256": "5dcb1f372f1355939bc27b2da4ed152553bf2f1a3a25eb18d092812a4b2ca046",
+      "bytes": 20325
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-partitions-01\\reference.json",
+      "sha256": "d7bbc843f6441d58a36ada63f41efb4f4f60da52e40902eb7518f23d3763442a",
+      "bytes": 79247
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\game-before.png",
+      "sha256": "66d5e13cc08532930ca360f084271fed257257cae97cb91f4b161ed0965c3c62",
+      "bytes": 41625
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\utility.png",
+      "sha256": "ea6e669920ca84010c675d98b792b5790b8768df84597c9a55779e8407bbd43a",
+      "bytes": 32380
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\game-return.png",
+      "sha256": "6c2bb70610551b723e07f0e20da9afad318047a410f995ef1f2c6e5dabf419af",
+      "bytes": 40179
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\video-category.png",
+      "sha256": "043a8e76e9d4f3a9eb7164ed9e548b0f6b1f31f67b20d74dce24842a16ce2f12",
+      "bytes": 43957
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\game-after.png",
+      "sha256": "5130f972d08562bb6953f7bb471ab68a3a3a1bc2a418e5112ebea77523b853bf",
+      "bytes": 38049
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\receipt.json",
+      "sha256": "4433113923a75b8a4f2e9b929afaad8977954ef1d1e4e60dd4677e7ebee66f0d",
+      "bytes": 382724
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\fixture.ini",
+      "sha256": "1fc1dab939c88d54655f308912f3febcb9cf390826c6c72cbb6dfb34faa9e073",
+      "bytes": 192
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01\\server\\receipt.json",
+      "sha256": "164be72a423d36c6e3d138e791358531c3123cf61666725631efd79ef25aa645",
+      "bytes": 66252
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast-01\\receipt.json",
+      "sha256": "e4ed271f6b7379285a0bcf00cc9ba70b31dd0a86562ab5bdbcc5dc32dd76eef4",
+      "bytes": 3971
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast-01\\reference.json.bootstrap.json",
+      "sha256": "9daab9bfb46b819d1eaab9bfdf1e2b3807f8c440d4a9c265f41fa99a4d2f1b4c",
+      "bytes": 196
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast-01\\Settings.properties",
+      "sha256": "d70f446accb96e14a240a8c2dd7392deed3cd1f436ca4eb98f0c35eb905e8327",
+      "bytes": 171
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast-01\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast-01\\stderr",
+      "sha256": "bb3ff227c5b8739c3e33df90bed47ebd614d7a2b95a0fea017e0be15660cb7ee",
+      "bytes": 334
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast.py",
+      "sha256": "2079f900320bd40ec1cba94d0a0b775d2c18c4a2d60787ab2ea578c4fa21e957",
+      "bytes": 3031
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-01\\receipt.json",
+      "sha256": "cd052b38478c00377f146d9f1793df17b47e2037e730b77483d0f4bfb52e6786",
+      "bytes": 20872
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-01\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-01\\process.stderr",
+      "sha256": "b818993817b2ccbc599c1b26a1af27386fe66316422c218c3bdbd008f2ebeee1",
+      "bytes": 287
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-01\\boot-boundaries.jsonl",
+      "sha256": "f308a1c54a1fe58d93956c92195a240a9faec36f3794abe8e7e1438d714fee83",
+      "bytes": 1083
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02\\receipt.json",
+      "sha256": "261139aded6a117ba12c39f4b3e2121e98bb378c549964dae002737cd8a7f2a8",
+      "bytes": 21130
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02\\process.stderr",
+      "sha256": "caf8befe04eec86e7d213c80fe058839b25ec0b761b2dc582909dd70ab8cc8ba",
+      "bytes": 287
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02\\boot-boundaries.jsonl",
+      "sha256": "f308a1c54a1fe58d93956c92195a240a9faec36f3794abe8e7e1438d714fee83",
+      "bytes": 1083
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02\\reference.json.bootstrap.json",
+      "sha256": "9daab9bfb46b819d1eaab9bfdf1e2b3807f8c440d4a9c265f41fa99a4d2f1b4c",
+      "bytes": 196
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01\\receipt.json",
+      "sha256": "f937d03f775a308e727898470338af35b1f01c98a80962807906e3d1b5f26015",
+      "bytes": 26067
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01\\process.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01\\process.stderr",
+      "sha256": "273564d882c9080d3fe302e4e0d04586dac3de9d596533d4c68b680593b9e2a9",
+      "bytes": 287
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01\\boot-boundaries.jsonl",
+      "sha256": "8d38312d8a5fa25f7b830b75d67270eaef036f5101d3e71fa565ca9920ac31bd",
+      "bytes": 76611
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01\\reference.json.bootstrap.json",
+      "sha256": "b3a25c77153bbd4f23c81d03e374ded9c78feec475b80e3614546308ca3fd0ee",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\receipt.json",
+      "sha256": "e3f24843876ede0b05e3252f92d5dffe996050ac23bf2e13d8fe2a87de2313c4",
+      "bytes": 2265
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\license-receipt.json",
+      "sha256": "d1a87aaee5a9d28ef13a52959ae2b9c01b4901c11f78678d30b4d3a0d5b15245",
+      "bytes": 240
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\COPYING",
+      "sha256": "8ca8134343aad97348048e5f40053ab7be6cafef5f417aa0fc00d0c8965793a1",
+      "bytes": 2669
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\src\\kd\\sysmem\\sysmem.c",
+      "sha256": "f2c062b5459c1a5e43b2824f42cb57f4ee986ed18cd181a9ca7315dccccd49b0",
+      "bytes": 24162
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\src\\kd\\sysmem\\misc.c",
+      "sha256": "85fd946acad9fc2b639051fcafa856c85f3387390ba704e257a06df31816c4bd",
+      "bytes": 17008
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\src\\kd\\sysmem\\start.S",
+      "sha256": "8c2ef1e27d16989f9d7caf7b767c8049d4147dd77924b7b71bafccfdea394cdd",
+      "bytes": 75519
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\src\\kd\\sysmem\\start.h",
+      "sha256": "d292404b7ec6ea0034351754c2015ff19aa32261b52174a860c69d586eeec077",
+      "bytes": 818
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01\\src\\reboot\\elf.c",
+      "sha256": "49e03c669f8082ee84bfccce5f67189ea35d21efca72a551fe4e32179158eb15",
+      "bytes": 39796
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\bootstrap-tests.txt",
+      "sha256": "2ec6efc73f18999c935778fb16b947a72e2964cbff3d3f65872f729fce2dbff8",
+      "bytes": 1716
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\comparison-tests.txt",
+      "sha256": "7d23be9fa9af481f3e50fb8741267ae402eceaead6877f5d2e1062795f5b2d5d",
+      "bytes": 1692
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\policy-stubs.txt",
+      "sha256": "57d27b219c493747ba8b9195430c728dd9525d63a5343fec48e6ca66dcf0e63b",
+      "bytes": 44
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\policy-purity.txt",
+      "sha256": "993869a7759e04542ab455e84148ff9f8dfbcfbfb49e9cbb0e5f79f4031914ff",
+      "bytes": 46
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\syntax.txt",
+      "sha256": "3c878ea547c36b66ec2d8070ae04bc4c12b902036002f759d2e6963bc5941128",
+      "bytes": 40
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\PLAN.md",
+      "sha256": "d29dcf5f6d112ffc43ff53977ac1b0252d5d32094c48699de7e37d187bffd18e",
+      "bytes": 86925
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\docs\\XMB_SLIM_MODEL_RESULTS.md",
+      "sha256": "7c02f877daef11c847929b55d01c1647b7b9f129bdf5d78fd3c22866e5f7cd9b",
+      "bytes": 5992
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\docs\\XMB_MODEL_IDENTITY_RESULTS.md",
+      "sha256": "016667f7c6c4a993da7f73ee05fc0ff869111a55a35847e07c1eb240dcb993fd",
+      "bytes": 7419
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\docs\\DONOR_INVENTORY.md",
+      "sha256": "4cd3b724a63fddbb68927d1433ef9572b95e9b4ea92002a858c69e38f9f4318c",
+      "bytes": 15021
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\docs\\JPCSP_ORACLE.md",
+      "sha256": "f4389fa2fe4a2df8ec0fdd5ca77cc9d12540757a225b67349b90cd46354a1644",
+      "bytes": 11028
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\xmb_debug_validate.py",
+      "sha256": "8bc6d0d4121ea8ce3fb02008bd15aa129af51b0dcffbc6976f156c1e883e1748",
+      "bytes": 28371
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\adopted_model.mk",
+      "sha256": "270866ed9a73319c26ac8a279998249b0bcb58e06cae23000ca0a11d5e60a389",
+      "bytes": 372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\adopted_model_guest.c",
+      "sha256": "fa6366cb1b9a972d41d5dfa346c2eec97923f6abeb3120b4bf5c2aa4d3184cce",
+      "bytes": 1558
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\bootstrap_test.py",
+      "sha256": "fe0843c63ad6dc20b3bad21bf220b3826e224bfd6679ee5da406718c949dac4e",
+      "bytes": 4355
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\build_adopted_model.ps1",
+      "sha256": "5f90d86205eb6c91f29655a5d01c01dcde6f4dd52ec78c6e7c14f7ac582d1038",
+      "bytes": 4712
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\comparison_test.py",
+      "sha256": "236a8c14b6c0bc75cd3d68f5a8fdec159613df634f42acb6e298ccc33b218839",
+      "bytes": 1721
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\fixture.py",
+      "sha256": "5c8ed9e798de6529de6e351ad5d5d43965f1f4850415742808d05858a46de137",
+      "bytes": 7974
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\NOTICE.md",
+      "sha256": "1fea70a9932af42b7e0f532362660a3a61dc33c93d5eeddb35e4c1410be49fcf",
+      "bytes": 2423
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\README.md",
+      "sha256": "4999edd4fc647c3e037770e8336b55bb09393f5b8e879599def6a774107b6eeb",
+      "bytes": 5142
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\run_adopted.py",
+      "sha256": "e162e28dfbc041f1d8db1844cd9ee6eb26ef4d53d2bde33b767dc9cfe4b04a29",
+      "bytes": 12868
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\run_reference.py",
+      "sha256": "808eb0c5cfc4fd96ea6981cfed6203fa43508a2b7cbbbd262fb60d821a1b97ce",
+      "bytes": 11898
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\sources\\tools\\pspref\\model\\StageModelInputs.java",
+      "sha256": "7ac35d088bcde452e76bb2dd162eb4ae4519575f5ae40ebe6f0e117614c9a3ad",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01\\review.py",
+      "sha256": "9cf7fcdf244e5ef7128aa4dd66fe8e107a9d8a63428f4fa3b4ebe4b0661fc8d7",
+      "bytes": 10586
+    }
+  ],
+  "retained_directories": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-init-source-01",
+      "files": 8,
+      "bytes": 162477,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-01",
+      "files": 442,
+      "bytes": 26188387,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02",
+      "files": 443,
+      "bytes": 26191462,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03",
+      "files": 459,
+      "bytes": 26935365,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04",
+      "files": 459,
+      "bytes": 26935365,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01",
+      "files": 459,
+      "bytes": 27008349,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02",
+      "files": 459,
+      "bytes": 27031993,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01",
+      "files": 459,
+      "bytes": 26986677,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-partitions-01",
+      "files": 437,
+      "bytes": 26346741,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-01",
+      "files": 14,
+      "bytes": 185661,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-model-slim-02",
+      "files": 14,
+      "bytes": 185661,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-ui-01",
+      "files": 433,
+      "bytes": 52673947,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-loader-failfast-01",
+      "files": 11,
+      "bytes": 1455893,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-checks-01",
+      "files": 26,
+      "bytes": 243637,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-01-tools",
+      "files": 6,
+      "bytes": 59689,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-02-tools",
+      "files": 6,
+      "bytes": 66415,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-03-tools",
+      "files": 9,
+      "bytes": 82912,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-loadexec-04-tools",
+      "files": 9,
+      "bytes": 82912,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-01-tools",
+      "files": 9,
+      "bytes": 87923,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-partitions-02-tools",
+      "files": 9,
+      "bytes": 89969,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-vsh-01-tools",
+      "files": 9,
+      "bytes": 87910,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-partitions-01-tools",
+      "files": 6,
+      "bytes": 72077,
+      "cleanup": "Retained for ongoing reproducibility; remove disposable caches/duplicate input staging when no longer needed, preserving receipts/raw evidence"
+    }
+  ]
+}

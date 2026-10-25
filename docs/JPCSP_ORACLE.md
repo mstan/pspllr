@@ -2,6 +2,13 @@
 
 ## Current reference status: 2026-09-07
 
+Later [bounded Fat/Slim SysMem counterparts](XMB_SLIM_MODEL_RESULTS.md) select
+the existing model-specific load-exec/reboot loader, with declared boot
+parameters and validated model-specific input staging. They do not qualify
+a complete Slim XMB boot or expand the full-boot result below to other models.
+Original model/partition routines run through their instruction observer;
+the earlier IPL/01g route remains available unchanged.
+
 [PLAN.md](../PLAN.md) is the sole execution plan and comparative burndown.
 This document supplies external reference commands and qualification evidence. The pinned source now boots the real 01g IPL and firmware to a
 recognizable XMB locally. Three instrumented repetitions now reproduce the

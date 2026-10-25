@@ -27,6 +27,41 @@ def compare_report(calls,raw):
     return rows,differences
 
 
+def validate_slim_bootstrap(original,root):
+    """Check the retained legal-input producer, not only its declared model."""
+    if original.get('configured_model')!=1 or original.get('entry_stage')!='loadexec':
+        raise ValueError('Require the declared Slim loadexec reference profile')
+    sources=original.get('model_staging_sources',[]);inputs=original.get('model_inputs',[])
+    if len(sources)!=3 or not inputs:raise ValueError('Missing model input staging provenance')
+    for p in sources:checked(Path(p['path']),p['sha256'])
+    for row in inputs:checked(Path(row['source']['path']),row['source']['sha256'])
+    boot=original['bootstrap_observations'];staged=original['model_input_stage']
+    bootstrap=json.loads(checked(Path(boot['path']),boot['sha256']).read_bytes())
+    stage=json.loads(checked(Path(staged['path']),staged['sha256']).read_bytes())
+    sequence=['selected','kl4e-enter','kl4e-ready','kl3e-ready','loadexec-ready','reboot-ready',
+              'reboot-expanded','reboot-arguments','loader-return']
+    if bootstrap.get('schema')!='psprecomp.hardware-model.bootstrap.v1' or [r['stage'] for r in bootstrap['stages']]!=sequence:
+        raise ValueError('Original boot observation sequence differs')
+    rows={r['stage']:r for r in bootstrap['stages']}
+    for name,first,second in [('selected','0x00000001','0x04000000'),('reboot-arguments','0x00000001','0x04000000'),
+                              ('loader-return','0x00000001','0x00000002')]:
+        if rows[name]!={'stage':name,'first':first,'second':second}:raise ValueError('Original Slim reboot inputs/loader result differ')
+    expected={r['relative']:r['source']['sha256'] for r in inputs}
+    if len(expected)!=len(inputs) or not {'kd/loadexec_02g.prx','kd/pspbtcnf_02g.bin'}<=set(expected):
+        raise ValueError('Missing or duplicate model inputs')
+    if (stage.get('schema')!='psprecomp.model-input-stage.v1' or len(stage['files'])!=len(expected) or
+        {r['path']:r['raw_sha256'] for r in stage['files']}!=expected):
+        raise ValueError('Model input compatibility file set differs')
+    input_rows={r['relative']:r for r in inputs}
+    for row in stage['files']:
+        relative=Path(row['path'])
+        if relative.is_absolute() or '..' in relative.parts:raise ValueError('Unsafe model input path')
+        wrapper=Path(input_rows[row['path']]['source']['path']).read_bytes()[:4]==b'~PSP'
+        if row['wrapper'] is not wrapper or (wrapper and not (row['actual_cmd8_roundtrip'] and row['mutation_rejected'])):
+            raise ValueError('Model input compatibility consumer checks differ')
+        checked(root/'run/flash0'/relative,row['staged_sha256'])
+
+
 def run(args):
     reference=json.loads(args.reference.read_bytes());calls=reference.get('calls',[])
     original=json.loads(args.reference_run.read_bytes())
@@ -37,6 +72,8 @@ def run(args):
     for p in original['model_sources']+[original['reference_recipe'],original['base_driver']]:checked(Path(p['path']),p['sha256'])
     if (reference.get('schema')!='psprecomp.hardware-model.reference.v1' or reference.get('status')!='complete' or
         len(calls)!=2 or reference.get('bootstrap_model')!=args.model):raise ValueError('Require complete reference for the selected model')
+    if args.model==1:
+        validate_slim_bootstrap(original,args.reference_run.resolve().parent)
     for c in calls:
         if (c['nid']!='0x07c586a1' or not c['callee_saved_preserved'] or not c['interrupt_state_preserved'] or
             c['continuation']!='0x0badf00c' or c['instructions']!=3 or len(c['trace'])!=3 or

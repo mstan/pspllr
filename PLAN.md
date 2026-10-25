@@ -1,6 +1,6 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-10-24. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-25. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -283,7 +283,8 @@ these shared contracts; neither must finish before useful work on the other.
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
 | XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
 | Reached XMB settings persistence | `beads-tud.30.15.4` | **Fixed reached integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Reviewed/pushed checkpoint; broader types, context, timing, dirty snapshots, inventory and performance remain open |
-| Reached XMB hardware-model identity | `beads-tud.30.15.5` | Configured getter fix: two fresh actual adopted callers match two original PSP-1000 getter runs; the actual old Slim result rejects; short native Game/Video route passes | Qualify coherent Slim/64 MB default and reached model/memory boundaries; 3000/Go/Street remain targets; full inventory, Skype causality and broader identity remain unqualified |
+| Reached XMB hardware-model identity | `beads-tud.30.15.5` | Bounded Fat/Slim getters match actual adopted callers; Slim uses original SysMem initialization through the existing load-exec/reboot producer; short native Game/Video routes pass for both selections | Close only the bounded getter slice; full model/device behavior, inventory and Skype causality remain unqualified |
+| Fat/Slim memory domains and default | `beads-tud.30.15.6` | Original partition geometry/invalid-ID effects now observed with protected buffers at explicit initialization boundaries; native Slim short route works | Match reached allocation bounds, ownership and errors through actual adopted implementation, qualify the fresh Slim default and preserve existing 1000/owner profiles; no blanket extra game RAM |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -368,7 +369,8 @@ physical RAM. The model getter must report the selected initialized model.
 Track qualification per model; the current donor's Fat/Slim selector and a
 passing getter alone do not establish 3000/Go/Street support. Preserve existing
 owner profiles rather than silently converting them. `beads-tud.30.15.5` owns
-the reached identity fix and initial Fat/Slim qualification; further model
+the bounded Fat/Slim getter qualification; `beads-tud.30.15.6` owns matching
+memory domains and the fresh-profile default. Further model
 providers remain reached follow-up work, not prerequisites for the active XMB.
 Use bounded original model-initialization/getter and memory contracts where
 needed; a full cold boot of every model is not a prerequisite for delivery.
@@ -456,8 +458,35 @@ it provides no getter comparison. Preserve that failed experiment and use
 bounded original initialization/memory contracts to qualify the planned 64 MB
 default; full Slim cold boot is not required. The historical menu inventory
 now records its mixed configured-0/reported-1 identity. The model issue remains
-open for Slim/default qualification; the other families remain explicit targets.
+open in this earlier checkpoint for Slim/default qualification; the follow-up
+below completes the bounded getter scope and tracks memory/default separately.
 No product/strict gate advances. [Structured evidence](docs/reference-results/XMB-MODEL-IDENTITY-20261024.json).
+
+**Slim counterpart checkpoint:** [bounded original initialization](docs/XMB_SLIM_MODEL_RESULTS.md)
+now uses the existing model-specific load-exec/reboot loader, with twelve
+manifest-pinned 02g inputs and actual CMD5/CMD8 compatibility controls. It
+produces legal model 1 / 64 MB boot arguments and runs original SysMem before
+the first InterruptMan initializer. Two fresh original getters return one;
+two fresh actual adopted callers match, with ABI/GP/K1, guards and ordered time.
+The native Slim Game/Video route passes with five reviewed images and released
+input. The preserved IPL/Fat original regression still returns zero. Sixteen
+bootstrap metadata/file controls, fourteen report controls and an actual wrong-
+profile report reject. A missing-loader control now exits with an explicit
+failure in about 2.8 seconds rather than idling until the outer wall bound.
+Reference execution takes about 7–9 seconds at this shorter subsystem boundary;
+this is development evidence, not product performance.
+
+Original partition queries now show Fat user/VSH regions of 24/4 MB at the VSH
+initializer and Slim user/VSH regions of 48/8 MB at the first InterruptMan
+initializer. These different phases are not a matched HLE memory comparison.
+The broader original Slim prefix stalls after the AV-codec wrapper and does
+not qualify a reference XMB boot. Keep that separate from the passing bounded
+getter contract. Close `.30.15.5` only for the validated getter scope;
+`.30.15.6` owns matching actual memory bounds/ownership and selecting the fresh
+Slim default. Keep default/owner profiles unchanged until then. The 3000/Go/
+Street targets, full menu sweeps/soak, normal desktop performance and other
+HLE/LLE families remain open. Do not make all-model or full cold-boot readiness
+a new prerequisite for improving the working XMB. [Structured evidence](docs/reference-results/XMB-SLIM-MODEL-20261025.json).
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,

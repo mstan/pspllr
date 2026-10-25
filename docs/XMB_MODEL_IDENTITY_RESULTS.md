@@ -6,6 +6,11 @@ match two bounded original-firmware runs for the PSP-1000 fixture. A native
 XMB Game/Video route still works. This qualifies the reached read-only getter,
 not every model, firmware initialization, RAM partition or peripheral.
 
+The subsequent [Slim counterpart](XMB_SLIM_MODEL_RESULTS.md) now also runs
+original Slim initialization and matches two actual adopted callers. The
+earlier results below remain the 1000 checkpoint; memory/default qualification
+is tracked separately under `beads-tud.30.15.6`.
+
 The [structured receipt](reference-results/XMB-MODEL-IDENTITY-20261024.json)
 pins the builds, original instruction witnesses, caller observations and controls.
 [Reproduction instructions](../tools/pspref/model/README.md) and
@@ -90,7 +95,7 @@ RAM automatically. Do not combine incompatible features into an invented model.
 | Profile | Current evidence | Remaining scope |
 |---|---|---|
 | PSP-1000 | Bounded original/adopted getter agreement; short native XMB route | Full model identity, partition/device contracts and complete inventory |
-| PSP-2000 | Planned 64 MB default; donor has a Fat/Slim selection | Runnable original initialization/getter and memory boundaries, actual owned-XMB qualification |
+| PSP-2000 | Subsequent bounded original/adopted getter agreement and short native XMB route | Matched memory domains and a qualified 64 MB default; broader model/device coverage |
 | PSP-3000 | Product target | Generation-specific firmware/model/provider qualification |
 | PSP Go | Product target | Model/provider, internal-storage and relevant input behavior |
 | PSP Street | Product target | Model/provider and reached device differences |
@@ -105,7 +110,8 @@ configuration values; arbitrary extra integers do not establish other revisions.
 Historical menu captures configured zero with the faulty getter returning one;
 their observed lists remain evidence, requiring model-specific rechecks.
 
-PLAN.md remains the only execution queue. The owning issue stays open for
-initial Slim/default qualification. Three full inventory sweeps, formal soak,
+PLAN.md remains the only execution queue. The bounded getter issue is completed
+by the Slim follow-up; memory/default qualification moves to `.30.15.6`.
+Three full inventory sweeps, formal soak,
 broader HLE/LLE families and desktop performance remain open. No product or
 strict research gate advances from this slice.
