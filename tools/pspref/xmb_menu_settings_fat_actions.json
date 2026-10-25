@@ -1,0 +1,111 @@
+{
+  "schema": "psprecomp.xmb-menu-actions.v1",
+  "selected_labels": [
+    "System Update",
+    "USB Connection",
+    "Video Settings",
+    "Photo Settings",
+    "System Settings",
+    "Theme Settings",
+    "Date & Time Settings",
+    "Power Save Settings",
+    "Sound Settings",
+    "Security Settings",
+    "RSS Channel Settings",
+    "Network Settings",
+    "Debug Settings"
+  ],
+  "actions": [
+    {
+      "press": "left",
+      "repeat": 7,
+      "settle_guest_us": 250000
+    },
+    {
+      "press": "up",
+      "repeat": 20,
+      "settle_guest_us": 250000
+    },
+    {
+      "press": "down",
+      "repeat": 2,
+      "settle_guest_us": 250000
+    },
+    {
+      "visit": "video",
+      "expected_selected": "Video Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "photo",
+      "expected_selected": "Photo Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "system",
+      "expected_selected": "System Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "theme",
+      "expected_selected": "Theme Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "date-time",
+      "expected_selected": "Date & Time Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "power-save",
+      "expected_selected": "Power Save Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "sound",
+      "expected_selected": "Sound Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "security",
+      "expected_selected": "Security Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "rss",
+      "expected_selected": "RSS Channel Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "network",
+      "expected_selected": "Network Settings"
+    },
+    {
+      "press": "down"
+    },
+    {
+      "visit": "debug",
+      "expected_selected": "Debug Settings"
+    }
+  ],
+  "psp_model": 0,
+  "scope": "Corrected model-0 owned-XMB route: eleven Settings submenus. Connected Display is absent between Power Save and Sound in the actual reviewed capture. Not retail hardware or all-model equivalence."
+}

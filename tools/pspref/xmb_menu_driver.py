@@ -28,6 +28,15 @@ BUTTON_MASKS={'up':0x10,'right':0x20,'down':0x40,'left':0x80,'cross':0x4000,
 TESSERACT=Path('C:/Program Files/Tesseract-OCR/tesseract.exe')
 
 
+def validate_model_selection(spec,ready):
+    if 'psp_model' not in spec:return
+    model=spec['psp_model']
+    if type(model) is not int or model not in (0,1):
+        raise ValueError('Menu specification requires a supported explicit model')
+    if type(ready.get('configured_model')) is not int or ready['configured_model']!=model:
+        raise ValueError('Menu specification differs from the supervised model; no input sent')
+
+
 def label_key(row,field='selected_text'):
     lines=row[field]['lines']
     if field=='selected_text':
@@ -177,6 +186,7 @@ def run(args):
     ready=json.loads(args.session.read_bytes())
     if ready.get('schema')!='psprecomp.xmb-debug-session-ready.v1' or not ready.get('muted') or not ready.get('headless'):
         raise ValueError('Require isolated muted headless session')
+    validate_model_selection(spec,ready)
     out=args.output.resolve()
     if out.exists():raise ValueError('Use fresh evidence output')
     profile=Path(ready['profile_root']).resolve(strict=True)

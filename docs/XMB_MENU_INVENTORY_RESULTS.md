@@ -15,6 +15,16 @@ reached getter for the PSP-1000 fixture and rechecks a short Game/Video route;
 it does not retroactively make this list a retail 1000 inventory. Retain the
 observations and recheck model-dependent entries under each qualified profile.
 
+The corrected model-0 fixture shows Sound Settings directly below Power Save
+Settings, with Connected Display absent. The historical twelve-submenu route
+therefore rejects its selected-item guard on this fixture. Its first stability
+attempt stopped safely after 98.14 host seconds; that is not a soak pass.
+Use the separate [model-0 route](../tools/pspref/xmb_menu_settings_fat_actions.json)
+for eleven Settings submenus. New session receipts declare the configured model;
+a model-specific route rejects a mismatched or undeclared model before opening
+the TCP client or sending input. This checks selection, not whole-model hardware
+equivalence. The historical manifest and failed captures remain preserved.
+
 The twelve Settings submenus enter and return to their selected parents in
 three fresh isolated processes: 36 visits and 108 actual screenshots. Their
 44 scrollable controls and the two visible Network modes were reviewed in actual
@@ -128,7 +138,7 @@ Use fresh output paths and the retained qualified native build/owned foundation:
 ```powershell
 $old = 'G:/Temp/Codex/psprecomp/ppsspp-xmb-20261023'
 $work = 'G:/Temp/Codex/psprecomp/xmb-native-hle-20261024'
-python -X utf8 -B tools/pspref/xmb_debug_validate.py --build-receipt "$work/indexed-headless-01/receipt.json" --foundation-receipt "$old/interpreter-route-01/receipt.json" --websocket-wheel "$old/websocket_client-1.9.0-py3-none-any.whl" --session-seconds 300 --menu-actions tools/pspref/xmb_menu_settings_actions.json --output <fresh-settings-session>
+python -X utf8 -B tools/pspref/xmb_debug_validate.py --psp-model 0 --build-receipt "$work/content-headless-01/receipt.json" --foundation-receipt "$old/interpreter-route-01/receipt.json" --websocket-wheel "$old/websocket_client-1.9.0-py3-none-any.whl" --session-seconds 300 --menu-actions tools/pspref/xmb_menu_settings_fat_actions.json --output <fresh-settings-session>
 # Or supervise one isolated interactive automation fixture:
 python -X utf8 -B tools/pspref/xmb_debug_validate.py --build-receipt "$work/indexed-headless-01/receipt.json" --foundation-receipt "$old/interpreter-route-01/receipt.json" --websocket-wheel "$old/websocket_client-1.9.0-py3-none-any.whl" --session-seconds 1200 --output <fresh-discovery-session>
 python -X utf8 -B tools/pspref/xmb_menu_driver.py --session <fresh-discovery-session>/session-ready.json --actions <reviewed-actions>.json --output <fresh-menu-evidence>

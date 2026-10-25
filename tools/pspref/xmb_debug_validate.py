@@ -61,6 +61,7 @@ def supervise_session(args,out,record,core,server,client,ready):
         'baseline':'first sample at or after 60 seconds; a bounded leak alarm, not a proof of no leak'}
     write(out/'session-ready.json',dict(schema='psprecomp.xmb-debug-session-ready.v1',
         native_pid=core.pid,server_pid=server.pid,tcp_port=ready['port'],build=record['build'],
+        configured_model=args.psp_model,
         profile_root=str(out),stop_request=str(out/'stop-request.json'),muted=True,headless=True))
     driver=None
     if args.menu_actions:
