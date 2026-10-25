@@ -1,0 +1,478 @@
+{
+  "schema": "psprecomp.xmb-model0-bounded-soak-milestone.v1",
+  "date": "2026-10-25",
+  "parent_commit": "cb01452",
+  "issue": "beads-tud.30.15.2",
+  "status": "bounded_settings_soak_passed_full_inventory_open",
+  "session": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03\\receipt.json",
+    "sha256": "95f5316ed2637de27da814df111f3aee547f1fec1eebde4bb0e4bfee01db34c9",
+    "bytes": 4392747
+  },
+  "workload": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-workload-03\\receipt.json",
+    "sha256": "77c65e5b4baf4c69ca4a0c94a5f1c545aff55b8c71e8919ec2b9a12bc8ffd21e",
+    "bytes": 15681
+  },
+  "statistics": {
+    "host_seconds": 930.8281424000161,
+    "samples": 927,
+    "guest_seconds": 1107.990371,
+    "sample_gap_seconds": {
+      "count": 926,
+      "minimum": 1.0008015999919735,
+      "maximum": 3.456599200027995,
+      "p50": 1.001391199999489,
+      "p95": 1.0017949999892153,
+      "p99": 1.0025072999997064
+    },
+    "interval_host_cores": {
+      "count": 926,
+      "minimum": 0.5616371007588615,
+      "maximum": 2.48116784257771,
+      "p50": 1.700732069971797,
+      "p95": 1.997566564485553,
+      "p99": 2.1696593438036844
+    },
+    "baseline_private_bytes": 148656128,
+    "peak_private_bytes": 152129536,
+    "final_private_bytes": 151756800,
+    "peak_private_growth_from_baseline": 3473408,
+    "handles_min": 221,
+    "handles_max": 227,
+    "handles_final": 222,
+    "peak_handles_growth_from_baseline": 3,
+    "guest_clock_hz": 222000000,
+    "alarms_fired": false,
+    "unpaced_headless": true,
+    "desktop_performance_qualified": false
+  },
+  "routes": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-01\\receipt.json",
+        "sha256": "5ffbbfc1ea34f0bb7d0d01706877016fede022abcd43d1103fd2da5f2093fd76",
+        "bytes": 487227
+      },
+      "host_seconds": 77.53200129995821,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-02\\receipt.json",
+        "sha256": "afa7a9e66f1cf39ce2f9c6fd4c59bbd53a76c4a0e3221e679ae1500969de8ad4",
+        "bytes": 486756
+      },
+      "host_seconds": 75.68746539996937,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-03\\receipt.json",
+        "sha256": "a298093401ee51dcf168795e712bce2b61e0d89f08651e646b6652ab15af7222",
+        "bytes": 487027
+      },
+      "host_seconds": 76.38960890000453,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-04\\receipt.json",
+        "sha256": "b7173d8d090fd24e6d4ed0a9f67af94f0498ad1e0d5763a436eea08dc66492f0",
+        "bytes": 487279
+      },
+      "host_seconds": 70.19867840001825,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-05\\receipt.json",
+        "sha256": "908fdcfc21d420cdcd3fafe01c717187f6dcbef3be9992f1c2bc3f7a992a67b8",
+        "bytes": 486307
+      },
+      "host_seconds": 72.90369419998024,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-06\\receipt.json",
+        "sha256": "97d5e93409177b31e8ff9b03a84daa5cb0a44047d5f146215ae7c7e8a3fccb52",
+        "bytes": 487125
+      },
+      "host_seconds": 70.88725979998708,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-07\\receipt.json",
+        "sha256": "a3f286983ec301bc4e8751794d6bd5638b62f3a272638c42f76fa4bcba5f006f",
+        "bytes": 488045
+      },
+      "host_seconds": 69.5109660999733,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-08\\receipt.json",
+        "sha256": "72b29c237159347732867a788c2fd0293e18b348f3428590e61aeeab8da5caa6",
+        "bytes": 487521
+      },
+      "host_seconds": 69.97790520003764,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-09\\receipt.json",
+        "sha256": "96a1c59eaf3a8cc0326180fc0f6520b39de4a34c7bcdcc96d37fcf6ecdf81aaa",
+        "bytes": 487404
+      },
+      "host_seconds": 70.92688849999104,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-10\\receipt.json",
+        "sha256": "9b475280e3008e22a574f115f26eed9db4424f01923437a25c6901d97c3a3c44",
+        "bytes": 487110
+      },
+      "host_seconds": 74.23362949996954,
+      "visits": 11,
+      "screenshots": 33,
+      "released_pulses": 61
+    }
+  ],
+  "final_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-final-route\\receipt.json",
+      "sha256": "3bcf8ef8d27c55874fa6f2c28a848fd136c30d3191a86f22e805a3715e987dbb",
+      "bytes": 96864
+    },
+    "started_at_supervisor_elapsed": 878.7562980999937,
+    "screenshots": 6,
+    "released_pulses": 16,
+    "scope": "Same-process late Game/Saved Data/Video/return; explicit visible guards and released input"
+  },
+  "initial_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-initial-route\\receipt.json",
+      "sha256": "ecff31b46d98ac9ed660c88e5961db1fbd5dee290dbe86ca314848647c719e51",
+      "bytes": 96832
+    },
+    "screenshots": 6,
+    "released_pulses": 16
+  },
+  "desktop_delivery": {
+    "build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-desktop-01\\receipt.json",
+      "sha256": "9d8ce79639ffb79d4450a7f66ff1728702606b7ece9d8b76877e97610d191a2b",
+      "bytes": 16872
+    },
+    "executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-desktop-01\\installation\\PPSSPPWindows64.exe",
+      "sha256": "9d85db6d4ed77af93165ac6432c754b654fd8b54012f4aa8275677df6980b058",
+      "bytes": 55463424
+    },
+    "preparation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-stability-preview-01\\prepared.json",
+      "sha256": "fd489a8dd01374e074da17491a27c159e0f24896499f677edceee36a6b85be3b",
+      "bytes": 141144
+    },
+    "shortcut_provenance": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-stability-preview-01\\shortcut-provenance.json",
+      "sha256": "77e74413be69c6f9c7e5305b0116ed0684b332778ac5d923dd1fca423c1c7e6c",
+      "bytes": 555
+    },
+    "shortcut": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-stability-preview-01\\PSP XMB.lnk",
+      "sha256": "eead2b9637d4b933ffe7d510e5cb3e2a98608d7ec487ea10240af98996701e6e",
+      "bytes": 2029
+    },
+    "configuration": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-stability-preview-01\\xmb.ini",
+      "sha256": "5d0e4056c11877218b6a740857049e8112cbb2464b5589c6204d287d245b0850",
+      "bytes": 442
+    },
+    "build_wall_seconds": 52.20299999997951,
+    "application_launched": false,
+    "windowed": true,
+    "normal_audio": true,
+    "configured_model": 0,
+    "software_ge": true,
+    "scope": "Prepared and source/configuration checked only; native AOT CPU path plus accepted interpreter fallback; no new desktop performance/audio/input qualification"
+  },
+  "model_route": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_menu_settings_fat_actions.json",
+    "sha256": "ddd157430e81dfa3cd2063440ff9b0231a39ac5fc060c52bd958bc3dc36f9a18",
+    "bytes": 2167
+  },
+  "model_route_frozen_json_semantically_identical": true,
+  "model_guard": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-guards-01\\receipt.json",
+    "sha256": "17a5ed68f03f56d97835d16bd9d15a5a81465d94e6ccb1b52367bb2d32b62913",
+    "bytes": 682
+  },
+  "rejected_discovery": {
+    "session": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-01\\receipt.json",
+      "sha256": "9a70465b280f554cd4bf9f761ad349a1c2b1dc40cf1585ebb119867d1fc905e1",
+      "bytes": 1088423
+    },
+    "route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-01-route-01\\receipt.json",
+      "sha256": "f1ceba3ac82045e394e620742b69289482cf5b788bf541fe49298427cc4ee2f4",
+      "bytes": 375291
+    },
+    "host_seconds": 98.13954950001789,
+    "cause": "Historical twelve-submenu route expected Connected Display; actual selected model0 shows Sound",
+    "native_crash": false,
+    "counts_as_soak": false
+  },
+  "rejected_auxiliary_discovery": {
+    "session": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02\\receipt.json",
+      "sha256": "a8cdba2cb1bd3004e9519f3954deb4de206c99317db0e5315cd05bcf2a2ca94f",
+      "bytes": 4222672
+    },
+    "route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-final-route\\receipt.json",
+      "sha256": "90b726f45336fb81225132ba6b1969cab2e5d599b7dc35084e332e561c929260",
+      "bytes": 98511
+    },
+    "host_seconds": 883.3114782000193,
+    "cause": "Four rights from Settings reaches Video; catalog includes Extras and requires five to Game",
+    "native_crash": false,
+    "counts_as_soak": false
+  },
+  "review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-review-01\\review.json",
+    "sha256": "1f6556a441828941885f4bcb1746cde1f0b589ad4a8f09283f08f03fcf647628",
+    "bytes": 4240
+  },
+  "visual_review": {
+    "first_entered": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-review-01\\qualified-first-entered.png",
+      "sha256": "158e666d9ed3f0becfb62b3a5b686a7cdc3f3b19c8ae52d97b955d1bbc0f9699",
+      "bytes": 459250
+    },
+    "last_entered": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-review-01\\qualified-last-entered.png",
+      "sha256": "03198340ba6f272e2b8b6dcf467cb6cd2f4cb3d0e0b1242a1a997b8f52804145",
+      "bytes": 460991
+    },
+    "late_route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-review-01\\qualified-final-route.png",
+      "sha256": "f1c07180c70de67edfe3227c8ffe1b0a9039e1dfa2c0c9d25e757cb8fe066923",
+      "bytes": 168132
+    },
+    "scope": "Independently viewed first/last eleven entered submenus and six late-route screenshots; no pixel-equivalence or exhaustive rendering-quality claim"
+  },
+  "retained_data": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-01",
+      "bytes": 53559794,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-workload-01",
+      "bytes": 77895,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-01-route-01",
+      "bytes": 1847695,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03",
+      "bytes": 57036095,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-workload-03",
+      "bytes": 94729,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-tail-02",
+      "bytes": 7175,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-final-route",
+      "bytes": 509194,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-guards-01",
+      "bytes": 1994,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-review-01",
+      "bytes": 1562175,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-desktop-01",
+      "bytes": 147272434,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\owner-xmb-stability-preview-01",
+      "bytes": 52336061,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-01",
+      "bytes": 2915353,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-02",
+      "bytes": 2946689,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-03",
+      "bytes": 2936113,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-04",
+      "bytes": 2947273,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-05",
+      "bytes": 2905442,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-06",
+      "bytes": 2954113,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-07",
+      "bytes": 2898965,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-08",
+      "bytes": 2964095,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-09",
+      "bytes": 2943842,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-route-10",
+      "bytes": 2927104,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02",
+      "bytes": 56865781,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-workload-02",
+      "bytes": 90432,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-tail-01",
+      "bytes": 6015,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-final-route",
+      "bytes": 290335,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-03-initial-route",
+      "bytes": 498242,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-01",
+      "bytes": 2927017,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-02",
+      "bytes": 2905299,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-03",
+      "bytes": 2937437,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-04",
+      "bytes": 2960646,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-05",
+      "bytes": 2910187,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-06",
+      "bytes": 2943861,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-07",
+      "bytes": 2921946,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-08",
+      "bytes": 2937413,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\stability-soak-02-route-09",
+      "bytes": 2948401,
+      "retention": "Preserve scoped evidence, frozen producers and private owned inputs until supersession; clean as a unit without touching owner profiles/saves"
+    }
+  ],
+  "retained_bytes": 427787242,
+  "limits": [
+    "One fresh muted headless Fat/32MB configuration, not three full inventory sweeps",
+    "Menu entry/return only; no editing, storage formatting, device connection or external network operations",
+    "Existing 0.15% fallback acceptance applies to its qualified route; expanded Settings instruction mix unmeasured",
+    "Host resource bounds, not proof of no leaks or crashes in all functions",
+    "No new HLE/LLE qualification, desktop/audio/performance or all-model/default gate",
+    "Existing portable renderer, actual owned VSH and one kernel/memory/scheduler domain; no runtime fix or state seed"
+  ],
+  "game_hardware_visible_windows_subagents_or_owner_profile_used": false,
+  "source_policy": {
+    "stubs": "passed",
+    "purity": "passed"
+  }
+}

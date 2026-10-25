@@ -115,6 +115,49 @@ sampling contract.
 
 ## Bounded long-session observation
 
+The corrected model-0 fixture now passes a bounded **930.828-host-second**
+stability run, with ten repetitions of eleven Settings submenu entry/return
+visits: 110 visits, 330 actual screenshots and 610 released input pulses.
+A separate Game/Saved Data/Video/return route passes both at the start and near
+the end of that same process, adding twelve screenshots and 32 released pulses.
+The first/last eleven entered Settings screens and six late-route screens were
+independently viewed. This checks menu content and return behavior, not changing
+the listed controls or pixel-equivalent rendering.
+
+The supervisor retains 927 progress/resource samples at 222 MHz. The maximum
+sample gap is 3.457 seconds. No native, debugger, input, stopped-progress or
+resource alarm fires. From the first sample after 60 seconds, private-memory
+growth peaks at 3.31 MiB; handles range from 221 to 227 and finish at 222.
+The final input lease/fault are empty and the final frame records buttons zero.
+Median interval CPU use is 1.70 logical host cores, with p95 2.00, under affinity
+`0xF`. These are unpaced headless observations, not desktop performance, no-leak
+proof or qualification of the expanded route's native instruction percentage.
+The bounded soak slice passes; three fresh full inventory sweeps remain open.
+
+Two earlier captures are excluded: the historical model-dependent route stops
+after 98.14 seconds at the absent Connected Display item; a separate late-route
+script stops an otherwise healthy 883.31-second observation after incorrectly
+counting four categories from Settings to Game. The reviewed order includes
+Extras, so Game requires five right steps after resetting to Settings. The final
+run derives that offset from the catalog and smokes the exact route before the
+long workload. Its independent timed supervisor reaches the scheduled bound.
+A `captured` receipt alone does not establish that bound: check duration, stop
+reason, input health, route results and the retained first failures.
+
+The [model-0 soak receipt](reference-results/XMB-MODEL0-SOAK-20261025.json)
+pins the successful process, all ten route receipts, beginning/end checks,
+model-mismatch rejection and both excluded observations. No HLE implementation,
+CPU body, clock, renderer or model default changed for this test. Existing
+bounded LLE/HLE contracts remain required; this run qualifies no new family.
+
+The matching desktop build completes without warnings or errors. A separate
+`owner-xmb-stability-preview-01` profile is prepared and checked with normal
+window/audio defaults, model 0 and the portable software renderer. It has not
+been opened. The receipt pins the executable, configuration and shortcut
+provenance; no desktop cadence, audio or input pass is inferred from preparation.
+The retained build, preview and scoped soak evidence are indexed for cleanup
+after supersession. Existing owner profiles and older previews are preserved.
+
 The first discovery session completed 1,200.443 host seconds, with 1,199 resource
 samples and 2,295.460 seconds of guest progress at 222 MHz. Its largest observation
 gap was 1.0083 seconds. No paused sample or backend error was recorded. Private
@@ -139,15 +182,22 @@ Use fresh output paths and the retained qualified native build/owned foundation:
 $old = 'G:/Temp/Codex/psprecomp/ppsspp-xmb-20261023'
 $work = 'G:/Temp/Codex/psprecomp/xmb-native-hle-20261024'
 python -X utf8 -B tools/pspref/xmb_debug_validate.py --psp-model 0 --build-receipt "$work/content-headless-01/receipt.json" --foundation-receipt "$old/interpreter-route-01/receipt.json" --websocket-wheel "$old/websocket_client-1.9.0-py3-none-any.whl" --session-seconds 300 --menu-actions tools/pspref/xmb_menu_settings_fat_actions.json --output <fresh-settings-session>
-# Or supervise one isolated interactive automation fixture:
-python -X utf8 -B tools/pspref/xmb_debug_validate.py --build-receipt "$work/indexed-headless-01/receipt.json" --foundation-receipt "$old/interpreter-route-01/receipt.json" --websocket-wheel "$old/websocket_client-1.9.0-py3-none-any.whl" --session-seconds 1200 --output <fresh-discovery-session>
-python -X utf8 -B tools/pspref/xmb_menu_driver.py --session <fresh-discovery-session>/session-ready.json --actions <reviewed-actions>.json --output <fresh-menu-evidence>
+# Or, in one terminal, supervise the entire timed isolated fixture:
+python -X utf8 -B tools/pspref/xmb_debug_validate.py --psp-model 0 --build-receipt "$work/content-headless-01/receipt.json" --foundation-receipt "$old/interpreter-route-01/receipt.json" --websocket-wheel "$old/websocket_client-1.9.0-py3-none-any.whl" --session-seconds 930 --output <fresh-soak-session>
+# In a separate terminal, after session-ready.json exists, use fresh outputs:
+python -X utf8 -B tools/pspref/xmb_menu_driver.py --session <fresh-soak-session>/session-ready.json --actions tools/pspref/xmb_menu_settings_fat_actions.json --output <fresh-route-01>
+# Repeat with distinct route outputs while the same timed supervisor runs.
 python -X utf8 -B tools/pspref/xmb_menu_review.py --evidence-root "$work" --output <fresh-review>.json
 python -X utf8 -B tools/pspref/xmb_debug_validate_test.py
+python -X utf8 -B tools/pspref/xmb_menu_model_test.py
 ```
 
 The supervisor's `--menu-actions` mode writes evidence to the sibling
-`<fresh-settings-session>-menu`. The manual mode accepts a `stop-request.json`
+`<fresh-settings-session>-menu` and ends when that one route completes. Omit
+`--menu-actions` for a timed soak: separate menu clients must not shorten its
+wall-time supervision. The frozen workload, beginning/end route producers and
+independent audit in the model-0 receipt reproduce the qualified ten-cycle
+workload and catalog-derived category offsets. The manual mode accepts a `stop-request.json`
 inside its own fixture to stop before its limit. Terminal `receipt.json` is
 authoritative; the two initial discovery versions left their latest status file
 marked running after shutdown, which the new runner corrects. Frozen producers

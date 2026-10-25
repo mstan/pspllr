@@ -281,7 +281,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
-| XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
+| XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog; corrected model-0 route passes a 930.828-second bounded soak with 110 Settings visits, beginning/end Game/Video checks and clean progress/input/resource bounds | Three fresh complete sweeps, deeper settings/utility operations and unavailable/unverified outcomes resolved or scoped; [bounded soak evidence](docs/XMB_MENU_INVENTORY_RESULTS.md) does not close the full inventory issue |
 | Reached XMB settings persistence | `beads-tud.30.15.4` | **Closed bounded integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Broader types, context, timing, dirty snapshots, inventory and performance remain open |
 | Reached XMB hardware-model identity | `beads-tud.30.15.5` | **Closed bounded Fat/Slim getter:** actual adopted callers match original SysMem initialization; short native Game/Video routes pass for both selections | Full model/device behavior, inventory and Skype causality remain unqualified |
 | Fat/Slim memory domains and default | `beads-tud.30.15.6` | Fixed-address suffix correction matches two fresh 24-call Fat originals/actual callers with exact free returns after four legal original setup calls; 35-call regression and short native XMB route pass; original Slim geometry and actual domain mismatch retained | Qualify the Slim domain/default and other reached ownership/error gaps, preserving 1000/owner profiles; no blanket extra game RAM |
@@ -357,6 +357,14 @@ make exhaustive CPU/kernel coverage a new prerequisite. Use low-overhead retaine
 history for normal runs and separate detailed correctness captures. The existing
 WebSocket debugger is the first transport backend; preserve one authoritative
 CPU/memory/allocator/UID/scheduler domain. The LLE matching requirement is unchanged.
+
+Before a long functional run, smoke-test its exact model and action manifest.
+Derive category offsets from the reviewed catalog, including Extras, and retain
+selected-item/visible-outcome guards. Keep auxiliary route results separate from
+timed stability: a rejected route stays failed and sends no further unreviewed
+input; the supervisor independently checks native progress, transport, input and
+resources. A `captured` receipt alone is not a soak pass. Require the full host
+duration, the intended stop reason, clean input and reviewed failure scope.
 
 **Owner model policy (October 24):** target the whole PSP family: 1000, 2000,
 3000, Go and Street, including reached model-specific firmware/providers,
@@ -525,6 +533,25 @@ No desktop, audio, semantic-latency, new HLE/LLE, model-default, full-sweep or
 soak gate advances. Keep GoW/hardware/visible launches paused and retain the
 exact private overlay for incremental work.
 [Structured evidence](docs/reference-results/XMB-CONTENT-COST-20261025.json).
+
+**Bounded stability checkpoint:** [the model-0 Settings soak](docs/XMB_MENU_INVENTORY_RESULTS.md)
+passes 930.828 host seconds with ten eleven-submenu cycles, 110 entry/return
+visits, and Game/Saved Data/Video checks at the beginning and near the end.
+All 642 input pulses release; 927 progress/resource samples retain no alarm.
+Private-memory growth peaks at 3.31 MiB after the 60-second baseline; handles
+range from 221 to 227. The first/last entered Settings screens and late route
+were visually reviewed. Two earlier guard-stopped observations remain excluded
+from the soak result. Model-specific manifests now reject a mismatched session
+before TCP/input; runtime model/provider behavior is unchanged.
+
+The matching desktop build passes and a fresh normal-window/audio preview is
+prepared and checked, **not opened**. Retain it with its exact source/build and
+private input receipts; preserve older owner profiles. No desktop performance,
+audio/input, full inventory, model-default or new HLE/LLE gate advances. Next:
+profile native CPU/software-GE work inside the measured main loop, complete the
+remaining reachable menu sweeps and qualify reached service contracts. Keep
+GoW/hardware/visible launches paused and work serially.
+[Structured evidence](docs/reference-results/XMB-MODEL0-SOAK-20261025.json).
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,
