@@ -1,10 +1,25 @@
 # SPDX-License-Identifier: MIT
 """Literal OCR cells and bounded, visibly guarded cancellation regression tests."""
 import unittest
-from xmb_menu_driver import parse_ocr_tsv,validate_cancel_steps,check_cancel_guard,heuristic_entry_changed
+from pathlib import Path
+from unittest.mock import patch
+from xmb_menu_driver import (parse_ocr_tsv,validate_cancel_steps,check_cancel_guard,
+                             heuristic_entry_changed,validate_regions,check_regions)
 
 
 class MenuDriverChecks(unittest.TestCase):
+    def test_reviewed_highlight_region_threshold_preserves_text_guard(self):
+        region={'box':[155,115,340,137],'text':'Ad Hoc Mode',
+                'choices':['Ad Hoc Mode','Infrastructure Mode'],'white_threshold':180}
+        with patch('xmb_menu_driver.ocr',return_value={'lines':['Ad Hoc Mode']}) as reader:
+            self.assertTrue(check_regions(Path('actual.png'),[region],Path('result.png'))[0]['passed'])
+            self.assertEqual(reader.call_args.kwargs['white_threshold'],180)
+        with patch('xmb_menu_driver.ocr',return_value={'lines':['Infrastructure Mode']}):
+            self.assertFalse(check_regions(Path('actual.png'),[region],Path('result.png'))[0]['passed'])
+        for threshold in (159,251,True,180.5):
+            with self.subTest(threshold=threshold),self.assertRaises(ValueError):
+                validate_regions([dict(region,white_threshold=threshold)])
+
     def test_same_recognized_item_with_changed_ocr_is_not_entry(self):
         before={'selected_text':{'lines':['Oniine Instruction Manuals']},
                 'selected_classification':{'label':'Online Instruction Manuals'},'ui_foreground_sha256':'before'}

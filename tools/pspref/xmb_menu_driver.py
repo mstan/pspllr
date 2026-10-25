@@ -101,6 +101,9 @@ def validate_regions(expectations):
             raise ValueError('Text region requires an explicit reviewed expectation')
         if not re.findall(r'[a-z0-9]+',item['text'].casefold()):
             raise ValueError('Text region expectation requires letters or digits')
+        threshold=item.get('white_threshold',160)
+        if type(threshold) is not int or not 160<=threshold<=250:
+            raise ValueError('Region OCR threshold must be 160..250')
         choices=item.get('choices')
         if 'choices' in item and (not isinstance(choices,list) or not 2<=len(choices)<=32 or
             any(not isinstance(s,str) or not 3<=len(s)<=100 for s in choices) or
@@ -118,7 +121,7 @@ def check_regions(image_path,expectations,out_prefix):
     normalize=lambda s:' '.join(re.findall(r'[a-z0-9]+',s.casefold()))
     for index,item in enumerate(expectations):
         observed=ocr(image_path,out_prefix.with_name(out_prefix.stem+'-region-'+str(index)+'.png'),
-                     item['box'],psm='7')
+                     item['box'],psm='7',white_threshold=item.get('white_threshold',160))
         text=normalize(' '.join(observed['lines']));expected=normalize(item['text'])
         classification=canonical_label({'selected_text':observed},item['choices']) if 'choices' in item else None
         checks.append({'box':item['box'],'expected':expected,'observed':text,
