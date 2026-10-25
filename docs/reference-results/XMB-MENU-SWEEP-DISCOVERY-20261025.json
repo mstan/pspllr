@@ -1,0 +1,722 @@
+{
+  "schema": "psprecomp.xmb-menu-sweep-discovery-milestone.v1",
+  "date": "2026-10-25",
+  "parent_commit": "65560a4",
+  "issue": "beads-tud.30.15.2",
+  "status": "settings_boundaries_observed_full_sweeps_open",
+  "catalog": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_menu_inventory_model0.json",
+    "sha256": "3b38e147cf2ac99b6b48171cd334ba5419d7b6bb57903477953c0287b13cfed3",
+    "bytes": 20962
+  },
+  "groups": [
+    {
+      "parent": "Video Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-02\\route-00\\receipt.json",
+        "sha256": "bb8803f62f7c65c7f6dfba01550c9e92bceee00f60512b72b2d4341a4c453ea2",
+        "bytes": 617293
+      },
+      "controls": 7,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Photo Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-03\\route-00\\receipt.json",
+        "sha256": "c6f88d71d6141a0cfab6754bfb17101946112af253395b3849a1c282faebecb1",
+        "bytes": 108884
+      },
+      "controls": 1,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "System Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-system-settings-v6-05\\receipt.json",
+        "sha256": "7cc021f2a6d908c366a58aaefa650fc438c9779b710359e7b4b696b173187d76",
+        "bytes": 635700
+      },
+      "controls": 12,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Theme Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-theme-01\\receipt.json",
+        "sha256": "1cbd7b561b6cad4f651f897da4398f63c948dff5a74a9c0a236919a5408f89c3",
+        "bytes": 251867
+      },
+      "controls": 3,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Date & Time Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-03\\receipt.json",
+        "sha256": "151463402072f70762d7f767b9bd22c56f806371ddc255c5794dfbcff90a3f64",
+        "bytes": 278630
+      },
+      "controls": 5,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Power Save Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-power-save-settings-03\\receipt.json",
+        "sha256": "60666367fe64aaea01e751d693f6e35f301d6ff5bf4a2af678457c0d5b154299",
+        "bytes": 201650
+      },
+      "controls": 3,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Sound Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-sound-settings-03\\receipt.json",
+        "sha256": "4672a954b7a10eb7ce5c91218271a2f919c0c0f618853f34a5b12b6c1ab98fc7",
+        "bytes": 202267
+      },
+      "controls": 3,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Security Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-security-settings-03\\receipt.json",
+        "sha256": "bc51f51a6dd9474e1ececc664111ba0d8f33a9f1a44285837407db8da7b935c0",
+        "bytes": 210617
+      },
+      "controls": 3,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "RSS Channel Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-rss-channel-settings-03\\receipt.json",
+        "sha256": "43f5f0a6bfd026ec126cd14d6966384be62e0fb0a929e0dd05aa6d14c2791499",
+        "bytes": 134090
+      },
+      "controls": 1,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    },
+    {
+      "parent": "Debug Settings",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-debug-settings-v6-04\\receipt.json",
+        "sha256": "653697645d6a4c04e03ba7b8d041a445bab5ac31ca14ecb359df9392e206e3a7",
+        "bytes": 239026
+      },
+      "controls": 2,
+      "scope": "First picker/read-only view/authentication or pre-destructive boundary and cancel; not every value/deeper operation"
+    }
+  ],
+  "network_modes": [
+    {
+      "mode": "Ad Hoc Mode",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-0-v8-07\\receipt.json",
+        "sha256": "5253c256ff85d417beb7dc3664fa6040bcb39f7bff8352fbeb1a2c016424d77c",
+        "bytes": 176499
+      },
+      "outcome": "channel_page_cancel_to_xmb",
+      "ocr_code_34_is_not_the_visually_reviewed_code": true
+    },
+    {
+      "mode": "Infrastructure Mode",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-1-v8-07\\receipt.json",
+        "sha256": "84086599075e1735862300183cddb3a7f6358a02c19df021fb30d44787c2b781",
+        "bytes": 141068
+      },
+      "outcome": "displayed_8002013A_initialization_error_and_return_to_xmb",
+      "ocr_code_34_is_not_the_visually_reviewed_code": true
+    }
+  ],
+  "terminal_discovery": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-discovery-session-01\\receipt.json",
+    "sha256": "10f366e2801922b80014a3a817cc5fdc4b7ffb88d59d4ff901fb33b7a930597c",
+    "bytes": 7450726
+  },
+  "all_terminal_receipts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\catalog-session-01\\receipt.json",
+      "sha256": "52889299d612cbaa62e894e5847d6131df49afb97ef33804da350c2b8654f339",
+      "bytes": 1101634
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\catalog-session-01-menu\\receipt.json",
+      "sha256": "37ad21c9eb7b8db47f076b1264bdd05db0df1b92d82034ea69fde1ab04bdf523",
+      "bytes": 854319
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02\\receipt.json",
+      "sha256": "d7c1364d3df7d2e481b4fb9ee3575b04036eaea8e2d11d8c02e36d2c93b6a8cb",
+      "bytes": 930
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-01\\receipt.json",
+      "sha256": "61f50de61f27770b89ca12bb5ca959452c5a116ec2f23802a9564c45d2d9df06",
+      "bytes": 6924
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-02\\receipt.json",
+      "sha256": "34de094efde45d793ad38e93de4973aa235a1783dafb6ea7123682235c00d70f",
+      "bytes": 8032
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-03\\receipt.json",
+      "sha256": "f5eccbdd54d543f8bfff29b776911ea4e5186dca2912bd012b27f7ed98a2bc3a",
+      "bytes": 8044
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\children-session-01\\receipt.json",
+      "sha256": "f4b576a390d32bd190740bdefc492cfbecfb79c4678cb7f6ae5500895c32b1cf",
+      "bytes": 1508738
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\children-session-01-menu\\receipt.json",
+      "sha256": "82a74be419a73ddadf6eb7dfff281c42efad9cf72b64540d37cf0a6a6202650a",
+      "bytes": 1375174
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\invalid-pixel-proof-01\\receipt.json",
+      "sha256": "6fcbe984fc7c109c35e03210993ca71a6099d5953e586813e70a368f4b23c55b",
+      "bytes": 330
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\invalid-recognition-01\\receipt.json",
+      "sha256": "deff1a6ec94c7202339e741fa76be59c5d314031d6ec8330232e9a26d223b4bc",
+      "bytes": 457
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\invalid-threshold-01\\receipt.json",
+      "sha256": "da9370577c01214c20065cc794ea835364bcec7896a6b15abe4bd472f65fde8b",
+      "bytes": 295
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-01\\receipt.json",
+      "sha256": "f7d14ce25ad3a38b470e2a20eafed2ed3e706527efbee3a27713d7ab71073575",
+      "bytes": 276959
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-02\\receipt.json",
+      "sha256": "3de0a1c0fd893e5557dc2274dca509e889a2c76db224840e3e9ca88af378f67b",
+      "bytes": 194382
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-03\\receipt.json",
+      "sha256": "151463402072f70762d7f767b9bd22c56f806371ddc255c5794dfbcff90a3f64",
+      "bytes": 278630
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-debug-settings-03\\receipt.json",
+      "sha256": "6aed0aaab49c4606c52143a5118e6595a44e2d01cbe6ec0af87e988df82b4c3a",
+      "bytes": 278941
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-debug-settings-v6-04\\receipt.json",
+      "sha256": "653697645d6a4c04e03ba7b8d041a445bab5ac31ca14ecb359df9392e206e3a7",
+      "bytes": 239026
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-discovery-session-01\\receipt.json",
+      "sha256": "10f366e2801922b80014a3a817cc5fdc4b7ffb88d59d4ff901fb33b7a930597c",
+      "bytes": 7450726
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-0-v7-06\\receipt.json",
+      "sha256": "20c1510e6a136d512376c87af6449067a5a7bca3ab45ec88336a807d6ecdf33e",
+      "bytes": 179516
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-0-v8-07\\receipt.json",
+      "sha256": "5253c256ff85d417beb7dc3664fa6040bcb39f7bff8352fbeb1a2c016424d77c",
+      "bytes": 176499
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-1-v8-07\\receipt.json",
+      "sha256": "84086599075e1735862300183cddb3a7f6358a02c19df021fb30d44787c2b781",
+      "bytes": 141068
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-settings-0-04\\receipt.json",
+      "sha256": "6d02c513cedb3cc297f4fc7c58406d3a29156c4577837b5c1787665e6d00560e",
+      "bytes": 349848
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-settings-1-05\\receipt.json",
+      "sha256": "894e38fc0b02c7c75f5c90a950237ee79bab62b1a06f10680b5a290f34b87b2c",
+      "bytes": 303209
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-power-save-settings-03\\receipt.json",
+      "sha256": "60666367fe64aaea01e751d693f6e35f301d6ff5bf4a2af678457c0d5b154299",
+      "bytes": 201650
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-psn-actions-v2-07\\receipt.json",
+      "sha256": "9301879812f21a6fc58440c3a23bac6500e3f402b5429779bb991f814d988a2d",
+      "bytes": 160858
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-psn-v3-08\\receipt.json",
+      "sha256": "0eabf486feea83634ec8099768b1e30f7118cf08ced17a0b366611c03ea694e7",
+      "bytes": 530545
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-date-01\\receipt.json",
+      "sha256": "e05a4922a9f343fae950bcb456e9862ac6b60f760d9aa4fefa9504640bfa9e5b",
+      "bytes": 36766
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-date-02\\receipt.json",
+      "sha256": "6144c25756d06ba9ab35a5e07605e6d684122ddb9a0853c366469ae7f593b4be",
+      "bytes": 22311
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-network-01\\receipt.json",
+      "sha256": "d1fad0ceb47cf4a2a2854d4985dae9884d387e13bd44ceb05da59a1f66149813",
+      "bytes": 45356
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-network-selector-01\\receipt.json",
+      "sha256": "300855f9d4da2eea9be4f5054c17eedae0b939012c83036a6f511f20560aa6b8",
+      "bytes": 20645
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-osk-01\\receipt.json",
+      "sha256": "c17ff0a665e399764b503c51f53eb9a0852d3929feca788fde5019a9cd963b9f",
+      "bytes": 48592
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-rss-channel-settings-03\\receipt.json",
+      "sha256": "43f5f0a6bfd026ec126cd14d6966384be62e0fb0a929e0dd05aa6d14c2791499",
+      "bytes": 134090
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-security-settings-03\\receipt.json",
+      "sha256": "bc51f51a6dd9474e1ececc664111ba0d8f33a9f1a44285837407db8da7b935c0",
+      "bytes": 210617
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-sound-settings-03\\receipt.json",
+      "sha256": "4672a954b7a10eb7ce5c91218271a2f919c0c0f618853f34a5b12b6c1ab98fc7",
+      "bytes": 202267
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-system-settings-v6-05\\receipt.json",
+      "sha256": "7cc021f2a6d908c366a58aaefa650fc438c9779b710359e7b4b696b173187d76",
+      "bytes": 635700
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-theme-01\\receipt.json",
+      "sha256": "1cbd7b561b6cad4f651f897da4398f63c948dff5a74a9c0a236919a5408f89c3",
+      "bytes": 251867
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\network-tail-session-01\\receipt.json",
+      "sha256": "6f7219c7c6bf326a4644a8007f98598cfa90ae4cb4a5a679b2131442cea958c7",
+      "bytes": 299957
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\network-tail-session-01-menu\\receipt.json",
+      "sha256": "ec7c2bfde2a301a4e8f5c86fa8c4d8f26b57cba5a54cd0324755f715b1fc074b",
+      "bytes": 367565
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\osk-recognition-01\\receipt.json",
+      "sha256": "71bde4ad65b6068f176735f500190c3f9e04366ad040cb4d1c0bd90ea2b3dd99",
+      "bytes": 6391
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-rest-session-01\\receipt.json",
+      "sha256": "883f3d5f1c47f396c1235d55211a849598e82c4ed3185c24d5340087a858640a",
+      "bytes": 256491
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-rest-session-01-menu\\receipt.json",
+      "sha256": "013935b6e5c78cf67951b0a739fcfc4e8a8edb19a03ff1a9f0914a1c7256f4a6",
+      "bytes": 282190
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-session-01\\receipt.json",
+      "sha256": "23ca0df582a486a51a91a2618fb2ce047cc653124da059e7bad017d3242b76f5",
+      "bytes": 240034
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-session-01-menu\\receipt.json",
+      "sha256": "327e9d0e9fbf9c2c558fb9f8174be6ed75ad3894974185f01e5a758da27e1edc",
+      "bytes": 260097
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\recognition-01\\receipt.json",
+      "sha256": "554c135a0290bb118d16b74078dcc66bac9220a7d5e95d3aca7770f09ce73658",
+      "bytes": 167083
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-01\\route-00\\receipt.json",
+      "sha256": "ee053e070e99bdeed3242926abe7e01613fc1b464bfd4f2335d5f6b884c0d0ee",
+      "bytes": 147524
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-02\\route-00\\receipt.json",
+      "sha256": "bb8803f62f7c65c7f6dfba01550c9e92bceee00f60512b72b2d4341a4c453ea2",
+      "bytes": 617293
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-02\\route-01\\receipt.json",
+      "sha256": "b10b81f3ca4f046137dc1cdecd14205efc2176b74239e4b328e14f26b1eef9b7",
+      "bytes": 228058
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-03\\route-00\\receipt.json",
+      "sha256": "c6f88d71d6141a0cfab6754bfb17101946112af253395b3849a1c282faebecb1",
+      "bytes": 108884
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-03\\route-01\\receipt.json",
+      "sha256": "713b06917eb8f95663722f1825d3f3cf363b4fd9a4a12e81297969480f01633e",
+      "bytes": 265501
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-01\\session\\receipt.json",
+      "sha256": "7de31d036a7e9ec6990aaf1cb869154407b97353aaaf08ef945a44d4ca0423e8",
+      "bytes": 441675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-02\\session\\receipt.json",
+      "sha256": "560720024412ec1407ccd1b47bf89b86e477f05eec75410d0cb2331a23ac545d",
+      "bytes": 1183989
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-03\\session\\receipt.json",
+      "sha256": "b2b96542dfa30758bc7b8428c28ebb536bece1b186a23ac6ccd10e85ced84e6a",
+      "bytes": 738686
+    }
+  ],
+  "review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\review.json",
+    "sha256": "0b1d3820dfeda5ef86359092a32eab3ca08be8c12998e619a105673c5a6a2e68",
+    "bytes": 8737
+  },
+  "source_producers": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_menu_driver.py",
+      "sha256": "807fdaefbfefb483d33e3c4e91daf40f58dd62e98115f87950e027fa964f7f80",
+      "bytes": 28242
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_menu_prefix_test.py",
+      "sha256": "27f82f177d988d6fe4a9ce58826e9ba66fe11233310f97299b33ad1ad5873dd5",
+      "bytes": 1843
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_menu_driver_test.py",
+      "sha256": "3f5072ed09273ce4d2a526ab2e8f2f06381fb8de0d85941cf18d9b89b803c246",
+      "bytes": 1867
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_menu_model_test.py",
+      "sha256": "4ce334ef1dd9d4e6ea01d7138a37ca787f3ef73b54dc0b2dda0b0431eb1c94cf",
+      "bytes": 948
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_foundation.py",
+      "sha256": "11176e705e80d27e84362f7bdd2705370bf35ba207a8857087855982d45e4c14",
+      "bytes": 12406
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02\\tools\\xmb_menu_inventory_model0.json",
+      "sha256": "3b38e147cf2ac99b6b48171cd334ba5419d7b6bb57903477953c0287b13cfed3",
+      "bytes": 20962
+    }
+  ],
+  "validation_logs": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\stubs.stderr",
+      "sha256": "baf9674a921fd7af88475af3b18993a7815a255bc13f0e47637b7ef26c3554ec",
+      "bytes": 1152
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\stubs.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\xmb_menu_driver_test.stderr",
+      "sha256": "e7d849a45baa7bf075cc171fef849d4c1beb4807972f5d181385fb4ad3285982",
+      "bytes": 1830
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\xmb_menu_driver_test.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\xmb_menu_model_test.stderr",
+      "sha256": "7eb2969e466efb157fc4eb889ca4b32af84dac617f5f30338898f87b71fb50b6",
+      "bytes": 836
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\xmb_menu_model_test.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\xmb_menu_prefix_test.stderr",
+      "sha256": "1fcd3ca62c1b9e5d51f835838452e5c0d02c17d840b6a2b14e9371bb941a7920",
+      "bytes": 1676
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01\\xmb_menu_prefix_test.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02\\purity.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02\\purity.stdout",
+      "sha256": "20a08c4fdfc60f515b1ddfc9d19af92920218134cf2e4965893706174f757f3e",
+      "bytes": 22
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02\\receipt.json",
+      "sha256": "d7c1364d3df7d2e481b4fb9ee3575b04036eaea8e2d11d8c02e36d2c93b6a8cb",
+      "bytes": 930
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02\\stubs.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02\\stubs.stdout",
+      "sha256": "ffbff2a0d0286779cb23daf1e522143b2117b4058d16e9ad3bdcdd55ab2abbcc",
+      "bytes": 21
+    }
+  ],
+  "retained_data": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\catalog-session-01",
+      "bytes": 53656091
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\catalog-session-01-menu",
+      "bytes": 3831719
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-01",
+      "bytes": 5494
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\checks-final-02",
+      "bytes": 973
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-actions",
+      "bytes": 19997
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-actions-v2",
+      "bytes": 21593
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-actions-v4",
+      "bytes": 32161
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-actions-v5",
+      "bytes": 33182
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-01",
+      "bytes": 53065455
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-02",
+      "bytes": 59111856
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\child-discovery-03",
+      "bytes": 54894108
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\children-session-01",
+      "bytes": 54176791
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\children-session-01-menu",
+      "bytes": 8818100
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\invalid-pixel-proof-01",
+      "bytes": 3999
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\invalid-recognition-01",
+      "bytes": 3225
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\invalid-threshold-01",
+      "bytes": 2015
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-01",
+      "bytes": 1283952
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-02",
+      "bytes": 709890
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-date-time-settings-03",
+      "bytes": 1505468
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-debug-settings-03",
+      "bytes": 1135890
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-debug-settings-v6-04",
+      "bytes": 1177586
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-discovery-session-01",
+      "bytes": 60095257
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-0-v7-06",
+      "bytes": 412633
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-0-v8-07",
+      "bytes": 699967
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-mode-1-v8-07",
+      "bytes": 472545
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-settings-0-04",
+      "bytes": 1450583
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-network-settings-1-05",
+      "bytes": 1327969
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-power-save-settings-03",
+      "bytes": 983892
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-psn-actions-v2-07",
+      "bytes": 382314
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-psn-v3-08",
+      "bytes": 2717030
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-date-01",
+      "bytes": 268854
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-date-02",
+      "bytes": 174436
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-network-01",
+      "bytes": 332119
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-network-selector-01",
+      "bytes": 162603
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-recover-osk-01",
+      "bytes": 354684
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-rss-channel-settings-03",
+      "bytes": 488225
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-security-settings-03",
+      "bytes": 1026528
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-sound-settings-03",
+      "bytes": 965878
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-system-settings-v6-05",
+      "bytes": 3760719
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\live-theme-01",
+      "bytes": 1509091
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\network-cancel-recognition-01",
+      "bytes": 5263
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\network-tail-session-01",
+      "bytes": 52362277
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\network-tail-session-01-menu",
+      "bytes": 1736509
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\osk-recognition-01",
+      "bytes": 19109
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-rest-session-01",
+      "bytes": 52323674
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-rest-session-01-menu",
+      "bytes": 1136169
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-session-01",
+      "bytes": 52301406
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\psn-session-01-menu",
+      "bytes": 883714
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\recognition-01",
+      "bytes": 226236
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-01",
+      "bytes": 72444
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-sweep-20261025\\review-discovery-02",
+      "bytes": 76580
+    }
+  ],
+  "retained_bytes": 532218253,
+  "retention": "Active private profiles, owned inputs, rendered images, original failures, frozen tools and reusable templates on G; preserve until superseded, then clean exact agent-created folders as a unit. No public firmware/pixels/binaries.",
+  "unqualified": [
+    "Three fresh complete top-level/deeper sweeps",
+    "Actual launches of Internet Radio About and RSS Guide children",
+    "Remaining top-level cases and corrected-model fresh negative controls",
+    "Network/provider reference behavior and exact displayed-error causality",
+    "Expanded-route dynamic native percentage, new LLE/HLE families and product performance",
+    "All-model support, Slim memory/default and full cold boot"
+  ],
+  "god_of_war_resumed": false,
+  "games_hardware_owner_profiles_visible_launches_or_subagents_used": false,
+  "native_executable_unchanged": true,
+  "first_failures_preserved": true
+}

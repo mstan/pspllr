@@ -25,6 +25,12 @@ a model-specific route rejects a mismatched or undeclared model before opening
 the TCP client or sending input. This checks selection, not whole-model hardware
 equivalence. The historical manifest and failed captures remain preserved.
 
+The [corrected-model sweep follow-up](XMB_MENU_SWEEP_RESULTS.md) now reviews
+33 actual top-level entries and 42 Settings control/mode boundaries. Its
+first-boundary/cancel evidence and explicit initialization errors supersede
+the historical listing for this model-0 fixture. Three fresh full sweeps remain
+open; no whole-model, provider or performance qualification follows from it.
+
 The twelve Settings submenus enter and return to their selected parents in
 three fresh isolated processes: 36 visits and 108 actual screenshots. Their
 44 scrollable controls and the two visible Network modes were reviewed in actual

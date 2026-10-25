@@ -45,28 +45,35 @@ def label_key(row,field='selected_text'):
     return ' '.join(re.findall(r'[a-z0-9]+',' '.join(lines).casefold()))
 
 
-def canonical_label(row,labels):
+def canonical_label(row,labels,prefix=False):
     """Classify OCR against a reviewed vocabulary; refuse ties and distant text.
 
     This is an operational text classifier, never an LLE or pixel tolerance.
     Keep the raw OCR and all distances so a reviewer can reject its decision.
     """
-    observed=''.join(re.findall(r'[a-z0-9]+',label_key(row)))
+    selected=' '.join(row['selected_text']['lines']) if prefix else label_key(row)
+    observed=''.join(re.findall(r'[a-z0-9]+',selected.casefold()))
     distances=[]
     for label in labels:
         target=''.join(re.findall(r'[a-z0-9]+',label.casefold()))
-        previous=list(range(len(target)+1))
-        for i,char in enumerate(observed,1):
+        previous=list(range(len(target)+1));prefix_scores=[]
+        # A Settings row appends its value. Prefix mode is explicit and never
+        # searches later words for a label; the same <=2 OCR bound still applies.
+        selected=observed[:len(target)+2] if prefix else observed
+        for i,char in enumerate(selected,1):
             current=[i]
             for j,want in enumerate(target,1):
                 current.append(min(current[-1]+1,previous[j]+1,previous[j-1]+(char!=want)))
             previous=current
-        distances.append({'label':label,'distance':previous[-1]})
+            if prefix and i>=max(1,len(target)-2):prefix_scores.append(current[-1])
+        distance=min(prefix_scores,default=len(target)) if prefix else previous[-1]
+        distances.append({'label':label,'distance':distance})
     distances.sort(key=lambda x:x['distance'])
     accepted=(bool(observed) and bool(distances) and distances[0]['distance']<=2 and
               (len(distances)==1 or distances[0]['distance']<distances[1]['distance']))
     return {'label':distances[0]['label'] if accepted else None,'raw':row['selected_text']['lines'],
-            'distances':distances,'rule':'unique minimum edit distance <=2 over reviewed vocabulary'}
+            'distances':distances,'rule':'unique minimum edit distance <=2 over reviewed vocabulary'+
+                (' at the start of the selected row, excluding its value' if prefix else '')}
 
 
 def validate_regions(expectations):
@@ -108,6 +115,14 @@ def check_regions(image_path,expectations,out_prefix):
     return checks
 
 
+def rgb_region_digest(image_path,box):
+    """Exact operational template for a reviewed non-text widget, e.g. a palette."""
+    validate_regions([{'box':box,'text':'reviewed pixels'}])
+    with Image.open(image_path) as im:
+        if im.size!=(480,272):raise ValueError('Require native-resolution pixel reference')
+        return hashlib.sha256(im.convert('RGB').crop(box).tobytes()).hexdigest()
+
+
 def parse_ocr_tsv(text):
     words=[];lines={}
     # Tesseract's text cells are literal TSV, including quote characters.
@@ -143,7 +158,7 @@ def check_cancel_guard(image,step):
         raise ValueError('Cancel confirmation guard differs; no further button sent')
 
 
-def ocr(image_path,out,region=None,psm=None):
+def ocr(image_path,out,region=None,psm=None,white_threshold=160):
     with Image.open(image_path) as im:
         if im.size!=(480,272):raise ValueError('Require real native-resolution menu image')
         rgb=im.convert('RGB')
@@ -151,7 +166,7 @@ def ocr(image_path,out,region=None,psm=None):
         # Reviewed orange/English fixture: isolate the white UI text from the
         # animated background. Retain the original PNG, not only this OCR mask.
         binary=Image.new('L',rgb.size)
-        binary.putdata([0 if min(v)>=160 else 255 for v in rgb.get_flattened_data()])
+        binary.putdata([0 if min(v)>=white_threshold else 255 for v in rgb.get_flattened_data()])
         enlarged=binary.resize((rgb.width*4,rgb.height*4),Image.Resampling.NEAREST)
         buffer=io.BytesIO();enlarged.save(buffer,format='PNG')
     command=[str(TESSERACT),'stdin','stdout','--psm',psm or ('7' if region else '11'),'-l','eng','tsv']
@@ -172,7 +187,21 @@ def run(args):
     spec_bytes=args.actions.read_bytes();spec=json.loads(spec_bytes)
     if spec.get('schema')!='psprecomp.xmb-menu-actions.v1' or not 1<=len(spec.get('actions',[]))<=1000:
         raise ValueError('Require bounded menu action specification')
-    for action in spec['actions']:
+    pixel_templates={}
+    for index,action in enumerate(spec['actions']):
+        selection_timeout=action.get('selection_timeout_seconds',0)
+        if type(selection_timeout) is not int or not 0<=selection_timeout<=10:
+            raise ValueError('Selection observation limit must be 0..10 seconds')
+        if selection_timeout and ('visit' not in action or 'expected_selected' not in action):
+            raise ValueError('Selection observation requires a guarded visit')
+        if 'expected_entered_pixels' in action:
+            template=action['expected_entered_pixels']
+            if 'visit' not in action or not isinstance(template,dict) or set(template)!={'box','reference'}:
+                raise ValueError('Pixel entry proof requires a visit, region and pinned reference')
+            ref=template['reference'];path=checked(Path(ref['path']),ref['sha256'])
+            if path.stat().st_size!=ref['bytes']:raise ValueError('Pixel reference size differs')
+            pixel_templates[index]=dict(box=template['box'],reference=ref,
+                expected_sha256=rgb_region_digest(path,template['box']))
         if 'cancel_steps' in action:
             if 'visit' not in action:raise ValueError('Cancel steps require a menu visit')
             validate_cancel_steps(action['cancel_steps'])
@@ -183,6 +212,14 @@ def run(args):
     if (not isinstance(labels,list) or len(labels)>128 or
         any(not isinstance(s,str) or not 3<=len(s)<=100 for s in labels) or len(set(labels))!=len(labels)):
         raise ValueError('Invalid reviewed selected-label vocabulary')
+    label_mode=spec.get('selected_label_mode','whole')
+    if label_mode not in ('whole','prefix') or label_mode=='prefix' and not labels:
+        raise ValueError('Require an explicit reviewed vocabulary for prefix label recognition')
+    white_threshold=spec.get('ocr_white_threshold',160)
+    if type(white_threshold) is not int or not 160<=white_threshold<=250:
+        raise ValueError('Full-image OCR threshold must be 160..250')
+    selected_box=spec.get('selected_box',[135,116,475,151])
+    validate_regions([{'box':selected_box,'text':'selected label'}])
     ready=json.loads(args.session.read_bytes())
     if ready.get('schema')!='psprecomp.xmb-debug-session-ready.v1' or not ready.get('muted') or not ready.get('headless'):
         raise ValueError('Require isolated muted headless session')
@@ -248,8 +285,7 @@ def run(args):
             if not r.get('uri','').startswith(prefix) or not before<=r['hostNs']<=after:
                 raise ValueError('Invalid or noncausal displayed frame capture')
             path.write_bytes(base64.b64decode(r['uri'][len(prefix):],validate=True))
-            observed=ocr(path,path)
-            selected_box=(135,116,475,151)
+            observed=ocr(path,path,white_threshold=white_threshold)
             selected=ocr(path,out/(name+'-selected.png'),selected_box,psm='6')
             category=ocr(path,out/(name+'-category.png'),(30,88,300,114))
             with Image.open(path) as im:
@@ -261,7 +297,7 @@ def run(args):
                  'selected_foreground':{'box':list(selected_box),'sha256':hashlib.sha256(selected_mask).hexdigest(),
                                         'foreground_pixels':sum(selected_mask)},
                  'ui_foreground_sha256':hashlib.sha256(ui_mask).hexdigest()}
-            if labels:row['selected_classification']=canonical_label(row,labels)
+            if labels:row['selected_classification']=canonical_label(row,labels,prefix=label_mode=='prefix')
             if identity.get('service_history'):row['services']=client.call('services',count=64)
             record['images'].append(row);write(out/'progress.json',record)
             return row
@@ -272,6 +308,9 @@ def run(args):
             for step in range(maximum+1):
                 if step:pulse(direction,1000000)
                 row=capture(prefix+'-'+f'{step:02}');key=label_key(row) or row['selected_foreground']['sha256']
+                if label_mode=='prefix':
+                    key=row['selected_classification']['label']
+                    if key is None:raise ValueError('Unrecognized selected row in reviewed walk')
                 if row['selected_foreground']['foreground_pixels']<10:
                     raise ValueError('Selected item region has no reliable foreground; review layout')
                 walk.append({'image':row['name'],'selected_text':row['selected_text']['lines'],'key':key})
@@ -291,14 +330,29 @@ def run(args):
                 if 'expected_selected' in action:
                     if action['expected_selected'] not in labels:
                         raise ValueError('Expected selection requires reviewed vocabulary')
+                    selection_observations=[before['name']]
+                    deadline=time.perf_counter()+action.get('selection_timeout_seconds',0)
+                    while before['selected_classification']['label']!=action['expected_selected'] and time.perf_counter()<deadline:
+                        wait_guest(250000);time.sleep(.1)
+                        before=capture(prefix+'-selection-wait-'+str(len(selection_observations)))
+                        selection_observations.append(before['name'])
                     if before['selected_classification']['label']!=action['expected_selected']:
                         raise ValueError('Selected item differs before entry')
+                template=pixel_templates.get(index)
+                if template and rgb_region_digest(Path(before['file']['path']),template['box'])==template['expected_sha256']:
+                    raise ValueError('Pixel template already matches before entry; no entry proof')
                 pulse('cross',2000000);entered=capture(prefix+'-entered')
                 def entry_ready(row):
+                    if template:
+                        observed=rgb_region_digest(Path(row['file']['path']),template['box'])
+                        row['entry_pixel_check']=dict(**template,observed_sha256=observed,
+                            passed=observed==template['expected_sha256'])
+                        if not row['entry_pixel_check']['passed']:return False
                     text=' '.join(re.findall(r'[a-z0-9]+',' '.join(row['ocr']['lines']).casefold()))
                     expected=action.get('expected_entered',[])
                     if expected:
                         return all(' '.join(re.findall(r'[a-z0-9]+',t.casefold())) in text for t in expected)
+                    if template:return True
                     return (before['ui_foreground_sha256']!=row['ui_foreground_sha256'] and
                             label_key(before)!=label_key(row))
                 # Guest time can advance while an asynchronous host/module load
@@ -338,6 +392,7 @@ def run(args):
                     if time.perf_counter()>=deadline:break
                 if returned is None:raise ValueError('Parent selection not recognized after one cancel; inspect retained images')
                 visit={'index':index,'action':action,'entry_content_changed':changed,
+                       'selection_observations':selection_observations if 'expected_selected' in action else [before['name']],
                        'entry_observations':observations,
                        'children':children,
                        'cancel_confirmations':confirmations,

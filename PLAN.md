@@ -338,6 +338,19 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
+**Owner goal (October 25):** finish the complete reachable-menu sweep burndown,
+then resume God of War. Recheck the corrected model's actual inventory, exercise
+every listed top-level entry and reached Settings control with explicit
+entry/return or failed/unavailable scope, and run three fresh complete sweeps.
+Preserve the passing bounded soak and original first failures. Destructive
+operations stop at their confirmation; external accounts/services and absent
+devices remain explicit dependencies. Do not count an unrecognized screen as a
+pass. Work serially, muted and headless; leave owner profiles/windows alone.
+After the sweep burndown is recorded, the earlier God of War pause is lifted
+for bounded implementation and validation under its existing product/LLE/HLE
+and performance requirements. Visible owner-facing launches still require an
+explicit handoff request; hardware work and subagents remain paused.
+
 **Active owner goal (native XMB):** execute
 [the performance/LLE/debug brief](docs/handoffs/XMB-NATIVE-HLE-GOAL.md).
 The coverage milestone is preserved; performance work is now authorized.
@@ -552,6 +565,30 @@ profile native CPU/software-GE work inside the measured main loop, complete the
 remaining reachable menu sweeps and qualify reached service contracts. Keep
 GoW/hardware/visible launches paused and work serially.
 [Structured evidence](docs/reference-results/XMB-MODEL0-SOAK-20261025.json).
+
+**Complete Settings boundary discovery:** [the corrected-model sweep work](docs/XMB_MENU_SWEEP_RESULTS.md)
+lists 33 top-level entries and 42 Settings controls/modes. Connected Display and
+Skype are absent from the actual model-0 fixture; the historical mixed-model
+catalog stays preserved. Forty controls open their first picker, read-only view,
+authentication challenge, agreement or pre-destructive boundary and cancel.
+Ad Hoc Mode opens its channel page and cancels to XMB. Infrastructure Mode
+displays initialization error 8002013A and returns to XMB; it is not a working
+Internet-provider pass. All 42 boundary image sets were reviewed, and existing
+staged Flash1 files remain unchanged. Full operations beyond these boundaries,
+new LLE/HLE agreement and three fresh full sweeps remain open.
+
+The driver now has explicit selected-label prefixes/regions, bounded observation
+without further input, exact pinned widget templates and per-fixture full-image
+OCR thresholds; none is an LLE/rendering tolerance. First false rejections stay
+preserved. Reset remembered submenu positions from reviewed child counts and
+use each utility's actual return path. Remote Play, Internet Radio/RSS first
+views and Information Board's region selector enter/return. PSN sign-up stays
+at its connection screen for 60 seconds; an earlier cancel exposes the same
+visually read 3A error (OCR reports 34). Provider/caller cause remains open.
+Next: cover the remaining top-level/guide launches and run all three fresh full
+sweeps, with failed/unavailable outcomes explicitly classified, before resuming
+God of War under the October 25 goal. No product gate or issue closes here.
+[Structured evidence](docs/reference-results/XMB-MENU-SWEEP-DISCOVERY-20261025.json).
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,
