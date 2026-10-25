@@ -27,10 +27,10 @@ def compare_report(calls,raw):
     return rows,differences
 
 
-def validate_slim_bootstrap(original,root):
+def validate_bootstrap(original,root,model):
     """Check the retained legal-input producer, not only its declared model."""
-    if original.get('configured_model')!=1 or original.get('entry_stage')!='loadexec':
-        raise ValueError('Require the declared Slim loadexec reference profile')
+    if model not in (0,1) or original.get('configured_model')!=model or original.get('entry_stage')!='loadexec':
+        raise ValueError('Require the declared Fat/Slim loadexec reference profile')
     sources=original.get('model_staging_sources',[]);inputs=original.get('model_inputs',[])
     if len(sources)!=3 or not inputs:raise ValueError('Missing model input staging provenance')
     for p in sources:checked(Path(p['path']),p['sha256'])
@@ -43,11 +43,16 @@ def validate_slim_bootstrap(original,root):
     if bootstrap.get('schema')!='psprecomp.hardware-model.bootstrap.v1' or [r['stage'] for r in bootstrap['stages']]!=sequence:
         raise ValueError('Original boot observation sequence differs')
     rows={r['stage']:r for r in bootstrap['stages']}
-    for name,first,second in [('selected','0x00000001','0x04000000'),('reboot-arguments','0x00000001','0x04000000'),
+    selected=f'0x{model:08x}';ram='0x02000000' if model==0 else '0x04000000'
+    for name,first,second in [('selected',selected,ram),('reboot-arguments',selected,ram),
                               ('loader-return','0x00000001','0x00000002')]:
-        if rows[name]!={'stage':name,'first':first,'second':second}:raise ValueError('Original Slim reboot inputs/loader result differ')
+        if rows[name]!={'stage':name,'first':first,'second':second}:raise ValueError('Original model reboot inputs/loader result differ')
     expected={r['relative']:r['source']['sha256'] for r in inputs}
-    if len(expected)!=len(inputs) or not {'kd/loadexec_02g.prx','kd/pspbtcnf_02g.bin'}<=set(expected):
+    suffix=f'_{model+1:02d}g'
+    required={f'kd/loadexec{suffix}.prx'}
+    # 1000 uses the common pspbtcnf.bin from the preserved base profile.
+    if model==1:required.add('kd/pspbtcnf_02g.bin')
+    if len(expected)!=len(inputs) or not required<=set(expected):
         raise ValueError('Missing or duplicate model inputs')
     if (stage.get('schema')!='psprecomp.model-input-stage.v1' or len(stage['files'])!=len(expected) or
         {r['path']:r['raw_sha256'] for r in stage['files']}!=expected):
@@ -62,6 +67,10 @@ def validate_slim_bootstrap(original,root):
         checked(root/'run/flash0'/relative,row['staged_sha256'])
 
 
+def validate_slim_bootstrap(original,root):
+    return validate_bootstrap(original,root,1)
+
+
 def run(args):
     reference=json.loads(args.reference.read_bytes());calls=reference.get('calls',[])
     original=json.loads(args.reference_run.read_bytes())
@@ -72,8 +81,9 @@ def run(args):
     for p in original['model_sources']+[original['reference_recipe'],original['base_driver']]:checked(Path(p['path']),p['sha256'])
     if (reference.get('schema')!='psprecomp.hardware-model.reference.v1' or reference.get('status')!='complete' or
         len(calls)!=2 or reference.get('bootstrap_model')!=args.model):raise ValueError('Require complete reference for the selected model')
-    if args.model==1:
-        validate_slim_bootstrap(original,args.reference_run.resolve().parent)
+    if original.get('entry_stage')=='loadexec':
+        validate_bootstrap(original,args.reference_run.resolve().parent,args.model)
+    elif args.model==1:raise ValueError('Slim requires the qualified loadexec profile')
     for c in calls:
         if (c['nid']!='0x07c586a1' or not c['callee_saved_preserved'] or not c['interrupt_state_preserved'] or
             c['continuation']!='0x0badf00c' or c['instructions']!=3 or len(c['trace'])!=3 or
@@ -85,11 +95,17 @@ def run(args):
     if build['kind']!='xmb-live' or build['injected_wrong_return'] or build['injected_wrong_store']:
         raise ValueError('Require actual non-fault adopted XMB build')
     guest=json.loads(args.guest_receipt.read_text(encoding='utf-8-sig'))
-    if guest['schema']!='psprecomp.adopted-model-guest-build.v1' or guest['exit_code']:raise ValueError('Require built authored SDK caller')
+    memory_cases=args.memory_cases
+    if memory_cases and (original.get('original_memory_edge_cases') is not True or original.get('requested_boundary')!='sysmem-ready'):
+        raise ValueError('Require the declared initialized original memory-edge profile')
+    kind='memory' if memory_cases else 'model'
+    if guest['schema']!='psprecomp.adopted-'+kind+'-guest-build.v1' or guest['exit_code']:raise ValueError('Require built authored SDK caller')
     for p in guest['sources']+guest['tools']+guest['link_inputs']+guest['lto_intermediates']:
         if p.get('retained') is not False:checked(Path(p['path']),p['sha256'])
     elf=checked(Path(guest['elf']['path']),guest['elf']['sha256']);symbols=checked(Path(guest['symbols']['path']),guest['symbols']['sha256'])
-    addresses,imports=inspect_elf(elf,symbols,{'SysMemForKernel':{0x07c586a1}})
+    wanted={0x07c586a1}
+    if memory_cases:wanted|={0x237dbd4f,0xb6d61d02,0x9d9a5ba1,0x9697cd32,0xe6581468}
+    addresses,imports=inspect_elf(elf,symbols,{'SysMemForKernel':wanted})
     out=args.output.resolve()
     if out.exists():raise ValueError('Use fresh output')
     protected=[elf.parent,args.reference.resolve().parent,Path(build['source_root']),Path(build['executable']['path']).parent]
@@ -97,6 +113,7 @@ def run(args):
     wheel=checked(args.websocket_wheel,WHEEL_SHA);sys.path.insert(0,str(wheel));import websocket
     out.mkdir(parents=True);(out/'tools').mkdir()
     source_paths=[Path(__file__),*[Path(__file__).resolve().parents[1]/n for n in ('xmb_build.py','xmb_foundation.py','xmb_debug_server.py','xmb_live_overlay.py','xmb_aot.py','xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py')]]
+    if memory_cases:source_paths.append(Path(__file__).with_name('memory_contract.py'))
     for p in source_paths:(out/'tools'/p.name).write_bytes(p.read_bytes())
     env=os.environ.copy()
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
@@ -109,6 +126,18 @@ def run(args):
     r=dict(schema='psprecomp.adopted-model-comparison.v1',status='started',build=pin(args.build_receipt),guest=pin(args.guest_receipt),
            reference=pin(args.reference),reference_run=pin(args.reference_run),configured_model=args.model,command=command,imports=imports,addresses=addresses,muted=True,headless=True,
            guest_memory_or_register_seeds=False,producers=[pin(out/'tools'/p.name) for p in source_paths])
+    r['memory_edge_cases']=memory_cases
+    if memory_cases:
+        from memory_contract import NIDS
+        r.update(schema='psprecomp.adopted-memory-edge-comparison.v1',
+                 nid_aliases={f'0x{k:08x}':f'0x{v:08x}' for k,v in NIDS.items()},
+                 normalization=['Opaque positive UID bijection; distinct lifetimes remain distinct',
+                                'Authored caller name pointer relocation',
+                                ('Exact free-space returns after legal public setup' if 'memory_start_free' in reference
+                                 else 'Legacy discovery only: free-budget deltas from different initialized starting budgets')],
+                 limitations=['Kernel callers only; user permission/context not qualified',
+                              'Exact elapsed guest time, contention, callbacks and other partitions not qualified',
+                              'Not full memory-model or final Slim VSH qualification'])
     core=None;backend=None;events=Ring(64);started=time.perf_counter()
     try:
         with (out/'stdout').open('wb') as stdout,(out/'stderr').open('wb') as stderr:
@@ -142,9 +171,12 @@ def run(args):
             info=base64.b64decode(backend.request('memory.read',address=addresses['module_info'],size=4)['base64'],validate=True)
             r['module_attributes']=struct.unpack('<I',info)[0]&0xffff
             if not r['module_attributes']&0x1000:raise ValueError('Require authored kernel-module caller')
-            raw=base64.b64decode(backend.request('memory.read',address=addresses['contract_report'],size=144)['base64'],validate=True)
+            if memory_cases:
+                from memory_contract import REPORT_BYTES,compare as compare_memory
+            report_bytes=REPORT_BYTES if memory_cases else 144
+            raw=base64.b64decode(backend.request('memory.read',address=addresses['contract_report'],size=report_bytes)['base64'],validate=True)
             (out/'report.bin').write_bytes(raw)
-            rows,differences=compare_report(calls,raw)
+            rows,differences=compare_memory(reference,raw,args.model) if memory_cases else compare_report(calls,raw)
             r.update(rows=rows,report=pin(out/'report.bin'),differences=differences)
             r['threads']=backend.request('hle.thread.list');r['modules']=backend.request('hle.module.list')
             r['status']='matched' if not r['differences'] else 'mismatched'
@@ -166,4 +198,5 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('build-receipt','guest-receipt','reference','reference-run','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--model',type=int,choices=(0,1),default=0)
+    p.add_argument('--memory-cases',action='store_true',help='Compare bounded original partition-2 edge/lifetime observations')
     raise SystemExit(run(p.parse_args()))

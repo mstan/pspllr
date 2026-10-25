@@ -1,0 +1,855 @@
+{
+  "schema": "psprecomp.xmb-memory-edge-milestone.v1",
+  "status": "bounded_fat_fixed_suffix_matched_slim_domain_open",
+  "parent_commit": "5264482",
+  "owning_issue": "beads-tud.30.15.6",
+  "originals": [
+    {
+      "name": "model-fat-memory-01",
+      "model": 0,
+      "instructions": 16913,
+      "setup_instructions": 0,
+      "start_free": null,
+      "user_end": "0x0a000000"
+    },
+    {
+      "name": "model-fat-memory-02",
+      "model": 0,
+      "instructions": 16913,
+      "setup_instructions": 0,
+      "start_free": null,
+      "user_end": "0x0a000000"
+    },
+    {
+      "name": "model-fat-memory-03",
+      "model": 0,
+      "instructions": 17121,
+      "setup_instructions": 1566,
+      "start_free": "0x017c6c00",
+      "user_end": "0x0a000000"
+    },
+    {
+      "name": "model-fat-memory-04",
+      "model": 0,
+      "instructions": 17121,
+      "setup_instructions": 1566,
+      "start_free": "0x017c6c00",
+      "user_end": "0x0a000000"
+    },
+    {
+      "name": "model-slim-memory-02",
+      "model": 1,
+      "instructions": 16901,
+      "setup_instructions": 0,
+      "start_free": null,
+      "user_end": "0x0b800000"
+    }
+  ],
+  "pairs": [
+    {
+      "name": "adopted-fat-memory-04",
+      "original": "model-fat-memory-03",
+      "calls": 24,
+      "payloads": 4
+    },
+    {
+      "name": "adopted-fat-memory-05",
+      "original": "model-fat-memory-04",
+      "calls": 24,
+      "payloads": 4
+    }
+  ],
+  "controls": [
+    {
+      "name": "adopted-fat-memory-01",
+      "reviewed_reference": "model-fat-memory-03",
+      "recorded_differences": [
+        {
+          "case": "cross.allocate",
+          "field": "positive_uid",
+          "expected": true,
+          "observed": false
+        },
+        {
+          "case": "after.total",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": 0
+        },
+        {
+          "case": "after.largest",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": 0
+        }
+      ],
+      "current_checker_differences": [
+        {
+          "case": "cross.allocate",
+          "field": "positive_uid",
+          "expected": true,
+          "observed": false
+        },
+        {
+          "case": "after.total",
+          "field": "return",
+          "expected": 24927232,
+          "observed": 24931328
+        },
+        {
+          "case": "after.largest",
+          "field": "return",
+          "expected": 24927232,
+          "observed": 24931328
+        }
+      ],
+      "injection": "Actual old implementation; not a linked injected HLE"
+    },
+    {
+      "name": "adopted-slim-memory-01",
+      "reviewed_reference": "model-slim-memory-02",
+      "recorded_differences": [
+        {
+          "case": "live.largest",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": -8392704
+        },
+        {
+          "case": "after.total",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": -8192
+        },
+        {
+          "case": "after.largest",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": -8392704
+        }
+      ],
+      "current_checker_differences": [
+        {
+          "case": "starting_state",
+          "field": "free_budget_within_partition",
+          "expected": true,
+          "observed": false
+        },
+        {
+          "case": "live.largest",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": -8392704
+        },
+        {
+          "case": "after.total",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": -8192
+        },
+        {
+          "case": "after.largest",
+          "field": "free_budget_delta",
+          "expected": -4096,
+          "observed": -8392704
+        }
+      ],
+      "injection": "Actual old implementation; not a linked injected HLE"
+    }
+  ],
+  "old_and_new_guest_elf_identical": true,
+  "allocator_regression": {
+    "calls": 35,
+    "payloads": 7,
+    "status": "matched"
+  },
+  "native_cpu_sources_unchanged": true,
+  "product_default_changed": false,
+  "strict_targets_changed": false,
+  "visual_review": {
+    "images": 5,
+    "route": "Game/Saved Data empty/return, Video/Memory Stick, Game return",
+    "model": 0,
+    "owner_window_opened": false,
+    "headless": true,
+    "muted": true
+  },
+  "development_workflow": {
+    "full_build_seconds": 471.34399999998277,
+    "unchanged_build_seconds": 5.0310000000172295,
+    "byte_identical": true,
+    "source_timestamps_preserved": 15,
+    "update_seconds": 144.1001447000308,
+    "wrong_previous_source_untouched": true,
+    "scope": "Warm unchanged build only; generation/validation still cost time; no product/runtime speed claim"
+  },
+  "tests": {
+    "bootstrap_methods": 4,
+    "getter_report_methods": 4,
+    "memory_report_methods": 8,
+    "overlay_retirement_methods": 3
+  },
+  "verified_nested_artifact_pins": 593,
+  "limitations": [
+    "Only enumerated synchronous kernel partition-2 cases",
+    "Exact public free extent established through four original API setup calls; no private heap seeds",
+    "Private allocations and kernel/reference phases differ; early discovery pairs used budget deltas and are not the exact-return qualification",
+    "Adopted CP0/exact elapsed time, user permissions, callbacks and other partitions unqualified",
+    "General fixed allocation/full memory-write footprints unqualified",
+    "Slim/default and 3000/Go/Street not qualified",
+    "No desktop performance/full inventory/soak/product gate claim",
+    "Warm no-op build is not changed-code or runtime performance evidence"
+  ],
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-01\\receipt.json",
+      "sha256": "cd368924db89f9ab97abcc768cd582821bae364333c7a20504a11a9bfe778a01",
+      "bytes": 49362
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-01\\reference.json",
+      "sha256": "39d3de1be7669583f48d1e76700b23b755f8503c9416d0057320e693f80c9847",
+      "bytes": 1571990
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-01\\reference.json.bootstrap.json",
+      "sha256": "5ef2e6d87a0db2a54eafc2adf9c3e8d3b9d1f5625941037ee1c168e2e605a4b6",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-01\\model-input-stage.json",
+      "sha256": "425b2abf7731db870d3e053ef743381ca93710a4cd80414d72902bdc22bc5d4b",
+      "bytes": 3012
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-02\\receipt.json",
+      "sha256": "af423639426d2adce454c00852f982690331db7d19d35ae150d314de6b707c49",
+      "bytes": 49362
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-02\\reference.json",
+      "sha256": "39d3de1be7669583f48d1e76700b23b755f8503c9416d0057320e693f80c9847",
+      "bytes": 1571990
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-02\\reference.json.bootstrap.json",
+      "sha256": "5ef2e6d87a0db2a54eafc2adf9c3e8d3b9d1f5625941037ee1c168e2e605a4b6",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-02\\model-input-stage.json",
+      "sha256": "425b2abf7731db870d3e053ef743381ca93710a4cd80414d72902bdc22bc5d4b",
+      "bytes": 3012
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-03\\receipt.json",
+      "sha256": "f69ff0999318c581d78492b2223d42da50c035a6138c43f76d2031dd87c6fc8e",
+      "bytes": 49448
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-03\\reference.json",
+      "sha256": "bbee311bb1f098f9ef6b2c9d37fb36467e4522d0f8818da49d93e0e926b0ba24",
+      "bytes": 1727608
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-03\\reference.json.bootstrap.json",
+      "sha256": "5ef2e6d87a0db2a54eafc2adf9c3e8d3b9d1f5625941037ee1c168e2e605a4b6",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-03\\model-input-stage.json",
+      "sha256": "425b2abf7731db870d3e053ef743381ca93710a4cd80414d72902bdc22bc5d4b",
+      "bytes": 3012
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-04\\receipt.json",
+      "sha256": "617452c2cae8ed3afaba58ba0f1b2688b26bd92964e68ecce321e3caed961430",
+      "bytes": 49449
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-04\\reference.json",
+      "sha256": "bbee311bb1f098f9ef6b2c9d37fb36467e4522d0f8818da49d93e0e926b0ba24",
+      "bytes": 1727608
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-04\\reference.json.bootstrap.json",
+      "sha256": "5ef2e6d87a0db2a54eafc2adf9c3e8d3b9d1f5625941037ee1c168e2e605a4b6",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-04\\model-input-stage.json",
+      "sha256": "425b2abf7731db870d3e053ef743381ca93710a4cd80414d72902bdc22bc5d4b",
+      "bytes": 3012
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-02\\receipt.json",
+      "sha256": "160a1d4d90d370c89a8b00b9b686ad10271168fa1ac3334c95ba8d62a5c03725",
+      "bytes": 49796
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-02\\reference.json",
+      "sha256": "0811124dcfa3526857bf4fdc052c414d80aeb6ba78b7c2a876b9e19d7a31d1e3",
+      "bytes": 1570936
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-02\\reference.json.bootstrap.json",
+      "sha256": "b3a25c77153bbd4f23c81d03e374ded9c78feec475b80e3614546308ca3fd0ee",
+      "bytes": 675
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-02\\model-input-stage.json",
+      "sha256": "ad3633a49997d7a9f36b7159f1c0e158ed1dad6acd7ea0bb58f8ebb3cbf5505c",
+      "bytes": 3275
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-04\\receipt.json",
+      "sha256": "b3629d5be9476aeefd8113176735b7bd798ec159c1076b3b39f15afe68bb8270",
+      "bytes": 17202
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-04\\report.bin",
+      "sha256": "83ea214445d64aa94b41e220d73c158497e0f5882280d48ea7c758768bd2b90e",
+      "bytes": 1416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-04\\fixture.ini",
+      "sha256": "74c6f063a53a18630b57a89f1a3f86f11eafdb8139349ddb726156f43937de3c",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-04\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-04\\stderr",
+      "sha256": "39997a07e593bed64b1f40b1facfd2fae20f02783dfc4725047c5eda821107b1",
+      "bytes": 140
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-05\\receipt.json",
+      "sha256": "9a9b7099be18245cfd69f46976478ff53ba9454330e5902a66a0b99a46c06bac",
+      "bytes": 17203
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-05\\report.bin",
+      "sha256": "83ea214445d64aa94b41e220d73c158497e0f5882280d48ea7c758768bd2b90e",
+      "bytes": 1416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-05\\fixture.ini",
+      "sha256": "74c6f063a53a18630b57a89f1a3f86f11eafdb8139349ddb726156f43937de3c",
+      "bytes": 114
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-05\\stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-05\\stderr",
+      "sha256": "39997a07e593bed64b1f40b1facfd2fae20f02783dfc4725047c5eda821107b1",
+      "bytes": 140
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-01\\receipt.json",
+      "sha256": "aef5dfe3d495c7fa54fc57571215a2e12e3ecb86be8a72743d661b7a1127432b",
+      "bytes": 16944
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-01\\report.bin",
+      "sha256": "9604824a9b044317acc740d156e68fb1d09eab19ad4735368162c91b2a18a8df",
+      "bytes": 1416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-slim-memory-01\\receipt.json",
+      "sha256": "0948ece9f9f0ec52f6870612a240f322d64c294f5ad90e6eebc64f7591d41298",
+      "bytes": 16974
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-slim-memory-01\\report.bin",
+      "sha256": "2ce4004923d75a821d84227ee6bee7a8cc2d4118048df1cd2537735d0b558ec8",
+      "bytes": 1416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-headless-01\\receipt.json",
+      "sha256": "0b01d48db51bd38639b0e2471adcb5f6a5ee2fc83eb7e40da42213b317f289d1",
+      "bytes": 16341
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-headless-02\\receipt.json",
+      "sha256": "c50e43a4ebc7ecb8aa86f15300731ba1360db7ede33d04ba587680431cbf2ba8",
+      "bytes": 16341
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-overlay-01\\receipt.json",
+      "sha256": "3743c4152a4d00666ff87fb8c03f988bb5461f170cae3b37187fd174e5d3035a",
+      "bytes": 277222
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-overlay-02\\receipt.json",
+      "sha256": "c30fe6c5ec29ed0ac4eddaf2e149fcb56d377ae1c6e8718873ba8009c63be935",
+      "bytes": 277485
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-05\\receipt.json",
+      "sha256": "ea59ee0dff98c83c37d212b699b8e5ae5258a98fd9e36da8a32b5d100054cc27",
+      "bytes": 18524
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-06\\receipt.json",
+      "sha256": "d7c5e100f5a27006bff6e221b4e0fb0c953729d9466af8d1b336e2062eb1c9e8",
+      "bytes": 18858
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-sysmem-regression-01\\receipt.json",
+      "sha256": "2bf944e3e217757d0e5f7e2ef57a2a9cab4f9d2947f06cdca87a199700818a12",
+      "bytes": 26000
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-sysmem-regression-01\\report.bin",
+      "sha256": "e23b83eccee72b1b1e91c5983ce58cef951adefe0a579f6a38734cfe0f730b6c",
+      "bytes": 8728
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01\\game-before.png",
+      "sha256": "ce0ab15106a4af8dfc56c43c3d1a5097a8a5ec8b1bc86a4603a5359861826bc0",
+      "bytes": 42653
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01\\utility.png",
+      "sha256": "0b277a3a61e8b6a4a4384088e7fa1cc108e929a3735b0dce6a2b027db2e4410a",
+      "bytes": 33101
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01\\game-return.png",
+      "sha256": "f8133c89d7335ecfb2770452296701e5dc40003f92c8ec0f412c259882994c08",
+      "bytes": 40248
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01\\video-category.png",
+      "sha256": "657579ebad17b85e3d83e7f771e8904154eb996d9dee20e021d53aca32273887",
+      "bytes": 44184
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01\\game-after.png",
+      "sha256": "0384b38269a31d6b87e306dcd375f11f4b16c7259e955288e3043b2356e7dad4",
+      "bytes": 38101
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01\\receipt.json",
+      "sha256": "253271bbed5d79d007a8573ae43313f04a59a115764478f8199959bc23426de8",
+      "bytes": 403884
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-workflow-01\\receipt.json",
+      "sha256": "fe6a3c5fe17000ee2a4fa2918d7a06b3f95716f07b6830409a28abb70dd93a8e",
+      "bytes": 5409
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-workflow-01\\wrong-prior.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-workflow-01\\wrong-prior.stderr",
+      "sha256": "b8f648fd87d62245f6c1f8223d7b0d0ef60d3512665ddc04448be6095fc296bd",
+      "bytes": 653
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-workflow-01\\update.stdout",
+      "sha256": "ed2a18c4321e383f5f72a3ffb87035db9d0e272c627d893bac03bb546d206d6f",
+      "bytes": 119
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-workflow-01\\update.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-source-01\\listing.json",
+      "sha256": "88b5f8123e74e64d1e3de7d2723263016f9976f19d88170b0149798a96cce572",
+      "bytes": 28824
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-source-01\\memory.c",
+      "sha256": "b7a9a9187132598e7037616e8088fc60c5fa8507dc99a0c033eb4e79932bcb83",
+      "bytes": 71276
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-source-01\\partition.c",
+      "sha256": "06ce666cb71239388976508b96542b25d881f58bc35e17d1d543a038541e7074",
+      "bytes": 18196
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-source-01\\receipt.json",
+      "sha256": "4a2ba42d4ed9248df079e8a720a2cf4126fd41dd4d6750ab6184a082a5d6bf8e",
+      "bytes": 864
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\bootstrap_test-final.txt",
+      "sha256": "9a8e730a0ce4201b84486621003394364f1dac6afcf4d58d5644dacc4462c39c",
+      "bytes": 503
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\comparison_test-final.txt",
+      "sha256": "4c00af6968c625407d8ccf00f648d20384247fbf048a83b525998381e2d7fa6e",
+      "bytes": 491
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\memory_comparison_test-final.txt",
+      "sha256": "8651ea0ff5ecc109c4cb6baecbfed5b8be7a70ed4fd6f65f193ee2e3d230e65e",
+      "bytes": 999
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\overlay_retirement-final.txt",
+      "sha256": "66f4063b700f58f3e96684e0dff2dad8610682613c36544c3e3e85c67be70e3e",
+      "bytes": 450
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\policy-final-stubs.txt",
+      "sha256": "ffbff2a0d0286779cb23daf1e522143b2117b4058d16e9ad3bdcdd55ab2abbcc",
+      "bytes": 21
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\policy-final-purity.txt",
+      "sha256": "20a08c4fdfc60f515b1ddfc9d19af92920218134cf2e4965893706174f757f3e",
+      "bytes": 22
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\PLAN.md",
+      "sha256": "69c2e19f47deb6cf4baec9022e1ee12cb72d392077e1b75f70e5b8f1846fcd9c",
+      "bytes": 88430
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\docs\\XMB_MEMORY_EDGE_RESULTS.md",
+      "sha256": "1ee6cc1ec236ac41bca86575774b2e41293be903b6bde77eb6bfe82edcbba67c",
+      "bytes": 8331
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\docs\\DONOR_INVENTORY.md",
+      "sha256": "cc1fd62637863481dd90b886aa0ee1d7ad62803cec992b34d52d520a7c61f15c",
+      "bytes": 15248
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\docs\\JPCSP_ORACLE.md",
+      "sha256": "db703fc5d8ac60ab469fb427ab69e52327aa85e062c71972c109293e587e85be",
+      "bytes": 11339
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\xmb_memory_edges.py",
+      "sha256": "b4d697f8a4b336d6c88086e83a0ae7886f4dc926d6ec9cbafef903214cc49e7e",
+      "bytes": 1480
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\xmb_live_overlay.py",
+      "sha256": "b42b56089e4a07f52f935d476ef8046d335cc57b3db5ebfea58675f639ae5d32",
+      "bytes": 31562
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\xmb_overlay_update_test.py",
+      "sha256": "eb985c6f481511557622430333d8cc8053c01b0a79972d4bc8891984a8d954ab",
+      "bytes": 1657
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\xmb_build.py",
+      "sha256": "b9e0f4217e6d0aab7c26961eccb868ffe9890f828eb854c59b1c0a89f004ad99",
+      "bytes": 18568
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\adopted_memory.mk",
+      "sha256": "8255f07f6d6720f2119627eab0f18ded6bf81d87a17388f34deba0a76cfa999a",
+      "bytes": 369
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\adopted_memory_guest.c",
+      "sha256": "762335f6611d20aec8a9d426450ca507edb3703825d17024bb00d1a78e19079e",
+      "bytes": 3943
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\adopted_memory_imports.S",
+      "sha256": "10c6242948143477d0cb94b71677e83471ff1626224770f1c01abb44009ccb43",
+      "bytes": 749
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\adopted_model.mk",
+      "sha256": "270866ed9a73319c26ac8a279998249b0bcb58e06cae23000ca0a11d5e60a389",
+      "bytes": 372
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\adopted_model_guest.c",
+      "sha256": "fa6366cb1b9a972d41d5dfa346c2eec97923f6abeb3120b4bf5c2aa4d3184cce",
+      "bytes": 1558
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\bootstrap_test.py",
+      "sha256": "fe0843c63ad6dc20b3bad21bf220b3826e224bfd6679ee5da406718c949dac4e",
+      "bytes": 4355
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\build_adopted_model.ps1",
+      "sha256": "e8b87812d0cdce4bc62f0af5e53790949402d614b7ea829996ea54ffbf60baf5",
+      "bytes": 4991
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\comparison_test.py",
+      "sha256": "236a8c14b6c0bc75cd3d68f5a8fdec159613df634f42acb6e298ccc33b218839",
+      "bytes": 1721
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\fixture.py",
+      "sha256": "cc0a9bb5a2086ce6506e630ea25d0682d6809336bc654d0ed651d05bcd4f70f2",
+      "bytes": 8138
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\memory_comparison_test.py",
+      "sha256": "3bf9f6faac7b005efd610f290e1e05e703c82a54888d9143d1498c614be5a8f0",
+      "bytes": 7283
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\memory_contract.py",
+      "sha256": "adbbd00c8fc76dc89cfad453b540f2f9de71f44d13a07ee1425b722511382951",
+      "bytes": 5729
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\memory_fixture.py",
+      "sha256": "893a9845ea0d9fadcbab0317462b828a99afe0b8bed259a2e94b9f8b12a736fd",
+      "bytes": 6496
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\NOTICE.md",
+      "sha256": "7183cf091bd9d5c04a8d40055a9c07620982ca9b2d67da7d851dd9536c4240f8",
+      "bytes": 3013
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\README.md",
+      "sha256": "a78dcbf0928955fdc07aaf3e4aacce6367b428498f71d783c7246e7ea7a9182f",
+      "bytes": 5917
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\run_adopted.py",
+      "sha256": "7a0be809f408ac8c164624ea69cd0698371bf83e29f9a3f395f92c674f6d8b9d",
+      "bytes": 15177
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\run_reference.py",
+      "sha256": "905a802c880a24eafbc944c5c8e1ff184dbbf5acd56e4ca0a71c0bb1700c267f",
+      "bytes": 12989
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\sources\\tools\\pspref\\model\\StageModelInputs.java",
+      "sha256": "7ac35d088bcde452e76bb2dd162eb4ae4519575f5ae40ebe6f0e117614c9a3ad",
+      "bytes": 4725
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01\\review.py",
+      "sha256": "46dc7fe12de4cb66f85674049925e13f1b8272e9d85dc205b313e3c53967507b",
+      "bytes": 10611
+    }
+  ],
+  "retention": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-01",
+      "files": 459,
+      "bytes": 27034402,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-02",
+      "files": 459,
+      "bytes": 28528741,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-01",
+      "files": 447,
+      "bytes": 27831285,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-02",
+      "files": 447,
+      "bytes": 27831286,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-03",
+      "files": 447,
+      "bytes": 27987757,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-04",
+      "files": 447,
+      "bytes": 27987757,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-01-tools",
+      "files": 10,
+      "bytes": 98350,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-slim-memory-02-tools",
+      "files": 10,
+      "bytes": 98963,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-01-tools",
+      "files": 10,
+      "bytes": 98852,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-02-tools",
+      "files": 10,
+      "bytes": 98852,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-03-tools",
+      "files": 10,
+      "bytes": 102363,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-fat-memory-04-tools",
+      "files": 10,
+      "bytes": 102363,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-01",
+      "files": 6,
+      "bytes": 14934,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-02",
+      "files": 19,
+      "bytes": 1763779,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-03",
+      "files": 8,
+      "bytes": 22506,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-04",
+      "files": 21,
+      "bytes": 1754233,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-05",
+      "files": 21,
+      "bytes": 1754233,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-memory-guest-06",
+      "files": 21,
+      "bytes": 1754668,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-01",
+      "files": 15,
+      "bytes": 197115,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-02",
+      "files": 15,
+      "bytes": 202086,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-03",
+      "files": 15,
+      "bytes": 202087,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-04",
+      "files": 15,
+      "bytes": 203409,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-fat-memory-05",
+      "files": 15,
+      "bytes": 203410,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-slim-memory-01",
+      "files": 15,
+      "bytes": 197145,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-overlay-01",
+      "files": 20,
+      "bytes": 76974594,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-overlay-02",
+      "files": 20,
+      "bytes": 76976005,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-headless-01",
+      "files": 192,
+      "bytes": 143140100,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-headless-02",
+      "files": 192,
+      "bytes": 143120873,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-workflow-01",
+      "files": 5,
+      "bytes": 6181,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-source-01",
+      "files": 4,
+      "bytes": 119160,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\model-memory-guard-checks-01",
+      "files": 39,
+      "bytes": 318407,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-sysmem-regression-01",
+      "files": 15,
+      "bytes": 228650,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-ui-01",
+      "files": 434,
+      "bytes": 52898999,
+      "cleanup": "Retained for ongoing contract reproduction; remove disposable duplicate staging/build caches when no longer needed, preserving raw receipts/evidence and the current working build"
+    }
+  ],
+  "active_private_build_cache": {
+    "path": "G:/Temp/Codex/psprecomp/ppsspp-xmb-20261023/source-build/checkout",
+    "overlay": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\memory-edge-overlay-02\\receipt.json",
+    "purpose": "Keep validated applied sources for incremental builds; exact restore command documented"
+  }
+}

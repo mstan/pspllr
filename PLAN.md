@@ -282,9 +282,9 @@ these shared contracts; neither must finish before useful work on the other.
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Working-core genuine menu uses 99.84973% static native CPU on qualified route; category/utility captures and owner preview exist; broader inventory now records 35 entries and twelve Settings submenu visits | Three complete fresh inventory sweeps, qualified adopted HLE/LLE contracts and measured desktop cadence/input/audio; older thin-consumer frontier remains preserved separately |
 | XMB functional/stability inventory | `beads-tud.30.15.2` | Reviewed eight-category/35-entry/46-control catalog, Settings entry/return and empty-content views; 1,200-second supervised discovery retains CPU/memory/handle/progress history | Fresh complete sweeps, deeper settings/utility operations, unavailable/unverified outcomes resolved or scoped, first-failure diagnostics and reviewed bounded soak coverage |
-| Reached XMB settings persistence | `beads-tud.30.15.4` | **Fixed reached integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Reviewed/pushed checkpoint; broader types, context, timing, dirty snapshots, inventory and performance remain open |
-| Reached XMB hardware-model identity | `beads-tud.30.15.5` | Bounded Fat/Slim getters match actual adopted callers; Slim uses original SysMem initialization through the existing load-exec/reboot producer; short native Game/Video routes pass for both selections | Close only the bounded getter slice; full model/device behavior, inventory and Skype causality remain unqualified |
-| Fat/Slim memory domains and default | `beads-tud.30.15.6` | Original partition geometry/invalid-ID effects now observed with protected buffers at explicit initialization boundaries; native Slim short route works | Match reached allocation bounds, ownership and errors through actual adopted implementation, qualify the fresh Slim default and preserve existing 1000/owner profiles; no blanket extra game RAM |
+| Reached XMB settings persistence | `beads-tud.30.15.4` | **Closed bounded integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Broader types, context, timing, dirty snapshots, inventory and performance remain open |
+| Reached XMB hardware-model identity | `beads-tud.30.15.5` | **Closed bounded Fat/Slim getter:** actual adopted callers match original SysMem initialization; short native Game/Video routes pass for both selections | Full model/device behavior, inventory and Skype causality remain unqualified |
+| Fat/Slim memory domains and default | `beads-tud.30.15.6` | Fixed-address suffix correction matches two fresh 24-call Fat originals/actual callers with exact free returns after four legal original setup calls; 35-call regression and short native XMB route pass; original Slim geometry and actual domain mismatch retained | Qualify the Slim domain/default and other reached ownership/error gaps, preserving 1000/owner profiles; no blanket extra game RAM |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -487,6 +487,28 @@ Slim default. Keep default/owner profiles unchanged until then. The 3000/Go/
 Street targets, full menu sweeps/soak, normal desktop performance and other
 HLE/LLE families remain open. Do not make all-model or full cold-boot readiness
 a new prerequisite for improving the working XMB. [Structured evidence](docs/reference-results/XMB-SLIM-MODEL-20261025.json).
+
+**Memory-edge checkpoint:** [the actual fixed-address comparison](docs/XMB_MEMORY_EDGE_RESULTS.md)
+exposes an original behavior the old Fat allocator rejected: an 8 KiB request
+at the last 4 KiB page consumes the remaining suffix. The existing partition-2
+allocator now matches two fresh originals and two actual kernel SDK callers.
+Four original public calls establish the SDK's observed free extent; all
+exercised free-space returns remain exact. UID/name-pointer normalization is
+explicit, with no private allocator seeds. Each qualified original executes
+17,121 test instructions plus 1,566 setup instructions. The old implementation
+rejects comparison; eight memory-report test methods reject malformed evidence.
+The prior 35-call/seven-payload contract and five-image Game/Saved Data/Video
+route pass. Native CPU sources/clocks/portable renderer are unchanged.
+
+The separate Slim generic-ELF heap mismatch stays open in `.30.15.6`; the early
+48 MiB original partition is not yet a qualified final-XMB memory profile.
+Defaults/owner profiles stay unchanged. The validated private build cache can
+now accept an exact prior overlay and preserve unchanged timestamps: its warm
+no-op build step takes 5.031 seconds versus 471.344 for a full build, producing
+the same executable. Source generation/validation still cost time; this is no
+runtime performance claim. Keep that cache for incremental work and restore it
+only through its exact receipt. No product/strict/inventory gate advances.
+[Structured evidence](docs/reference-results/XMB-MEMORY-EDGES-20261025.json).
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,

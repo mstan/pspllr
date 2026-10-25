@@ -24,7 +24,11 @@ def run(args):
     if out.exists() or tools.exists():raise ValueError('Preserve evidence; use fresh output')
     if any(p==reference or reference in p.parents or p in reference.parents for p in (out,tools)):
         raise ValueError('Output overlaps reference inputs')
-    java=source(args.boundary,args.partition_info)
+    if args.memory_free_bytes and not args.memory_cases:raise ValueError('Public free extent requires memory cases')
+    span=0x01800000 if args.model==0 else 0x03000000
+    if args.memory_free_bytes and (not 8192<=args.memory_free_bytes<=span or args.memory_free_bytes%256):
+        raise ValueError('Invalid declared public free extent')
+    java=source(args.boundary,args.partition_info,args.memory_cases,args.memory_free_bytes)
     tools.mkdir(parents=True)
     (tools/'SysMemContractReference.java').write_text(java,encoding='utf-8',newline='\n')
     (tools/'base_input_recipe.py').write_bytes(recipe_bytes)
@@ -103,7 +107,10 @@ def run(args):
         if recipe.count(before)!=1:raise ValueError('Model input staging anchor differs')
         recipe=recipe.replace(before,after)
     (tools/'base_recipe.py').write_text(recipe,encoding='utf-8',newline='\n')
-    for n in ('run_reference.py','fixture.py'):shutil.copyfile(Path(__file__).with_name(n),tools/n)
+    model_source_names=['run_reference.py','fixture.py','SysMemContractReference.java']
+    if args.memory_cases:model_source_names.append('memory_fixture.py')
+    for n in model_source_names:
+        if n!='SysMemContractReference.java':shutil.copyfile(Path(__file__).with_name(n),tools/n)
     spec=importlib.util.spec_from_file_location('original_model_frozen_recipe',tools/'base_recipe.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     try:
@@ -118,10 +125,13 @@ def run(args):
                   configured_model=args.model,base_revision=BASE_REVISION,base_recipe=pin(tools/'base_input_recipe.py'),
                   entry_stage=args.entry_stage,boot_parameter_producer='existing model-specific loadexec/reboot loader' if args.entry_stage=='loadexec' else 'existing IPL bootstrap',
                   requested_boundary=args.boundary,model_inputs=model_inputs,
-                  original_partition_observations=args.partition_info,
+                  original_partition_observations=args.partition_info or args.memory_cases,
+                  original_memory_edge_cases=args.memory_cases,
+                  public_memory_free_bytes=args.memory_free_bytes or None,
+                  tested_memory_exports_substituted=False,
                   authored_function_entry_and_return_register_setup=True,
                   reference_recipe=pin(tools/'base_recipe.py'),base_driver=pin(tools/'base_driver.java'),
-                  model_sources=[pin(tools/n) for n in ('run_reference.py','fixture.py','SysMemContractReference.java')],
+                  model_sources=[pin(tools/n) for n in model_source_names],
                   scope=('Original SysMem getter before '+('VSH' if args.boundary=='vsh' else 'first InterruptMan')
                          +' initializer; existing qualified bootstrap dependencies retained'))
     observations=out/'reference.json.bootstrap.json'
@@ -144,4 +154,6 @@ if __name__=='__main__':
     p.add_argument('--entry-stage',choices=('ipl','loadexec'),default='ipl',help='Choose the existing model-specific loadexec/reboot loader or preserved IPL baseline')
     p.add_argument('--boundary',choices=('vsh','sysmem-ready'),default='vsh',help='Observe initialized SysMem before InterruptMan or preserve the VSH boundary')
     p.add_argument('--partition-info',action='store_true',help='Also observe original kernel partition geometry with protected caller buffers; not an HLE match')
+    p.add_argument('--memory-cases',action='store_true',help='Exercise original partition-2 edge allocation, payloads and lifetime; includes partition observations')
+    p.add_argument('--memory-free-bytes',type=lambda s:int(s,0),default=0,help='Establish this free extent through original public low allocation calls, never private heap seeds')
     raise SystemExit(run(p.parse_args()))

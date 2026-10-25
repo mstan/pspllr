@@ -22,7 +22,7 @@ def replace(s,old,new):
     return s.replace(old,new)
 
 
-def source(boundary='vsh',partition_info=False):
+def source(boundary='vsh',partition_info=False,memory_cases=False,memory_free_bytes=0):
     s=base_bytes('SysMemContractReference.java',BASE_SHA).decode('utf-8')
     s=replace(s,'    private static int instructions;',r'''
     private static final List<String> bootstrapStages = new ArrayList<String>();
@@ -89,7 +89,7 @@ def source(boundary='vsh',partition_info=False):
         s=replace(s,'!"vsh_module.module_start".equals(name)',
                   '!"sceInterruptManager.module_bootstart".equals(name)')
     elif boundary!='vsh':raise ValueError('Unknown original model boundary')
-    if partition_info:
+    if partition_info or memory_cases:
         s=replace(s,'0x4823B9D9, 0x864EBFD7 };','0x4823B9D9, 0x864EBFD7, 0xC4EEAF20 };')
         s=replace(s,'        for (int nid : exports.keySet()) {',
                   '        for (int nid : exports.keySet()) {\n            if (nid == 0xC4EEAF20) continue;')
@@ -133,4 +133,7 @@ def source(boundary='vsh',partition_info=False):
         s=replace(s,'    private static void run() throws Exception {',method+'\n    private static void run() throws Exception {')
         s=replace(s,'            writer.print("],\\\"bootstrap_model\\\":',
                   '            writer.print("],\\\"partition_queries\\\":[" + String.join(",", partitionQueries));\n            writer.print("],\\\"bootstrap_model\\\":')
+    if memory_cases:
+        from memory_fixture import extend
+        s=extend(s,replace,memory_free_bytes)
     return s

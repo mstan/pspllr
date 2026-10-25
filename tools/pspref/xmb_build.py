@@ -64,13 +64,16 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
                                                overlay.get('service_filter_capacity')!=32):
             raise ValueError('Service history bounds/default differ')
         base,files=render(root,checked(Path(overlay['base_overlay']['path']),overlay['base_overlay']['sha256']),
-                          'dispatch_index' in overlay,overlay.get('service_history',False),overlay.get('registry_store',False),overlay.get('model_identity',False))
+                          'dispatch_index' in overlay,overlay.get('service_history',False),overlay.get('registry_store',False),overlay.get('model_identity',False),overlay.get('memory_edges',False))
         if overlay.get('registry_integer_store'):
             if not overlay.get('registry_store'):raise ValueError('Missing Registry source identity')
             FILES=FILES+['Core/HLE/sceReg.cpp']
         if overlay.get('configured_model_identity'):
             if not isinstance(overlay.get('model_identity'),dict):raise ValueError('Missing kernel model source identity')
             FILES=FILES+['Core/HLE/sceKernelHeap.cpp']
+        if overlay.get('partition2_memory_suffix'):
+            if not isinstance(overlay.get('memory_edges'),dict):raise ValueError('Missing memory suffix source identity')
+            FILES=FILES+['Core/HLE/sceKernelMemory.cpp']
         for key,value in base.items():
             if key not in ('schema','generator','files') and overlay.get(key)!=value:
                 raise ValueError('Live overlay differs from frozen CPU selection: '+key)

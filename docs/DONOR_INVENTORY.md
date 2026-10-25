@@ -8,6 +8,9 @@ The October 23 PPSSPP addition is pinned in its separate
 [foundation receipt](reference-results/PPSSPP-XMB-FOUNDATION-20261023.json).
 The later uOFW source/license selection is pinned in the
 [Slim counterpart receipt](reference-results/XMB-SLIM-MODEL-20261025.json).
+Additional pinned SysMem allocation interpretation accompanies the
+[fixed-address edge receipt](reference-results/XMB-MEMORY-EDGES-20261025.json);
+the counterpart executes owned original instructions rather than compiled uOFW.
 
 **HLE must match our runnable LLE contract and meet its performance gate.**
 Many LLE instructions, calls or device interactions may become one HLE operation.

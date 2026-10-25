@@ -70,3 +70,13 @@ by runnable comparisons may be claimed. PLAN.md owns ordering and the planned
 coherent 64 MB Slim default. Existing owner profiles remain unchanged.
 Bounded original initialization with legal model inputs can qualify the
 reached boundary; full Slim cold boot is not a new prerequisite.
+
+The optional `--memory-cases` original/adopted mode exercises kernel partition-2
+fixed-address edge allocations, owned-page payloads, free/reuse and stale/error
+behavior. Build its SDK caller with `build_adopted_model.ps1 -MemoryCases` and
+use `--entry-stage loadexec --boundary sysmem-ready --memory-cases` for the
+original. `--memory-free-bytes <observed-sdk-free-size>` establishes the same
+public free extent through original low-allocation/head/total/max calls, enabling
+exact query-return comparison without private state seeds. [Scope and commands](../../../docs/XMB_MEMORY_EDGE_RESULTS.md)
+describe the explicit NID/UID/name-pointer mapping and retained earlier delta-only discovery. This mode
+does not establish complete memory-model support or change the default.

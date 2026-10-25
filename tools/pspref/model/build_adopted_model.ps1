@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 param(
     [Parameter(Mandatory=$true)][string]$Output,
+    [switch]$MemoryCases,
     [string]$Pspdev='F:\Projects\psprecomp\psp-probe-host\toolchains\pspdev-v20260701\root\pspdev'
 )
 $ErrorActionPreference='Stop'
@@ -19,14 +20,18 @@ if($taskOut.StartsWith($taskSdk+'\',[StringComparison]::OrdinalIgnoreCase) -or $
 New-Item -ItemType Directory -Path $taskOut | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $taskOut 'tmp') | Out-Null
 Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $taskOut 'build_adopted_model.ps1')
-$taskSources=@('adopted_model_guest.c','adopted_lwmutex_invoke.S','adopted_model.mk')
+$taskKind=if($MemoryCases){'memory'}else{'model'}
+$taskElf='adopted-'+$taskKind+'.elf'
+$taskMake='adopted_'+$taskKind+'.mk'
+$taskSources=@(('adopted_'+$taskKind+'_guest.c'),'adopted_lwmutex_invoke.S',$taskMake)
+if($MemoryCases){$taskSources+='adopted_memory_imports.S'}
 foreach($name in $taskSources){
     $source=if($name -eq 'adopted_lwmutex_invoke.S'){Join-Path $PSScriptRoot '..\threadman\adopted_lwmutex_invoke.S'}else{Join-Path $PSScriptRoot $name}
     Copy-Item -LiteralPath $source -Destination (Join-Path $taskOut $name)
 }
 $taskWsl='C:\Windows\System32\wsl.exe'
 $taskLinuxSdk=Wsl-Path $taskSdk
-$taskArgs=@('--cd',(Wsl-Path $taskOut),'--exec','/usr/bin/env',"PSPDEV=$taskLinuxSdk",('TMPDIR='+(Wsl-Path (Join-Path $taskOut 'tmp'))),"PATH=$taskLinuxSdk/bin:$taskLinuxSdk/psp/bin:/usr/bin:/bin",'/usr/bin/make','-f','adopted_model.mk','adopted-model.elf')
+$taskArgs=@('--cd',(Wsl-Path $taskOut),'--exec','/usr/bin/env',"PSPDEV=$taskLinuxSdk",('TMPDIR='+(Wsl-Path (Join-Path $taskOut 'tmp'))),"PATH=$taskLinuxSdk/bin:$taskLinuxSdk/psp/bin:/usr/bin:/bin",'/usr/bin/make','-f',$taskMake,$taskElf)
 $taskStarted=[Diagnostics.Stopwatch]::StartNew()
 $taskExit=& {
     # Capture native stderr even for a failed compiler, then retain its receipt.
@@ -35,12 +40,12 @@ $taskExit=& {
     $LASTEXITCODE
 }
 $taskStarted.Stop()
-$taskResult=@{schema='psprecomp.adopted-model-guest-build.v1';exit_code=$taskExit;wall_seconds=$taskStarted.Elapsed.TotalSeconds;command=@($taskWsl)+$taskArgs;sources=@($taskSources|ForEach-Object {Pin-File (Join-Path $taskOut $_)});producer=Pin-File (Join-Path $taskOut 'build_adopted_model.ps1');build_log=Pin-File (Join-Path $taskOut 'build.log');firmware_or_hardware_used=$false;toolchain_root=$taskSdk}
+$taskResult=@{schema=('psprecomp.adopted-'+$taskKind+'-guest-build.v1');exit_code=$taskExit;wall_seconds=$taskStarted.Elapsed.TotalSeconds;command=@($taskWsl)+$taskArgs;sources=@($taskSources|ForEach-Object {Pin-File (Join-Path $taskOut $_)});producer=Pin-File (Join-Path $taskOut 'build_adopted_model.ps1');build_log=Pin-File (Join-Path $taskOut 'build.log');firmware_or_hardware_used=$false;toolchain_root=$taskSdk}
 if($taskExit -eq 0){
-    $taskNmArgs=@('--cd',(Wsl-Path $taskOut),'--exec',"$taskLinuxSdk/bin/psp-nm",'-n','adopted-model.elf')
+    $taskNmArgs=@('--cd',(Wsl-Path $taskOut),'--exec',"$taskLinuxSdk/bin/psp-nm",'-n',$taskElf)
     & $taskWsl @taskNmArgs | Out-File -LiteralPath (Join-Path $taskOut 'symbols.txt') -Encoding utf8
     if($LASTEXITCODE -ne 0){throw 'Symbol inspection failed'}
-    $taskResult.elf=Pin-File (Join-Path $taskOut 'adopted-model.elf')
+    $taskResult.elf=Pin-File (Join-Path $taskOut $taskElf)
     $taskResult.symbols=Pin-File (Join-Path $taskOut 'symbols.txt')
     $taskResult.link_map=Pin-File (Join-Path $taskOut 'link.map')
     $taskLibraries=@(Get-Content -LiteralPath (Join-Path $taskOut 'link.map') | ForEach-Object {if($_ -match '^LOAD (.+)$'){$Matches[1]}} | Sort-Object -Unique)
@@ -57,6 +62,7 @@ if($taskExit -eq 0){
         } else {throw ('Unexpected linker input: '+$linux)}
     })
     $taskResult.tools=@('bin\psp-gcc','bin\psp-ld','bin\psp-fixup-imports','bin\psp-nm','psp\sdk\lib\build.mak')|ForEach-Object {Pin-File (Join-Path $taskSdk $_)}
+    if($MemoryCases){$taskResult.tools+=Pin-File (Join-Path $taskSdk 'psp\sdk\include\pspimport.s')}
     $taskResult.lto_intermediates=@(Get-ChildItem -LiteralPath $taskOut -File | Where-Object {$_.Name -match '\.ltrans' -or $_.Name -match '\.wpa\.'} | ForEach-Object {Pin-File $_.FullName})
 }
 $taskResult|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $taskOut 'receipt.json') -Encoding utf8

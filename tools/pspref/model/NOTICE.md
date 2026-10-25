@@ -36,3 +36,12 @@ at `28306bb5bd4fcdcc0c1d469bf1f3bdb885dde3e9`. Its COPYING declares the uOFW
 team's MIT terms and included PSPSDK BSD notices. Selected source and license
 hashes are retained privately. These sources support interpretation; the
 counterpart executes owned original firmware rather than compiled uOFW code.
+
+The fixed-address edge generator `xmb_memory_edges.py` adapts the same pinned
+PPSSPP Project's `Core/HLE/sceKernelMemory.cpp` under GPL-2.0-or-later; its
+generator uses GPL-3.0-or-later. The bounded original memory fixture is GPL-3.0-
+or-later. The independent SDK C/import caller and comparison are MIT. SDK import
+macros retain PSPSDK BSD terms; the included macro source is pinned in the
+private SDK build receipt. Selected uOFW `memory.c`/`partition.c` at the same
+revision support interpretation under the recorded MIT/BSD terms. These are
+not compiled into the reference or product.

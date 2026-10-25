@@ -386,7 +386,7 @@ def index_dispatch(data):
     return output.encode(),metadata
 
 
-def render(root, base_path, indexed=False, services=False, registry=False, model=False):
+def render(root, base_path, indexed=False, services=False, registry=False, model=False, memory=False):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
@@ -456,7 +456,32 @@ def render(root, base_path, indexed=False, services=False, registry=False, model
             files.update(model_render(root))
         else:raise ValueError('Invalid kernel model source identity')
         base=dict(base,configured_model_identity=True)
+    if memory:
+        if isinstance(memory,dict):
+            if memory.get('profile')!='partition2-fixed-address-suffix-v1':raise ValueError('Unknown memory suffix profile')
+            producer=checked(Path(memory['generator']['path']),memory['generator']['sha256'])
+            spec=importlib.util.spec_from_file_location('frozen_native_memory_edges',producer)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            files.update(module.render(root))
+        elif memory is True:
+            from xmb_memory_edges import render as memory_render
+            files.update(memory_render(root))
+        else:raise ValueError('Invalid memory suffix source identity')
+        base=dict(base,partition2_memory_suffix=True)
     return base,files
+
+
+def retire_source(root,name,tracked):
+    """Restore a validated tracked source; only known generated files unlink."""
+    from xmb_build import GIT
+    root=root.resolve();target=(root/name).resolve()
+    if root not in target.parents:raise ValueError('Retired source escaped cache')
+    if tracked:
+        # A Git read failure must preserve the current source, never turn into
+        # a deletion fallback for a tracked file.
+        original=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name])
+        target.write_bytes(original)
+    else:target.unlink()
 
 
 def main():
@@ -466,6 +491,7 @@ def main():
     p.add_argument('--base-overlay',type=Path)
     p.add_argument('--output',type=Path)
     p.add_argument('--restore-overlay',type=Path)
+    p.add_argument('--update-overlay',type=Path,help='Validate an applied prior overlay and preserve byte-identical source timestamps for incremental builds')
     p.add_argument('--indexed-dispatch',action='store_true',help='Experimental host entry lookup; compiled CPU operations/guards unchanged')
     p.add_argument('--service-history',action='store_true',help='Build bounded HLE dispatch history; recording remains disabled until requested')
     registry=p.add_mutually_exclusive_group()
@@ -475,11 +501,14 @@ def main():
         help='Regression control only: retain the known process-local Registry defect')
     p.add_argument('--legacy-slim-model',dest='configured_model_identity',action='store_false',default=True,
         help='Regression control only: retain the getter that always reports Slim')
+    p.add_argument('--legacy-fixed-allocation',dest='partition2_memory_suffix',action='store_false',default=True,
+        help='Regression control only: retain rejection of the original fixed-address suffix allocation')
     args=p.parse_args();root=args.source_root.resolve(strict=True)
+    if args.restore_overlay and args.update_overlay:raise ValueError('Choose restore or update, not both')
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False))
-        tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])+(['Core/HLE/sceKernelHeap.cpp'] if r.get('configured_model_identity') else [])
+        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False),r.get('memory_edges',False))
+        tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])+(['Core/HLE/sceKernelHeap.cpp'] if r.get('configured_model_identity') else [])+(['Core/HLE/sceKernelMemory.cpp'] if r.get('partition2_memory_suffix') else [])
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
         # helper strips whitespace and is unsuitable for exact restoration.
@@ -487,17 +516,31 @@ def main():
         for name,data in originals.items():(root/name).write_bytes(data)
         for name in set(files)-set(tracked):(root/name).unlink()
         validate_source(root);print('Restored exact source; retained live diagnostic build');return
-    validate_source(root)
+    prior_files={};prior_tracked=[]
+    if args.update_overlay:
+        validate_source(root,args.update_overlay)
+        from xmb_build import overlay_material
+        _,prior_files,prior_tracked=overlay_material(root,args.update_overlay)
+    else:validate_source(root)
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity,args.partition2_memory_suffix)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
+    for name in set(prior_files)-set(files):
+        # Only paths from the exact validated overlay can be retired. Restore
+        # tracked files from HEAD; remove its known generated files individually.
+        retire_source(root,name,name in prior_tracked)
+    rewritten=[]
     for name,data in files.items():
-        target=out/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);(root/name).write_bytes(data)
+        target=out/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+        live=root/name
+        if not live.is_file() or live.read_bytes()!=data:
+            live.write_bytes(data);rewritten.append(name)
     result=dict(base,schema='psprecomp.xmb-live-overlay.v1',base_overlay=pin(args.base_overlay),generator=pin(out/'generator.py'),
         files=[pin(out/name) for name in files],live_ring_capacity=4096,live_sampling_default=True,
         per_instruction_profiling_default=False,guest_service_or_clock_behavior_changed=False)
+    if args.update_overlay:result.update(previous_overlay=pin(args.update_overlay),rewritten_sources=rewritten)
     if args.service_history:result.update(service_history=True,service_ring_capacity=4096,
         service_recording_default=False,service_history_format=2,service_filter_capacity=32)
     if args.registry_integer_store:
@@ -509,6 +552,10 @@ def main():
         (out/'model_generator.py').write_bytes(Path(__file__).with_name('xmb_model_identity.py').read_bytes())
         result.update(guest_service_or_clock_behavior_changed=True,
             model_identity={'profile':'configured-kernel-model-v1','generator':pin(out/'model_generator.py')})
+    if args.partition2_memory_suffix:
+        (out/'memory_generator.py').write_bytes(Path(__file__).with_name('xmb_memory_edges.py').read_bytes())
+        result.update(guest_service_or_clock_behavior_changed=True,
+            memory_edges={'profile':'partition2-fixed-address-suffix-v1','generator':pin(out/'memory_generator.py')})
     write(out/'receipt.json',result);print(json.dumps({'files':len(files),'overlay':str(out/'receipt.json')}))
 
 

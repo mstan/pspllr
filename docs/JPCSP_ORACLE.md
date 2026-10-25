@@ -6,6 +6,10 @@ Later [bounded Fat/Slim SysMem counterparts](XMB_SLIM_MODEL_RESULTS.md) select
 the existing model-specific load-exec/reboot loader, with declared boot
 parameters and validated model-specific input staging. They do not qualify
 a complete Slim XMB boot or expand the full-boot result below to other models.
+The later [kernel memory-edge counterpart](XMB_MEMORY_EDGE_RESULTS.md) uses the
+same declared bootstrap, with legal public allocation setup for exact free-space
+returns. It qualifies only the enumerated Fat allocation/lifetime slice; the
+actual Slim memory-domain mismatch and full-boot limits remain explicit.
 Original model/partition routines run through their instruction observer;
 the earlier IPL/01g route remains available unchanged.
 
