@@ -1,0 +1,552 @@
+{
+  "schema": "psprecomp.xmb-content-cost-milestone.v1",
+  "date": "2026-10-25",
+  "parent_commit": "3147453",
+  "issues": [
+    "beads-tud.30.16",
+    "beads-tud.30.15.1",
+    "beads-tud.30.15"
+  ],
+  "status": "bounded_headless_content_observations_validated_desktop_performance_open",
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-overlay-01\\receipt.json",
+    "sha256": "38bb18b81c90db2af21fd9b3074e44da97c0dcc8dba2d70f6db5978288cae666",
+    "bytes": 278149
+  },
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-headless-01\\receipt.json",
+    "sha256": "aa5ce713f6b393bb5453465a9ea0e6504b4b1a891c44efdfaf4a5c268a163c7d",
+    "bytes": 16794
+  },
+  "source_closure": {
+    "changed_existing": [
+      "headless/Headless.cpp"
+    ],
+    "added": [
+      "Core/MIPS/NativeXmbContent.h"
+    ],
+    "byte_unchanged": [
+      "Core/MIPS/MIPSTables.cpp",
+      "Core/MIPS/Interpreter.cpp",
+      "Core/HLE/HLE.cpp",
+      "Core/Debugger/WebSocket/CPUCoreSubscriber.cpp",
+      "UI/NativeApp.cpp",
+      "Windows/main.cpp",
+      "Core/MIPS/NativeXmbProfile.h",
+      "Core/MIPS/NativeXmbAot.inl",
+      "Core/Screenshot.cpp",
+      "Core/MIPS/NativeXmbLive.h",
+      "Core/HLE/sceReg.cpp",
+      "Core/HLE/NativeRegistryIntegerImage.h",
+      "Core/HLE/sceKernelHeap.cpp",
+      "Core/HLE/sceKernelMemory.cpp"
+    ],
+    "guest_cpu_hle_renderer_and_clock_sources_changed": false
+  },
+  "runs": [
+    {
+      "name": "content-on-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-01\\receipt.json",
+        "sha256": "a4d26bfd4564e2c259c9d01055215cb39dbf6252111bb8609cbe626f9efc032d",
+        "bytes": 32320
+      },
+      "host_seconds": 21.0890669,
+      "process_cpu_seconds": 31.59375,
+      "raw_outputs": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-01\\stdout",
+          "sha256": "d83f1f7142dc5334a4ea67b9da8793a883f83d652c65785397ab12cdaf24db89",
+          "bytes": 20
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-01\\stderr",
+          "sha256": "a714aaf8492915801de6cdce7bf4523c1263f9a633a9701e0fac52f43eba1118",
+          "bytes": 282
+        }
+      ],
+      "content_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-01\\content-observations.json",
+        "sha256": "f80c521c519c491999d6edd27d2c615cf12969bb35635f615970fb625768d2b9",
+        "bytes": 275619
+      },
+      "summary": {
+        "kind": "Unpaced headless RGB-change throughput; not desktop presents, semantic input latency or hardware cadence",
+        "warmup_guest_us": 8000000,
+        "rows": 1470,
+        "post_warmup_rows": 964,
+        "post_warmup_changed_images": 961,
+        "post_warmup_repeated_images": 3,
+        "unavailable_before_warmup": 10,
+        "post_warmup_host_seconds": 13.5314993,
+        "post_warmup_guest_seconds": 16.015999,
+        "guest_seconds_per_host_second": 1.1836086042586575,
+        "changed_image_intervals_per_host_second": 70.94557511450338,
+        "changed_image_host_intervals_ms": {
+          "count": 960,
+          "minimum": 7.222,
+          "maximum": 59.8472,
+          "p50": 13.0021,
+          "p95": 21.8367,
+          "p99": 32.9731
+        },
+        "changed_image_guest_intervals_ms": {
+          "count": 960,
+          "minimum": 16.666,
+          "maximum": 16.695,
+          "p50": 16.683,
+          "p95": 16.684,
+          "p99": 16.684
+        },
+        "observation_cost_ms": {
+          "count": 1470,
+          "minimum": 0.0001,
+          "maximum": 12.9535,
+          "p50": 0.7954,
+          "p95": 1.229,
+          "p99": 2.1064
+        },
+        "observation_total_seconds": 1.2271539,
+        "run_loop_wall_seconds": 19.5737372,
+        "run_loop_phase_scope": "After first render boundary, excluding initial debugger wait/startup; includes guest CPU, software GE and waits, not exclusive CPU attribution",
+        "frame_housekeeping_wall_seconds": 0.0047095,
+        "desktop_performance_audio_latency_lle_or_original_hardware_qualified": false
+      }
+    },
+    {
+      "name": "content-off-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-01\\receipt.json",
+        "sha256": "eb7700bff49bcaf5117eea5ec4e966d05716ca3103551bd791cdcbd9eb14be29",
+        "bytes": 31053
+      },
+      "host_seconds": 21.8839459,
+      "process_cpu_seconds": 31.421875,
+      "raw_outputs": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-01\\stdout",
+          "sha256": "d83f1f7142dc5334a4ea67b9da8793a883f83d652c65785397ab12cdaf24db89",
+          "bytes": 20
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-01\\stderr",
+          "sha256": "55edd6a90a906a525c2e150ca4ae8ac92586274852018d9169e13069cc1e8f3a",
+          "bytes": 282
+        }
+      ]
+    },
+    {
+      "name": "content-on-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-02\\receipt.json",
+        "sha256": "0c72590d42fa90ea711feeec863fdb14b07307d84a4e79ab2ba8c64658b92459",
+        "bytes": 30308
+      },
+      "host_seconds": 18.0838433,
+      "process_cpu_seconds": 30.078125,
+      "raw_outputs": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-02\\stdout",
+          "sha256": "d83f1f7142dc5334a4ea67b9da8793a883f83d652c65785397ab12cdaf24db89",
+          "bytes": 20
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-02\\stderr",
+          "sha256": "0f2c1745a05ed94ea32a0dd80a87850d6d5f79842afd26a6ae011cd1b337c7a7",
+          "bytes": 282
+        }
+      ],
+      "content_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-02\\content-observations.json",
+        "sha256": "e82e12b1fdcaddcd13a7d63061d97bb61ddf3bb77557fbda36eb0e03911c375f",
+        "bytes": 275523
+      },
+      "summary": {
+        "kind": "Unpaced headless RGB-change throughput; not desktop presents, semantic input latency or hardware cadence",
+        "warmup_guest_us": 8000000,
+        "rows": 1470,
+        "post_warmup_rows": 964,
+        "post_warmup_changed_images": 961,
+        "post_warmup_repeated_images": 3,
+        "unavailable_before_warmup": 10,
+        "post_warmup_host_seconds": 11.8264814,
+        "post_warmup_guest_seconds": 16.015999,
+        "guest_seconds_per_host_second": 1.3542488639097678,
+        "changed_image_intervals_per_host_second": 81.17376314480146,
+        "changed_image_host_intervals_ms": {
+          "count": 960,
+          "minimum": 6.3521,
+          "maximum": 54.2149,
+          "p50": 11.8715,
+          "p95": 16.5748,
+          "p99": 23.3426
+        },
+        "changed_image_guest_intervals_ms": {
+          "count": 960,
+          "minimum": 16.666,
+          "maximum": 16.695,
+          "p50": 16.683,
+          "p95": 16.684,
+          "p99": 16.684
+        },
+        "observation_cost_ms": {
+          "count": 1470,
+          "minimum": 0.0,
+          "maximum": 2.7297,
+          "p50": 0.7427,
+          "p95": 1.017,
+          "p99": 1.5057
+        },
+        "observation_total_seconds": 1.0971204,
+        "run_loop_wall_seconds": 16.6721978,
+        "run_loop_phase_scope": "After first render boundary, excluding initial debugger wait/startup; includes guest CPU, software GE and waits, not exclusive CPU attribution",
+        "frame_housekeeping_wall_seconds": 0.0038929,
+        "desktop_performance_audio_latency_lle_or_original_hardware_qualified": false
+      }
+    },
+    {
+      "name": "content-off-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-02\\receipt.json",
+        "sha256": "520a472ad48c2db0941d641c5a23d4708826edf30fa921e1b4ecbcf5f4316ca6",
+        "bytes": 27089
+      },
+      "host_seconds": 15.8870437,
+      "process_cpu_seconds": 28.0625,
+      "raw_outputs": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-02\\stdout",
+          "sha256": "d83f1f7142dc5334a4ea67b9da8793a883f83d652c65785397ab12cdaf24db89",
+          "bytes": 20
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-02\\stderr",
+          "sha256": "7f980c57cb9d2a92b369d6f8f5c96bad4efc0cc6cf9b30e358a24ce446f466e3",
+          "bytes": 282
+        }
+      ]
+    },
+    {
+      "name": "content-on-03",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-03\\receipt.json",
+        "sha256": "94162414a6f1bfbb4af87d191ee50b5b7cb2eae52a9783812e47db147c7c0d08",
+        "bytes": 31647
+      },
+      "host_seconds": 20.2995162,
+      "process_cpu_seconds": 30.40625,
+      "raw_outputs": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-03\\stdout",
+          "sha256": "d83f1f7142dc5334a4ea67b9da8793a883f83d652c65785397ab12cdaf24db89",
+          "bytes": 20
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-03\\stderr",
+          "sha256": "b30a4b46e92f5b6edb6b2901ca45236fbfe32a97a966054f3a93b98a95f79724",
+          "bytes": 282
+        }
+      ],
+      "content_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-03\\content-observations.json",
+        "sha256": "8d3ca16f83da4562280bf017844a7766508003d08cae3398d21250571046fcf3",
+        "bytes": 275597
+      },
+      "summary": {
+        "kind": "Unpaced headless RGB-change throughput; not desktop presents, semantic input latency or hardware cadence",
+        "warmup_guest_us": 8000000,
+        "rows": 1470,
+        "post_warmup_rows": 964,
+        "post_warmup_changed_images": 961,
+        "post_warmup_repeated_images": 3,
+        "unavailable_before_warmup": 10,
+        "post_warmup_host_seconds": 13.6268247,
+        "post_warmup_guest_seconds": 16.015999,
+        "guest_seconds_per_host_second": 1.1753287616593469,
+        "changed_image_intervals_per_host_second": 70.44928082181904,
+        "changed_image_host_intervals_ms": {
+          "count": 960,
+          "minimum": 7.7366,
+          "maximum": 65.2193,
+          "p50": 12.9253,
+          "p95": 21.332,
+          "p99": 35.4786
+        },
+        "changed_image_guest_intervals_ms": {
+          "count": 960,
+          "minimum": 16.666,
+          "maximum": 16.695,
+          "p50": 16.683,
+          "p95": 16.684,
+          "p99": 16.684
+        },
+        "observation_cost_ms": {
+          "count": 1470,
+          "minimum": 0.0,
+          "maximum": 4.2129,
+          "p50": 0.7822,
+          "p95": 1.191,
+          "p99": 1.8342
+        },
+        "observation_total_seconds": 1.1806417,
+        "run_loop_wall_seconds": 18.8034872,
+        "run_loop_phase_scope": "After first render boundary, excluding initial debugger wait/startup; includes guest CPU, software GE and waits, not exclusive CPU attribution",
+        "frame_housekeeping_wall_seconds": 0.0045153,
+        "desktop_performance_audio_latency_lle_or_original_hardware_qualified": false
+      }
+    },
+    {
+      "name": "content-off-03",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-03\\receipt.json",
+        "sha256": "10889ab0354504c39481bdf4754d1eb0c840ac55628f529f3b66e7fa3c2fb52b",
+        "bytes": 29733
+      },
+      "host_seconds": 19.8741747,
+      "process_cpu_seconds": 30.828125,
+      "raw_outputs": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-03\\stdout",
+          "sha256": "d83f1f7142dc5334a4ea67b9da8793a883f83d652c65785397ab12cdaf24db89",
+          "bytes": 20
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-03\\stderr",
+          "sha256": "9d764c85a1f8cd96dfecfe44d42e2cf0ed7092d4d0132dc58e7fea615d7257db",
+          "bytes": 282
+        }
+      ]
+    }
+  ],
+  "native_case_results": [
+    {
+      "name": "positive",
+      "exit_code": 0
+    },
+    {
+      "name": "skip-last-pixel",
+      "exit_code": 3
+    },
+    {
+      "name": "stale-baseline",
+      "exit_code": 6
+    }
+  ],
+  "actual_report_rejections": [
+    {
+      "name": "overflow",
+      "rejected": true,
+      "error": "Incomplete or unsupported bounded content report"
+    },
+    {
+      "name": "altered-clock",
+      "rejected": true,
+      "error": "Clock or changed-pixel range differs"
+    },
+    {
+      "name": "readback-gap",
+      "rejected": true,
+      "error": "Missing image reused a stale comparison baseline"
+    },
+    {
+      "name": "out-of-order",
+      "rejected": true,
+      "error": "Content observation order regressed"
+    },
+    {
+      "name": "out-of-process",
+      "rejected": true,
+      "error": "Content observation outside causal process interval"
+    },
+    {
+      "name": "pixel-bound",
+      "rejected": true,
+      "error": "Clock or changed-pixel range differs"
+    },
+    {
+      "name": "repeat-fingerprint",
+      "rejected": true,
+      "error": "Repeated image fingerprint differs"
+    },
+    {
+      "name": "timing-overlap",
+      "rejected": true,
+      "error": "Run-loop phase accounting exceeds causal process interval"
+    },
+    {
+      "name": "truncated",
+      "rejected": true,
+      "error": "Insufficient post-warmup content coverage"
+    },
+    {
+      "name": "stale-baseline",
+      "rejected": true,
+      "error": "Missing image reused a stale comparison baseline"
+    }
+  ],
+  "capability_negative": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-checks-01\\capability-negative.json",
+    "sha256": "c76b99fb7bd3af8dfe004dd978f4892b58074633b936950a300983dd90fea5c1",
+    "bytes": 1119
+  },
+  "ui_regression": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01\\receipt.json",
+      "sha256": "3a0d977e2b5fd209b7a0b9989431aa7dc34d788b6f64b0ee381613f91e0b1b85",
+      "bytes": 403508
+    },
+    "images": [
+      {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01\\game-before.png",
+          "sha256": "c490147418cb16bae19fc777cbc8f80639e404bc2f180e9e926f38a9f0b33938",
+          "bytes": 42272
+        },
+        "width": 480,
+        "height": 272,
+        "guest_us": 8058224,
+        "before_perf_counter_ns": 402899310267000,
+        "native_host_ns": 402899322250300,
+        "after_perf_counter_ns": 402899585970600,
+        "frame_seq": 489,
+        "source": "displayed PSP framebuffer at normal CPU/render boundary"
+      },
+      {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01\\utility.png",
+          "sha256": "3bde20559ea014acb8b2c8b635a40b1ebad998a50b171f4e08b2698798a024e8",
+          "bytes": 32447
+        },
+        "width": 480,
+        "height": 272,
+        "guest_us": 10994735,
+        "before_perf_counter_ns": 402901791800900,
+        "native_host_ns": 402901794102000,
+        "after_perf_counter_ns": 402901945129800,
+        "frame_seq": 660,
+        "source": "displayed PSP framebuffer at normal CPU/render boundary"
+      },
+      {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01\\game-return.png",
+          "sha256": "19fc639b885a9b23216362fab6221c5f6f14a62904d5f7156117bbaa0257c3dc",
+          "bytes": 40210
+        },
+        "width": 480,
+        "height": 272,
+        "guest_us": 13748168,
+        "before_perf_counter_ns": 402904360997800,
+        "native_host_ns": 402904371084900,
+        "after_perf_counter_ns": 402904538435000,
+        "frame_seq": 829,
+        "source": "displayed PSP framebuffer at normal CPU/render boundary"
+      },
+      {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01\\video-category.png",
+          "sha256": "395d681acdf9698b9453fa67c95051f0635910963a8984e5da635c43b686a8d6",
+          "bytes": 43641
+        },
+        "width": 480,
+        "height": 272,
+        "guest_us": 15933000,
+        "before_perf_counter_ns": 402906409019400,
+        "native_host_ns": 402906420253100,
+        "after_perf_counter_ns": 402906586660000,
+        "frame_seq": 960,
+        "source": "displayed PSP framebuffer at normal CPU/render boundary"
+      },
+      {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01\\game-after.png",
+          "sha256": "42542753894ee57f4f982a8e61c9b1615c7ee839923adbc402eef4af4814054e",
+          "bytes": 37969
+        },
+        "width": 480,
+        "height": 272,
+        "guest_us": 18685740,
+        "before_perf_counter_ns": 402909467289500,
+        "native_host_ns": 402909469370800,
+        "after_perf_counter_ns": 402909601071100,
+        "frame_seq": 1125,
+        "source": "displayed PSP framebuffer at normal CPU/render boundary"
+      }
+    ],
+    "visual_review": "Five native 480x272 PNGs independently viewed: Game/Saved Data, no data, Game, Video/Memory Stick, Game",
+    "released_pulses": 4,
+    "intentional_owned_process_loss_test": true,
+    "spontaneous_crash_claimed": false
+  },
+  "review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-checks-01\\review.json",
+    "sha256": "ce16778c0085167c3c3872b769054bee03df0c15ef9ce44060a77259417c79a0",
+    "bytes": 12514
+  },
+  "retained_data": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-overlay-01",
+      "bytes": 76990614,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-headless-01",
+      "bytes": 143137306,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-checks-01",
+      "bytes": 606337,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-ui-01",
+      "bytes": 52720899,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-01",
+      "bytes": 52418155,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-01",
+      "bytes": 52141269,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-02",
+      "bytes": 52416047,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-02",
+      "bytes": 52137305,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-on-03",
+      "bytes": 52417460,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-off-03",
+      "bytes": 52139949,
+      "retention": "Keep while this evidence/build is active; remove together after supersession, preserving owner files and native saves"
+    }
+  ],
+  "retained_bytes": 587125341,
+  "limits": [
+    "Unpaced headless output; no desktop presents or hardware cadence acceptance",
+    "RGB changes include animated background; not semantic input latency",
+    "Direct observer cost retained; on/off host variability prevents reliable percentage overhead claim",
+    "Loop wall time includes CPU/software GE/waits, not exclusive CPU/GPU/I/O attribution",
+    "No new HLE/LLE contract, audio, model default, full sweep or soak gate closes",
+    "No game, hardware, owner profile, visible window or subagent used"
+  ],
+  "source_policy": {
+    "stubs": "passed",
+    "purity": "passed",
+    "strict_target_admission_changed": false
+  },
+  "licensing": "GPL-3.0-only combined headless adaptation; retained component terms, authored MIT tests/report reader; no firmware/binary redistribution"
+}

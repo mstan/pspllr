@@ -32,7 +32,7 @@ def run(args):
         raise ValueError('Use at most 32 distinct unsigned NIDs')
     names=['xmb_cost_probe.py','xmb_build.py','xmb_debug_server.py','xmb_foundation.py',
            'xmb_input_metadata.py','xmb_aot.py','xmb_live_overlay.py','xmb_delivery_overlay.py',
-           'xmb_native_leaf.py','xmb_batch.py']
+           'xmb_native_leaf.py','xmb_batch.py','xmb_content_report.py']
     producers={n:Path(__file__).with_name(n).read_bytes() for n in names}
     build=validate_build(args.build_receipt,'headless')
     if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
@@ -40,6 +40,8 @@ def run(args):
     if args.recording!='absent' and build['kind']!='xmb-live':raise ValueError('Recorder selection needs live overlay')
     if args.recording=='absent' and build['kind']=='xmb-live':raise ValueError('Live build must explicitly select recorder on/off')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    if args.content_observations and not overlay.get('headless_content_observations'):
+        raise ValueError('Content observation requires its explicit frozen build capability')
     if args.services!='absent' and not overlay.get('service_history'):
         raise ValueError('Service recording selection needs its explicit build capability')
     if args.services=='absent' and overlay.get('service_history'):
@@ -69,6 +71,9 @@ def run(args):
         p=out/rel;p.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,p);checked(p,sha)
     metadata=prepare(out,copies,pin(args.foundation_receipt),None,args.metadata_input)
     env=os.environ.copy()
+    # The paired off control cannot inherit an outer diagnostic request.
+    env.pop('PSPRECOMP_XMB_CONTENT_REPORT',None)
+    if args.content_observations:env['PSPRECOMP_XMB_CONTENT_REPORT']=str(out/'content-observations.json')
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
         (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
     config=out/'fixture.ini'
@@ -83,6 +88,7 @@ def run(args):
         'cpu_selection':'original' if overlay['reference'] else 'static_native',
         'recording':args.recording,'command':command,'foundation':pin(args.foundation_receipt),
         'service_recording':args.services,
+        'content_observations_requested':args.content_observations,
         'rtc_reference':pin(args.rtc_reference),'filesystem_input_metadata':metadata,
         'producers':[pin(out/'tools'/n) for n in producers],
         'native_resolution':True,'software_renderer':True,'per_instruction_profiling_enabled':False,
@@ -159,6 +165,12 @@ def run(args):
             if core.returncode!=0 or not match or int(match[2])<23:raise ValueError('Route did not complete normally')
             record['frame_stats']=match[0];record['guest_seconds_reported']=int(match[2])
             record['flips_reported_not_fresh_frames']=int(match[1]);record['core_reported_wall_seconds']=float(match[3])
+            if args.content_observations:
+                from xmb_content_report import summarize
+                path=out/'content-observations.json'
+                record['content_observations']=pin(path)
+                record['content_summary']=summarize(json.loads(path.read_bytes()),resume_ns=before,exit_ns=after)
+            elif (out/'content-observations.json').exists():raise ValueError('Disabled observer produced a report')
             record['status']='captured'
     except Exception as exc:record.update(status='failed',error=repr(exc))
     finally:
@@ -179,4 +191,5 @@ if __name__=='__main__':
     p.add_argument('--recording',choices=['on','off','absent'],required=True)
     p.add_argument('--services',choices=['on','off','absent'],default='absent')
     p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[])
+    p.add_argument('--content-observations',action='store_true',help='Observe exact displayed RGB changes and main-loop wall phases; includes measured observer cost')
     raise SystemExit(run(p.parse_args()))

@@ -12,6 +12,12 @@ Additional pinned SysMem allocation interpretation accompanies the
 [fixed-address edge receipt](reference-results/XMB-MEMORY-EDGES-20261025.json);
 the counterpart executes owned original instructions rather than compiled uOFW.
 
+The [headless content/cost report](XMB_CONTENT_COST_RESULTS.md) adapts only the
+pinned foundation's headless host loop under the existing GPL-3.0-only combined
+experiment. It leaves the selected CPU/HLE/renderer sources byte-identical,
+records exact displayed-RGB changes and preserves software rendering. Its
+observations do not qualify a new HLE/LLE contract or desktop performance.
+
 **HLE must match our runnable LLE contract and meet its performance gate.**
 Many LLE instructions, calls or device interactions may become one HLE operation.
 We supply the LLE scaffold where a useful donor does not have one. LLE need not

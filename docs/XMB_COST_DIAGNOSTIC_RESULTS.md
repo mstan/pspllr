@@ -9,6 +9,12 @@ reduces native route duration to 13.49–13.69 seconds while retaining the exact
 sampled state and instruction coverage. The table below preserves the initial
 baseline; it is not the current indexed build's cost.
 
+The later [bounded RGB-content observation](XMB_CONTENT_COST_RESULTS.md)
+separates changed images from repeated boundaries and measures observer and
+main-loop wall costs. Its fresh on/off samples retain substantial host timing
+variation; they do not establish a desktop performance or aggregate overhead
+pass.
+
 | CPU / diagnostics | Route host seconds | Process CPU seconds |
 |---|---:|---:|
 | Original interpreter, recorder absent | 11.881 | 25.422 |

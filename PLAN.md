@@ -285,7 +285,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Reached XMB settings persistence | `beads-tud.30.15.4` | **Closed bounded integer slice:** actual adopted provider matches two original 14-call writes/nine-call fresh reloads, including per-call file effects; two genuine UI edit/restarts retain Fast; faulty caller and old lost-persistence controls reject | Broader types, context, timing, dirty snapshots, inventory and performance remain open |
 | Reached XMB hardware-model identity | `beads-tud.30.15.5` | **Closed bounded Fat/Slim getter:** actual adopted callers match original SysMem initialization; short native Game/Video routes pass for both selections | Full model/device behavior, inventory and Skype causality remain unqualified |
 | Fat/Slim memory domains and default | `beads-tud.30.15.6` | Fixed-address suffix correction matches two fresh 24-call Fat originals/actual callers with exact free returns after four legal original setup calls; 35-call regression and short native XMB route pass; original Slim geometry and actual domain mismatch retained | Qualify the Slim domain/default and other reached ownership/error gaps, preserving 1000/owner profiles; no blanket extra game RAM |
-| HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
+| HLE product performance | `beads-tud.30.16` | Indexed native XMB lookup reduced headless route cost; three fresh RGB-observed runs now separate 961 changed images from three repeats after warmup, at about 16.68 ms guest intervals. Main run loop dominates; observer cost and variable host tails retained. Earlier game 0.89x and bounded GE results remain separate, with game playtests paused | [Content/cost evidence](docs/XMB_CONTENT_COST_RESULTS.md); desktop cadence, semantic input latency, audio/A-V and CPU/GPU/I/O attribution remain open. Headless throughput and pixel-kernel gains are not product performance passes |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
 or every stage. Donor warps and invulnerability may locate a diagnostic case;
@@ -509,6 +509,22 @@ the same executable. Source generation/validation still cost time; this is no
 runtime performance claim. Keep that cache for incremental work and restore it
 only through its exact receipt. No product/strict/inventory gate advances.
 [Structured evidence](docs/reference-results/XMB-MEMORY-EDGES-20261025.json).
+
+**Content/cost checkpoint:** [bounded RGB observations](docs/XMB_CONTENT_COST_RESULTS.md)
+now distinguish exact image changes from repeated render boundaries. Three
+fresh instrumented runs each retain 961 changed images and three repeats after
+warmup, at roughly 16.68 ms guest intervals, with no steady-state readback gap.
+Three fresh off controls retain host variability; a reliable aggregate observer
+overhead percentage is not established. Direct observer cost is 1.10–1.23 host
+seconds per route. Main-loop wall time dominates; frame housekeeping is under
+0.01 seconds. Profile guest CPU/software GE inside that loop next, rather than
+changing frame housekeeping. The diagnostic changes only the headless harness
+and adds a header; the other 14 overlay files match the last validated build.
+Default recording is off; the actual TCP five-image/four-input route passes.
+No desktop, audio, semantic-latency, new HLE/LLE, model-default, full-sweep or
+soak gate advances. Keep GoW/hardware/visible launches paused and retain the
+exact private overlay for incremental work.
+[Structured evidence](docs/reference-results/XMB-CONTENT-COST-20261025.json).
 
 **Service history checkpoint:** [bounded dispatch diagnostics](docs/XMB_SERVICE_HISTORY_RESULTS.md)
 now retain actual NID/argument/thread/context records after native process loss,

@@ -386,7 +386,7 @@ def index_dispatch(data):
     return output.encode(),metadata
 
 
-def render(root, base_path, indexed=False, services=False, registry=False, model=False, memory=False):
+def render(root, base_path, indexed=False, services=False, registry=False, model=False, memory=False, content=False):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
@@ -468,6 +468,18 @@ def render(root, base_path, indexed=False, services=False, registry=False, model
             files.update(memory_render(root))
         else:raise ValueError('Invalid memory suffix source identity')
         base=dict(base,partition2_memory_suffix=True)
+    if content:
+        if isinstance(content,dict):
+            if content.get('profile')!='headless-content-observation-v1':raise ValueError('Unknown content observation profile')
+            producer=checked(Path(content['generator']['path']),content['generator']['sha256'])
+            spec=importlib.util.spec_from_file_location('frozen_native_content_metrics',producer)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            files.update(module.render(files))
+        elif content is True:
+            from xmb_content_metrics import render as content_render
+            files.update(content_render(files))
+        else:raise ValueError('Invalid content observation source identity')
+        base=dict(base,headless_content_observations=True)
     return base,files
 
 
@@ -494,6 +506,7 @@ def main():
     p.add_argument('--update-overlay',type=Path,help='Validate an applied prior overlay and preserve byte-identical source timestamps for incremental builds')
     p.add_argument('--indexed-dispatch',action='store_true',help='Experimental host entry lookup; compiled CPU operations/guards unchanged')
     p.add_argument('--service-history',action='store_true',help='Build bounded HLE dispatch history; recording remains disabled until requested')
+    p.add_argument('--content-observations',action='store_true',help='Build opt-in headless displayed-RGB and run-loop diagnostics; disabled by default')
     registry=p.add_mutually_exclusive_group()
     registry.add_argument('--registry-integer-store',dest='registry_integer_store',action='store_true',default=True,
         help='Original-format existing-integer Registry persistence (default for new delivery builds)')
@@ -507,7 +520,7 @@ def main():
     if args.restore_overlay and args.update_overlay:raise ValueError('Choose restore or update, not both')
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False),r.get('memory_edges',False))
+        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False),r.get('memory_edges',False),r.get('content_metrics',False))
         tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])+(['Core/HLE/sceKernelHeap.cpp'] if r.get('configured_model_identity') else [])+(['Core/HLE/sceKernelMemory.cpp'] if r.get('partition2_memory_suffix') else [])
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
@@ -525,7 +538,7 @@ def main():
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity,args.partition2_memory_suffix)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity,args.partition2_memory_suffix,args.content_observations)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for name in set(prior_files)-set(files):
         # Only paths from the exact validated overlay can be retired. Restore
@@ -556,6 +569,11 @@ def main():
         (out/'memory_generator.py').write_bytes(Path(__file__).with_name('xmb_memory_edges.py').read_bytes())
         result.update(guest_service_or_clock_behavior_changed=True,
             memory_edges={'profile':'partition2-fixed-address-suffix-v1','generator':pin(out/'memory_generator.py')})
+    if args.content_observations:
+        (out/'content_generator.py').write_bytes(Path(__file__).with_name('xmb_content_metrics.py').read_bytes())
+        result.update(content_metrics={'profile':'headless-content-observation-v1',
+            'generator':pin(out/'content_generator.py')},content_observation_capacity=4096,
+            content_observation_default=False)
     write(out/'receipt.json',result);print(json.dumps({'files':len(files),'overlay':str(out/'receipt.json')}))
 
 

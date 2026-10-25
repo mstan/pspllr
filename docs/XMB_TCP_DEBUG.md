@@ -149,3 +149,9 @@ Windows shell quoting of JSON arrays.
 `python -X utf8 -B tools/pspref/xmb_debug_server_test.py` exercises transport and
 lifetime failures using an authored backend. Those tests do not execute or
 qualify firmware/HLE. Native execution evidence is recorded separately.
+
+The optional [headless content/cost report](XMB_CONTENT_COST_RESULTS.md) compares
+all displayed RGB bytes at normal render boundaries and records bounded timing
+observations. It is separate from the live register ring and stays disabled
+unless explicitly requested in a capable build. Neither report's boundary
+count proves host presentation or semantic input latency.
