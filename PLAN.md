@@ -432,11 +432,26 @@ retain the final producer version, negative checks and explicit prefix scope.
 The shortened ballista route reaches the lower room, but repeated chest
 positioning does not establish healing. Defer that positioning work.
 
-**Next reached renderer action:** capture a complete exercised GE job and its
-required starting state, then compare it with the retained runnable low-level
-reference. Use the recorded controls for candidate comparisons and native whole
-jobs; avoid another disconnected tiny-triangle campaign. Existing GPU output
-differences and broader ownership/completion remain open. Continue two fresh
+**Whole-job checkpoint (October 28):** an actual Attica job now captures 80,442
+commands, GE/vertex state, 32 MiB RAM and 2 MiB VRAM before/after execution.
+The separate native replay reproduces every final byte in three runs, including
+the final reviewed build, in 0.21–0.25 seconds of child execution. An actual CLI
+one-byte VRAM mutation rejects. This replaces repeated opening sequences for
+this renderer investigation; it is not game-performance evidence. The original
+independent software reference completes but its queued raster output varies;
+the explicitly serial raster variant repeats exactly and still differs from
+native VRAM. No pixel tolerance or GE/product gate is admitted. The
+[whole-job results](docs/GOW_GE_JOB_RESULTS.md) preserve all rejected outcomes,
+the state-translation limits, source identities and reproducible commands.
+
+**Next reached renderer action:** use the captured whole job to identify the
+first differing operation/state, or adapt the already pinned maintained C++
+software GE when it offers a clearer independent counterpart. Qualify the
+reference translation before assigning this mismatch to either implementation.
+Keep the portable/game routes and previous rejection cases. Avoid another
+disconnected tiny-triangle campaign or a full software opening merely to repeat
+this job. Existing GPU output differences and broader ownership/completion
+remain open. Continue two fresh
 five-minute active gameplay
 routes and native save/fresh-process reload where naturally reached. Address
 reached ownership/completion and rendering

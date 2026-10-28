@@ -1,0 +1,368 @@
+{
+  "schema": "psprecomp.gow.ge-job.root-review.v1",
+  "date": "2026-10-28",
+  "issue": "beads-tud.30.13",
+  "source_baseline": "bd77780",
+  "evidence_root": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022",
+  "source_pins": [
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\ge_job.py",
+      "sha256": "93ae9fe3eb5ec792a9fb070e5d8a47659056d80f2ffa3789f6f75cff839a2d6e",
+      "bytes": 9628
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\ge_job_capture.h",
+      "sha256": "f620aa49d7fab7e6c3584fc123c68ccfdf9a91d627aa439956abb1ff527a526e",
+      "bytes": 2812
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\ge_job_replay.h",
+      "sha256": "cc79956d821c15a6432ebe9f01f719461d663ced54446e167fcf3981df71ae6c",
+      "bytes": 2254
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\replay_ge_job.py",
+      "sha256": "b8d5a01cd290ebf02251a4ec26b545e48aa9ed7e895da62d8c5eb28e651c1474",
+      "bytes": 4094
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\run_route.py",
+      "sha256": "f3be35e54886d0bf7889cb6d5dafb4209c685db32d3df4bc083ebf9cee46970a",
+      "bytes": 29103
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\test_run_route.py",
+      "sha256": "dff5cbb35807412c5bdb35430cc9ae44e90cb633888e656f017fdd9736365f91",
+      "bytes": 10089
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\GeJobReference.java",
+      "sha256": "561adc5730d2634fa59c2bbdcdd2f7e72c26a5ed69183b152cb29289d7c38c68",
+      "bytes": 10321
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\job_reference.py",
+      "sha256": "cc78d4d5fce1cb3d778c705532ca331acebaee938a016355cc5305b500cb54cc",
+      "bytes": 8877
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\test_job_reference.py",
+      "sha256": "e7a24424500b6cc03b0ce08cf9684ecf9b86f9596793f94c7a34bf34015ced1a",
+      "bytes": 5875
+    }
+  ],
+  "review_script": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\review_ge_job_20261028.py",
+    "sha256": "c577710ae4c2ee990492c2762283aa6a45ebc41567d1ed4a583011dfcc0dcdf3",
+    "bytes": 10118
+  },
+  "builds": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-build-20261028-02\\receipt.json",
+        "sha256": "9c3218bb3c634814cdfea6a418aaa03dc6a4f11e7e58788b3287c3b1e466b7b6",
+        "bytes": 48597
+      },
+      "retained_base_objects": 130
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-build-20261028-03\\receipt.json",
+        "sha256": "7fd9b5b03746195c4cd4df51312bf8d0544c9aaa20889dd68911cf4f933cbed9",
+        "bytes": 49120
+      },
+      "retained_base_objects": 130
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-build-20261028-01\\receipt.json",
+        "sha256": "1ab5897e754c6540986530669ba261a3550800a90cf5eb0588b46aab6111e612",
+        "bytes": 49681
+      },
+      "retained_base_objects": 129
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-build-20261028-02\\receipt.json",
+        "sha256": "19ad89237236ce8b625436ab5c1f89c536867dc0459226a05c469ba9bef32886",
+        "bytes": 49681
+      },
+      "retained_base_objects": 129
+    }
+  ],
+  "capture": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\receipt.json",
+      "sha256": "915834debecf2b0f2aa15570218881040aa22f32d868ae524afe26c127fc7f5c",
+      "bytes": 7542
+    },
+    "list": "0x084801f0",
+    "ordinal": 4505,
+    "command_fetches": 80442,
+    "primitive_fetches": 12066,
+    "call_ret_pairs": 2420,
+    "transfers": 348,
+    "raw_files": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-commands.bin",
+        "sha256": "8c26fd6a43adc8bba92812f8ffea7d59bdcf45fb9729fd9c14c61c430e4e7764",
+        "bytes": 643536
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-meta.bin",
+        "sha256": "3b827c390ae3c172f4f02013db80dcdc0e1abc13aed9c62695ef0664de678217",
+        "bytes": 64
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-post.ram",
+        "sha256": "dede718d68b01a855b14a4263e8265912cd221c4091718a28681eaad84833fa1",
+        "bytes": 33554432
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-post.state",
+        "sha256": "f8f2fcac1defaa57dc8a2f457edc2fafb444418a06425d5bc7cc18ab68a492fc",
+        "bytes": 2708
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-post.vertex",
+        "sha256": "3d6ecbef46904a63dc09d479764a4ca2cb0aa1644c3f6468db0f7d843ba2afaa",
+        "bytes": 20
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-post.vram",
+        "sha256": "d5b045645794cb6568572766eff7a399c2d26a2e8d7fa8af90f68e1f96d74efd",
+        "bytes": 2097152
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-pre.ram",
+        "sha256": "dede718d68b01a855b14a4263e8265912cd221c4091718a28681eaad84833fa1",
+        "bytes": 33554432
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-pre.state",
+        "sha256": "df14925b3e69b4fc3ff996d72017d6ce09840946d4d899c313b8f7757d211e5b",
+        "bytes": 2708
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-pre.vertex",
+        "sha256": "3d6ecbef46904a63dc09d479764a4ca2cb0aa1644c3f6468db0f7d843ba2afaa",
+        "bytes": 20
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01\\ge-job-pre.vram",
+        "sha256": "204891b413490e94c73e6ef37582ec439f4513d6fa457d542073ea39683c8b0f",
+        "bytes": 2097152
+      }
+    ]
+  },
+  "native_replays": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-20261028-01\\receipt.json",
+        "sha256": "3e134c6ef1333f83c587ca1492ab60933827080d24685e42b256396a2086bfe3",
+        "bytes": 4812
+      },
+      "elapsed_seconds": 0.21816650009714067
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-20261028-02\\receipt.json",
+        "sha256": "5d25cf78e20db35a26657be7e80b60b5962b806fc41ed6eab9f0a26bd47aa1d7",
+        "bytes": 4812
+      },
+      "elapsed_seconds": 0.24602299998514354
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-20261028-03\\receipt.json",
+        "sha256": "16234e30e7fdcd02087fd0527eb4d939269200903a1ccc02810ef14f6ab984b9",
+        "bytes": 4812
+      },
+      "elapsed_seconds": 0.21306059998460114
+    }
+  ],
+  "negative": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-negative-20261028-02\\receipt.json",
+      "sha256": "d9f3cc5bd85478996812af509df6a1e613c5df7d898064b982eceea194ee2d95",
+      "bytes": 4852
+    },
+    "observed_public_cli_exit_code": 1,
+    "injected_vram_byte": 573440,
+    "differing_bytes": 1,
+    "renderer_fault": false
+  },
+  "independent_references": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-06\\receipt.json",
+        "sha256": "82a81b4a3d18cf99ee0eecc80b7e4d47fe25b04e39ee4a2f0f684e340b0ac93d",
+        "bytes": 6062
+      },
+      "scheduling": "serial",
+      "vram_sha256": "b2ae9109431a034502367add492f66f9faed28a328b7a4791fe1c8fa1cde03f8",
+      "different_vram_bytes": 696086,
+      "first_difference": 573441,
+      "observed_public_cli_exit_code": 1,
+      "prim_fetch_sequence_exact": true
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-07\\receipt.json",
+        "sha256": "6e4c209b22d83eb24a3ba603f7cb240d90bb54fe0941d72c90918a0ed6176fca",
+        "bytes": 6060
+      },
+      "scheduling": "serial",
+      "vram_sha256": "b2ae9109431a034502367add492f66f9faed28a328b7a4791fe1c8fa1cde03f8",
+      "different_vram_bytes": 696086,
+      "first_difference": 573441,
+      "observed_public_cli_exit_code": 1,
+      "prim_fetch_sequence_exact": true
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-08\\receipt.json",
+        "sha256": "ad79268a9573af38b5b5d39d7fd52712fa88ab49434603d6f0864ecacd68f62a",
+        "bytes": 6063
+      },
+      "scheduling": "queued",
+      "vram_sha256": "1b1f2cbcfaae75a19197a98bbc0d1d0b08a45cfbdb5021f8fa0cc8117d0d3aac",
+      "different_vram_bytes": 695783,
+      "first_difference": 573440,
+      "observed_public_cli_exit_code": 1,
+      "prim_fetch_sequence_exact": true
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-09\\receipt.json",
+        "sha256": "1afd33dd63743c03f403f390b4722ca27b7da820f912b178bbe79e97703309ee",
+        "bytes": 6063
+      },
+      "scheduling": "queued",
+      "vram_sha256": "ca1afa48065f4d9479764e8488158457a3369a129ef073304bc3b7763dd03615",
+      "different_vram_bytes": 696080,
+      "first_difference": 573440,
+      "observed_public_cli_exit_code": 1,
+      "prim_fetch_sequence_exact": true
+    }
+  ],
+  "independent_agreement": false,
+  "native_replay_exact": true,
+  "validation": {
+    "job_test_methods": 5,
+    "route_test_methods": 19,
+    "native_source_policy": {
+      "stubs": "pass",
+      "purity": "pass"
+    },
+    "changed_worktree_sources_only": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\changed-sources-only.json",
+      "sha256": "25a32cb0b019e9960545ade73918a5b2bbccf0fc349aae2176b3fa142d6c069a",
+      "bytes": 660
+    },
+    "separate_git_read_diagnostic": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\git-read-diagnostic\\receipt.json",
+      "sha256": "600ca384c3788eaca6788c53cdd86a40ceea4b18034a374d225b8d3a1514e5bc",
+      "bytes": 359
+    },
+    "logs": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\job-tests.txt",
+        "sha256": "fb83bd9332277f0fcd7150d14901d2f8f83ff23b1b75a4b256a3e87f1beba387",
+        "bytes": 2588
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\route-tests.txt",
+        "sha256": "b2f81cf6871179259143ba8bb213ebb261b7a4859ca93477fa6f4aeace0fad81",
+        "bytes": 6984
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\stubs.txt",
+        "sha256": "57d27b219c493747ba8b9195430c728dd9525d63a5343fec48e6ca66dcf0e63b",
+        "bytes": 44
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\stubs-timeout-01.txt",
+        "sha256": "3add0ac75d34a7e98cff0222f3172718c052d42551f82265b775226c0270d8e5",
+        "bytes": 996
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\stubs-timeout-02.txt",
+        "sha256": "aa2ccb28eea598954c9663e271bc8f03b4b646a49704fa77a56473da0a846cbe",
+        "bytes": 994
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028\\purity.txt",
+        "sha256": "993869a7759e04542ab455e84148ff9f8dfbcfbfb49e9cbb0e5f79f4031914ff",
+        "bytes": 46
+      }
+    ]
+  },
+  "preserved_wip": [
+    {
+      "path": "tools/pspref/sysmem/run_reference.py",
+      "sha256": "b6eee42938555582d2a563c1cec3e26311123cdb94d34f3f1871afaa1d3d1cea"
+    },
+    {
+      "path": "tools/pspref/threadman/README.md",
+      "sha256": "5ff23b446e835994c5391e65566db540316b9629ce1a48010fed33854e7def3c"
+    },
+    {
+      "path": "tools/pspref/threadman/creation_fixture.py",
+      "sha256": "a432b37a123641ec03acd5f5f2813c46f2a6578f359c021121ad8ad7f5a6f56a"
+    },
+    {
+      "path": "tools/pspref/threadman/vsh_creation_fixture.py",
+      "sha256": "c594fc0a491369c82ce3b0fadc8fbb6ec23e8ce5ac2e75e42ed38114051cda82"
+    }
+  ],
+  "no_product_gate_advanced": true,
+  "no_game_performance_claim": true,
+  "visual_inspection": "Same Attica/tutorial composition; substantial reference scene artifacts; cause unqualified",
+  "visuals": {
+    "native": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-03\\native-frame.png",
+      "sha256": "b2281ad9702a9aad70f960fa3dd3226b43b9c2c84cbfb09be2cda5146160944e",
+      "bytes": 220790
+    },
+    "serial_reference": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-07\\reference-frame.png",
+      "sha256": "1c8e82b0c6c6c86f4d2491a1e559bed3274a30b029d309b13a8cce6b5df4047c",
+      "bytes": 259113
+    },
+    "derivation": "ABGR8888 byte view as RGBA; post-state framebuffer VRAM offset0x8C000, stride512, top-left480x272 crop"
+  },
+  "limitations": [
+    "State translation versus renderer fault not isolated",
+    "Queued original reference output varies",
+    "Serial variant changes host scheduling only; not a timing/ownership/delivery qualification",
+    "Replay is same-implementation reproduction, not independent LLE agreement",
+    "Native GPU ownership/list/service callbacks and full gameplay/performance remain open",
+    "132 direct objects/resources audited; no new transitive library qualification"
+  ],
+  "retained_data": "Named build/capture/native-replay/reference/private-policy directories under this evidence root; retain while mismatch active, compact disposable classes/temp after retaining required evidence",
+  "retained_directories": [
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-build-20261028-01",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-build-20261028-02",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-build-20261028-03",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-build-20261028-01",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-build-20261028-02",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-ge-job-software-20261028-01",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-01",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-02",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-03",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-04",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-05",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-06",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-07",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-08",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-reference-20261028-09",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-20261028-01",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-20261028-02",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-20261028-03",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-negative-20261028-01",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-replay-negative-20261028-02",
+    "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-policy-20261028"
+  ],
+  "cleaned_scratch": "C:\\Temp\\Codex\\psprecomp-ge-job-policy-20261028 (verified empty/non-reparse and removed)"
+}

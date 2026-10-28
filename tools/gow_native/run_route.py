@@ -53,6 +53,8 @@ def sha256_file(path: Path) -> str:
 
 
 def validate_renderer_selection(renderer: str, build_receipt: dict | None) -> None:
+    if (build_receipt or {}).get('ge_job_capture') and renderer != 'soft':
+        raise ValueError('Job capture requires authoritative software memory; no GPU capture admission')
     if renderer == 'soft':
         return
     candidate = (build_receipt or {}).get('renderer_candidate', {})

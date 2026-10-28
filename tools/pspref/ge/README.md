@@ -185,3 +185,27 @@ it does not launch a GPU or game:
 
 The default selector remains `cpu-write-rtt-readback`. The optional case has a
 separate source, object and receipt identity. See the [result and scope](../../../docs/GE_RTT_PARTIAL_RESULTS.md).
+
+## Actual game job replay
+
+`job_reference.py --capture <completed-capture-route> --output <fresh-G-directory>`
+imports the actual game's pre-job RAM, VRAM, command/matrix/palette state and
+retained vertex attributes into the same pinned original GE/software renderer.
+It initializes only the original CPU buffers, without its optional GL thread or
+a desktop window. Callback bodies, guest time, kernel service ownership and GPU
+coherence are outside this boundary. State translation is explicit fixture code
+and remains unqualified where the two outputs disagree.
+
+`--scheduling queued` retains original host-worker scheduling. The observed full
+Attica job is not repeatable on that path. `--scheduling serial` calls the
+original prepare/raster methods immediately, retaining opcode/pixel algorithms
+and guest order, with no timing claim. Its two repeated outputs agree with one
+another and still reject the native VRAM output. Exit 0 requires completed-list
+observations and exact final RAM/VRAM agreement; a successful JVM alone cannot
+pass. Fetch read-ahead/history differences are diagnostic, not contract gates.
+
+`GeJobReference.java` is a GPL-3.0-only development adapter for the retained
+GPL-3.0-or-later Jpcsp implementation (including gid15's software renderer).
+No JAR, captured game data or renderer is added to shipping targets. The separate
+native replay and complete commands are in the
+[whole-job result](../../../docs/GOW_GE_JOB_RESULTS.md).

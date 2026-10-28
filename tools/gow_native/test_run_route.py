@@ -69,6 +69,15 @@ class RecordedInputTests(unittest.TestCase):
 
 
 class RouteCompletionTests(unittest.TestCase):
+    def test_job_capture_cannot_claim_a_gpu_owned_initial_state(self):
+        capture = {'ge_job_capture': {'required_renderer': 'soft'},
+                   'renderer_candidate': {'kind': 'gow-vulkan-through-contract-candidate', 'driver': 'vulkan'},
+                   'packet_test_entries_linked': False}
+        validate_renderer_selection('soft', capture)
+        for renderer in ['gpu', 'both']:
+            with self.subTest(renderer=renderer), self.assertRaises(ValueError):
+                validate_renderer_selection(renderer, capture)
+
     def test_gpu_requires_explicit_game_candidate_not_packet_main(self):
         validate_renderer_selection('soft', None)
         good={'renderer_candidate':{'kind':'gow-vulkan-through-contract-candidate','driver':'vulkan'},

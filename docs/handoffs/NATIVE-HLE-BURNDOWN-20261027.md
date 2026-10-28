@@ -63,9 +63,12 @@ The current next sequence is:
 1. Reconcile the existing worktree and retained receipts; preserve subsequent
    work and the reviewed host QA package. Do not redo its completed checks or
    make this diagnostic feature a product prerequisite.
-2. Use exact recorded-input replay for candidate comparisons. Capture a complete
-   exercised GE job and its required starting state for comparison with the
-   runnable low-level reference; retain the portable renderer and prior cases.
+2. Use exact recorded-input replay for candidate comparisons. The complete
+   exercised GE job is now captured and its native offline replay matches every
+   final byte. The [whole-job result](../GOW_GE_JOB_RESULTS.md) retains the
+   independent raster mismatch and reference scheduling limitation. Use this
+   fast replay to qualify the translation and isolate the reached difference;
+   retain the portable renderer and prior cases. This is not a renderer pass.
 3. Continue the two fresh five-minute active routes with the now-passing Cyclops
    and SELECT Pause/Options controls, removing long inspection gaps. Chest
    positioning remains unverified and is deferred rather than a prerequisite.
