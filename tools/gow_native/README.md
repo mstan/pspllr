@@ -282,3 +282,19 @@ runs remain insufficient to qualify product performance. See the
 [Cyclops/menu results](../../docs/GOW_CYCLOPS_MENU_RESULTS.md) for the actual
 fresh route and its remaining acceptance gaps. Finish bounded input holds before
 the route ends; a requested hold cannot complete after the game has exited.
+
+Use `run --replay-receipt <prior-live-route/receipt.json>` to replay the actual
+recorded input with its observed RTC and exact within-frame timestamps. This
+replaces `--initial-route-config`; all other owned-input/build arguments remain
+required. Source and target must use the same owned image and disc. Candidate
+binaries may differ: both binary identities and the source outcome are retained.
+A terminal failed run can supply a closed recording for a regression case; that
+does not turn its outcome into a pass. Running sources, changed bytes, missing
+record endings, guest-time skip directives and another display cadence reject.
+`--max-frames` can select a bounded prefix, identified explicitly in the receipt.
+Each process still starts with a new empty private `ms0`.
+
+The [real replay checks](../../docs/GOW_CYCLOPS_MENU_RESULTS.md#recorded-input-replay)
+match all 6,001 common frame/time/primitive/vertex rows and 50 PNGs in both a
+same-build replay and a cross-build replay. They qualify the tested input path,
+not an independent LLE comparison, five minutes of active play or performance.

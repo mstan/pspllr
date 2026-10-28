@@ -423,9 +423,21 @@ control. [Results](docs/GOW_CYCLOPS_MENU_RESULTS.md) retain audio caveats, the
 late input deadline and unqualified save/performance/whole-LLE scope. No product
 gate closes from total duration or callback counts.
 
-**Next GoW action:** reuse the compact actual-input route, include the ordinary
-healing chest before the encounter and avoid long menu/observer gaps.
-Qualify two fresh five-minute active gameplay
+**Replay checkpoint (October 28):** exact actual-input/observed-RTC replay now
+supports both candidate builds and closed failed-source recordings, retaining
+their identities/outcomes. Same-build and cross-build 6,001-callback prefixes
+each match all 6,001 common frame/time/primitive/vertex rows and 50 common PNGs.
+The [replay results](docs/GOW_CYCLOPS_MENU_RESULTS.md#recorded-input-replay)
+retain the final producer version, negative checks and explicit prefix scope.
+The shortened ballista route reaches the lower room, but repeated chest
+positioning does not establish healing. Defer that positioning work.
+
+**Next reached renderer action:** capture a complete exercised GE job and its
+required starting state, then compare it with the retained runnable low-level
+reference. Use the recorded controls for candidate comparisons and native whole
+jobs; avoid another disconnected tiny-triangle campaign. Existing GPU output
+differences and broader ownership/completion remain open. Continue two fresh
+five-minute active gameplay
 routes and native save/fresh-process reload where naturally reached. Address
 reached ownership/completion and rendering
 contracts. Use the existing whole-frame diagnostic as needed; keep independent

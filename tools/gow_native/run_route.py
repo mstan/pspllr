@@ -91,6 +91,58 @@ def positive_int(value: Any, label: str, *, allow_zero: bool = False) -> int:
     return value
 
 
+def recorded_input(receipt_path: Path, *, executable_sha256: str, image_sha256: str,
+                   disc_sha256: str, frame_budget: int) -> tuple[bytes, dict]:
+    """Replay a closed input witness, including across candidate game builds."""
+    source = json.loads(receipt_path.read_bytes())
+    if (source.get('schema') != 'psprecomp.gow.live-controller-route.v1'
+            or not source.get('status') or source.get('status') in {'starting', 'running'}
+            or source.get('no_cheats_content_bypass_or_movie_skip') is not True
+            or not re.fullmatch(r'[0-9a-f]{64}', source.get('executable_sha256', ''))
+            or source.get('image_sha256') != image_sha256
+            or source.get('disc_sha256') != disc_sha256):
+        raise ValueError('Recording requires a terminal matching owned-game route')
+    positive_int(frame_budget, 'replay frame bound')
+    path = receipt_path.parent / 'input-recorded.txt'
+    if path.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError('Recording exceeds the bounded input size')
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != source.get('artifacts', {}).get('input-recorded.txt'):
+        raise ValueError('Recorded input changed after the source route')
+    text = data.decode('utf-8')
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or line == 'fps=60' or re.fullmatch(r'(rtc|end)=\d+', line):
+            continue
+        entry = re.fullmatch(r'\d+(?:@\d+)?:([^:]+):\d+(?:@\d+)?', line)
+        if entry:
+            for token in entry[1].split('+'):
+                axis = re.fullmatch(r'l[xy]=(\d{1,3})', token)
+                if token not in SUPPORTED_BUTTONS and not (axis and int(axis[1]) <= 255):
+                    raise ValueError('Recording contains an unknown control')
+        else:
+            raise ValueError('Recording contains an unrecorded directive or time skip')
+    ends = re.findall(r'^end=(\d+)\s*$', text, re.MULTILINE)
+    clocks = re.findall(r'^rtc=(\d+)\s*$', text, re.MULTILINE)
+    if len(ends) != 1 or len(clocks) != 1:
+        raise ValueError('Recording lacks its unique closed end/observed RTC')
+    count = positive_int(int(ends[0]), 'recorded frame count')
+    if count > 60000 or count > positive_int(source.get('max_frames'), 'source frame bound'):
+        raise ValueError('Recording exceeds its bounded source run')
+    if source.get('reported_frame_count') not in {None, count}:
+        raise ValueError('Recording end disagrees with the source report')
+    return data, {'receipt': str(receipt_path.resolve()),
+        'receipt_sha256': sha256_file(receipt_path), 'input': str(path.resolve()),
+        'input_sha256': digest, 'recorded_frame_count': count,
+        'replay_frame_bound': frame_budget, 'whole_recording_within_bound': frame_budget >= count,
+        'source_run_status': source['status'], 'source_executable_sha256': source['executable_sha256'],
+        'target_executable_sha256': executable_sha256,
+        'same_executable': source['executable_sha256'] == executable_sha256,
+        'observed_rtc': int(clocks[0]),
+        'scope': 'exact original input bytes including within-frame timestamps; fresh empty ms0'}
+
+
 def validate_route(route: Any, expected_exe_sha256: str = EXPECTED_EXE_SHA256) -> tuple[list[dict[str, Any]], list[int]]:
     if not isinstance(route, dict):
         raise ValueError("route config must be a JSON object")

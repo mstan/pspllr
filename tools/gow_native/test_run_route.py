@@ -1,8 +1,71 @@
 """Preserve the distinction between a requested frame stop and a native failure."""
 import unittest
+import hashlib
+import json
+import tempfile
 from pathlib import Path
 from unittest.mock import mock_open, patch
-from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection, comparison_frames, renderer_arguments
+from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection, comparison_frames, renderer_arguments, recorded_input
+
+
+class RecordedInputTests(unittest.TestCase):
+    def source(self, root):
+        data = b'# input witness\nrtc=1793203102\n1200:cross:2\n1202@20000000:square:1202@20000100\nend=1300\n'
+        (root / 'input-recorded.txt').write_bytes(data)
+        receipt = dict(schema='psprecomp.gow.live-controller-route.v1', status='completed',
+            return_code=0, scheduler_error_observed=False, no_cheats_content_bypass_or_movie_skip=True,
+            executable_sha256='a' * 64, image_sha256='image', disc_sha256='disc',
+            reported_frame_count=1300, max_frames=1300,
+            artifacts={'input-recorded.txt': hashlib.sha256(data).hexdigest()})
+        path = root / 'receipt.json'
+        path.write_text(json.dumps(receipt), encoding='utf-8')
+        return path, data, receipt
+
+    def read(self, path, **overrides):
+        args = dict(executable_sha256='a' * 64, image_sha256='image', disc_sha256='disc', frame_budget=1300)
+        return recorded_input(path, **(args | overrides))
+
+    def test_exact_input_and_within_frame_times_survive(self):
+        with tempfile.TemporaryDirectory(prefix='psp-recording-') as directory:
+            path, data, _ = self.source(Path(directory))
+            replay, identity = self.read(path)
+            self.assertEqual(replay, data)
+            self.assertEqual(identity['observed_rtc'], 1793203102)
+
+    def test_candidate_build_allowed_but_changed_bytes_and_owned_image_rejected(self):
+        with tempfile.TemporaryDirectory(prefix='psp-recording-') as directory:
+            path, data, _ = self.source(Path(directory))
+            replay, identity = self.read(path, executable_sha256='b' * 64)
+            self.assertEqual(replay, data)
+            self.assertFalse(identity['same_executable'])
+            with self.assertRaises(ValueError):self.read(path, image_sha256='other-game')
+            (path.parent / 'input-recorded.txt').write_bytes(data.replace(b'cross', b'circle'))
+            with self.assertRaises(ValueError):self.read(path)
+
+    def test_failed_source_and_short_prefix_retain_scope_but_running_source_rejects(self):
+        with tempfile.TemporaryDirectory(prefix='psp-recording-') as directory:
+            path, _, receipt = self.source(Path(directory))
+            _, identity = self.read(path, frame_budget=1299)
+            self.assertFalse(identity['whole_recording_within_bound'])
+            self.assertEqual(identity['replay_frame_bound'], 1299)
+            receipt.update(status='scheduler_stopped', scheduler_error_observed=True)
+            path.write_text(json.dumps(receipt), encoding='utf-8')
+            _, identity = self.read(path)
+            self.assertEqual(identity['source_run_status'], 'scheduler_stopped')
+            receipt['status'] = 'running'
+            path.write_text(json.dumps(receipt), encoding='utf-8')
+            with self.assertRaises(ValueError):self.read(path)
+
+    def test_guest_time_skip_cannot_be_admitted_by_just_updating_digest(self):
+        with tempfile.TemporaryDirectory(prefix='psp-recording-') as directory:
+            path, data, receipt = self.source(Path(directory))
+            for forbidden in [b'skip=1:2:100000', b'  skip=1:2:100000', b'fps=120', b'warp=1', b'1250:unknown:2']:
+                with self.subTest(forbidden=forbidden):
+                    candidate = data + forbidden + b'\n'
+                    (path.parent / 'input-recorded.txt').write_bytes(candidate)
+                    receipt['artifacts']['input-recorded.txt'] = hashlib.sha256(candidate).hexdigest()
+                    path.write_text(json.dumps(receipt), encoding='utf-8')
+                    with self.assertRaises(ValueError):self.read(path)
 
 
 class RouteCompletionTests(unittest.TestCase):

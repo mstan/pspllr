@@ -16,7 +16,7 @@ import uuid
 
 from run_route import (EXPECTED_DISC_SHA256, FORBIDDEN_ENV_KEYS, classify_run,
                        collect_perf, make_input_script, validate_route, write_json,
-                       validate_renderer_selection, renderer_arguments)
+                       validate_renderer_selection, renderer_arguments, recorded_input)
 from runner_control import process_cpu_usage, renderer_thread_budget, request_stop, wait_owned_process
 from sysmem_contract import PIN
 
@@ -130,6 +130,11 @@ def run(args):
         raise ValueError('Selected executable/image/disc identity changed')
     if not 1 <= args.frames_every <= 600 or not 1 <= args.max_frames <= 60000 or not 1000 <= args.wall_ms <= 3600000:
         raise ValueError('Unbounded live route')
+    replay = None
+    if args.replay_receipt:
+        replay = recorded_input(require_g(args.replay_receipt),
+            executable_sha256=build['executable_sha256'], image_sha256=build['owned_image_sha256'],
+            disc_sha256=EXPECTED_DISC_SHA256, frame_budget=args.max_frames)
     output.mkdir(parents=True, exist_ok=False)
     environment = os.environ.copy()
     for key in list(environment):
@@ -156,7 +161,9 @@ def run(args):
     # Ordinary menu buttons on the already-reviewed complete opening route.
     initial = output / 'initial-input.txt'
     initial_route = None
-    if args.initial_route_config:
+    if replay:
+        initial.write_bytes(replay[0])
+    elif args.initial_route_config:
         config_path = require_g(args.initial_route_config)
         initial_route = json.loads(config_path.read_bytes())
         actions, _ = validate_route(initial_route, build['executable_sha256'])
@@ -166,7 +173,8 @@ def run(args):
         write_json(output / 'initial-route.json', initial_route)
     else:
         initial_text = 'fps=60\n1200:cross:2\n1320:cross:2\n4700:cross:2\n'
-    initial.write_text(initial_text, encoding='utf-8', newline='\n')
+    if not replay:
+        initial.write_text(initial_text, encoding='utf-8', newline='\n')
     command = [str(exe), '--image', str(image), '--boot', '--disc', str(disc), '--ms0', str(output / 'ms0'),
         '--input', str(initial), '--record-input', str(output / 'input-recorded.txt'),
         '--mute', '--fps', '60', '--max-frames', str(args.max_frames),
@@ -186,6 +194,7 @@ def run(args):
         'started_utc': datetime.now(timezone.utc).isoformat(), 'isolated_output': str(output),
         'frames_every': args.frames_every, 'max_frames': args.max_frames, 'wall_ms': args.wall_ms}
     receipt['initial_route_sha256'] = sha(output / 'initial-route.json') if initial_route else None
+    receipt['replay_source'] = replay[1] if replay else None
     start = time.monotonic()
     write_json(receipt_path, receipt)
     try:
@@ -299,7 +308,10 @@ def main():
                         help='GPU requires the explicit combined whole-game/controller receipt')
     launch.add_argument('--headless-realtime-after-ms', type=int,
                         help='QA only: wait on existing virtual deadlines after this guest-time threshold; no clock changes or work skipping')
-    launch.add_argument('--initial-route-config', type=Path)
+    initial = launch.add_mutually_exclusive_group()
+    initial.add_argument('--initial-route-config', type=Path)
+    initial.add_argument('--replay-receipt', type=Path,
+                         help='replay exact actual-input bytes/observed RTC from a terminal owned-game route, including candidate builds; --max-frames can select a bounded prefix')
     control = subs.add_parser('state')
     control.add_argument('--session', type=Path, required=True)
     control.add_argument('--buttons', default='none')

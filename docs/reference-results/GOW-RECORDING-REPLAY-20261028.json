@@ -1,0 +1,151 @@
+{
+  "schema": "psprecomp.gow-recording-replay.v1",
+  "date": "2026-10-28",
+  "implementation_baseline": "c642115",
+  "source_route": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\receipt.json",
+    "sha256": "be56a3ae0cf4b7c2dc1a4f591f48c6af3b10567cde66ede9df769d5520fbcb3a"
+  },
+  "producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\review_recording_replay_20261028.py",
+    "sha256": "e2606fb936f123f9b6548a9a7bd4b2eb16c914f1cc6407a835962bd605dec66c"
+  },
+  "cases": [
+    {
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-replay-prefix-20261028-01\\receipt.json",
+        "sha256": "22bb3b0f05b4f36dc7a2dbb80dcf3ee94221b00dd3ff3ae982a2fea792fe99f1"
+      },
+      "source_freeze": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-replay-prefix-20261028-01\\producer-source\\receipt.json",
+        "sha256": "085b56dfa68ca33078d3569f8712e79ccdc19ee1274f9b0795dfab319fc28de3"
+      },
+      "final_implementation": false,
+      "rows_matched": 6001,
+      "input_segments_matched": 90,
+      "PNG_byte_matches": 50,
+      "visual_manifest": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-replay-prefix-20261028-01\\visual-prefix-manifest.json",
+        "sha256": "d16c0e9c70d3d561f5838e984b66d8b6dbd48edeacf9e199551d84a16acc0a38"
+      },
+      "replay_source": {
+        "input": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\input-recorded.txt",
+        "input_sha256": "e84617b4e66669145b2e1ebd91eb3e642354b8628dcb4af156417f6d4405337d",
+        "observed_rtc": 1793203102,
+        "receipt": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\receipt.json",
+        "receipt_sha256": "be56a3ae0cf4b7c2dc1a4f591f48c6af3b10567cde66ede9df769d5520fbcb3a",
+        "recorded_frame_count": 48000,
+        "replay_frame_bound": 6001,
+        "scope": "exact original input bytes including within-frame timestamps; fresh empty ms0",
+        "whole_recording_within_bound": false
+      },
+      "host_seconds": 29.01500000001397,
+      "host_process_cpu": {
+        "average_cores_used": 0.9882217042809179,
+        "average_machine_cpu_percent": 6.176385651755737,
+        "cpu_seconds": 28.65625,
+        "creation_filetime_100ns": 134376792939146728,
+        "elapsed_process_seconds": 28.9977946,
+        "exit_filetime_100ns": 134376793229124674,
+        "game_performance_qualified": false,
+        "host_logical_processors": 16,
+        "kernel_time_100ns": 23125000,
+        "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+        "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak",
+        "scope": "owned process, all threads; excludes child processes",
+        "status": "complete",
+        "user_time_100ns": 263437500
+      }
+    },
+    {
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-replay-cross-build-20261028-02\\receipt.json",
+        "sha256": "ba05f6ae0ad5527406b78e764f8ec0b576b1959b0868dd030d169ebbd707787e"
+      },
+      "source_freeze": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-replay-cross-build-20261028-02\\producer-source\\receipt.json",
+        "sha256": "64a7bb3194855be713df5401522a5922e54dccb23600652219bab92cc62da192"
+      },
+      "final_implementation": true,
+      "rows_matched": 6001,
+      "input_segments_matched": 90,
+      "PNG_byte_matches": 50,
+      "visual_manifest": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-replay-cross-build-20261028-02\\visual-prefix-manifest.json",
+        "sha256": "c40a956be660f2e9ae5167a62fb18211cf2d84706045290f6ce105647ce60418"
+      },
+      "replay_source": {
+        "input": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\input-recorded.txt",
+        "input_sha256": "e84617b4e66669145b2e1ebd91eb3e642354b8628dcb4af156417f6d4405337d",
+        "observed_rtc": 1793203102,
+        "receipt": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\receipt.json",
+        "receipt_sha256": "be56a3ae0cf4b7c2dc1a4f591f48c6af3b10567cde66ede9df769d5520fbcb3a",
+        "recorded_frame_count": 48000,
+        "replay_frame_bound": 6001,
+        "same_executable": false,
+        "scope": "exact original input bytes including within-frame timestamps; fresh empty ms0",
+        "source_executable_sha256": "3913744468c99be5044680a4e44973117028f7bfd78b5d5522485b8ba72c79e5",
+        "source_run_status": "completed",
+        "target_executable_sha256": "fdf4cf03b40c2a98f23bd41f5209224e1478ae0c0c5893a095035bf59c8282d4",
+        "whole_recording_within_bound": false
+      },
+      "host_seconds": 36.06299999996554,
+      "host_process_cpu": {
+        "average_cores_used": 0.9533064609961384,
+        "average_machine_cpu_percent": 5.958165381225864,
+        "cpu_seconds": 34.359375,
+        "creation_filetime_100ns": 134376798270603584,
+        "elapsed_process_seconds": 36.0423184,
+        "exit_filetime_100ns": 134376798631026768,
+        "game_performance_qualified": false,
+        "host_logical_processors": 16,
+        "kernel_time_100ns": 41093750,
+        "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+        "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak",
+        "scope": "owned process, all threads; excludes child processes",
+        "status": "complete",
+        "user_time_100ns": 302500000
+      }
+    }
+  ],
+  "closed_failed_source_admission": {
+    "receipt": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-paced-door-20261028-02\\receipt.json",
+    "receipt_sha256": "41fa2b06c33b767c9d10a01d291fa7034149b43002b0e1acae6211129dacfacd",
+    "input": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-paced-door-20261028-02\\input-recorded.txt",
+    "input_sha256": "95b7e440961163269b577286a7cbd6bf5e070d568713dd40b4329e94f68524c9",
+    "recorded_frame_count": 54708,
+    "replay_frame_bound": 6001,
+    "whole_recording_within_bound": false,
+    "source_run_status": "scheduler_stopped",
+    "source_executable_sha256": "5c2b4cd61ccba50d170e1a1432cac45240abb2468a7c645064fc6f1d933c69db",
+    "target_executable_sha256": "fdf4cf03b40c2a98f23bd41f5209224e1478ae0c0c5893a095035bf59c8282d4",
+    "same_executable": false,
+    "observed_rtc": 1793170805,
+    "scope": "exact original input bytes including within-frame timestamps; fresh empty ms0"
+  },
+  "actual_changed_input_rejection": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\replay-changed-recording-20261028\\negative.json",
+    "sha256": "66131bcbdbab24e66807c03f0053bed7325c65324dd8b8becf12f17aec0241a2"
+  },
+  "validation": {
+    "Windows_host_methods": 33,
+    "Linux_route_methods": 18,
+    "stubs_policy": "passed",
+    "purity_policy": "passed",
+    "policy_first_attempt": "Could not establish authority after Windows temporary-file sharing failure; unchanged audits passed with direct native Git and process-local G: temporary files; owned abandoned C: data removed"
+  },
+  "navigation_attempt": {
+    "run": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-healing-chest-20261028-01\\receipt.json",
+      "sha256": "5554b20570545a8252be4d5aaa5c171ad1e6d5efa88f007b3f25e00ae74f9ba4"
+    },
+    "normal_48000_callback_bound_completed": true,
+    "ballista_tutorial_idle_removed_frames": 2550,
+    "healing": "unverified; positioning deferred",
+    "two_active_five_minute_routes": "unqualified"
+  },
+  "scope": "Recorded input replay, prefix controls/counters and same-native-game image identity. No independent LLE, original-speed, active-duration, save or whole-renderer promotion.",
+  "raw_costs_are_optimization_ab_or_product_performance": false,
+  "issue_closures": [],
+  "product_or_strict_gates_advanced": false
+}

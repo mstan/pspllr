@@ -63,12 +63,13 @@ The current next sequence is:
 1. Reconcile the existing worktree and retained receipts; preserve subsequent
    work and the reviewed host QA package. Do not redo its completed checks or
    make this diagnostic feature a product prerequisite.
-2. Reuse the now-passing compact Cyclops and SELECT Pause/Options controls,
-   include ordinary healing-chest interaction before the encounter and remove
-   long inspection gaps. Reach native save/reload only where naturally
-   available; complete two fresh five-minute active routes.
-3. Qualify the reached GPU rendering and memory/completion boundaries while
-   retaining the working portable renderer and independent reference fixtures.
+2. Use exact recorded-input replay for candidate comparisons. Capture a complete
+   exercised GE job and its required starting state for comparison with the
+   runnable low-level reference; retain the portable renderer and prior cases.
+3. Continue the two fresh five-minute active routes with the now-passing Cyclops
+   and SELECT Pause/Options controls, removing long inspection gaps. Chest
+   positioning remains unverified and is deferred rather than a prerequisite.
+   Reach native save/reload only where naturally available.
 4. Measure the built route at original simulation/content cadence, then choose
    additional native jobs from actual cost and reached failures.
 5. Complete XMB interactive performance and remaining reached contract/provider
@@ -178,6 +179,14 @@ open chest lid are observed. Health gain, two active five-minute routes, saves,
 general LLE and performance remain unqualified. Preserve the older incomplete
 receipts above as historical evidence rather than replacing their outcomes.
 
+Exact recorded-input replay now supports candidate binaries and closed failed
+sources without changing their original outcomes. Two actual 6,001-callback
+prefix runs each match all 6,001 common counter/time rows and 50 common PNGs;
+the final implementation is exercised across different host builds. See the
+[replay result](../GOW_CYCLOPS_MENU_RESULTS.md#recorded-input-replay). This does
+not close a five-minute gameplay, independent LLE or performance gate. The
+shortened ballista route reaches the lower room; healing remains unverified.
+
 Receipt SHA-256 identities under the private evidence root:
 
 | Relative receipt | SHA-256 |
@@ -236,7 +245,7 @@ relevant performance gate, not source counts or successful compilation.
 | 32 | PSP model coverage | Qualify coherent 1000/2000 memory domains, then reached 3000/Go/Street differences. Choose a qualified later-model default while retaining the 1000 profile. |
 | 33 | Existing remote debug surface | Finish bounded health, screenshots, input, service/completion history and failure retention through current infrastructure; reliable release and measured overhead. |
 | 34 | Selective donor reuse | Prioritize exact-game GoW. Revisit Killzone D3D12 for a demonstrated need; use Yakumo, LCS/Jessica, Tekken and Nakagawa for reached gaps. |
-| 35 | Reproducible builds/references | Consolidate supported recipes, frozen dependencies and reference commands; reduce repeated setup without losing provenance or adding competing runtime domains. |
+| 35 | Reproducible builds/references | Exact actual-input/observed-RTC replay now matches two real-game prefixes, including different host binaries. Keep source outcomes and prefix scope explicit; extend supported build/reference recipes without competing runtime domains. |
 | 36 | Portable/licensed delivery | Preserve portable builds, gate optimized dependencies, retain notices and applicable source materials, prepare one current deliverable. |
 | 37 | Owner handoff | After technical qualification, provide requested normal-window/audio previews and concise remaining checks, retain acceptance and finish reviewed delivery. |
 

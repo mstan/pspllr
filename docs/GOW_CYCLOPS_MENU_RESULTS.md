@@ -92,3 +92,41 @@ private evidence root in the structured receipt. Subsequent live commands are
 recorded with acknowledgments; `input-recorded.txt` is the actual game-read
 witness. A new process must replay the recorded controls, not merely run the
 initial prefix and assume it exercised the later menus and encounter.
+
+## Recorded-input replay
+
+The following work removes that manual reconstruction step. The public runner
+now accepts `--replay-receipt <terminal-live-route/receipt.json>` and copies the
+verified `input-recorded.txt` bytes, including the actually observed RTC. It
+keeps within-frame timestamps rather than rounding them into display frames.
+It verifies the owned image/disc, source artifact digest and closed record end;
+guest-time skip and unrecorded directives reject. It also rejects a running
+source. A closed recording from a failed run remains usable to test a fix, with
+the source failure explicitly retained. Candidate binaries may differ and both
+binary identities are recorded. Restricting replay to the same passing binary
+would prevent the intended regression and native-job comparisons.
+
+Two fresh 6,001-callback prefix processes complete normally: one uses the same
+host build and the final implementation uses the earlier GPU host build. Both
+match all 6,001 common frame/time/primitive/vertex rows, all 50 common PNG files
+and all 90 clipped input segments exactly. The second run executes the final
+replay implementation; the first retains its earlier producer snapshot. The
+[replay receipt](reference-results/GOW-RECORDING-REPLAY-20261028.json) records
+those versions and the real failed-source admission check. Copying timestamps
+is tested with a sub-frame host fixture; the actual game prefixes use whole
+display-frame changes. These are input-path checks against the same native game,
+not independent LLE, original-speed or five-minute gameplay qualification.
+
+All 33 Windows host methods and the 18 applicable Linux route/replay methods
+pass. A first source audit could not establish authority after a Windows
+temporary-file sharing failure. The same unchanged policies pass with direct
+native Git and process-local G: temporary files; the abandoned owned C: files
+were removed. No policy was weakened.
+
+A separate fresh 48,000-callback navigation run removes the observed ballista
+tutorial delay and reaches the lower room. Subsequent chest positioning does
+not establish healing; that coverage remains unverified. Preserve its raw
+controls/outcome and defer further positioning work. Use the replay path to
+compare a complete exercised GE job with the retained low-level reference and
+evaluate native whole jobs. The original full gameplay, save, LLE and
+performance requirements remain open.

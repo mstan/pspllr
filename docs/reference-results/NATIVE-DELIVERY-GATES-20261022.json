@@ -225,6 +225,15 @@
       "general_lle_or_product_or_performance_gates_advanced": false,
       "audio_caveats": "38600 clipped samples;114.7ms reported channel dropout; no audible QA",
       "qa_pacing_is_performance_proof": false
+    },
+    "recorded_input_replay": {
+      "receipt": "GOW-RECORDING-REPLAY-20261028.json",
+      "same_build_prefix_rows": 6001,
+      "cross_build_prefix_rows": 6001,
+      "PNG_byte_matches_per_prefix": 50,
+      "source_outcomes_preserved": true,
+      "supports_closed_failed_sources": true,
+      "independent_lle_or_active_gameplay_or_performance_gate_advanced": false
     }
   },
   "xmb_foundation_experiment": {
