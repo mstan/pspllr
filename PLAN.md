@@ -334,7 +334,11 @@ before claiming performance. Start at native rendering resolution, record the
 effective hardware/backend and report p50/p95/p99 frame and input latency,
 audio underruns/A-V behavior and time to first interactive frame. Separate
 distinct frames, repeated presents, guest vblanks and simulation steps. Run the
-same defined route on a quiet host with matched settings; long stalls and
+same defined route on one capacity-reserved compatible host with matched
+settings; use the shared local PC / SERVER / Steam Deck pool and retain required
+CPU/GPU/RAM/storage telemetry. Other running work is not an automatic veto.
+Keep each A/B pair on one host/configuration, and preserve historical quiet-host
+gate files unchanged. Long stalls and
 cadence loss cannot be hidden by an average. LLE has no throughput gate.
 Uphold the nominal clock; reducing guest time, skipping required work or
 fabricating completion cannot make HLE pass. Enhancements are separate from
@@ -382,7 +386,7 @@ or delegate without the applicable separate owner authorization.
 | 1 | Preserve checkpoint and current costs | Pushed baseline `484af6e`; preserve the five pending GoW GE prototype files and four unrelated parked SysMem/ThreadMan files. Reuse existing observations and take short matched measurements with diagnostics off. `beads-tud.30.16` owns performance alongside contract work and relates to campaign `beads-2wy8.1`. |
 | 2 | Accelerated native XMB | **Candidate built/measured:** indexed static-native CPU plus build-selected D3D11; two matched pairs reduce diagnostic process CPU by65.1%/66.3%. Generated native CPU source is unchanged. Four live captured screens show utility entry/return and Game/Video navigation. Preserve software and finish the exercised outer contract; no renderer/product promotion. |
 | 3 | Early XMB human preview | **Prepared, not launched:** separate windowed/audio profile, shortcut and local six-item checklist. Preparation validates the full recipe once; launches rehash frozen artifacts (fresh check0.53s). Owner observations, actual desktop pacing/input/audio remain unverified. [Candidate results](docs/NATIVE_XMB_FRAME_RESULTS.md). |
-| 4 | Accelerated native GoW | Continue the existing Vulkan candidate and the reached translation/depth/memory/completion gaps. Use the captured whole job for fast comparisons; a full software opening and universal raster equality are not routine prerequisites. Keep native CPU, the portable route and current references. |
+| 4 | Accelerated native GoW | **GPU-default preview prepared:** two frontend objects select the existing GPU renderer, normal VSync and clean title. Fresh4502-callback opening/Attica prefix matches prior frame/time/geometry rows and the actual PNG. Private normal-window/audio profile records human input/frame/process costs; not opened. The0x800 offline depth prototype still disagrees with its counterpart and is not adopted. [Results](docs/GOW_NATIVE_PREVIEW_RESULTS.md); continue reached contracts alongside actual gameplay/audio observations. |
 | 5 | Reached expensive/broken execution paths | Where actual costs or failures justify it, consolidate connected scheduling, synchronization, I/O, media and audio into larger native operations. Prefer substantial donor reuse; skip speculative replacements. |
 | 6 | Defined GoW gameplay slice | Two fresh five-minute active routes: movement, attacks, enemy defeat, natural progression, pause and death/checkpoint return; native save/fresh-process reload where reached. Check the real opening, audio and A/V. Record human observations and remaining coverage. |
 | 7 | Scoped XMB completion | Three fresh interactive final-candidate runs, reached provider/error behavior and selected persistence. Qualify coherent 1000/later-model memory before selecting a later-model default; preserve other model gaps. Reuse completed finite sweeps. |

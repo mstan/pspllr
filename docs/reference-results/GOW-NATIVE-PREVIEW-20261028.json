@@ -1,0 +1,192 @@
+{
+  "schema": "psprecomp.gow.native-preview-milestone.v1",
+  "date": "2026-10-28",
+  "parent_commit": "09b3ded",
+  "status": "experimental_gpu_default_native_game_prefix_verified_owner_preview_ready",
+  "issues": [
+    "beads-tud.30.13",
+    "beads-yge2.2",
+    "beads-2wy8.1"
+  ],
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-build-20261028-02\\receipt.json",
+    "sha256": "0bfe078d75cc18d72cc972dc7dabf322d1f8f4198859d46832eae4b1c6f0b07a",
+    "bytes": 48676
+  },
+  "executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-build-20261028-02\\gow-native.exe",
+    "sha256": "e878f703a8ea6753ebfe9cc73796f8056eeba72a6c3f7d80e4abe0cf29ef1661"
+  },
+  "native_preview": {
+    "base": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-byte-color-20261027-03\\receipt.json",
+      "sha256": "9e1a76ffc5db8c31e72919c97bac612a778f10143ab92de57d984eb982a37c5c"
+    },
+    "sources": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-build-20261028-02\\rt_main.c",
+        "sha256": "7f4e8f630fa46c54ba8e06dbb787c66fdb65d6a7bb8c52a3def7bffc99e75d71"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-build-20261028-02\\rt_host.c",
+        "sha256": "18bacf4fff4a29c25caa1c2d1d39f707d90e25bd6e4db706fc1c77f80d2947df"
+      }
+    ],
+    "compile_commands": [
+      [
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.41.34120\\bin\\HostX64\\x64\\cl.exe",
+        "@G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-build-20261028-02\\compile-rt_main.rsp"
+      ],
+      [
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.41.34120\\bin\\HostX64\\x64\\cl.exe",
+        "@G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-build-20261028-02\\compile-rt_host.rsp"
+      ]
+    ],
+    "renderer": "gpu",
+    "vsync_default": true,
+    "normal_guest_pacing": "unchanged original window idle hook",
+    "clean_window_title": true,
+    "game_or_window_launched": false
+  },
+  "retained_gpu_base_inputs": 130,
+  "retained_original_game_inputs": 128,
+  "authoritative_memory_allocator_uid_scheduler_domains": 1,
+  "actual_route": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-native-preview-gpu-20261028-01\\receipt.json",
+    "sha256": "61b9955e39c5f474b7cc9ed57916ba8f25d478f774e96ce1963804d2b8d9601c",
+    "bytes": 7394
+  },
+  "prefix_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-prefix-review-20261028.json",
+    "sha256": "19a3d5502d5b7207c5b7ac59caa7f2bb62734112a96230f82aaac54ea56f7ff3",
+    "bytes": 305
+  },
+  "inspected_attica_image": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-native-preview-gpu-20261028-01\\frames\\frame_004500.png",
+    "sha256": "eb5cae29a228b4edb5b469f948c8065a1ffba59456cf70fc3808298ab7802754"
+  },
+  "scoped_process_cost": {
+    "average_cores_used": 0.7423671289128123,
+    "average_machine_cpu_percent": 4.639794555705077,
+    "cpu_seconds": 18.78125,
+    "creation_filetime_100ns": 134376963465600440,
+    "elapsed_process_seconds": 25.2991401,
+    "exit_filetime_100ns": 134376963718591841,
+    "game_performance_qualified": false,
+    "host_logical_processors": 16,
+    "kernel_time_100ns": 11093750,
+    "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+    "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak",
+    "scope": "owned process, all threads; excludes child processes",
+    "status": "complete",
+    "user_time_100ns": 176718750
+  },
+  "historical_timing_policy": "Run predates new host-pool instruction; unpaced prefix, not performance qualification",
+  "owner_profile": {
+    "prepared": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-owner-20261028-02\\prepared.json",
+      "sha256": "7f455e565f9dee6c2d284ac5c79fa633ecafa53ccb3cc34bf0b2bd0ce7ac2899",
+      "bytes": 1311
+    },
+    "shortcut": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-owner-20261028-02\\God of War.lnk",
+    "notes": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-owner-20261028-02\\OWNER-CHECKS.md",
+    "application_launched_by_agent": false,
+    "windowed": true,
+    "normal_audio": true,
+    "observations": "unverified",
+    "input_and_frame_cost_recording": true,
+    "process_cpu_recording": true
+  },
+  "tests": {
+    "host_launch_policy_methods": 3,
+    "actual_wrong_software_backend": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-wrong-backend-20261028-01\\negative.json",
+      "sha256": "7e658af608385351231317b1fec7e9d99efa713c6919b16859b8397c9f1bcba7",
+      "bytes": 358
+    },
+    "actual_prefix_callbacks": 4502,
+    "matching_counter_rows": 4502,
+    "matching_fields": [
+      "frame",
+      "virtual_ms",
+      "prims",
+      "verts"
+    ],
+    "matching_attica_png": true,
+    "standalone_no_launch_preflight": "passed",
+    "source_policy": {
+      "stubs": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-stubs-20261028.txt",
+        "sha256": "57d27b219c493747ba8b9195430c728dd9525d63a5343fec48e6ca66dcf0e63b",
+        "bytes": 44
+      },
+      "purity": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-purity-20261028.txt",
+        "sha256": "993869a7759e04542ab455e84148ff9f8dfbcfbfb49e9cbb0e5f79f4031914ff",
+        "bytes": 46
+      }
+    }
+  },
+  "unresolved_depth_experiment": {
+    "replay": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-depth-replay-20261028-01\\receipt.json",
+      "sha256": "d282fcea7061780099fd0460bafd488fecd48687412a1e77e0a62ff672718259",
+      "bytes": 4842
+    },
+    "reference": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-job-cpp-reference-20261028-06\\receipt.json",
+      "sha256": "0d5a84f0fda2a0be7f26bcdea12cd94e690f17d7b56f477ebc5736f3e7e7b620",
+      "bytes": 10393
+    },
+    "observed_translation": "0x800",
+    "vram_differing_bytes": 410772,
+    "old_native_differing_bytes": 531225,
+    "adopted_in_game": false,
+    "scope": "Offline device/reference discrepancy only; not game-performance or renderer qualification"
+  },
+  "forward_benchmark_pool": {
+    "probe": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-pool-probe-20261028.json",
+      "sha256": "37e01eb2642749d5c1beb508bd048711f9d267851fa46cd1cb912ce1751db3bd",
+      "bytes": 1967
+    },
+    "requested_cpu_physical": 2,
+    "requested_gpu_percent": 10,
+    "requested_ram_gib": 3,
+    "requested_workspace_gib": 3,
+    "eligible_windows_target_at_probe": false,
+    "new_benchmark_started": false,
+    "historical_gate_files_unchanged": true
+  },
+  "source_files": [
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\native_preview.py",
+      "sha256": "30df6694455719986cb3440aae54bb1a61f538f082b789dbea34f6deb02a6102",
+      "bytes": 13480
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\test_native_preview.py",
+      "sha256": "b9388bcaa9ecbb2c96bca3cfc75603d12b276f89f7131069fac6313ef0f8a0ad",
+      "bytes": 3086
+    }
+  ],
+  "product_gate_closed": false,
+  "renderer_contract_promoted": false,
+  "remaining": [
+    "human window/controller/audio validation",
+    "two fresh five-minute active gameplay routes",
+    "native save/reload where reached",
+    "general graphics/memory/completion and inherited HLE/LLE",
+    "interactive original-cadence performance/A-V",
+    "portable/licensed release qualification"
+  ],
+  "cleanup": {
+    "record": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\native-preview-cleanup-20261028.json",
+      "sha256": "db036fdb978323f4922bd3d05c44e923ff454f7f2b1c4177e2f4799b9834f342",
+      "bytes": 1553
+    },
+    "retained": "Current build02, private owner profile02, prefix/depth raw evidence, source/build logs; original9pending files intact"
+  },
+  "original_pending_files_preserved": 9
+}
