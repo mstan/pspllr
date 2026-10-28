@@ -79,6 +79,13 @@ gameplay or XMB delivery.
 
 ## Architecture and acceptance
 
+- Latest owner ordering (October 28): final LLE correctness comparison remains
+  required but is deferred for now. Current native HLE integration, performance
+  work and human previews preserve combined-boundary inputs and required
+  observable outputs without waiting for exhaustive reference qualification or
+  iterating every internal step. Retain existing references, boundary/input
+  evidence and explicit unqualified scope for the eventual comparison. This
+  ordering overrides older comparison-first wording below; PLAN owns execution.
 - Follow XboxLLE's interchangeable subsystem approach and the recent NDS/SNES
   native work: replace whole jobs, batch publication/device work, reuse valid
   results and avoid duplicate rendering. Compiling a donor service is a starting
