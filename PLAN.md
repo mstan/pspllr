@@ -1,6 +1,6 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-10-27. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-28. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -351,16 +351,15 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
-**Owner goal resumed (October 27): execute the native CPU/HLE handoff.**
+**Owner check-in (October 28): execution is paused pending a new instruction.**
 The [native CPU/HLE handoff](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md)
-preserves the full opportunity list and scoped GoW-first sequence: finish the
-pending correction, qualify reached GPU contracts, extend natural gameplay,
-then select larger native jobs from measured costs. The list is conditional,
-not a requirement to finish every subsystem before delivery. Saving this
-documentation did not resume implementation; the subsequent owner goal now
-authorizes this scoped sequence. PLAN remains the execution authority. Finish
-the pending texture-color package first, then advance reached GPU contracts and
-natural GoW progression without making unrelated perfection a prerequisite.
+now preserves the refreshed 37-item opportunity list, completed texture-color
+package, natural GoW progression, newer door/checkpoint observations and pending
+QA changes. Save this checkpoint and return a slash goal; do not continue
+implementation, tests or playtests until authorized. On resumption, inspect and
+preserve subsequent work, then follow the scoped sequence below. The list is
+conditional, not a requirement to finish every subsystem before delivery.
+PLAN remains the execution authority.
 
 **Owner goal (October 25):** finish the complete reachable-menu sweep burndown,
 then resume God of War. Recheck the corrected model's actual inventory, exercise
@@ -404,9 +403,20 @@ The initial default-driver startup stall remains stopped, not passed. [Results](
 retain actual input and selected images; door/checkpoint/save, two five-minute
 routes, whole-GE/LLE and product performance remain open.
 
-**Current GoW action:** derive a compact fresh route from actual recorded input,
-validate door alignment/interaction and reach checkpoint/native save boundaries
-on the native GPU candidate. Address reached ownership/completion and rendering
+**Latest GoW checkpoint (October 28, not a product pass):** the compact recorded
+route completes 22,575 callbacks. A later acknowledged-input run opens the door,
+reaches the Cyclops cue, dies after missed input and returns through Restart
+From Last Checkpoint. It stops at the native scheduler budget with 54,708 of
+60,000 requested callbacks despite child exit 0; preserve its incomplete status.
+No called unimplemented functions are reported. Native save and two fresh
+five-minute active routes remain unqualified. Private receipt hashes, rejected
+pacing prototype and pending capability-reporting concern are in the handoff.
+
+**Next GoW action after authorization:** review the three pending QA files,
+reuse the compact actual-input route through the Cyclops cue and separately
+check SELECT Pause/Options. Qualify two fresh five-minute active gameplay
+routes and native save/fresh-process reload where naturally reached. Address
+reached ownership/completion and rendering
 contracts. Use the existing whole-frame diagnostic as needed; keep independent
 GE/coverage counterparts and meaningful negatives runnable. Prefer a captured
 whole job over further small triangle experiments.
