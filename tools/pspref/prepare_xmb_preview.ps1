@@ -43,9 +43,11 @@ if (@($taskLicense).Count -ne 1) { throw 'Expected the frozen core license' }
 Copy-Item -LiteralPath $taskLicense.file.path -Destination (Join-Path $taskProfileRoot 'LICENSE-core.txt')
 Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $taskProfileRoot 'prepare_preview.ps1')
 $taskExecution = 'the instruction interpreter'
+$taskGraphics = 'software GE'
 if ($taskBuild.kind -in @('xmb-aot','xmb-live')) {
     $taskOverlay = Get-Content -LiteralPath $taskBuild.overlay.path -Raw | ConvertFrom-Json
     if (-not $taskOverlay.reference) { $taskExecution = 'a static native firmware batch with interpreted fallback' }
+    if ($taskOverlay.native_frame_backend -eq 'd3d11') { $taskGraphics = 'the build-selected accelerated D3D11 frame service' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\..\docs\licenses\GPL-3.0.txt') -Destination (Join-Path $taskProfileRoot 'LICENSE-native-aot.txt')
     @'
 Native CPU experiment: GPL-3.0-only combined material.
@@ -65,11 +67,34 @@ Arrows navigate; Z confirms; X returns; use the window close button to exit.
 The normal launch is windowed with audio enabled. Controller/audio/input QA remains pending.
 Your Registry/settings persist in this private profile. No game image is mounted.
 
-This is a development host around the pinned PPSSPP GPL core, using $taskExecution and software GE.
+This is a development host around the pinned PPSSPP GPL core, using $taskExecution and $taskGraphics.
 Profiling is disabled by default. Runtime speed and inherited HLE contracts are not product-qualified.
 Core license: LICENSE-core.txt; source/build identity is in prepared.json and its referenced build receipt.
 Existing component terms and redistribution qualification remain with the pinned source checkout.
 "@ | Set-Content -LiteralPath (Join-Path $taskProfileRoot 'README.txt') -Encoding UTF8
+$taskObservations = Join-Path $taskProfileRoot 'OWNER-CHECKS.md'
+if (-not (Test-Path -LiteralPath $taskObservations)) {
+    @'
+# XMB preview observations
+
+All checks start unverified. Record Pass, Fail or Deferred and any notes below.
+Use this private profile; no owner settings or game saves have been imported.
+
+| Check | Result | Notes |
+|---|---|---|
+| Navigate several categories with keyboard/controller; release input and check it stops | Unverified | |
+| Enter Saved Data Utility or another available item and return | Unverified | |
+| Change a harmless setting, close/reopen this preview, and check persistence | Unverified | |
+| Judge scrolling/input responsiveness and note visible stalls | Unverified | |
+| Inspect icons, text and background for visible rendering problems | Unverified | |
+| Listen for sound, crackling, dropouts or delayed effects | Unverified | |
+
+Arrows navigate, Z confirms and X returns. Close the window to exit; use the same
+shortcut to restart without resetting Registry/settings. Do not use Format or
+Restore Defaults for this check. Report a failing screen/action rather than
+repeating the entire checklist. This preview is not full hardware qualification.
+'@ | Set-Content -LiteralPath $taskObservations -Encoding UTF8
+}
 [pscustomobject]@{
     Shortcut=$taskShortcutPath; Target=$taskReadback.TargetPath; Arguments=$taskReadback.Arguments
     WindowStyle=$taskReadback.WindowStyle; ApplicationLaunched=$false; RegistryRestaged=$false

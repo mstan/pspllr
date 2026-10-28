@@ -64,6 +64,25 @@ buildable and runnable; expand it when an exercised mismatch requires it.
 Neither live switching nor save-state compatibility between builds is required.
 Current-build save/load and native in-game saves retain their own contracts.
 
+**Owner clarification and resumed delivery scope (October 28): N LLE
+subsystems may become one native HLE implementation.** Existing subsystem,
+file and device divisions do not define replacement boundaries. A replacement
+may own command processing, transfers, memory visibility, scheduling,
+completion and presentation together; compare what remains outside it can
+observe. Include dependent consumers when that removes otherwise unnecessary
+internal interfaces. Keep one authoritative runtime domain and a runnable LLE
+counterpart for the combined boundary. LLE owns exhaustive hardware correctness
+for its declared supported scope; current scaffold uncertainties remain explicit.
+HLE matches that current contract rather than independently re-proving hardware
+on every iteration. Update the pair when the LLE contract changes.
+
+Measure candidates while developing their contract comparisons. Final adoption
+still requires agreement and useful per-consumer performance, but complete
+subsystem qualification is not a prerequisite for measurement or an early owner
+preview. Use human validation early, fix demonstrated failures, and expand
+reference cases around reached uncertainty. Do not make universal renderer
+equivalence or the entire opportunity catalog a bring-up prerequisite.
+
 Prefer permissively licensed components when capability and integration cost
 are comparable. GPL is acceptable when the measured reuse benefit warrants
 its obligations, including for a shipping component after license review.
@@ -350,6 +369,31 @@ comparison. Hardware captures are for unresolved hardware questions, not a
 routine prerequisite for source-backed functional API work.
 
 ## Next execution
+
+**Current owner continuation (October 28): execute the revised eight-package
+burndown below, serially, with XMB as the first visible handoff.** This order
+supersedes the older next-action ordering in the historical checkpoints below.
+The previous pause has been lifted for implementation and bounded muted/private
+validation. Do not open owner-facing windows, control the desktop, use hardware
+or delegate without the applicable separate owner authorization.
+
+| Order | Delivery package | Result / current position |
+|---|---|---|
+| 1 | Preserve checkpoint and current costs | Pushed baseline `484af6e`; preserve the five pending GoW GE prototype files and four unrelated parked SysMem/ThreadMan files. Reuse existing observations and take short matched measurements with diagnostics off. `beads-tud.30.16` owns performance alongside contract work and relates to campaign `beads-2wy8.1`. |
+| 2 | Accelerated native XMB | **Candidate built/measured:** indexed static-native CPU plus build-selected D3D11; two matched pairs reduce diagnostic process CPU by65.1%/66.3%. Generated native CPU source is unchanged. Four live captured screens show utility entry/return and Game/Video navigation. Preserve software and finish the exercised outer contract; no renderer/product promotion. |
+| 3 | Early XMB human preview | **Prepared, not launched:** separate windowed/audio profile, shortcut and local six-item checklist. Preparation validates the full recipe once; launches rehash frozen artifacts (fresh check0.53s). Owner observations, actual desktop pacing/input/audio remain unverified. [Candidate results](docs/NATIVE_XMB_FRAME_RESULTS.md). |
+| 4 | Accelerated native GoW | Continue the existing Vulkan candidate and the reached translation/depth/memory/completion gaps. Use the captured whole job for fast comparisons; a full software opening and universal raster equality are not routine prerequisites. Keep native CPU, the portable route and current references. |
+| 5 | Reached expensive/broken execution paths | Where actual costs or failures justify it, consolidate connected scheduling, synchronization, I/O, media and audio into larger native operations. Prefer substantial donor reuse; skip speculative replacements. |
+| 6 | Defined GoW gameplay slice | Two fresh five-minute active routes: movement, attacks, enemy defeat, natural progression, pause and death/checkpoint return; native save/fresh-process reload where reached. Check the real opening, audio and A/V. Record human observations and remaining coverage. |
+| 7 | Scoped XMB completion | Three fresh interactive final-candidate runs, reached provider/error behavior and selected persistence. Qualify coherent 1000/later-model memory before selecting a later-model default; preserve other model gaps. Reuse completed finite sweeps. |
+| 8 | Reviewed delivery | Runnable bounded LLE counterparts and focused comparisons, measured per-consumer costs, human observations, portable/licensed build materials, pushed commits and one current deliverable per product. Close only validated scope. |
+
+Packages share evidence but neither consumer's complete acceptance blocks useful
+work on the other. Keep work in progress to one useful implementation slice.
+The 37 opportunities in the handoff are conditional leads, not additional gates.
+Keep full cold boot, accepted residual CPU coverage, speculative backends and
+unrelated hardware completeness off this delivery path. Historical checkpoints
+retain their original failed/unverified scope; this strategy does not pass them.
 
 **Owner resumed goal (October 28): execute the saved native CPU/HLE handoff.**
 The [native CPU/HLE handoff](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md)

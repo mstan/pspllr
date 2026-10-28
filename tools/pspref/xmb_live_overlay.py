@@ -386,7 +386,7 @@ def index_dispatch(data):
     return output.encode(),metadata
 
 
-def render(root, base_path, indexed=False, services=False, registry=False, model=False, memory=False, content=False):
+def render(root, base_path, indexed=False, services=False, registry=False, model=False, memory=False, content=False, frame=None):
     from xmb_build import git, overlay_material
     base,files,_=overlay_material(root,base_path)
     if base['schema']!='psprecomp.xmb-aot-overlay.v1' or base['injected_wrong_return'] or base['injected_wrong_store']:
@@ -480,6 +480,20 @@ def render(root, base_path, indexed=False, services=False, registry=False, model
             files.update(content_render(files))
         else:raise ValueError('Invalid content observation source identity')
         base=dict(base,headless_content_observations=True)
+    if frame:
+        if base['reference'] or not indexed:
+            raise ValueError('Native frame service requires the indexed static CPU build')
+        if isinstance(frame,dict):
+            if frame.get('profile')!='native-frame-service-v1':raise ValueError('Unknown frame service profile')
+            producer=checked(Path(frame['generator']['path']),frame['generator']['sha256'])
+            spec=importlib.util.spec_from_file_location('frozen_native_frame_service',producer)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            backend=frame['backend']
+        else:
+            import xmb_frame_service as module
+            backend=frame
+        files=module.render(files,backend)
+        base=dict(base,native_frame_backend=backend)
     return base,files
 
 
@@ -507,6 +521,7 @@ def main():
     p.add_argument('--indexed-dispatch',action='store_true',help='Experimental host entry lookup; compiled CPU operations/guards unchanged')
     p.add_argument('--service-history',action='store_true',help='Build bounded HLE dispatch history; recording remains disabled until requested')
     p.add_argument('--content-observations',action='store_true',help='Build opt-in headless displayed-RGB and run-loop diagnostics; disabled by default')
+    p.add_argument('--frame-backend',choices=['software','d3d11'],help='Build-select the native frame service; requires indexed static CPU')
     registry=p.add_mutually_exclusive_group()
     registry.add_argument('--registry-integer-store',dest='registry_integer_store',action='store_true',default=True,
         help='Original-format existing-integer Registry persistence (default for new delivery builds)')
@@ -520,7 +535,7 @@ def main():
     if args.restore_overlay and args.update_overlay:raise ValueError('Choose restore or update, not both')
     if args.restore_overlay:
         r=json.loads(args.restore_overlay.read_bytes());base=checked(Path(r['base_overlay']['path']),r['base_overlay']['sha256'])
-        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False),r.get('memory_edges',False),r.get('content_metrics',False))
+        _,files=render(root,base,'dispatch_index' in r,r.get('service_history',False),r.get('registry_store',False),r.get('model_identity',False),r.get('memory_edges',False),r.get('content_metrics',False),r.get('frame_service'))
         tracked=FILES+(['Core/HLE/sceReg.cpp'] if r.get('registry_integer_store') else [])+(['Core/HLE/sceKernelHeap.cpp'] if r.get('configured_model_identity') else [])+(['Core/HLE/sceKernelMemory.cpp'] if r.get('partition2_memory_suffix') else [])
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         # Restore bytes, including leading/trailing blank lines. The text git
@@ -538,7 +553,7 @@ def main():
     if args.base_overlay is None or args.output is None:raise ValueError('Supply base overlay and fresh output')
     out=args.output.resolve()
     if out.exists() or out==root or root in out.parents or out in root.parents:raise ValueError('Use fresh separate output')
-    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity,args.partition2_memory_suffix,args.content_observations)
+    base,files=render(root,args.base_overlay,args.indexed_dispatch,args.service_history,args.registry_integer_store,args.configured_model_identity,args.partition2_memory_suffix,args.content_observations,args.frame_backend)
     out.mkdir(parents=True);(out/'generator.py').write_bytes(Path(__file__).read_bytes())
     for name in set(prior_files)-set(files):
         # Only paths from the exact validated overlay can be retired. Restore
@@ -574,6 +589,10 @@ def main():
         result.update(content_metrics={'profile':'headless-content-observation-v1',
             'generator':pin(out/'content_generator.py')},content_observation_capacity=4096,
             content_observation_default=False)
+    if args.frame_backend:
+        (out/'frame_generator.py').write_bytes(Path(__file__).with_name('xmb_frame_service.py').read_bytes())
+        result.update(frame_service={'profile':'native-frame-service-v1','backend':args.frame_backend,
+            'generator':pin(out/'frame_generator.py')})
     write(out/'receipt.json',result);print(json.dumps({'files':len(files),'overlay':str(out/'receipt.json')}))
 
 

@@ -19,7 +19,7 @@ import subprocess
 import time
 import uuid
 
-from xmb_build import REVISION, validate_build
+from xmb_build import REVISION, validate_build, git
 from xmb_foundation import MANIFEST_SHA256, checked, cpu_times, pin, write
 
 
@@ -32,6 +32,10 @@ def run(args):
             or build.get('injected_wrong_return') or build.get('injected_wrong_store')):
         raise ValueError('Expected a successful non-injected pinned desktop build')
     build=validate_build(args.build_receipt,'desktop')
+    overlay=json.loads(Path(build['overlay']['path']).read_bytes()) if build.get('overlay') else {}
+    graphics=overlay.get('native_frame_backend','software')
+    if graphics not in ('software','d3d11'):raise ValueError('Unknown prepared frame implementation')
+    native=build['kind'] in ('xmb-aot','xmb-live') and not overlay.get('reference',True)
     root = Path(build['source_root']).resolve(strict=True)
     exe = checked(Path(build['executable']['path']), build['executable']['sha256'])
     foundation = json.loads(args.foundation_receipt.read_bytes())
@@ -72,7 +76,7 @@ PauseMenuExitsEmulator=True
 FunctionReplacements=False
 [Graphics]
 GraphicsBackend=2
-SoftwareRenderer=True
+SoftwareRenderer={str(graphics=='software')}
 VertexDecJit=False
 FullScreen=False
 FrameSkip=0
@@ -95,7 +99,9 @@ PSPFirmwareVersion=661
     record = {'schema':'psprecomp.xmb-desktop.v1','build':pin(args.build_receipt),
               'foundation':pin(args.foundation_receipt),'launcher':pin(out/'launcher.py'),
               'command':command,'configuration_before':pin(config),'muted':args.mute,
-              'cpu':'interpreter','software_ge':True,'windowed':True,'host_affinity':'0xF',
+              'cpu':'static_native_with_interpreted_residual' if native else 'interpreter',
+              'software_ge':graphics=='software','graphics_backend':graphics,
+              'frame_service':overlay.get('frame_service'),'windowed':True,'host_affinity':'0xF',
               'input_method':'real keyboard/controller; no emulated button script',
               'owned_inputs':[{'source':pin(p),'relative':str(r)} for p,r,_ in copies],
               'games_or_hardware_used':False,'status':'prepared' if args.prepare_only else 'launched'}
@@ -103,10 +109,17 @@ PSPFirmwareVersion=661
     if args.prepare_only:
         record['schema']='psprecomp.xmb-prepared-desktop.v1'
         record['profile_root']=str(out)
+        if build.get('frozen_sources'):
+            # Full recipe regeneration just passed above. Bind its immutable
+            # result so a normal launch rehashes artifacts rather than running
+            # the static compiler again before opening the menu.
+            record['build_validation']={'schema':'psprecomp.prevalidated-frozen-build.v1',
+                'receipt_sha256':record['build']['sha256'],
+                'source_count':len(build['frozen_sources'])}
         tools=out/'tools';tools.mkdir()
         names=['xmb_desktop.py','xmb_build.py','xmb_foundation.py','xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
         if build['kind'] in ('xmb-aot','xmb-live'):names.append('xmb_aot.py')
-        if build['kind']=='xmb-live':names.append('xmb_live_overlay.py')
+        if build['kind']=='xmb-live':names.extend(['xmb_live_overlay.py','xmb_frame_service.py'])
         for name in names:shutil.copyfile(Path(__file__).with_name(name),tools/name)
         record['launcher_producers']=[pin(tools/name) for name in names]
         write(out/'prepared.json',record)
@@ -134,6 +147,30 @@ PSPFirmwareVersion=661
     return record
 
 
+def prepared_build(prepared, build_path):
+    proof=prepared.get('build_validation')
+    if proof is None:return validate_build(build_path,'desktop')
+    if (proof.get('schema')!='psprecomp.prevalidated-frozen-build.v1' or
+        proof.get('receipt_sha256')!=prepared['build']['sha256']):
+        raise ValueError('Prepared build validation identity differs')
+    checked(build_path,proof['receipt_sha256'])
+    build=json.loads(build_path.read_bytes())
+    if (build.get('schema')!='psprecomp.xmb-source-build.v1' or build.get('exit_code')!=0 or
+        build.get('frontend')!='desktop' or build.get('revision')!=REVISION or
+        not build.get('frozen_sources') or len(build['frozen_sources'])!=proof['source_count']):
+        raise ValueError('Prepared frozen build differs')
+    if git(Path(build['source_root']),'rev-parse','HEAD')!=REVISION:
+        raise ValueError('Prepared source history changed')
+    for row in build['frozen_sources']:
+        source=build_path.parent/'sources'/row['relative']
+        if source.resolve()!=Path(row['file']['path']).resolve():raise ValueError('Prepared source path differs')
+        checked(source,row['file']['sha256'])
+    for name in ('builder','overlay','executable'):
+        row=build.get(name)
+        if row:checked(Path(row['path']),row['sha256'])
+    return build
+
+
 def launch_prepared(args):
     """Reuse the owner's private profile; never restage or reset its Registry."""
     out=args.prepared_profile.resolve(strict=True)
@@ -141,7 +178,7 @@ def launch_prepared(args):
     if prepared.get('schema')!='psprecomp.xmb-prepared-desktop.v1' or Path(prepared['profile_root']).resolve()!=out:
         raise ValueError('Invalid prepared XMB profile')
     build_path=checked(Path(prepared['build']['path']),prepared['build']['sha256'])
-    build=validate_build(build_path,'desktop')
+    build=prepared_build(prepared,build_path)
     if build.get('injected_wrong_return') or build.get('injected_wrong_store'):
         raise ValueError('A fault build cannot be owner-facing')
     exe=checked(Path(build['executable']['path']),build['executable']['sha256'])

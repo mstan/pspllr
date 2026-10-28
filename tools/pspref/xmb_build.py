@@ -64,7 +64,7 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
                                                overlay.get('service_filter_capacity')!=32):
             raise ValueError('Service history bounds/default differ')
         base,files=render(root,checked(Path(overlay['base_overlay']['path']),overlay['base_overlay']['sha256']),
-                          'dispatch_index' in overlay,overlay.get('service_history',False),overlay.get('registry_store',False),overlay.get('model_identity',False),overlay.get('memory_edges',False),overlay.get('content_metrics',False))
+                          'dispatch_index' in overlay,overlay.get('service_history',False),overlay.get('registry_store',False),overlay.get('model_identity',False),overlay.get('memory_edges',False),overlay.get('content_metrics',False),overlay.get('frame_service'))
         if overlay.get('headless_content_observations'):
             if (not isinstance(overlay.get('content_metrics'),dict) or
                 overlay.get('content_observation_capacity')!=4096 or overlay.get('content_observation_default') is not False):

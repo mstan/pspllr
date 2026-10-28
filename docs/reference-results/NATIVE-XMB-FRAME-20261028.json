@@ -1,0 +1,456 @@
+{
+  "schema": "psprecomp.native-xmb-frame-milestone.v1",
+  "date": "2026-10-28",
+  "parent_commit": "484af6e",
+  "status": "experimental_combined_static_native_accelerated_xmb_lower_diagnostic_cpu_owner_preview_ready",
+  "issues": [
+    "beads-tud.30.16",
+    "beads-tud.30.15",
+    "beads-2wy8.1"
+  ],
+  "package": {
+    "name": "native-xmb-frame-v1",
+    "consumer": "genuine-owned-psp-xmb",
+    "gow_package_applied": false,
+    "selection": "build-time",
+    "authoritative_domains_per_process": 1,
+    "generated_native_cpu_source_unchanged": true,
+    "actual_combined_native_coverage_remeasured": false,
+    "current_headless_gpu_adapter_name_reported": false
+  },
+  "builds": {
+    "software": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-headless-01\\receipt.json",
+        "sha256": "aa5ce713f6b393bb5453465a9ea0e6504b4b1a891c44efdfaf4a5c268a163c7d",
+        "bytes": 16794
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-headless-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "13c2e32ee5e9fcff230d388ed49af8d21ead1b27b83782c0d073081f51f60812",
+        "bytes": 51336192
+      },
+      "overlay": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-overlay-01\\receipt.json",
+        "sha256": "38bb18b81c90db2af21fd9b3074e44da97c0dcc8dba2d70f6db5978288cae666",
+        "bytes": 278149
+      },
+      "cpu_source": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\content-headless-01\\sources\\Core\\MIPS\\NativeXmbAot.inl",
+        "sha256": "bddeae5dde4b587bebf7b283c6818627ce32d9f77f953be9aae3b33ef7299e5c",
+        "bytes": 76072675
+      },
+      "indexed_entries": 123122,
+      "frame_service": null
+    },
+    "accelerated": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-headless-01\\receipt.json",
+        "sha256": "c7f0be6d567e380b5d916600ae524b758bc020294bc3493882acc1b0bf1a1c80",
+        "bytes": 17352
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-headless-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "f102f57cf8b17ea6ba0cd204792fa7990c318c821d92f1650457c01937306537",
+        "bytes": 51337216
+      },
+      "overlay": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-overlay-01\\receipt.json",
+        "sha256": "71c70cc448ee8a49748923304924d1798f6734d88a480ed5c46dccd45bd63353",
+        "bytes": 278820
+      },
+      "cpu_source": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-headless-01\\sources\\Core\\MIPS\\NativeXmbAot.inl",
+        "sha256": "bddeae5dde4b587bebf7b283c6818627ce32d9f77f953be9aae3b33ef7299e5c",
+        "bytes": 76072675
+      },
+      "indexed_entries": 123122,
+      "frame_service": {
+        "profile": "native-frame-service-v1",
+        "backend": "d3d11",
+        "generator": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-overlay-01\\frame_generator.py",
+          "sha256": "cf120ff38cfde3182196d159054321e6f656247d3f8657f0e629319f42963484",
+          "bytes": 4101
+        }
+      }
+    },
+    "desktop": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-desktop-01\\receipt.json",
+        "sha256": "4b6077e952ec473188a79cc65bcad91203417ec2c82428024b925137e12abe7a",
+        "bytes": 17429
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-desktop-01\\installation\\PPSSPPWindows64.exe",
+        "sha256": "ded31ce6bc9dbdf2b372580d66bf420483583e4564077be142e58e78f16ccfc6",
+        "bytes": 55099392
+      },
+      "overlay": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-overlay-02\\receipt.json",
+        "sha256": "71afe881a4260b49064f04aa85262ac10548dd31c45776d5d791bfd1d90bf457",
+        "bytes": 278733
+      },
+      "cpu_source": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-desktop-01\\sources\\Core\\MIPS\\NativeXmbAot.inl",
+        "sha256": "bddeae5dde4b587bebf7b283c6818627ce32d9f77f953be9aae3b33ef7299e5c",
+        "bytes": 76072675
+      },
+      "indexed_entries": 123122,
+      "frame_service": {
+        "profile": "native-frame-service-v1",
+        "backend": "d3d11",
+        "generator": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-overlay-02\\frame_generator.py",
+          "sha256": "244a3f73bee3fd43c5df9121983be156564b3dc575d5dd345d651deb00b83e5c",
+          "bytes": 4358
+        }
+      }
+    }
+  },
+  "runs": {
+    "software-cost-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\software-cost-01\\receipt.json",
+        "sha256": "fb5daddfc74a6a6769a8418b3142578c2b87563bccfff2b3207904168ec4d91b",
+        "bytes": 29942
+      },
+      "wall_seconds": 19.8944722,
+      "process_cpu_seconds": 31.265625,
+      "frame_stats": "Frame stats: 1380 flips in 23 emulated seconds, wall 19.9s",
+      "graphics_backend": "software",
+      "screenshots": [],
+      "content_summary": null,
+      "frame_selection": null
+    },
+    "software-cost-02": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\software-cost-02\\receipt.json",
+        "sha256": "2778a595ea8ecb5a277827e74fb2da99658cdd1da3440abe020a897d8388f600",
+        "bytes": 40946
+      },
+      "wall_seconds": 36.6957158,
+      "process_cpu_seconds": 36.8125,
+      "frame_stats": "Frame stats: 1380 flips in 23 emulated seconds, wall 36.7s",
+      "graphics_backend": "software",
+      "screenshots": [],
+      "content_summary": null,
+      "frame_selection": null
+    },
+    "d3d11-cost-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-cost-01\\receipt.json",
+        "sha256": "deece0c960a5a138318e63a56e1eadfae8a617d1faca0f140a93eff32367d6af",
+        "bytes": 26402
+      },
+      "wall_seconds": 13.4431562,
+      "process_cpu_seconds": 10.921875,
+      "frame_stats": "Frame stats: 1372 flips in 23 emulated seconds, wall 13.3s",
+      "graphics_backend": "d3d11",
+      "screenshots": [],
+      "content_summary": null,
+      "frame_selection": {
+        "profile": "native-frame-service-v1",
+        "backend": "d3d11",
+        "software": false,
+        "configuredGpuBackend": 2,
+        "configuredCpuCore": 0,
+        "buildSelected": true
+      }
+    },
+    "d3d11-cost-02": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-cost-02\\receipt.json",
+        "sha256": "1b2439a6f739cc203efbbcb119bbac89d5a9c1107972abb846ed3cb3235d61dc",
+        "bytes": 29095
+      },
+      "wall_seconds": 17.9845211,
+      "process_cpu_seconds": 12.390625,
+      "frame_stats": "Frame stats: 1372 flips in 23 emulated seconds, wall 17.8s",
+      "graphics_backend": "d3d11",
+      "screenshots": [],
+      "content_summary": null,
+      "frame_selection": {
+        "profile": "native-frame-service-v1",
+        "backend": "d3d11",
+        "software": false,
+        "configuredGpuBackend": 2,
+        "configuredCpuCore": 0,
+        "buildSelected": true
+      }
+    },
+    "d3d11-observed-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-observed-01\\receipt.json",
+        "sha256": "79a059d303d11842196f5ea4fc1c36c0afe72fa5fedc5c84c0471a71e7916f8c",
+        "bytes": 36263
+      },
+      "wall_seconds": 23.146673,
+      "process_cpu_seconds": 15.0625,
+      "frame_stats": "Frame stats: 1372 flips in 23 emulated seconds, wall 22.9s",
+      "graphics_backend": "d3d11",
+      "screenshots": [
+        {
+          "captureId": 1,
+          "done": true,
+          "error": "",
+          "width": 480,
+          "height": 272,
+          "hostNs": 687471656866500,
+          "frameSeq": 0,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary",
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-observed-01\\frame-00.png",
+            "sha256": "9eb52b3ee10fe4c27e3bb0877ab30d8a288a6ea03fe3e1338b060201666d7ace",
+            "bytes": 41184
+          },
+          "request_status": {
+            "stepping": false,
+            "paused": false,
+            "pc": 144159312,
+            "ticks": 2259447147,
+            "us": 10177689,
+            "clockHz": 222000000
+          }
+        },
+        {
+          "captureId": 2,
+          "done": true,
+          "error": "",
+          "width": 480,
+          "height": 272,
+          "hostNs": 687475066999600,
+          "frameSeq": 0,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary",
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-observed-01\\frame-01.png",
+            "sha256": "73b68e2de54a8eef1e4467f16f97d13e34515ea6720c5a1478b59e9ade8a570b",
+            "bytes": 47006
+          },
+          "request_status": {
+            "stepping": false,
+            "paused": false,
+            "pc": 143913276,
+            "ticks": 3214837483,
+            "us": 14481250,
+            "clockHz": 222000000
+          }
+        },
+        {
+          "captureId": 3,
+          "done": true,
+          "error": "",
+          "width": 480,
+          "height": 272,
+          "hostNs": 687477897230800,
+          "frameSeq": 0,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary",
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-observed-01\\frame-02.png",
+            "sha256": "9d919dd977675e1420da6c0a4a7bc163615cc9f2e97746c25754962e1442aae3",
+            "bytes": 48556
+          },
+          "request_status": {
+            "stepping": false,
+            "paused": false,
+            "pc": 143891620,
+            "ticks": 3996429297,
+            "us": 18001934,
+            "clockHz": 222000000
+          }
+        },
+        {
+          "captureId": 4,
+          "done": true,
+          "error": "",
+          "width": 480,
+          "height": 272,
+          "hostNs": 687481253920100,
+          "frameSeq": 0,
+          "source": "displayed PSP framebuffer at normal CPU/render boundary",
+          "file": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\d3d11-observed-01\\frame-03.png",
+            "sha256": "a926073334975d3b873bb2d0a07c8bb9384e88ed2a03d9b8f2cf1d749312ab48",
+            "bytes": 46887
+          },
+          "request_status": {
+            "stepping": false,
+            "paused": false,
+            "pc": 143986764,
+            "ticks": 4966886247,
+            "us": 22373360,
+            "clockHz": 222000000
+          }
+        }
+      ],
+      "content_summary": {
+        "kind": "Unpaced headless RGB-change throughput; not desktop presents, semantic input latency or hardware cadence",
+        "warmup_guest_us": 8000000,
+        "rows": 1465,
+        "post_warmup_rows": 964,
+        "post_warmup_changed_images": 961,
+        "post_warmup_repeated_images": 3,
+        "unavailable_before_warmup": 10,
+        "post_warmup_host_seconds": 13.2554257,
+        "post_warmup_guest_seconds": 16.015999,
+        "guest_seconds_per_host_second": 1.2082598750487508,
+        "changed_image_intervals_per_host_second": 72.4231738555179,
+        "changed_image_host_intervals_ms": {
+          "count": 960,
+          "minimum": 6.6302,
+          "maximum": 339.8124,
+          "p50": 10.4783,
+          "p95": 21.8442,
+          "p99": 71.5964
+        },
+        "changed_image_guest_intervals_ms": {
+          "count": 960,
+          "minimum": 16.666,
+          "maximum": 16.695,
+          "p50": 16.683,
+          "p95": 16.684,
+          "p99": 16.684
+        },
+        "observation_cost_ms": {
+          "count": 1465,
+          "minimum": 0.0001,
+          "maximum": 27.6098,
+          "p50": 1.508,
+          "p95": 3.5926,
+          "p99": 8.1649
+        },
+        "observation_total_seconds": 2.7013647,
+        "run_loop_wall_seconds": 18.905421,
+        "run_loop_phase_scope": "After first render boundary, excluding initial debugger wait/startup; includes guest CPU, software GE and waits, not exclusive CPU attribution",
+        "frame_housekeeping_wall_seconds": 0.0256215,
+        "desktop_performance_audio_latency_lle_or_original_hardware_qualified": false
+      },
+      "frame_selection": {
+        "profile": "native-frame-service-v1",
+        "backend": "d3d11",
+        "software": false,
+        "configuredGpuBackend": 2,
+        "configuredCpuCore": 0,
+        "buildSelected": true
+      }
+    }
+  },
+  "pairs": [
+    {
+      "pair": 1,
+      "cpu_reduction_percent": 65.06746626686657,
+      "wall_reduction_percent": 32.42768109223827
+    },
+    {
+      "pair": 2,
+      "cpu_reduction_percent": 66.34125636672326,
+      "wall_reduction_percent": 50.990134112603954
+    }
+  ],
+  "wall_variability": "substantial; no desktop pacing claim",
+  "controls": {
+    "actual_wrong_backend_and_cpu_rejected": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\mode-negatives.json",
+      "sha256": "79d1a46517d88d31ee9ddeb5380c3aaaf027f3c9584c1c1a431641a662c6bacd",
+      "bytes": 1088
+    },
+    "prepared_build_test_methods_passed": 4,
+    "existing_content_report_test_methods_passed": 2,
+    "stubs": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\policy-stubs-02.txt",
+      "sha256": "57d27b219c493747ba8b9195430c728dd9525d63a5343fec48e6ca66dcf0e63b",
+      "bytes": 44
+    },
+    "purity": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\policy-purity.txt",
+      "sha256": "993869a7759e04542ab455e84148ff9f8dfbcfbfb49e9cbb0e5f79f4031914ff",
+      "bytes": 46
+    },
+    "first_policy_attempt_failed": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\policy-stubs.txt",
+      "sha256": "b98179ca46c81c0f27b0bce2b9fd33ea7d7c9782b227df3e3d439026d0d0b60b",
+      "bytes": 1150
+    },
+    "policy_failure": "Windows temporary-file lock; successful rerun used native Git PATH and private TEMP, with unchanged policy code and bounds"
+  },
+  "preview": {
+    "prepared": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\owner-preview-01\\prepared.json",
+      "sha256": "8c98d4b5f1c49548e508c5c5e7d1d70dce96bef49d4e41b709241d511ee1ab54",
+      "bytes": 141787
+    },
+    "shortcut": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\owner-preview-01\\PSP XMB.lnk",
+    "notes": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\owner-preview-01\\OWNER-CHECKS.md",
+    "validation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\prepared-check.json",
+      "sha256": "99daf6a079bda1f683c8441c8821589ed757d16607a6c2bf31176364de0937e1",
+      "bytes": 98
+    },
+    "application_launched": false,
+    "owner_observations": "unverified",
+    "normal_audio": true,
+    "windowed": true
+  },
+  "preserved_pending_files": [
+    {
+      "relative": "tools/gow_native/ge_job.py",
+      "sha256": "554d8312c8e07a25e1a5a5ab4d8287e91af8ddd7404552c22d9dcafab34c5955",
+      "bytes": 11978
+    },
+    {
+      "relative": "tools/gow_native/ge_translation_observe.py",
+      "sha256": "9427c822d0516b14d6c7a99d9d8460554d172fcfbd2efa16b72d653ca6b6b022",
+      "bytes": 5011
+    },
+    {
+      "relative": "tools/pspref/ge/GeJobCppReference.h",
+      "sha256": "1129d3eb65ca32603ab8fc257f33c9416f60347b81eb4c76cdaf7c6725eb7059",
+      "bytes": 5649
+    },
+    {
+      "relative": "tools/pspref/ge/cpp_job_reference.py",
+      "sha256": "52f876457b752257bd6cb087fbde58229045da52c52cdd8da8f1d8c70f950e3c",
+      "bytes": 10222
+    },
+    {
+      "relative": "tools/pspref/ge/depth_layout_port.h",
+      "sha256": "8716bde71953efe5b7cc06d0903100b9ba08e15faa6ce8e24e2dee97b5d6d2d0",
+      "bytes": 1231
+    },
+    {
+      "relative": "tools/pspref/sysmem/run_reference.py",
+      "sha256": "b6eee42938555582d2a563c1cec3e26311123cdb94d34f3f1871afaa1d3d1cea",
+      "bytes": 19380
+    },
+    {
+      "relative": "tools/pspref/threadman/README.md",
+      "sha256": "5ff23b446e835994c5391e65566db540316b9629ce1a48010fed33854e7def3c",
+      "bytes": 5987
+    },
+    {
+      "relative": "tools/pspref/threadman/creation_fixture.py",
+      "sha256": "a432b37a123641ec03acd5f5f2813c46f2a6578f359c021121ad8ad7f5a6f56a",
+      "bytes": 28358
+    },
+    {
+      "relative": "tools/pspref/threadman/vsh_creation_fixture.py",
+      "sha256": "c594fc0a491369c82ce3b0fadc8fbb6ec23e8ce5ac2e75e42ed38114051cda82",
+      "bytes": 51622
+    }
+  ],
+  "retained_evidence_root": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028",
+  "cleanup": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\cleanup.json",
+    "sha256": "a6ee8a79b553b4c971c7a0167da475780fc9dbcd7915a929ff47d0397b0dd29a",
+    "bytes": 717
+  },
+  "comparison_scope": "Diagnostic CPU cost and four visible native XMB screens; inherited HLE/LLE, general GE, desktop presentation/input/audio and model qualification remain open",
+  "product_gate_closed": false,
+  "renderer_contract_promoted": false,
+  "review_script": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\review_xmb_frame.py",
+    "sha256": "360c10f123facc7000c4fd982b838cfa31b6d606a6e3eaf41f5fdf9a0ff01d81",
+    "bytes": 7461
+  },
+  "checked_immutable_artifact_count": 187
+}

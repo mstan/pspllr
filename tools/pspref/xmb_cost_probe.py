@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Counter-disabled, unpaced CPU/observer cost diagnostic, never desktop QA.
 
-Same owned inputs, observed RTC/filesystem metadata, software renderer and
+Same owned inputs, observed RTC/filesystem metadata, build-selected renderer and
 guest-time button schedule. No screenshot readback or repeated CPU pauses.
 Headless flips are not fresh frames, host presents or an original-speed pass.
 """
 import argparse
+import base64
 import ctypes
 import json
 import os
@@ -14,6 +15,7 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -25,6 +27,26 @@ from xmb_foundation import checked, pin, write, cpu_times, PRESSES
 from xmb_input_metadata import prepare
 
 
+def capture_frame(backend, out, index):
+    """Use the existing render-boundary capture; never inspect a desktop window."""
+    request=backend.request('native.xmb.live.capture')
+    deadline=time.perf_counter()+2
+    while True:
+        result=backend.request('native.xmb.live.capture.read',captureId=request['captureId'])
+        if result['done']:break
+        if time.perf_counter()>deadline:raise TimeoutError('Render-boundary capture deadline')
+        time.sleep(.01)
+    prefix='data:image/png;base64,'
+    if result.get('error') or not result.get('uri','').startswith(prefix):
+        raise ValueError('Displayed-frame capture failed: '+str(result.get('error')))
+    png=base64.b64decode(result.pop('uri')[len(prefix):],validate=True)
+    if (len(png)>2*1024*1024 or png[:8]!=b'\x89PNG\r\n\x1a\n' or
+        len(png)<24 or struct.unpack_from('>II',png,16)!=(480,272)):
+        raise ValueError('Invalid bounded displayed-frame PNG')
+    path=out/f'frame-{index:02d}.png';path.write_bytes(png)
+    return dict(result,file=pin(path))
+
+
 def run(args):
     excluded=args.service_exclude_nid
     if excluded and args.services!='on':raise ValueError('Service exclusions need explicit recording on')
@@ -32,7 +54,7 @@ def run(args):
         raise ValueError('Use at most 32 distinct unsigned NIDs')
     names=['xmb_cost_probe.py','xmb_build.py','xmb_debug_server.py','xmb_foundation.py',
            'xmb_input_metadata.py','xmb_aot.py','xmb_live_overlay.py','xmb_delivery_overlay.py',
-           'xmb_native_leaf.py','xmb_batch.py','xmb_content_report.py']
+           'xmb_native_leaf.py','xmb_batch.py','xmb_content_report.py','xmb_frame_service.py']
     producers={n:Path(__file__).with_name(n).read_bytes() for n in names}
     build=validate_build(args.build_receipt,'headless')
     if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
@@ -40,8 +62,11 @@ def run(args):
     if args.recording!='absent' and build['kind']!='xmb-live':raise ValueError('Recorder selection needs live overlay')
     if args.recording=='absent' and build['kind']=='xmb-live':raise ValueError('Live build must explicitly select recorder on/off')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    graphics=overlay.get('native_frame_backend','software')
+    if graphics not in ('software','d3d11'):raise ValueError('Unsupported frozen frame backend')
     if args.content_observations and not overlay.get('headless_content_observations'):
         raise ValueError('Content observation requires its explicit frozen build capability')
+    if args.captures and build['kind']!='xmb-live':raise ValueError('Captures require the live render-boundary seam')
     if args.services!='absent' and not overlay.get('service_history'):
         raise ValueError('Service recording selection needs its explicit build capability')
     if args.services=='absent' and overlay.get('service_history'):
@@ -81,7 +106,7 @@ def run(args):
         'InternalResolution=1\nMultiSampleLevel=0\nAnisotropyLevel=0\nFrameSkip=0\nAutoFrameSkip=False\n'
         '[Sound]\nEnable=True\nGameVolume=0\n[SystemParam]\nPSPModel=0\nPSPFirmwareVersion=661\n',encoding='utf-8')
     with socket.socket() as probe:probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
-    command=[build['executable']['path'],'--vsh','--cpu=interpreter','--graphics=software',
+    command=[build['executable']['path'],'--vsh','--cpu=interpreter','--graphics='+graphics,
         '--debugger='+str(port),'--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),
         '--appendconfig='+str(config),'--timeout-wall=90','--timeout-emulated=24','--frame-stats','--press='+PRESSES]
     record={'schema':'psprecomp.xmb-headless-cost-diagnostic.v1','status':'started','build':pin(args.build_receipt),
@@ -89,9 +114,11 @@ def run(args):
         'recording':args.recording,'command':command,'foundation':pin(args.foundation_receipt),
         'service_recording':args.services,
         'content_observations_requested':args.content_observations,
+        'screenshots_requested':args.captures,'screenshots':[],
         'rtc_reference':pin(args.rtc_reference),'filesystem_input_metadata':metadata,
         'producers':[pin(out/'tools'/n) for n in producers],
-        'native_resolution':True,'software_renderer':True,'per_instruction_profiling_enabled':False,
+        'native_resolution':True,'software_renderer':graphics=='software','graphics_backend':graphics,
+        'frame_service':overlay.get('frame_service'),'per_instruction_profiling_enabled':False,
         'headless_unpaced':True,'muted':True,'host_affinity':'0xF','logical_host_cpus':os.cpu_count(),
         'game_hardware_owner_profile_or_visible_window_used':False,
         'fresh_frame_desktop_cadence_latency_audio_or_lle_qualified':False,'samples':[]}
@@ -119,6 +146,12 @@ def run(args):
             counters=backend.request('native.xmb.profile.read')
             if counters['enabled'] or counters['instructions'] or counters['nativeInstructions']:raise ValueError('Instruction profiling must remain disabled')
             record['initial_status']=initial;record['initial_counters']=counters
+            if overlay.get('frame_service'):
+                selection=backend.request('native.xmb.frame.profile')
+                if (selection['backend']!=graphics or selection['software']!=(graphics=='software') or
+                    selection['configuredCpuCore']!=0 or not selection['buildSelected']):
+                    raise ValueError('Actual native frame implementation differs from frozen build')
+                record['frame_selection']=selection
             backend.request('replay.time.set',value=epoch)
             record['rtc_effective']=backend.request('replay.time.get')
             if record['rtc_effective']['value']!=epoch:raise ValueError('Paired external RTC not retained')
@@ -140,6 +173,9 @@ def run(args):
                         # its exit code and completed guest-time record below.
                         record['shutdown_observation']=s;core.wait(timeout=2);break
                     record['samples'].append({'host_ns':time.perf_counter_ns(),'status':s,'process_cpu':cpu_times(core)})
+                    index=len(record['screenshots'])
+                    if args.captures and index<4 and s['us']>=(10+4*index)*1000000:
+                        record['screenshots'].append(dict(capture_frame(backend,out,index),request_status=s))
                     if s['stepping']:
                         if not seen_running and s['ticks']==initial['ticks'] and time.perf_counter_ns()-before<2e9:
                             time.sleep(.01);continue
@@ -163,6 +199,7 @@ def run(args):
             text=(out/'stdout').read_text(errors='replace')+(out/'stderr').read_text(errors='replace')
             match=re.search(r'Frame stats: (\d+) flips in (\d+) emulated seconds, wall ([\d.]+)s',text)
             if core.returncode!=0 or not match or int(match[2])<23:raise ValueError('Route did not complete normally')
+            if args.captures and len(record['screenshots'])!=4:raise ValueError('Incomplete four-picture route')
             record['frame_stats']=match[0];record['guest_seconds_reported']=int(match[2])
             record['flips_reported_not_fresh_frames']=int(match[1]);record['core_reported_wall_seconds']=float(match[3])
             if args.content_observations:
@@ -192,4 +229,5 @@ if __name__=='__main__':
     p.add_argument('--services',choices=['on','off','absent'],default='absent')
     p.add_argument('--service-exclude-nid',type=lambda s:int(s,0),action='append',default=[])
     p.add_argument('--content-observations',action='store_true',help='Observe exact displayed RGB changes and main-loop wall phases; includes measured observer cost')
+    p.add_argument('--captures',action='store_true',help='Capture four displayed PSP frames through the existing debug API; observation cost remains included')
     raise SystemExit(run(p.parse_args()))

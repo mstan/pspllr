@@ -58,26 +58,19 @@ the entire speculative list. Two fresh five-minute gameplay routes and native
 save/fresh-process reload remain unqualified. Movie/menu/tutorial/idle time
 does not count as five minutes of active gameplay.
 
-The current next sequence is:
+The owner's subsequent October 28 clarification and continuation replace the
+previous ordering with eight delivery packages in **PLAN's Next execution**:
+preserve checkpoint/measure current costs; accelerated native XMB; early human
+XMB preview; accelerated native GoW; reached expensive/broken execution paths;
+the defined GoW gameplay slice; scoped XMB completion; reviewed delivery.
+XMB is the first visible handoff. Measure while developing contract comparisons;
+do not require complete subsystem qualification before trying a candidate.
+This handoff supplies context and conditional opportunities, not a second queue.
 
-1. Reconcile the existing worktree and retained receipts; preserve subsequent
-   work and the reviewed host QA package. Do not redo its completed checks or
-   make this diagnostic feature a product prerequisite.
-2. Use exact recorded-input replay for candidate comparisons. The complete
-   exercised GE job is now captured and its native offline replay matches every
-   final byte. The [whole-job result](../GOW_GE_JOB_RESULTS.md) retains the
-   independent raster mismatch and reference scheduling limitation. Use this
-   fast replay to qualify the translation and isolate the reached difference;
-   retain the portable renderer and prior cases. This is not a renderer pass.
-3. Continue the two fresh five-minute active routes with the now-passing Cyclops
-   and SELECT Pause/Options controls, removing long inspection gaps. Chest
-   positioning remains unverified and is deferred rather than a prerequisite.
-   Reach native save/reload only where naturally available.
-4. Measure the built route at original simulation/content cadence, then choose
-   additional native jobs from actual cost and reached failures.
-5. Complete XMB interactive performance and remaining reached contract/provider
-   qualification. Record unavailable coverage honestly. Keep both consumers
-   available; neither is a prerequisite for the other's bounded comparisons.
+The current pushed baseline is `484af6e`. Preserve subsequent GoW GE prototype
+changes (`ge_job.py`, `ge_translation_observe.py`, `GeJobCppReference.h`,
+`cpp_job_reference.py`, `depth_layout_port.h`) and the four unrelated parked
+SysMem/ThreadMan files. The compiled depth candidate is not yet validated.
 
 The opportunity list below is a backlog, not a commitment to implement every
 candidate. Larger speculative replacements must earn their place through
@@ -96,6 +89,14 @@ gameplay or XMB delivery.
 - Many LLE instructions, calls or device interactions may become one native HLE
   operation. Match returns, required memory effects, errors, ownership/lifetime,
   callbacks, completion/wakeup order and relevant guest-visible time.
+- Many LLE **subsystems** may also become one native HLE implementation. Choose
+  the replacement boundary around remaining observers, not existing subsystem
+  names. Internal interfaces can disappear; include dependent consumers where
+  appropriate. Keep a runnable counterpart for the combined boundary.
+- LLE owns exhaustive accuracy for its declared supported behavior; distinguish
+  that requirement from the current scaffold's unproven scope. HLE matches the
+  current LLE contract and follows corrections to it. Early human validation and
+  candidate performance measurements do not wait for global qualification.
 - Internal algorithms, private structures, polling and instruction histories
   need not match. Document and qualify permitted observable tolerances; do not
   invent a tolerance to hide a failure or require exact private state universally.
@@ -284,13 +285,13 @@ already avoided by the current local inline RAM fetch; skip a redundant port.
 
 ## Burndown order and workflow improvements
 
-| Priority | Select from the numbered list | Exit condition |
-|---|---|---|
-| First | 25-26, with reached 2/19-24 fixes | A reproducible natural gameplay slice, actual menu/death/checkpoint checks and two fresh active routes; save/reload where reached |
-| Next | 2-6, 18, 20-21 | Attribute the largest built-route cost, implement a substantial native job/reuse change if needed, and qualify observable correctness plus original-cadence performance |
-| Alongside reached XMB work | 3-4, 24, 28-33 | Responsive genuine XMB, explicit provider outcomes/persistence and qualified supported models; keep absent/retired external functions scoped |
-| When measured or reached | 7-17, 19, 22-24, 34 | A concrete cost or contract gap justifies the candidate; bounded LLE pair and meaningful rejection run through the adopted implementation |
-| Delivery | 35-37 | Reproducible portable/licensed build, retained evidence, one current deliverable and requested owner acceptance |
+The revised eight-package order in PLAN supersedes the earlier gameplay-first
+selection table. The numbered opportunities above remain conditional inputs:
+select accelerated native XMB and early owner validation first, then the reached
+GoW graphics/gameplay route, additional measured or broken execution paths,
+scoped XMB completion and delivery. Neither consumer's complete qualification
+blocks useful work on the other. Do not create a separate issue per internal
+subsystem when one combined native replacement owns the external contract.
 
 Reuse the compact route and existing references instead of replaying movie,
 idle and observer delays for each small change. Batch compatible native jobs
