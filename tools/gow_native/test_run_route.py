@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 from unittest.mock import mock_open, patch
-from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection, comparison_frames
+from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection, comparison_frames, renderer_arguments
 
 
 class RouteCompletionTests(unittest.TestCase):
@@ -25,6 +25,14 @@ class RouteCompletionTests(unittest.TestCase):
                            ('both','1,2,3,4,5')]:
             with self.subTest(mode=mode,value=value), self.assertRaises(ValueError):
                 comparison_frames(mode,value,1200)
+
+    def test_gpu_launch_pins_the_admitted_driver_instead_of_os_default(self):
+        good={'renderer_candidate':{'kind':'gow-vulkan-through-contract-candidate','driver':'vulkan'},
+              'packet_test_entries_linked':False}
+        self.assertEqual(renderer_arguments('soft', None), ['--renderer','soft'])
+        for mode in ['gpu','both']:
+            self.assertEqual(renderer_arguments(mode, good), ['--renderer',mode,'--gpu-driver','vulkan'])
+        with self.assertRaises(ValueError):renderer_arguments('gpu', None)
 
     def classify(self, text, count=6000, code=0):
         return classify_run(timed_out=False, return_code=code, reported_frame_count=count,

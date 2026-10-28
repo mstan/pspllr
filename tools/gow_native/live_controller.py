@@ -15,7 +15,8 @@ import time
 import uuid
 
 from run_route import (EXPECTED_DISC_SHA256, FORBIDDEN_ENV_KEYS, classify_run,
-                       collect_perf, make_input_script, validate_route, write_json)
+                       collect_perf, make_input_script, validate_route, write_json,
+                       validate_renderer_selection, renderer_arguments)
 from runner_control import process_cpu_usage, renderer_thread_budget, request_stop, wait_owned_process
 from sysmem_contract import PIN
 
@@ -113,6 +114,14 @@ def run(args):
     for item in build['replacement_objects'].values():
         if sha(item['path']) != item['sha256']:
             raise ValueError('Selected controller replacement object changed')
+    validate_renderer_selection(args.renderer, build)
+    if args.renderer == 'gpu':
+        item=build['gpu_game_build']
+        if sha(item['path']) != item['sha256'] or build.get('unchanged_gpu_game_inputs') != 131:
+            raise ValueError('Selected GPU controller base changed')
+        for item in build['linked_inputs']:
+            if sha(item['path']) != item['sha256']:
+                raise ValueError('Selected GPU controller link input changed')
     exe, image, disc = map(require_g, (build['executable'], args.image, args.disc))
     if sha(exe) != build['executable_sha256'] or sha(image) != build['owned_image_sha256'] or sha(disc) != EXPECTED_DISC_SHA256:
         raise ValueError('Selected executable/image/disc identity changed')
@@ -153,15 +162,17 @@ def run(args):
     initial.write_text(initial_text, encoding='utf-8', newline='\n')
     command = [str(exe), '--image', str(image), '--boot', '--disc', str(disc), '--ms0', str(output / 'ms0'),
         '--input', str(initial), '--record-input', str(output / 'input-recorded.txt'),
-        '--renderer', 'soft', '--mute', '--fps', '60', '--max-frames', str(args.max_frames),
+        '--mute', '--fps', '60', '--max-frames', str(args.max_frames),
         '--wall-ms', str(args.wall_ms), '--cpu-ms', str(args.wall_ms), '--frames-dir', str(output / 'frames'),
         '--frames-every', str(args.frames_every), '--perf-csv', str(output / 'perf.csv')]
+    command += renderer_arguments(args.renderer, build)
     receipt_path = output / 'receipt.json'
     receipt = {'schema': 'psprecomp.gow.live-controller-route.v1', 'status': 'starting',
         'session_token': uuid.uuid4().hex, 'host_resource_budget': resource_budget,
         'channel': channel_name, 'build_receipt_sha256': sha(build_path), 'executable_sha256': sha(exe),
         'image_sha256': sha(image), 'disc_sha256': EXPECTED_DISC_SHA256, 'command': command,
-        'no_cheats_content_bypass_or_movie_skip': True, 'renderer': 'soft', 'muted': True, 'window': False,
+        'no_cheats_content_bypass_or_movie_skip': True, 'renderer': args.renderer,
+        'gpu_driver': 'vulkan' if args.renderer == 'gpu' else None, 'muted': True, 'window': False,
         'controller': 'acknowledged normal host buttons/axes at existing once-per-frame/vblank latch; original input recorder is actual game-read witness',
         'started_utc': datetime.now(timezone.utc).isoformat(), 'isolated_output': str(output),
         'frames_every': args.frames_every, 'max_frames': args.max_frames, 'wall_ms': args.wall_ms}
@@ -274,6 +285,8 @@ def main():
     launch.add_argument('--wall-ms', type=int, default=1200000)
     launch.add_argument('--ge-threads', type=int, default=2,
                         help='software GE thread budget including caller (default 2)')
+    launch.add_argument('--renderer', choices=['soft','gpu'], default='soft',
+                        help='GPU requires the explicit combined whole-game/controller receipt')
     launch.add_argument('--initial-route-config', type=Path)
     control = subs.add_parser('state')
     control.add_argument('--session', type=Path, required=True)

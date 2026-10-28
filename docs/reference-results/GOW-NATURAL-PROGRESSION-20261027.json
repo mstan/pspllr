@@ -1,0 +1,385 @@
+{
+  "schema": "psprecomp.gow-natural-progression.v1",
+  "date": "2026-10-27",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-yge2.2",
+    "beads-tud.30.13"
+  ],
+  "status": "natural_ship_floor_lower_room_progression_observed_acceptance_open",
+  "previous_commit": "696d9e4",
+  "sources": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02\\review-source-freeze-final\\build_controller.py",
+      "sha256": "1b1a5e456d05648d15f0d62434d75f007aaea920d26cbc7a2b27e3616e581f57",
+      "bytes": 12865,
+      "repo_relative": "tools/gow_native/build_controller.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02\\review-source-freeze-final\\live_controller.py",
+      "sha256": "a598e3c21f6ff16aaeb520b6b2da813796858f92a9d2fb7b0fc506edc6c4a915",
+      "bytes": 16603,
+      "repo_relative": "tools/gow_native/live_controller.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02\\review-source-freeze-final\\run_route.py",
+      "sha256": "271a1b5d1ed25b8744fc1161b18f0b4694ff9bd4d26a09358af732a6c9da2d6b",
+      "bytes": 25635,
+      "repo_relative": "tools/gow_native/run_route.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02\\review-source-freeze-final\\test_run_route.py",
+      "sha256": "8d7296c3fab26566ab6493e46d4226ae94a35f3edf955ccad8e34cda32cc4ce4",
+      "bytes": 5459,
+      "repo_relative": "tools/gow_native/test_run_route.py"
+    }
+  ],
+  "review_producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\review_natural_progression_20261027.py",
+    "sha256": "c5ae2c62465566ec2b12ae73f8e652e08f79b63e62f070375e079c4078b56a08",
+    "bytes": 8256
+  },
+  "build": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02\\receipt.json",
+      "sha256": "6a35ff197adf9d0798f635cf5164684ae8cde0e3964d9760d5c0d0095bb7ec8d",
+      "bytes": 60932
+    },
+    "base_gpu": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-byte-color-20261027-03\\receipt.json",
+      "sha256": "9e1a76ffc5db8c31e72919c97bac612a778f10143ab92de57d984eb982a37c5c",
+      "bytes": 48012
+    },
+    "unchanged_gpu_game_inputs": 131,
+    "total_direct_inputs": 132,
+    "real_game_cpu_domain_coroutine_preserved": true,
+    "prior_host_channel_source_and_header_identical": true,
+    "rejected_admissions": [
+      "packet-entry",
+      "different-image",
+      "changed-real-main"
+    ]
+  },
+  "static_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\receipt.json",
+      "sha256": "091886fcbdd6465463d77ec42ef4f94fa2882561f9b5eba70150934a49784e61",
+      "bytes": 120641
+    },
+    "config": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\route.json",
+      "sha256": "085628a4c8381fa04f0aa1b9a7d0992f830d67ae455554691a4d4c53f700589a",
+      "bytes": 93067
+    },
+    "input": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\input.txt",
+      "sha256": "ca541049647d3c89aafd6839e3116817d2b18cf9c7807ef9c010f73b48f046fe",
+      "bytes": 9011
+    },
+    "frames": 20000,
+    "all14captures_reviewed": true,
+    "observations": [
+      "real title/difficulty/full opening",
+      "ordinary combat and218red orbs",
+      "ballista tutorial dismissed with Cross",
+      "normal stick-down fires ballista",
+      "ship burns and floor opens",
+      "playable platform returns"
+    ],
+    "images": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_001199.png",
+        "sha256": "27d9c46486727af387161c1b72b8f05d4937e3bc2cf54b7e19779b95e4f1d3c7",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_001259.png",
+        "sha256": "7180994dcbc8ec121a9dd4a9a916ba976d269dab883f06d9ac2367c8f37023da",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_004500.png",
+        "sha256": "eb5cae29a228b4edb5b469f948c8065a1ffba59456cf70fc3808298ab7802754",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_007500.png",
+        "sha256": "b941553122087fab26861f4c2ff4c7771418edc3f3ce68d623a9d3ac9f7d0f2f",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_011100.png",
+        "sha256": "677b5e474474f0439776206a3624306602a48eeae0b5309a8e3ba7f83dea57af",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_015000.png",
+        "sha256": "8ced2fcdb51a2a54b9ad190d1629f57c3b19c4732aeb8c367657f435927da020",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_016500.png",
+        "sha256": "8ced2fcdb51a2a54b9ad190d1629f57c3b19c4732aeb8c367657f435927da020",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_016940.png",
+        "sha256": "8ced2fcdb51a2a54b9ad190d1629f57c3b19c4732aeb8c367657f435927da020",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_017020.png",
+        "sha256": "a6bc35ee60a1f9ec3e9ee07cda209c67128988fbc521a6033fec09a3ae2316e8",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_017200.png",
+        "sha256": "63828dfb9b6523290b0e8dc34f24547f5239e53e150c4c61c2dbd46d75dd2aef",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_017580.png",
+        "sha256": "9c4d3990ef04df0ed52e076074586b815b24757f697a9805439a3718cfb23ce1",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_018000.png",
+        "sha256": "d9c489ce314ed0d79fad1cb0bb4ac35a8a2f1ce5fea563571e6e521690a55560",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_019000.png",
+        "sha256": "08d23d1a58b66e505883d71109e33b14d8155782d23faf73fe0d927f47d95d6d",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027\\frames\\frame_019999.png",
+        "sha256": "dd3d9318f6ecc0f028b85732d973df91736129ff381cecea2ade06c5574207d6",
+        "bytes": 392045
+      }
+    ]
+  },
+  "failed_attempt": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027\\receipt.json",
+      "sha256": "dff6f2bc97b93b941a9e9b4b03b11e4d2aa4008152c45d3fbb0c1874d3bd0f38",
+      "bytes": 4183
+    },
+    "status": "stopped_by_request_not_a_pass",
+    "captured_frames": 0,
+    "missing_explicit_gpu_driver": true,
+    "diagnostic": {
+      "tool": "Windows cdb non-invasive attach",
+      "command": "cdb.exe -pv -p 39628 -c \"~0 k 18; qd\"",
+      "observed_main_stack": [
+        "ntdll!NtCreateFile",
+        "KERNELBASE!CreateFileW",
+        "NvMemMapStoragex!TotalDiskUsage",
+        "NvMemMapStoragex recursive frames",
+        "nvwgf2umx!NVDEV_Thunk"
+      ],
+      "inference": "unqualified default D3D driver/cache startup path; explicit Vulkan selection fixes startup",
+      "guest_or_display_state_mutated_by_debugger": false
+    }
+  },
+  "live_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\receipt.json",
+      "sha256": "9de3c89f244f078b69c3f4cbc9217ad06fca68ee02dec453c38a65cebbe376ca",
+      "bytes": 4728
+    },
+    "initial_route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\initial-route.json",
+      "sha256": "9819ce66d18df9d689b72199aab66d27f81d632a9b2d2b7381791ca9a1320911",
+      "bytes": 93286
+    },
+    "recording": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\input-recorded.txt",
+      "sha256": "adf9499afee0322f6f53a96fba40bb8f70875ae8dd71beca6e53d9b65e07da39",
+      "bytes": 23843
+    },
+    "perf": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\perf.csv",
+      "sha256": "fc9464a59eff77767f78775c47e9a76fbc0fe6d7dc8b316c04dd9e637a703ff5",
+      "bytes": 4169468
+    },
+    "commands": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\1d09812cf63e401e8d58357de0605d14.json",
+        "sha256": "1e9897b6057c83f43c153813ff8461ca09bd234bd0ca4e988e70d262065dca14",
+        "bytes": 264
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\3f9ab5fa2ba14e038460418c571f6300.json",
+        "sha256": "902e5434ec68a938d2904986c81456c2eb6ef7e9351fddc9302e9fc92b1f0538",
+        "bytes": 264
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\4736fa074a504011852be8fdf5f3c363.json",
+        "sha256": "a6019ebaca745ac22b83cee99b820e4bfffc6709705dc89e293f5b74b7d8d835",
+        "bytes": 263
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\4ca2d336289a4f708212d0054ef9b0fe.json",
+        "sha256": "9c0736545e289e6b4ead42f88562546d90bb536fc134774c2d0d84f0f3fab1cf",
+        "bytes": 491
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\6f79331c84d6435ab542378fe09454a1.json",
+        "sha256": "0b05cec7141f3614548fcddff566748618d287a697dd9372ff7a827373db92d0",
+        "bytes": 264
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\7407a13862d84cc188f3799156fac14f.json",
+        "sha256": "8d81c49f87ade3f2f54e3543882d43146b39b78ce617f8165c2ac447635fbc7d",
+        "bytes": 265
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\9b6a58ce481a47978fef4f2ca665a75d.json",
+        "sha256": "c98fac715ee9848236242e7106a887fa29306e661aa207bd039f7eddee8e1272",
+        "bytes": 360
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\ad81c94b5e7f42e9a6e912a29bc2cdfb.json",
+        "sha256": "e83e5666831e4bbda7dbc178973aac9fa0c6f391e4f2055424fc7bf5902a73bb",
+        "bytes": 279
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\b33ce3f6dc454352ae6532c5c7b8a014.json",
+        "sha256": "c0700c483d4fd713fab0f3255185075b1df965f87144576902d2d02540d54434",
+        "bytes": 358
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\b5fb5e91382e4bcbb43182fc458b5b91.json",
+        "sha256": "a6d79ceea6d89e27f5c4ed802144244a13b60c3e304e44c1c512dfab550cabb1",
+        "bytes": 265
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\c659e36dab1547cc8d32882a07ff6a78.json",
+        "sha256": "599ce31662335038b228089b31030e50e4081efed899ae910dc561beb268075c",
+        "bytes": 403
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\cf2d6862d8f64785a90d162e8f6f580e.json",
+        "sha256": "62885eadc878dbc2f22cb0cc35cb792abccfc3c3f1b95eccd2d35a2d3e9ba433",
+        "bytes": 469
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\e136423762424268ad3cfc461de62a08.json",
+        "sha256": "d88ed8f1cfcfbb2b4c0c1fb7dcebb5c02178c12510f207d4e84d1df1bd5cf1b5",
+        "bytes": 263
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\e456c8eb0c6d4ca2adf4d118e3817be8.json",
+        "sha256": "4c996c842d4f093ad56343ca3214a01f6ae61fe8521ce697ace902f6baf3b383",
+        "bytes": 447
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\e5f9782a8361442d8e0ef26ad330d164.json",
+        "sha256": "a0c8b7e6d39e284f06aa0847d7a422ffadc898e8a258bbeae2a1f86a85256a5d",
+        "bytes": 282
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\commands\\ec1626e9e6944f538a14a1c94d487df7.json",
+        "sha256": "2cba0e4201bf0d1db8d39a3ee9e163b006b5f5e52cd450b4caa8b2e9892e519a",
+        "bytes": 338
+      }
+    ],
+    "frames": 60000,
+    "matched_prefix_rows": 19122,
+    "first_different_frame": 19123,
+    "first_difference_follows_intentional_start_pause_at19120": true,
+    "ordinary_input_acknowledged_and_recorded": true,
+    "observations": [
+      "Power Up pause menu opens and returns through Start",
+      "walk through new floor opening",
+      "room below loads with enemies and green chest",
+      "further attacks/grabs defeat enemies; red orbs reach260",
+      "door approach attempted; successful door interaction not established"
+    ],
+    "selected_reviewed_images": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_019200.png",
+        "sha256": "e26d409845eb17043556b21067bd6db8e28857cb384cb36434fed7441faf0f13",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_024600.png",
+        "sha256": "57f1484225b8c27807a7119bac8777950aec118d31e144dae12825ebfc006f1b",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_027720.png",
+        "sha256": "0043e2633a7c268d5cd10284091c5b16fa24c217b30b542cf94bc8ca86e4abde",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_031680.png",
+        "sha256": "39239340c63fb9eba26263f929da33e98c379b3af75967e976ae34000f3c840c",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_044160.png",
+        "sha256": "33b6bba0a267deadb7a119f2997bed62afe927386b005085c2468248cbe3adf7",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_049800.png",
+        "sha256": "df92474050f035c2b197257927dbd166fe17f20bb2d7568a8b6876893f7b6b22",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_053400.png",
+        "sha256": "4d5978f463706d3d4cb2a64e0069e8e6c60e2d0cdcdce00bda70b71b12d85dc8",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_057840.png",
+        "sha256": "ccfc5cb45e8e0dd837af9bdb2f894a040b2f80947f75bc60107fea156b742e87",
+        "bytes": 392045
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02\\frames\\frame_060000.png",
+        "sha256": "488f2058b786a87a778382d9aa53e4c0faef28e3d21269bb1f8aaf7264f86789",
+        "bytes": 392045
+      }
+    ],
+    "all500images_reviewed": false,
+    "ms0_empty": true,
+    "checkpoint_qualified": false,
+    "save_reload_qualified": false,
+    "two_fresh_five_minute_routes_qualified": false,
+    "time_caveat": "1030.754guestseconds includes movie, tutorial, pause and idle; callback total is not five-minute gameplay acceptance",
+    "cost_scope": "unpaced exploratory workload with periodic PNG capture; not matched optimization or fresh-frame/input/audio qualification",
+    "elapsed_wall_seconds": 428.48399999993853,
+    "process_cpu_seconds": 420.03125
+  },
+  "checks": {
+    "host_methods": 28,
+    "explicit_backend_regression": true,
+    "source_ast": true,
+    "three_admission_rejections": true,
+    "source_policy": [
+      "stubs",
+      "purity"
+    ]
+  },
+  "product_or_whole_ge_or_lle_or_performance_gate_closed": false,
+  "next": "Compact the actual recorded route, validate door alignment/interaction, reach checkpoint/save and qualify two fresh five-minute routes; keep reached contract/performance work separate.",
+  "retention": {
+    "roots": [
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-ballista-progression-20261027",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027-02",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-live-after-ballista-20261027",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-build-20261027-02\\review-source-freeze-final"
+    ],
+    "unused_build_cleanup": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\unused-controller-build-cleanup-20261027.json",
+      "sha256": "32a1b5d2fde5ab96c63e6966319bc37dcd4df88c3accd2a3c43ae408ec221d09",
+      "bytes": 1570
+    },
+    "reason": "active raw input/captures, failed startup evidence and current executable/producers for continued qualification",
+    "cleanup": "private profiles/caches and superseded unused builds may be removed only after retaining needed evidence; preserve owner saves"
+  }
+}

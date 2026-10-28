@@ -263,3 +263,12 @@ and rejects a declared unsupported channel. `controller_probe.c` exercises
 sample merging, release, acknowledgement, failure and resource lifetime; both
 Windows and Linux fallback builds are part of the recorded QA. This is an
 exploratory input tool, not an owner playtest or latency qualification.
+
+The [natural progression result](../../docs/GOW_NATURAL_PROGRESSION_RESULTS.md)
+adds `build_controller.py --gpu-game-build <whole-game-receipt>` and
+`live_controller.py run --renderer gpu`. The combined build retains 131 of the
+GPU game's 132 inputs and changes only the existing host-input object. Both
+runners pin Vulkan explicitly; the initial omitted-driver startup stall is
+retained as a stopped attempt. GPU selection remains experimental, while the
+portable scripted/software route stays available. These tools do not establish
+desktop performance or replace the remaining LLE contract comparisons.

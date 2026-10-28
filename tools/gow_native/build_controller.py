@@ -14,6 +14,8 @@ import subprocess
 from sysmem_contract import (compile_command_from_tlog, digest, direct_link_inputs,
                              read_tlog, require_prepared_donor, run_process,
                              vs_environment, write_json)
+from gpu_source_span import parse_response_inputs
+from run_route import validate_renderer_selection
 
 
 def once(text, old, new):
@@ -22,12 +24,42 @@ def once(text, old, new):
     return text.replace(old, new)
 
 
+def selected_gpu(path, image_sha, coroutine_path):
+    """Use the real whole-game closure; never merge a packet-test entry."""
+    selected = json.loads(path.read_bytes())
+    validate_renderer_selection('gpu', selected)
+    if (selected.get('schema') != 'psprecomp.gow.profile-build.v1'
+            or selected.get('owned_image_sha256') != image_sha
+            or selected.get('pin') != 'ef886b037bf936921835f563e03008dea87dfa3e'
+            or selected['original_game']['sha256'] != digest(coroutine_path)
+            or selected['renderer_candidate'].get('texture_color') != 'psp8'
+            or selected.get('unchanged_direct_inputs') != 130
+            or len(selected['linked_inputs']) != 132):
+        raise ValueError('Matched whole-game byte-color build required')
+    for item in selected['linked_inputs'] + [selected['response']]:
+        if digest(Path(item['path'])) != item['sha256']:
+            raise ValueError('Selected GPU game input changed')
+    if digest(Path(selected['executable'])) != selected['executable_sha256']:
+        raise ValueError('Selected GPU game executable changed')
+    contract = json.loads(coroutine_path.read_bytes())
+    base = {x['path'].casefold(): x['sha256'] for x in
+            contract['build']['variants']['corrected_whole_game']['linked_inputs']}
+    changed = [x for x in selected['linked_inputs'] if base.get(x['path'].casefold()) != x['sha256']]
+    if (len(base) != 132 or len({x['path'].casefold() for x in selected['linked_inputs']}) != 132
+            or len(changed) != 2
+            or {Path(x['path']).name for x in changed} != {'rt_gpu_game.obj','rt_gesoft_game.obj'}):
+        raise ValueError('Selected GPU closure does not retain the real game CPU/domain')
+    return selected
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--adaptation-receipt', type=Path, required=True)
     parser.add_argument('--profile-build', type=Path, required=True)
     parser.add_argument('--coroutine-contract', type=Path, required=True)
+    parser.add_argument('--gpu-game-build', type=Path,
+                        help='retain a qualified-source experimental GPU game closure; replace only its host input object')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     source, output = args.source.resolve(), args.output.resolve()
@@ -100,17 +132,30 @@ def main():
         output / 'rt_host.c', output, stem='rt_host')
     command[0] = str(cl)
     run_process(command, cwd=build, env=initialized, output=output, label='host')
-    lines = read_tlog(tlogs / 'link.command.1.tlog')
-    flags, objects = lines[1], lines[2:]
+    gpu = selected_gpu(args.gpu_game_build, profile['owned_image_sha256'], args.coroutine_contract) if args.gpu_game_build else None
+    if gpu:
+        lines = Path(gpu['response']['path']).read_text().splitlines()
+        flags, objects = lines[0], lines[1:]
+        baseline = {item['path']: item['sha256'] for item in gpu['linked_inputs']}
+        actual = parse_response_inputs('\n'.join(lines), build)
+        if len(actual) != 132 or {str(p).casefold() for p in actual} != {p.casefold() for p in baseline}:
+            raise ValueError('GPU game response does not match its declared closure')
+    else:
+        lines = read_tlog(tlogs / 'link.command.1.tlog')
+        flags, objects = lines[1], lines[2:]
+        baseline = {str(p): digest(p) for p in direct_link_inputs(tlogs / 'link.command.1.tlog', build)}
     for option, extension in [('OUT', 'exe'), ('PDB', 'pdb'), ('IMPLIB', 'lib')]:
         flags, count = re.subn('(?i)/' + option + r':"[^"]+"',
             lambda _: f'/{option}:"{output / ("gow-controller." + extension)}"', flags, count=1)
         if count != 1:
             raise ValueError('Missing link option: ' + option)
-    baseline = {str(p): digest(p) for p in direct_link_inputs(tlogs / 'link.command.1.tlog', build)}
     replacements = {'rt_host': output / 'rt_host.obj', 'rt_coro': Path(coroutine['object']),
                     **{Path(n).stem: args.profile_build.parent / (Path(n).stem + '.obj') for n in profile['objects']}}
     for stem, path in replacements.items():
+        if gpu and stem != 'rt_host':
+            if baseline.get(str(path.resolve())) != digest(path):
+                raise ValueError('GPU game uses a different CPU/profile/coroutine component: ' + stem)
+            continue
         matches = [i for i, value in enumerate(objects)
                    if value.replace('/', '\\').lower().endswith('gow_rt.dir\\release\\' + stem + '.obj')]
         if len(matches) != 1:
@@ -122,6 +167,9 @@ def main():
     run_process(link, cwd=build, env=initialized, output=output, label='link')
     if any(digest(Path(name)) != value for name, value in baseline.items()):
         raise ValueError('Frozen link inputs changed')
+    if gpu:
+        for obj in gpu['renderer_objects']:
+            replacements[Path(obj['source']).stem] = Path(obj['object'])
     receipt = {'schema': 'psprecomp.gow.controller-build.v1', 'pin': identity['head'],
         'profile_build': str(args.profile_build.resolve()), 'profile_build_sha256': digest(args.profile_build),
         'adaptation_receipt_sha256': digest(args.adaptation_receipt), 'game_id': 'UCUS98653',
@@ -137,6 +185,19 @@ def main():
         'link_response_sha256': digest(response),
         'executable': str(output / 'gow-controller.exe'), 'executable_sha256': digest(output / 'gow-controller.exe'),
         'scope': 'host-only normal controller state at existing latch; actual game reads recorded by original --record-input; no guest memory/time/success edits'}
+    if gpu:
+        receipt.update(gpu_game_build={'path':str(args.gpu_game_build.resolve()),'sha256':digest(args.gpu_game_build)},
+            renderer_candidate=gpu['renderer_candidate'],packet_test_entries_linked=False,
+            unchanged_gpu_game_inputs=131,
+            linked_inputs=[{'path':str(p),'sha256':digest(p)} for p in parse_response_inputs(response.read_text(),build)])
+        if len(receipt['linked_inputs']) != 132:
+            raise ValueError('Controller game closure changed')
+        unchanged = sum(baseline.get(x['path']) == x['sha256'] for x in receipt['linked_inputs'])
+        if unchanged != 131:
+            raise ValueError('Only the host input object may change in the GPU game')
+    producer = output / 'build_controller.py'
+    producer.write_bytes(Path(__file__).read_bytes())
+    receipt['producer'] = {'path':str(producer),'sha256':digest(producer)}
     write_json(output / 'receipt.json', receipt)
     print(json.dumps({'executable': receipt['executable'], 'sha256': receipt['executable_sha256']}))
 

@@ -199,6 +199,18 @@
       "whole_ge_or_product_or_performance_gate_closed": false,
       "fresh_matched_game_cost": "neutral/inconclusive; 6001guest-time/primitive/vertex rows equal",
       "next": "Natural GoW progression plus reached ownership/completion and remaining rendering contracts; PLAN owns order."
+    },
+    "gow_natural_progression": {
+      "receipt": "GOW-NATURAL-PROGRESSION-20261027.json",
+      "status": "ballista_ship_floor_lower_room_combat_observed_acceptance_open",
+      "static_callbacks": 20000,
+      "live_callbacks": 60000,
+      "identical_prefix_rows": 19122,
+      "gpu_game_inputs_retained": 131,
+      "total_direct_inputs": 132,
+      "wrong_default_driver_attempt": "stopped_by_request_before_captured_frames; explicitVulkan shared helper fixes startup",
+      "checkpoint_save_two_five_minute_routes_qualified": false,
+      "whole_ge_lle_or_product_performance_gate_closed": false
     }
   },
   "xmb_foundation_experiment": {

@@ -73,6 +73,15 @@ def comparison_frames(renderer: str, value: str | None, frame_budget: int) -> li
     return frames
 
 
+def renderer_arguments(renderer: str, build_receipt: dict | None) -> list[str]:
+    """Both runners must launch the admitted backend, rather than the OS default."""
+    validate_renderer_selection(renderer, build_receipt)
+    result = ['--renderer', renderer]
+    if renderer in {'gpu', 'both'}:
+        result += ['--gpu-driver', 'vulkan']
+    return result
+
+
 def positive_int(value: Any, label: str, *, allow_zero: bool = False) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{label} must be an integer")
@@ -348,8 +357,6 @@ def main() -> int:
             "--disc", str(disc),
             "--ms0", str(output / "ms0"),
             "--input", str(input_path),
-            "--renderer", args.renderer,
-            "--gpu-driver", "vulkan",
             "--mute",
             "--fps", str(route["fps_hz"]),
             "--frames-dir", str(frames_dir),
@@ -359,6 +366,7 @@ def main() -> int:
             "--wall-ms", str(route["wall_ms"]),
             "--cpu-ms", str(route["cpu_ms"]),
         ]
+        command += renderer_arguments(args.renderer, build_receipt)
         if compare_at:
             command += ['--gpu-compare-at', ','.join(map(str, compare_at))]
         environment = os.environ.copy()

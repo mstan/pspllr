@@ -395,8 +395,18 @@ captures reviewed. Three RGB differences improve but remain, and the fresh
 6,001-row matched cost pair is neutral/inconclusive. [Bounded results](docs/NATIVE_TEXTURE_COLOR_RESULTS.md)
 do not close whole-GE, LLE, product or performance gates.
 
-**Current GoW action:** advance natural Attica gameplay/progression on the native
-GPU candidate and address reached ownership/completion and remaining rendering
+**Natural progression checkpoint (October 27):** a fresh20,000-callback run fires
+the ballista, burns the ship and opens the floor. The acknowledged-input GPU
+build retains131/132game inputs; its corrected Vulkan launch completes60,000
+callbacks, returns from the real pause menu and reaches lower-room enemy defeats
+with260red orbs. First19,122rows match the static route before intentional pause.
+The initial default-driver startup stall remains stopped, not passed. [Results](docs/GOW_NATURAL_PROGRESSION_RESULTS.md)
+retain actual input and selected images; door/checkpoint/save, two five-minute
+routes, whole-GE/LLE and product performance remain open.
+
+**Current GoW action:** derive a compact fresh route from actual recorded input,
+validate door alignment/interaction and reach checkpoint/native save boundaries
+on the native GPU candidate. Address reached ownership/completion and rendering
 contracts. Use the existing whole-frame diagnostic as needed; keep independent
 GE/coverage counterparts and meaningful negatives runnable. Prefer a captured
 whole job over further small triangle experiments.
