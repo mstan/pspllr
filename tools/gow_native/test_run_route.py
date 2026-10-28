@@ -56,6 +56,12 @@ class RouteCompletionTests(unittest.TestCase):
     def test_nonzero_process_cannot_complete(self):
         self.assertEqual(self.classify('', code=2)[0], 'runtime_error')
 
+    def test_native_budget_stop_with_zero_exit_is_not_a_completed_route(self):
+        self.assertEqual(classify_run(timed_out=False, return_code=0,
+            reported_frame_count=54708, frame_budget=60000,
+            stdout_text='[942.520] [sched] stopped: CPU time limit reached (at 00000000, extra 00000000)'),
+            ('scheduler_stopped', True))
+
     def test_requested_stop_is_not_completion_or_runtime_failure(self):
         status, _ = classify_run(timed_out=False, return_code=1, reported_frame_count=6000,
             frame_budget=6000, stdout_text='', stop_reason='requested')

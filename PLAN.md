@@ -351,13 +351,14 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
-**Owner check-in (October 28): execution is paused pending a new instruction.**
+**Owner resumed goal (October 28): execute the saved native CPU/HLE handoff.**
 The [native CPU/HLE handoff](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md)
 now preserves the refreshed 37-item opportunity list, completed texture-color
 package, natural GoW progression, newer door/checkpoint observations and pending
-QA changes. Save this checkpoint and return a slash goal; do not continue
-implementation, tests or playtests until authorized. On resumption, inspect and
-preserve subsequent work, then follow the scoped sequence below. The list is
+QA changes. The subsequent owner goal authorizes implementation and bounded,
+muted/headless validation again. Preserve subsequent work and follow the scoped
+sequence below. Visible handoffs, PSP hardware and subagents remain outside
+this authorization. The list is
 conditional, not a requirement to finish every subsystem before delivery.
 PLAN remains the execution authority.
 
@@ -412,9 +413,19 @@ No called unimplemented functions are reported. Native save and two fresh
 five-minute active routes remain unqualified. Private receipt hashes, rejected
 pacing prototype and pending capability-reporting concern are in the handoff.
 
-**Next GoW action after authorization:** review the three pending QA files,
-reuse the compact actual-input route through the Cyclops cue and separately
-check SELECT Pause/Options. Qualify two fresh five-minute active gameplay
+**Cyclops/menu checkpoint (October 28):** the reviewed host QA build now derives
+limiter capability from its SDL compilation and clears inherited QA pacing.
+A fresh process completes 48,000 callbacks at its normal frame bound, survives
+the Cyclops sequence, enters/returns from actual SELECT Pause/Options, exercises
+the first large-creature encounter and returns from death to the lower-room
+checkpoint. First 22,575 frame/time/primitive/vertex rows match the compact
+control. [Results](docs/GOW_CYCLOPS_MENU_RESULTS.md) retain audio caveats, the
+late input deadline and unqualified save/performance/whole-LLE scope. No product
+gate closes from total duration or callback counts.
+
+**Next GoW action:** reuse the compact actual-input route, include the ordinary
+healing chest before the encounter and avoid long menu/observer gaps.
+Qualify two fresh five-minute active gameplay
 routes and native save/fresh-process reload where naturally reached. Address
 reached ownership/completion and rendering
 contracts. Use the existing whole-frame diagnostic as needed; keep independent

@@ -110,6 +110,31 @@ def main():
         raise ValueError('Pinned host source changed')
     derived = once(original.decode(), '#include "rt_kernel.h"',
                    '#include "rt_kernel.h"\n#include "controller_channel.h"')
+    derived = once(derived, '#include "controller_channel.h"',
+                   '#include "controller_channel.h"\n'
+                   'static int psp_qa_realtime;\nstatic uint64_t psp_qa_realtime_after;')
+    derived = once(derived, '    SDL_SetMainReady();',
+                   '    const char *qa_pace = getenv("PSPRECOMP_QA_REALTIME_AFTER_US");\n'
+                   '    psp_qa_realtime = qa_pace && *qa_pace;\n'
+                   '    psp_qa_realtime_after = psp_qa_realtime ? strtoull(qa_pace, NULL, 10) : 0;\n'
+                   '    SDL_SetMainReady();')
+    derived = once(derived, 'int rt_host_wants_idle(void) { return g_nskips > 0; }',
+                   'int rt_host_wants_idle(void) { return g_nskips > 0 || psp_qa_realtime; }')
+    # Reuse the normal host's virtual-deadline/wall anchors, without its window,
+    # event pump, audio advancement or optional idle-skip behavior. This waits
+    # only on the host; scheduler time and replay input remain authoritative.
+    derived = once(derived,
+        '    if (!g_win) { replay_skips(now_virt, next_virt); return 0; }',
+        '    if (!g_win) {\n'
+        '        if (psp_qa_realtime && next_virt >= psp_qa_realtime_after) {\n'
+        '            uint64_t wall = now_us();\n'
+        '            if (!g_anchored) { g_wall0 = wall; g_virt0 = now_virt; g_anchored = 1; }\n'
+        '            int64_t ahead = (int64_t)(g_wall0 + (next_virt - g_virt0)) - (int64_t)wall;\n'
+        '            if (ahead > 0) SDL_DelayPrecise((uint64_t)ahead * 1000);\n'
+        '            else if (ahead < -100000) { g_wall0 = wall; g_virt0 = next_virt; }\n'
+        '        }\n'
+        '        replay_skips(now_virt, next_virt); return 0;\n'
+        '    }')
     derived = once(derived, '        have_live = live_input(&live_b, &live_x, &live_y);',
                    '        have_live = live_input(&live_b, &live_x, &live_y);\n'
                    '        have_live |= psp_pad_sample(&live_b, &live_x, &live_y);')
@@ -128,7 +153,7 @@ def main():
     initialized, cl, linker = vs_environment(output, env)
     build = source / 'build/cmake_full'
     tlogs = build / 'gow_rt.dir/Release/gow_rt.tlog'
-    command, _ = compile_command_from_tlog(tlogs / 'CL.command.1.tlog', host,
+    command, compile_flags = compile_command_from_tlog(tlogs / 'CL.command.1.tlog', host,
         output / 'rt_host.c', output, stem='rt_host')
     command[0] = str(cl)
     run_process(command, cwd=build, env=initialized, output=output, label='host')
@@ -176,6 +201,8 @@ def main():
         'coroutine_contract_sha256': digest(args.coroutine_contract),
         'coroutine_contract': str(args.coroutine_contract.resolve()),
         'controller_protocol': 'pad-state-ack-v2',
+        'headless_realtime_supported': bool(re.search(
+            r'(?:^|\s)/D\s*"?GOW_HAVE_SDL(?:=1)?"?(?=\s|$)', compile_flags)),
         'owned_image_sha256': profile['owned_image_sha256'], 'baseline_inputs': baseline,
         'source_original_sha256': hashlib.sha256(original).hexdigest(),
         'source_derived_sha256': digest(output / 'rt_host.c'),

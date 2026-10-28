@@ -1,6 +1,6 @@
 {
   "schema": "psprecomp-native-delivery-gates.v1",
-  "updated": "2026-10-27",
+  "updated": "2026-10-28",
   "plan_file": "PLAN.md",
   "supporting_inventory_only": true,
   "owner_requirements": [
@@ -87,14 +87,18 @@
     },
     {
       "id": "GAME-BASIC",
-      "status": "attica_combat_pause_observed_full_route_acceptance_open",
+      "status": "natural_cyclops_pause_options_checkpoint_observed_full_route_acceptance_open",
       "owner": "beads-yge2.2",
       "fresh_runs_required": 2,
       "route_seconds": 300,
       "acceptance": "Fresh process: real title, New Game/difficulty, movement, attacks and enemy interaction/defeat, natural progression/checkpoint, pause/menu, native save/fresh-process reload where reached. Cheats cannot set success effects; record unverified checks. Reached contracts and game performance must pass.",
       "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json",
       "native_gpu_development_evidence": "GOW-NATIVE-GPU-20261027.json",
-      "native_gpu_development_scope": "Real title/difficulty/movie/Attica; natural checkpoint/save/reload, two five-minute routes, matching wider contracts and product performance remain open."
+      "native_gpu_development_scope": "Real title/difficulty/movie/Attica, ballista/floor/lower-room and door/Cyclops progression, SELECT Pause/Options/return, boss combat and death/checkpoint return observed. Two fresh five-minute active routes, native save/reload where reached, wider matching contracts and product performance remain open.",
+      "natural_progression_evidence": [
+        "GOW-NATURAL-PROGRESSION-20261027.json",
+        "GOW-CYCLOPS-MENU-20261028.json"
+      ]
     },
     {
       "id": "XMB",
@@ -142,7 +146,7 @@
     "Full playthrough, unrelated kernel/ISA perfection, runtime switching and old-save-state compatibility are not prerequisites."
   ],
   "active_owner_restrictions": [
-    "October25 owner goal: finish finite reachable-menu sweep burndown, then resume GoW implementation and muted headless validation. No visible owner launch without explicit request; preserve owner profiles/saves.",
+    "October28 owner resumed native CPU/HLE handoff: GoW implementation and bounded muted/headless validation plus XMB burndown; work serially, preserve parked work, owner profiles and saves. No visible launch or PSP hardware without separate authorization.",
     "Work without PSP hardware for now, per owner reply on October23."
   ],
   "bounded_followup": {
@@ -211,6 +215,16 @@
       "wrong_default_driver_attempt": "stopped_by_request_before_captured_frames; explicitVulkan shared helper fixes startup",
       "checkpoint_save_two_five_minute_routes_qualified": false,
       "whole_ge_lle_or_product_performance_gate_closed": false
+    },
+    "gow_cyclops_menu": {
+      "receipt": "GOW-CYCLOPS-MENU-20261028.json",
+      "callbacks": 48000,
+      "normal_frame_limit_completed": true,
+      "two_fresh_five_minute_active_routes_passed": false,
+      "native_save_reload_passed": false,
+      "general_lle_or_product_or_performance_gates_advanced": false,
+      "audio_caveats": "38600 clipped samples;114.7ms reported channel dropout; no audible QA",
+      "qa_pacing_is_performance_proof": false
     }
   },
   "xmb_foundation_experiment": {

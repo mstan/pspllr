@@ -1,6 +1,9 @@
 # Native CPU and HLE delivery burndown
 
-Owner handoff, refreshed 2026-10-28. Work is **paused** at the owner's check-in.
+Owner handoff, refreshed 2026-10-28. The owner activated the saved checkpoint
+with a new October 28 goal; **work is active** under that authorization.
+Consult PLAN for current execution status. Historical pause details below
+preserve the earlier check-in rather than overriding the later authorization.
 The existing filename is retained so earlier links and slash goals remain valid.
 Saving this document does not authorize implementation, builds, tests, games,
 hardware captures or subagents.
@@ -16,16 +19,16 @@ evidence in central Beads.
 
 - Worktree: `F:\Projects\psprecomp\wt-native-services-20261020`.
 - Branch: `strategy/native-services-20261020`.
-- Implementation baseline at this check-in: pushed commit `78253e4d37d2733fc88f57209fe9a6556d1726fa`.
+- Saved implementation baseline: pushed commit `78253e4d37d2733fc88f57209fe9a6556d1726fa`.
 - Inspect current state and preserve subsequent work. Do not reset the tree.
 - Texture-color correction and its bounded comparison were integrated in
   `696d9e4`; natural ballista/floor/lower-room progression and the GPU controller
   route were integrated in `78253e4`.
-- Three later GoW files remain uncommitted: `tools/gow_native/build_controller.py`,
-  `live_controller.py` and `test_run_route.py`. They add optional headless QA
-  pacing, explicit launcher selection and a budget-stop classification test.
-  Preserve and review these changes on resumption; they are not a promoted
-  performance implementation. This documentation commit does not stage them.
+- The three GoW QA files pending at the saved check-in have now received bounded
+  review, with an additional inherited-environment correction in `run_route.py`.
+  The [fresh Cyclops/menu result](../GOW_CYCLOPS_MENU_RESULTS.md) records actual
+  execution, source provenance and remaining limits. These changes are host QA
+  support, not a promoted performance implementation. Preserve later work.
 - Preserve unrelated parked changes in `tools/pspref/sysmem/run_reference.py`,
   `tools/pspref/threadman/README.md`, `creation_fixture.py` and
   `vsh_creation_fixture.py`. They are not part of the texture-color package.
@@ -34,8 +37,8 @@ evidence in central Beads.
   The prior checkpoint `RESUME_NATIVE_PROGRESS_78253e4.json` and the newer
   receipts listed below are retained there. Bulk evidence remains outside Git.
 
-The existing goal is paused, not completed. This documentation commit does not
-close product or contract gates.
+The current goal remains active and incomplete. Neither this handoff nor the
+bounded QA/progression milestone closes product or general contract gates.
 
 ## Outcome and immediate scope
 
@@ -55,15 +58,15 @@ the entire speculative list. Two fresh five-minute gameplay routes and native
 save/fresh-process reload remain unqualified. Movie/menu/tutorial/idle time
 does not count as five minutes of active gameplay.
 
-The first useful sequence after authorization is:
+The current next sequence is:
 
-1. Reconcile the existing worktree and retained receipts, then finish the
-   bounded review of the three pending QA files. Fix the capability-reporting
-   concern below if retaining the optional limiter; do not make this diagnostic
-   feature a product prerequisite or rerun the long route unchanged.
-2. Extend the compact actual-input route through the Cyclops cue and exercise
-   SELECT Pause/Options separately from START PowerUp. Reach native save/reload
-   only where naturally available; complete two fresh five-minute active routes.
+1. Reconcile the existing worktree and retained receipts; preserve subsequent
+   work and the reviewed host QA package. Do not redo its completed checks or
+   make this diagnostic feature a product prerequisite.
+2. Reuse the now-passing compact Cyclops and SELECT Pause/Options controls,
+   include ordinary healing-chest interaction before the encounter and remove
+   long inspection gaps. Reach native save/reload only where naturally
+   available; complete two fresh five-minute active routes.
 3. Qualify the reached GPU rendering and memory/completion boundaries while
    retaining the working portable renderer and independent reference fixtures.
 4. Measure the built route at original simulation/content cadence, then choose
@@ -132,7 +135,7 @@ gameplay or XMB delivery.
   not a proven win or regression, and not desktop frame/input/audio qualification.
   Preserve the earlier separated timing observations and their caveats.
 
-## Latest checkpoint and unfinished work
+## Saved checkpoint and subsequent progress
 
 These October 28 observations supplement the committed results; they do not
 close another product, general LLE or performance gate.
@@ -159,13 +162,21 @@ state or LLE equivalence. A sampled paced interval took about 1.50 host seconds
 per guest second: performance is not qualified. The limiter cannot make a slow
 implementation meet cadence.
 
-Pending review: the builder currently advertises `headless_realtime_supported`
-unconditionally. Confirm or derive that capability from the actual SDL-enabled
-build; a non-SDL syntax-only check does not prove pacing support. The current
-launcher also has a post-run stop-reason metadata addition made after the
-observed run. Do not claim its present source hash was the exact executed
-launcher. Earlier checks recorded 29 host methods and source-policy passes;
-this documentation-only check-in does not rerun or broaden them.
+At the saved check-in, the builder advertised `headless_realtime_supported`
+unconditionally; deriving it from the actual SDL-enabled build remained open.
+A non-SDL syntax-only check does not prove pacing support. The launcher also
+had a post-run stop-reason metadata addition made after the older observed run;
+its newer source hash must not be attributed to that older execution. Earlier
+checks recorded 29 host methods and source-policy passes; the documentation-only
+check-in did not rerun or broaden them.
+
+Subsequent activation resolved that capability concern and ran the present
+launcher with a frozen source set: [the fresh result](../GOW_CYCLOPS_MENU_RESULTS.md)
+completes 48,000 callbacks, survives the Cyclops sequence, renders SELECT
+Pause/Options and returns to gameplay. Attacks, death/checkpoint return and an
+open chest lid are observed. Health gain, two active five-minute routes, saves,
+general LLE and performance remain unqualified. Preserve the older incomplete
+receipts above as historical evidence rather than replacing their outcomes.
 
 Receipt SHA-256 identities under the private evidence root:
 
@@ -215,8 +226,8 @@ relevant performance gate, not source counts or successful compilation.
 | 22 | Memory/object lifetime contracts | Extend the partition-2 slice only as exercised: allocator families, alignment, exhaustion, invalid pointers, stale handles and destruction. |
 | 23 | File/device service contracts | Compare actual bytes, position, errors and asynchronous completion for reached XMB/GoW APIs. |
 | 24 | Remaining providers and CPU boundaries | Qualify reached Registry types/persistence, RTC, Power, controller and module lifecycles. Extend CPU/ABI cases for exposed gaps. |
-| 25 | GoW natural progression | Ballista/floor/lower-room and door/Cyclops reached. Finish the cue and two fresh five-minute active routes with movement, attacks, defeat and progression/checkpoints. Warps cannot satisfy bypassed checks. |
-| 26 | GoW pause/failure/persistent saves | START PowerUp return and death/checkpoint return observed. SELECT Pause/Options, native save and fresh-process reload where reached remain open. Preserve owner saves. |
+| 25 | GoW natural progression | Ballista/floor/lower-room and survived Cyclops progression observed. Two fresh five-minute active routes with movement, attacks, defeat and progression/checkpoints remain open. Warps cannot satisfy bypassed checks. |
+| 26 | GoW pause/failure/persistent saves | START PowerUp and SELECT Pause/Options returns plus death/checkpoint return observed. Native save and fresh-process reload where reached remain open. Preserve owner saves. |
 | 27 | GoW complete media experience | Resolve opening stream-tail accounting, natural transition, audio quality and A/V. Keep the real movie path. |
 | 28 | XMB Camera | Resolve the no-entry outcome or establish correct reference-backed missing-device behavior. Physical-camera operation is separate coverage. |
 | 29 | XMB browser/guides | Address Browser, Online Instruction Manuals, Internet Radio About and RSS Channel Guide. Distinguish local launch/error/cancel behavior from external availability. |
@@ -302,6 +313,7 @@ Existing results:
 - [Native GoW GPU](../GOW_NATIVE_GPU_RESULTS.md).
 - [Integrated texture-color comparison](../NATIVE_TEXTURE_COLOR_RESULTS.md).
 - [Natural GoW progression](../GOW_NATURAL_PROGRESSION_RESULTS.md).
+- [Cyclops progression and actual Pause/Options](../GOW_CYCLOPS_MENU_RESULTS.md).
 - [Finite XMB sweeps](../XMB_MENU_SWEEP_RESULTS.md).
 - [XMB content/cost limits](../XMB_CONTENT_COST_RESULTS.md).
 - [Native delivery checklist](../reference-results/NATIVE-DELIVERY-GATES-20261022.json).

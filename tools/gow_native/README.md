@@ -272,3 +272,13 @@ runners pin Vulkan explicitly; the initial omitted-driver startup stall is
 retained as a stopped attempt. GPU selection remains experimental, while the
 portable scripted/software route stays available. These tools do not establish
 desktop performance or replace the remaining LLE contract comparisons.
+
+For bounded live QA, an SDL-capable controller build also supports
+`run --headless-realtime-after-ms <guest-ms>`. This optional host wait is off by
+default and does not change guest time or skip work. The threshold must be
+0..3,600,000; an incapable build rejects before process creation. Ordinary
+launches clear an inherited limiter. Both unpaced throughput and these QA-paced
+runs remain insufficient to qualify product performance. See the
+[Cyclops/menu results](../../docs/GOW_CYCLOPS_MENU_RESULTS.md) for the actual
+fresh route and its remaining acceptance gaps. Finish bounded input holds before
+the route ends; a requested hold cannot complete after the game has exited.

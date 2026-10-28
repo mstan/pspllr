@@ -1,0 +1,71 @@
+{
+  "schema": "psprecomp.donor-source-lead.v1",
+  "repo": "arnaldolima1/gow-chains-of-olympus-pc",
+  "commit": "0a374068769b13d11886af3f11acb1c84407ea7a",
+  "files": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\donor-olympus-20261028\\README.md",
+      "url": "https://raw.githubusercontent.com/arnaldolima1/gow-chains-of-olympus-pc/0a374068769b13d11886af3f11acb1c84407ea7a/README.md",
+      "sha256": "a485531ed7d49fecb2f295b958eaf14ec8100f91c7d604c873ee1b33419fa74d",
+      "bytes": 9700
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\donor-olympus-20261028\\LICENSE",
+      "url": "https://raw.githubusercontent.com/arnaldolima1/gow-chains-of-olympus-pc/0a374068769b13d11886af3f11acb1c84407ea7a/LICENSE",
+      "sha256": "d38ce8f88789658af6d2f582a82f3c99edab8bbb0b4aeb804c07579c80caf932",
+      "bytes": 1077
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\donor-olympus-20261028\\.gitmodules",
+      "url": "https://raw.githubusercontent.com/arnaldolima1/gow-chains-of-olympus-pc/0a374068769b13d11886af3f11acb1c84407ea7a/.gitmodules",
+      "sha256": "a7ea9d15a8b771c57d028151921c25eddad0ac048a1fae66ecce5ad67b108990",
+      "bytes": 118
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\donor-olympus-20261028\\docs\\PERFORMANCE.md",
+      "url": "https://raw.githubusercontent.com/arnaldolima1/gow-chains-of-olympus-pc/0a374068769b13d11886af3f11acb1c84407ea7a/docs/PERFORMANCE.md",
+      "sha256": "346dad6178123b54869a48506c23537c13ebaf464f047941afaec696ee14c6cc",
+      "bytes": 11513
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\donor-olympus-20261028\\docs\\MISSING.md",
+      "url": "https://raw.githubusercontent.com/arnaldolima1/gow-chains-of-olympus-pc/0a374068769b13d11886af3f11acb1c84407ea7a/docs/MISSING.md",
+      "sha256": "bad2a2123b1c4748630cd2ed13507f71d33815d68a06269df0c41665e70f7f85",
+      "bytes": 1483
+    }
+  ],
+  "runtime_gitlink": {
+    "path": "portablekit",
+    "mode": "160000",
+    "type": "commit",
+    "sha": "73a6d93474ad5ad90e4f073b6e6e465588833e48"
+  },
+  "source_only": true,
+  "adopted": false,
+  "performance_reproduced": false,
+  "runtime_license": {
+    "repo": "arnaldolima1/PortableKit",
+    "commit": "73a6d93474ad5ad90e4f073b6e6e465588833e48",
+    "path": "G:\\Temp\\Codex\\psprecomp\\donor-olympus-20261028\\runtime-license.txt",
+    "url": "https://raw.githubusercontent.com/arnaldolima1/PortableKit/73a6d93474ad5ad90e4f073b6e6e465588833e48/LICENSE",
+    "sha256": "3cbafe162060bfd05ca6ff95780e8129ea432400f76fd65cacada617cc33baa1",
+    "bytes": 1123
+  },
+  "runtime_component_licenses_reviewed": false,
+  "source_receipt_sha256": "6735ad5b35ff1032365bd81a84cf4f055a88ac9c0917651b5bf89107b61056a7",
+  "qualification": {
+    "source_only": true,
+    "adopted": false,
+    "built_or_executed": false,
+    "component_license_review_complete": false,
+    "reported_performance_reproduced": false,
+    "us_input_profile_qualified": false,
+    "shared_ancestry_is_independent_reference": false
+  },
+  "scope": "Pinned source lead retained from prior investigation; EU UCES00842 profile and mobile claims do not qualify owned US UCUS98653 or Windows. No code or binary adopted.",
+  "selection_notes": [
+    "Do not adopt frameskip, disabled framebuffer writeback or movie bypass as product acceptance.",
+    "Current local GE command fetch already uses inline flat RAM access; the documented donor command-window optimization needs no duplicate local port.",
+    "Use only a reached gap or measured exclusive cost to select future reuse."
+  ]
+}

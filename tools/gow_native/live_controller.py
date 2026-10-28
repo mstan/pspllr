@@ -104,6 +104,9 @@ def run(args):
     if (build['schema'] != 'psprecomp.gow.controller-build.v1' or build['game_id'] != 'UCUS98653'
             or build['pin'] != PIN or build.get('controller_protocol') != 'pad-state-ack-v2'):
         raise ValueError('Selected controller-enabled game build required')
+    pace_after = args.headless_realtime_after_ms
+    if pace_after is not None and (not 0 <= pace_after <= 3600000 or build.get('headless_realtime_supported') is not True):
+        raise ValueError('Headless pacing requires its explicit capable build and a bounded threshold')
     for key, path in [('profile_build_sha256', Path(build['profile_build'])),
                       ('coroutine_contract_sha256', Path(build['coroutine_contract'])),
                       ('source_derived_sha256', build_path.parent / 'rt_host.c'),
@@ -142,6 +145,10 @@ def run(args):
     for child in ('frames', 'ms0', 'commands'):
         (output / child).mkdir()
     environment.update(SDL_AUDIODRIVER='dummy', PYTHONDONTWRITEBYTECODE='1')
+    # Never inherit a QA limiter into an ordinary or measured run.
+    environment.pop('PSPRECOMP_QA_REALTIME_AFTER_US', None)
+    if pace_after is not None:
+        environment['PSPRECOMP_QA_REALTIME_AFTER_US'] = str(pace_after * 1000)
     resource_budget = renderer_thread_budget(environment, args.ge_threads)
     channel_name = 'Local\\PSPRecompController_' + uuid.uuid4().hex
     channel = Channel(channel_name, create=True)
@@ -173,6 +180,8 @@ def run(args):
         'image_sha256': sha(image), 'disc_sha256': EXPECTED_DISC_SHA256, 'command': command,
         'no_cheats_content_bypass_or_movie_skip': True, 'renderer': args.renderer,
         'gpu_driver': 'vulkan' if args.renderer == 'gpu' else None, 'muted': True, 'window': False,
+        'headless_realtime_after_ms': pace_after,
+        'qa_pacing_qualifies_product_performance': False,
         'controller': 'acknowledged normal host buttons/axes at existing once-per-frame/vblank latch; original input recorder is actual game-read witness',
         'started_utc': datetime.now(timezone.utc).isoformat(), 'isolated_output': str(output),
         'frames_every': args.frames_every, 'max_frames': args.max_frames, 'wall_ms': args.wall_ms}
@@ -198,6 +207,7 @@ def run(args):
             stop_reason=outcome.stop_reason)
         receipt.update(status=status, return_code=code, reported_frame_count=count,
                        stop_reason=outcome.stop_reason, termination_escalated=outcome.termination_escalated,
+                       scheduler_stop_reasons=re.findall(r'\[sched\]\s+stopped:\s*(.*?)\s*\(at\s', text, re.IGNORECASE),
                        scheduler_error_observed=error, elapsed_wall_seconds=time.monotonic() - start,
                        completed_utc=datetime.now(timezone.utc).isoformat())
         receipt['measured_performance'] = collect_perf(output / 'perf.csv')
@@ -287,6 +297,8 @@ def main():
                         help='software GE thread budget including caller (default 2)')
     launch.add_argument('--renderer', choices=['soft','gpu'], default='soft',
                         help='GPU requires the explicit combined whole-game/controller receipt')
+    launch.add_argument('--headless-realtime-after-ms', type=int,
+                        help='QA only: wait on existing virtual deadlines after this guest-time threshold; no clock changes or work skipping')
     launch.add_argument('--initial-route-config', type=Path)
     control = subs.add_parser('state')
     control.add_argument('--session', type=Path, required=True)

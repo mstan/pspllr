@@ -1,0 +1,367 @@
+{
+  "schema": "psprecomp.gow-cyclops-menu-review.v1",
+  "date": "2026-10-28",
+  "implementation_baseline": "cabb544",
+  "branch": "strategy/native-services-20261020",
+  "game": "God of War: Chains of Olympus",
+  "disc_id": "UCUS98653",
+  "revision": "1.00",
+  "private_root": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022",
+  "route": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\receipt.json",
+    "sha256": "be56a3ae0cf4b7c2dc1a4f591f48c6af3b10567cde66ede9df769d5520fbcb3a"
+  },
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-gpu-paced-build-20261028-03\\receipt.json",
+    "sha256": "d4e317a2b43352e18546df1998234bb5470105deab3d4389ce053c811d3d50ab"
+  },
+  "initial_route": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\initial-route.json",
+    "sha256": "12b60cdea69d8a5fd4640748af0faeac9a9b024962e7ba105ee6717a731250c7"
+  },
+  "source_freeze": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\producer-source\\receipt.json",
+    "sha256": "5878b0be7ccc2cb859e7dba6cf3f8fad9b312cd0fe56f2688a4608eb0867b103"
+  },
+  "actual_input": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\input-recorded.txt",
+    "sha256": "e84617b4e66669145b2e1ebd91eb3e642354b8628dcb4af156417f6d4405337d"
+  },
+  "perf": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\perf.csv",
+    "sha256": "51904cdfc85d5ca37bfdb4577593a6b2fe61452a6dc59a46bd18ed6c7facccb7"
+  },
+  "standard_report": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\stdout.log",
+    "sha256": "733efaa4af1196defc4b2baafc4cb478673ae5255b34798e8fd400a14891987e"
+  },
+  "root_producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\review_cyclops_menu_20261028.py",
+    "sha256": "339555a9e30583273f9e8cfd2330fedb6384bed096510cfddfd240d70accd751"
+  },
+  "selected_manually_reviewed_images": {
+    "door_tutorial": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_023100.png",
+        "sha256": "a13ea07b8c5ae5d0a92061f47d334b0fcdf823e76b83224e2c54f005ba5553be"
+      }
+    ],
+    "Cyclops_and_natural_next_encounter": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_023400.png",
+        "sha256": "373ca40c54dcc1da80f0f665eadd4ba9559d6a143bf5deb89a4dd12e75df39d6"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_023940.png",
+        "sha256": "28211a2eb853af9c688cf9bc81d7fcd5db01effa3dba178e559544465d4ff173"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_024240.png",
+        "sha256": "edc40b986a6ae3ade474383ce62c46f28807d8ea4abff8ac6255afaaaed4c12a"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_024840.png",
+        "sha256": "35795a6a383b5d736bbdbd9f78088fb4cdd89e8e43ad63a20aa64f1938675477"
+      }
+    ],
+    "SELECT_pause": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_025140.png",
+        "sha256": "cbe33e3029355f99f7ec03c1f07238e6f806864de59f20b16cfda97e0f86c9d7"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_025800.png",
+        "sha256": "cbe33e3029355f99f7ec03c1f07238e6f806864de59f20b16cfda97e0f86c9d7"
+      }
+    ],
+    "options": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_027900.png",
+        "sha256": "81aeaed93affc2cfde76ae54a40cd8f0859f970ca127c962ef47fe70a0d42f71"
+      }
+    ],
+    "pause_return_then_gameplay": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_029940.png",
+        "sha256": "48f56ef252cbfd31f838392b89f0e5243f08590f5cef3a2ad6b01e4962665418"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_032280.png",
+        "sha256": "d8d5cec593ca2fa8a02ddd04f51d1a3b1ff6dc69c719431d0aac41dd5b2db6f4"
+      }
+    ],
+    "boss_combat_hit_and_health_observations": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_033900.png",
+        "sha256": "c036d8e348588923af67c4a523567e91297a945a3c8e4f8bd8e79879a0f018fe"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_034200.png",
+        "sha256": "a2374f79b4c0e002f8f0e2d3f8ba22abba817a4fafa2a0d652f344bfad51f070"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_034800.png",
+        "sha256": "34e53f397bfeb75285c0e07eba75e2ca32aa86d74eacfb94e3f3b84f83f11ec5"
+      }
+    ],
+    "death_and_restart_checkpoint": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_036840.png",
+        "sha256": "c3a8ad92d56b6ba668824308011f5965dd20288742b34eedce3574a1c2d8f754"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_037500.png",
+        "sha256": "c3a8ad92d56b6ba668824308011f5965dd20288742b34eedce3574a1c2d8f754"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_039000.png",
+        "sha256": "c3a8ad92d56b6ba668824308011f5965dd20288742b34eedce3574a1c2d8f754"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_040800.png",
+        "sha256": "794560b66bd425ca41f46d146bc03ad5356400412e80a7ff6ae754608c7aebe3"
+      }
+    ],
+    "chest_interaction_and_lid_open_only": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_041520.png",
+        "sha256": "2ae60f83749800d8229c8cfca07d0f5409ebead3efd35c5b6ef3003b0f7e7828"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_043500.png",
+        "sha256": "384f79e05593bba8b9b4ba2ce0fa6a0f4ef4ac875e91c870e19352635e8b7ec8"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_046320.png",
+        "sha256": "08bb87b384befd347569033cc8cd7c3ed44ec209d7172939d2adeff1c3bacbac"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\frames\\frame_048000.png",
+        "sha256": "6fef3d654ff666ebf676da90bc54db743d819bdcf87f72dfeca5fb259f3a472a"
+      }
+    ]
+  },
+  "completed_command_receipts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\035fd9594aeb4343a9953442c90e2e01.json",
+      "sha256": "40b5a0d03c173e932d6c4012249e4038c7f8a4640bcdc70b03b8033eb66d0208"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\12ed75f347af4c6688408ccaf6a0d9da.json",
+      "sha256": "65492163b094a0eae9d7c78254cdee0f53012450c276093b995939114f24c3fd"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\15935bba25d54962a20acdec9269d2b8.json",
+      "sha256": "e5775bcafbf8da6af63f3c77d9f36ed2405d1b2a9020039ab28c47cf5325b296"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\15c282e167a045c1a164ba177bdb9b4d.json",
+      "sha256": "26c3fcbad32f5e7562526fd3d510c030d3906e1652f0edd3646db88a14a5e8b0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\23d98a8e71c14e9c90de715cd7edd03c.json",
+      "sha256": "af8189c54ab0f72b714fb339860c6f1b2a6d8d8cfdeda7a05d4e4b2b9ad3ceff"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\337e808892fe435980176003b6edaaeb.json",
+      "sha256": "393f50d090ce4e7ef3ce4935254aaa265c29c4fc748369ea04946b830e897e77"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\3c7c50ef1e4c4a8e8796d249bdc7e173.json",
+      "sha256": "440da87c76c47506060c830e6ab3ee52f8cdf5b755f4cd2e2587e5e21f85a537"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\3e0c2dd47a4a453287513b251c7a0ee5.json",
+      "sha256": "a6b51fdfd4ea0bc6358f57ea04a77fb80e336b849df535a63f9297bcb4041491"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\45f820a23295405ab9fc906c98ee9282.json",
+      "sha256": "9682eb9edbf262820325b3ebdcc439336a266f58e7de7cb225fd540b0e666ffa"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\4c18ca4df08f44ff9233867baf260bb6.json",
+      "sha256": "69aa339f8bbee40ca66b95091deb5f60504f1937fdfd22466764b33e5b9a943a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\57af0a29322747e983d575ba5929ae83.json",
+      "sha256": "a655e8f7cc25106c87fff8ac1288f9e2559635e4c27a9d229acb237fbb1b6810"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\6e7466ef52d3435dae49faea271f35ed.json",
+      "sha256": "ef5f6c2cb0264de45f0bd9e025e41b92065f7a079fe0f7213212b375b8cff4ff"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\72350b9edc7947aab431f093ab461e09.json",
+      "sha256": "eedf20fc8766d6c4ab78f372bc7915f8c535f0f06e01f7c0150fba6b7e22f797"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\72f9913204584b94bf2d0b9d5207e0ea.json",
+      "sha256": "0ba29df13b8814f8174f4544bbe608ddad26dd8da7d27f481305a59f80345b25"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\86729c41b3544f28a2809c06b0a18936.json",
+      "sha256": "7d598642b42921ccc209e16d220ccf3d11a7704a3fd23761ddee15bb606bcce4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\8b7ceb5133fb4581b6e810b6b26d12b5.json",
+      "sha256": "4c5237d76b329af5108c4dce59592e780b8c25d060ba3d3f5ccaa0f5fec98ede"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\8f4d5cb434294c359d052fd2234f3b32.json",
+      "sha256": "fecc1793677cc897f2dfb2836681c0cde8f111476fe85d8e093e4372440e3240"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\9277a7ed11714367b7ca0da52fb4afda.json",
+      "sha256": "69980c856d46b43aa39dad44f01b7e94411f1fb428914f265e2db6f5b8b416ba"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\94a273e7046844e7826da14020371843.json",
+      "sha256": "60a0cab4de4a730807b20a0628106456aeb70e244a0e5c1dee3aa885c9b71001"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\953da2b6433c46bbb5189d6a37659781.json",
+      "sha256": "b97fb9708271a9a8dc58c69263dae3563535ef06f2d5995fdef39b4f19c82c63"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\9cdb42c1e03d41e7b7f385ef912358de.json",
+      "sha256": "094a59e824d4fceb86ceb016ab14d98a3133265d9b454722cbd27da0cd1a5cf2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\a5150ea6303f479a8dcd6331ebd1866f.json",
+      "sha256": "8a7531e836999868f6c85969207abef0b7efc1b3d51bc1d3da2cb819dbc9017b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\adb433fe7550474c91cc92439607c650.json",
+      "sha256": "19bb86256782f6d9d46e6eaa1b94f4870ca896f683c30edafba450acf38760b7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\b06d7c16080c4470b01fbb7b34639b16.json",
+      "sha256": "465c66612b0f693f336c9ccb95108d3b2dac7450dcf34261793b91ea86a8a9f8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\b77901f0a0354a5592401c7161e3dc28.json",
+      "sha256": "f3bf52b6dc14e9634aa1ac81138a321f79f7df5fae1bc27ff29df4d2c29a0f27"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\bb7047ba870d46f394a1ecb6084c408b.json",
+      "sha256": "e50a9d39906c1927bdbd1abc018f25d30c35271e09225806815aea30110b42d0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\c05e140f5639445e81b3aa41c73d3a23.json",
+      "sha256": "9abe71df8c044ec2229d9cf05e05549bf27ed23a8833c1d72781fdbfb2856d5b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\c951e74c764048ca918de6e4bc20e2d9.json",
+      "sha256": "c0dbedb44b7ca4f12848e17268455933cef67f8df7f457fc0b8550855a6c71b9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\cf394043bac74220a6c71b5a321d4353.json",
+      "sha256": "565ec70541066fbf1e0e4051683e1a8d656bd3ecb5f26808b5fd58f362e47652"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\d000c541f79c4332b4f362ee9fe90222.json",
+      "sha256": "d6e635a03a542c3424bebebadfb0221aebd0f2212fd14c0cf908e42114281055"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\df5686d419824932b425fdd70b05d147.json",
+      "sha256": "47b2d8cdf61267467a4b58dba175116b917d3d6318f3bcf237f630bf69687db0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\e71e4be574b4403a949f354078487049.json",
+      "sha256": "47acf6f0439df57a819e4eb597730157a9501a624eadadb3f612701d5de7aff5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\eb3cf700b78049949101670b188b12fa.json",
+      "sha256": "b2bf58de58eb5c2418fe68539d25a1dde12db81dec7e44c1164f4f722f93bb86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\commands\\ecbc066e278945fcb755cd162c4d82b0.json",
+      "sha256": "8fe957f923e5d9fe770355db439c1e3e9abb29b99f6a990ef5cfb38231358341"
+    }
+  ],
+  "normal_frame_bound_completed": true,
+  "callbacks": 48000,
+  "called_unimplemented_functions": [],
+  "same_common_rows": 22575,
+  "common_fields": [
+    "frame",
+    "virtual_ms",
+    "prims",
+    "verts"
+  ],
+  "common_rows_are_full_state_or_lle_comparison": false,
+  "no_cheats_content_bypass_or_movie_skip": true,
+  "owned_process_headless_muted": true,
+  "build_direct_input_hashes_checked": 132,
+  "retained_game_inputs": 131,
+  "qa_pacing_after_guest_ms": 390000,
+  "incapable_build_negative": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-cyclops-20261028-01\\incapable-build-rejection.json",
+    "sha256": "1939ea0d537c414c672c5d8faddfb819b4e624766a76039e382e59cd4636fecf"
+  },
+  "validation": {
+    "host_methods": 29,
+    "stubs_policy": "passed",
+    "purity_policy": "passed",
+    "non_sdl_gcc": "syntax-only passed; no Linux game/runtime or pacing qualification"
+  },
+  "cost_observations": {
+    "host_seconds": 645.3589999999385,
+    "host_process_cpu": {
+      "average_cores_used": 0.6890660095710472,
+      "average_machine_cpu_percent": 4.3066625598190456,
+      "cpu_seconds": 444.6875,
+      "creation_filetime_100ns": 134376767027759970,
+      "elapsed_process_seconds": 645.348187,
+      "exit_filetime_100ns": 134376773481241840,
+      "game_performance_qualified": false,
+      "host_logical_processors": 16,
+      "kernel_time_100ns": 445000000,
+      "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+      "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak",
+      "scope": "owned process, all threads; excludes child processes",
+      "status": "complete",
+      "user_time_100ns": 4001875000
+    },
+    "callback_csv": {
+      "display_callback_count": 48000,
+      "fresh_frame_performance_qualified": false,
+      "ge_wall_ms_sum": 309231.377,
+      "gpu_reported_ms_sum": 0.0,
+      "host_callback_interval_ms": {
+        "p50": 14.976,
+        "p95": 19.1,
+        "p99": 25.364
+      },
+      "io_wall_ms_sum": 25.358,
+      "measurement_scope": "display callbacks, not fresh pixel/simulation frames; GE wall time includes worker waits",
+      "present_wall_ms_sum": 55131.119,
+      "status": "recorded",
+      "virtual_clock_end_ms": 830677.605,
+      "virtual_clock_span_seconds": 830.677602
+    },
+    "matched_optimization_ab": false,
+    "qa_pacing_and_inspection_gaps": true
+  },
+  "coverage": {
+    "Cyclops_progression": "observed",
+    "SELECT_pause_options_and_return": "observed",
+    "boss_attacks_hit_feedback": "observed",
+    "death_checkpoint_return": "observed",
+    "chest_lid_open": "observed",
+    "chest_health_gain": "unverified",
+    "two_fresh_five_minute_active_routes": "unqualified",
+    "native_save_fresh_process_reload": "not reached",
+    "ms0_entries": 0,
+    "general_renderer_and_lle_contracts": "open; no new conformance claim",
+    "fresh_frame_input_latency_audio_av_performance": "unqualified"
+  },
+  "audio_report_caveats": {
+    "clipped_samples": 38600,
+    "largest_reported_channel_dropout_ms": 114.7,
+    "audible_qa": false
+  },
+  "late_input": "Final 600-sample Circle request crossed normal game termination and exceeded its command deadline; not a completed held-input command or a game fault.",
+  "issue_closures": [],
+  "strict_or_product_gates_advanced": false
+}

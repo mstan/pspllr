@@ -36,6 +36,7 @@ SUPPORTED_BUTTONS = {
 FORBIDDEN_ENV_KEYS = {
     "pspweb_skip_movies", "rt_skip_movies", "rt_fast_forward",
     "psp_skip_movies", "gow_skip_movies",
+    "psprecomp_qa_realtime_after_us",
 }
 FORBIDDEN_CONFIG_KEYS = {
     "fast_forward", "skip", "skip_movie", "movie_skip",
