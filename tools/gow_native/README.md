@@ -115,9 +115,10 @@ corrected helper and corrected whole-game executables are separate builds.
 
 ## Reproduce an input route
 
-Full game playtests are currently suspended by the owner because of host CPU
-usage. The commands below are reproducibility instructions, not authorization
-to resume them. Bounded subsystem fixtures may continue.
+The October 25 owner goal resumes bounded, muted headless GoW implementation
+and validation after the finite XMB sweep closure, now recorded at `ef4d957`.
+Visible owner-facing launches still need an explicit handoff request. Preserve
+private profiles, bounded resource budgets and all earlier stop evidence.
 
 ```powershell
 python -X utf8 tools/gow_native/run_route.py `
@@ -138,6 +139,12 @@ scheduler stops fail even if the process exits zero. Never count presents,
 vblanks or step budgets as fresh game frames or a performance pass. Review the
 actual pictures and progression; a completed input script alone passes no
 gameplay acceptance gate.
+
+The [native GPU candidate](../../docs/GOW_NATIVE_GPU_RESULTS.md) has a separate
+whole-game build recipe in `build_gpu_game.py`. Select its pinned receipt and
+pass `--renderer gpu` for the Vulkan candidate. The runner rejects packet-only
+or unrelated builds before creating a route. `--renderer soft` remains the
+default. These diagnostics do not promote general GE/LLE or product performance.
 
 The wrappers explicitly set `RT_GE_THREADS=2`; `--ge-threads 1..32` selects a
 different software renderer budget. The pinned Windows donor otherwise uses

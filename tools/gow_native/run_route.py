@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a bounded, headless software-rendered route against the pinned GoW donor.
+"""Run a bounded, headless route against the pinned GoW donor.
 
 The runner accepts an explicit JSON route definition, emits the donor's input
 script, launches a fresh process with isolated G: state, and writes a receipt.
@@ -49,6 +49,15 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def validate_renderer_selection(renderer: str, build_receipt: dict | None) -> None:
+    if renderer == 'soft':
+        return
+    candidate = (build_receipt or {}).get('renderer_candidate', {})
+    if (renderer != 'gpu' or candidate.get('kind') != 'gow-vulkan-through-contract-candidate' or
+            candidate.get('driver') != 'vulkan' or build_receipt.get('packet_test_entries_linked') is not False):
+        raise ValueError('GPU route requires the explicit whole-game Vulkan candidate without packet test entries')
 
 
 def positive_int(value: Any, label: str, *, allow_zero: bool = False) -> int:
@@ -259,6 +268,7 @@ def main() -> int:
     parser.add_argument("--config", help="explicit JSON route definition stored on G:")
     parser.add_argument("--output", help="new route-* directory under the private G: root")
     parser.add_argument("--ge-threads", type=int, default=2, help="software GE thread budget, including caller (default 2)")
+    parser.add_argument("--renderer", choices=['soft', 'gpu'], default='soft', help="GPU requires its explicit candidate build receipt; default portable software route unchanged")
     parser.add_argument("--build-receipt", type=Path, help="explicit selected game-profile build; otherwise use the frozen baseline")
     args = parser.parse_args()
 
@@ -295,6 +305,7 @@ def main() -> int:
                     build_receipt['owned_image_sha256'] != sha256_file(image)):
                 raise ValueError('Selected build receipt does not identify this executable/image')
             expected_exe = build_receipt['executable_sha256']
+        validate_renderer_selection(args.renderer, build_receipt)
         actions, captures = validate_route(route, expected_exe)
         exe_hash = sha256_file(exe)
         disc_hash = sha256_file(disc)
@@ -322,7 +333,8 @@ def main() -> int:
             "--disc", str(disc),
             "--ms0", str(output / "ms0"),
             "--input", str(input_path),
-            "--renderer", "soft",
+            "--renderer", args.renderer,
+            "--gpu-driver", "vulkan",
             "--mute",
             "--fps", str(route["fps_hz"]),
             "--frames-dir", str(frames_dir),
@@ -391,7 +403,8 @@ def main() -> int:
             "content_bypass": False,
             "movie_skip_setting_enabled": route["movie_skip"],
             "fast_forward": route["fast_forward"],
-            "renderer": "soft",
+            "renderer": args.renderer,
+            "gpu_driver": "vulkan" if args.renderer == 'gpu' else None,
             "muted": True,
             "window": False,
             "trace_hle": False,

@@ -92,7 +92,9 @@
       "fresh_runs_required": 2,
       "route_seconds": 300,
       "acceptance": "Fresh process: real title, New Game/difficulty, movement, attacks and enemy interaction/defeat, natural progression/checkpoint, pause/menu, native save/fresh-process reload where reached. Cheats cannot set success effects; record unverified checks. Reached contracts and game performance must pass.",
-      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
+      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json",
+      "native_gpu_development_evidence": "GOW-NATIVE-GPU-20261027.json",
+      "native_gpu_development_scope": "Real title/difficulty/movie/Attica; natural checkpoint/save/reload, two five-minute routes, matching wider contracts and product performance remain open."
     },
     {
       "id": "XMB",
@@ -128,7 +130,9 @@
       },
       "acceptance": "At established nominal guest time, sustain the selected original simulation/content cadence with responsive input and audio. Record target basis, actual hardware/backend, p50/p95/p99 fresh-frame/input timing, audio/A-V and CPU/GPU/I/O costs. Host presents, vblank counts, upstream FPS and guest-clock reduction cannot pass this gate.",
       "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json",
-      "additional_candidate_evidence": "GE-THROUGH-RECT-GPU-20261023.json: bounded GPU pixel cases and two meaningful rejection controls pass. Packet/device startup CPU costs do not qualify game/XMB cadence or whole-game CPU use."
+      "additional_candidate_evidence": "GE-THROUGH-RECT-GPU-20261023.json: bounded GPU pixel cases and two meaningful rejection controls pass. Packet/device startup CPU costs do not qualify game/XMB cadence or whole-game CPU use.",
+      "native_gpu_development_evidence": "GOW-NATIVE-GPU-20261027.json",
+      "native_gpu_development_scope": "Real title/difficulty/movie/Attica captures and much lower common-prefix render wall cost; RGB equality and whole-GE/LLE/cadence/A-V/product qualification remain open."
     }
   ],
   "closure_policy": [

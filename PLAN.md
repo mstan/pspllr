@@ -133,6 +133,19 @@ routes and original-cadence performance are still open. Software rendering is
 below real time in combat; present counts are not fresh game FPS. The working
 MIT/portable route remains available. [Candidate evidence](docs/GOW_EXACT_CANDIDATE_RESULTS.md).
 
+**GoW native GPU checkpoint (October 27):** the real game CPU, coroutine fix and
+single memory/allocator/UID/scheduler domain now link with the selected Vulkan
+renderer, without packet-test entries. The fresh muted headless run reaches
+title/difficulty, the natural opening and Attica movement/combat/orb gains.
+The same-binary software run hits its180-second bound; the common first4,501
+callback rows match guest time and primitive/vertex counts. That interval costs
+169.366s software versus12.519s GPU, with source/raw data in the
+[GPU receipt](docs/GOW_NATIVE_GPU_RESULTS.md). This is a large headless rendering
+cost opportunity, not fresh-frame or whole-process CPU qualification. Actual
+game RGB equality fails; the full software GE and extracted coverage reference
+also disagree. No tolerance is admitted and no renderer/product gate closes.
+Preserve both references, original rejection probes and the portable route.
+
 **Strict research stop:** PC `0x88059670` writes zero to KIRK's destination register
 `0xBDE00030` for command 17, whose 100-byte input is at `0x1FC00340` and which
 produces no output buffer. The DMA pointer qualifier rejects zero; the report's
@@ -277,7 +290,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Adopted XMB allocation/lifetime pair | `beads-tud.30.15.3` | **Bounded pass:** two fresh original-firmware contexts interpret 22,059 instructions each; actual adopted XMB dispatcher matches 35 calls/seven payloads per pair; compiled caller corruption rejects | [Receipt](docs/XMB_ADOPTED_SYSMEM_RESULTS.md); maintain runnable legal-heap fixture; no general timing/IRQ/context, FPL/VPL or performance qualification |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | Earlier native Kernel pairs cover uncontended mutex, Registry handle/category/key, conditional RTC8-call, bridge3-call and C949/Power; adopted working-XMB mutex lifecycle now matches two original-firmware runs | Reached wait/wake/timeout/callback, permission, other Power/bridge, interrupt and module-lifecycle comparisons remain open; working-core inherited families need actual adopted comparisons |
-| Renderer donor candidates | `beads-tud.30.13` | Build-selected GoW Vulkan rectangle candidate matches sprite/clear/stride16/textured-sprite and full-destination partial RTT, plus two UV controls; sampler/fallback controls reject. Killzone compile experiment retained | [Bounded texture fix](docs/GE_THROUGH_RECT_RESULTS.md) reproduced through public source derivation; expand matched ownership cases and actual GoW CPU-write/movie/Attica regression when playtests resume; measure benefit while preserving the working renderer |
+| Renderer donor candidates | `beads-tud.30.13` | Real native GoW Vulkan candidate reaches title/difficulty/movie/Attica; retained packet cases and four extracted coverage masks pass; original sample-origin binary rejects. Common4,501-row game interval shows much lower render cost | [Current GPU evidence](docs/GOW_NATIVE_GPU_RESULTS.md): full-game RGB equality fails and full/extracted references disagree; isolate reached whole-frame texture/color/coverage and ownership/callback contracts before promotion. Keep portable route; Killzone D3D12 remains unqualified |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Genuine menu, owner preview and99.84973% static native CPU on the earlier qualified route; corrected33-root/42-control inventory and three complete fresh sweeps reviewed | Adopted HLE/LLE qualification, model coverage and measured desktop cadence/input/audio remain; expanded-route native percentage unmeasured; older thin consumer is historical |
@@ -362,6 +375,16 @@ the earlier930-second soak separately. No HLE/LLE, performance or all-model
 gate advances from these UI checks. This finite burndown is recorded; resume
 bounded GoW implementation and validation as ordered above. Keep the five
 declared gaps and network contracts open under their own issues.
+
+**Current GoW action:** use the donor's existing whole-frame comparison/capture
+path on the reached title/Attica data to isolate the GPU-versus-software RGB
+differences. Keep the independent GE/coverage counterparts and failure controls
+runnable. Prefer a captured whole job over further small triangle experiments.
+The hardware/portable raster backends both use the same compiled native/HLE
+domain; the independent LLE reference is a separate fixture, not a runtime mode.
+Keep the GPU candidate experimental until the exercised contracts match, then
+complete the two gameplay routes, progression/save coverage and paced input/A-V
+qualification. Do not repeat the slow software route merely for a tidy total.
 
 **Native implementation direction (October 27):** native CPU plus native HLE
 remains the target. Compiled donor C++ services already run in the XMB core;

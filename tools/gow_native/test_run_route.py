@@ -2,10 +2,20 @@
 import unittest
 from pathlib import Path
 from unittest.mock import mock_open, patch
-from run_route import classify_run, collect_perf, summarize_perf
+from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection
 
 
 class RouteCompletionTests(unittest.TestCase):
+    def test_gpu_requires_explicit_game_candidate_not_packet_main(self):
+        validate_renderer_selection('soft', None)
+        good={'renderer_candidate':{'kind':'gow-vulkan-through-contract-candidate','driver':'vulkan'},
+              'packet_test_entries_linked':False}
+        validate_renderer_selection('gpu', good)
+        for bad in [None, {}, dict(good,packet_test_entries_linked=True),
+                    dict(good,renderer_candidate={'kind':'gow-vulkan-through-contract-candidate','driver':'direct3d12'})]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate_renderer_selection('gpu', bad)
+
     def classify(self, text, count=6000, code=0):
         return classify_run(timed_out=False, return_code=code, reported_frame_count=count,
                             frame_budget=6000, stdout_text=text)

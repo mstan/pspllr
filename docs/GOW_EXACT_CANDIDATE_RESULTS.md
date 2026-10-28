@@ -1,5 +1,11 @@
 # Exact-game GoW candidate
 
+The [October 27 native GPU candidate](GOW_NATIVE_GPU_RESULTS.md) now runs the
+same real game domain through title/difficulty, opening movie and Attica on
+Vulkan, with reviewed combat captures. It preserves the portable software
+route. General GE/LLE agreement, final gameplay and performance acceptance remain
+open; the earlier software-only and owner-stop results below are historical.
+
 The separately built pinned GoW runtime now reaches the real title, New Game
 difficulty choice and Attica after the complete opening movie. A fresh
 9,000-present software route shows movement, attacks, enemies falling, red orb
@@ -53,8 +59,9 @@ seconds for 9,000 presents and reports virtual/host speed 0.89x. Neither number
 establishes fresh-frame performance. It decodes 1,794 movie pictures and 1,292
 audio units without a reported decode failure, but audio mixing reports 2,861
 clipped samples; audible quality, caller lifecycle and A/V require validation.
-No Windows GPU run has been attempted while shader-cache storage remains
-unqualified. The software fallback is preserved.
+At this earlier checkpoint no Windows GPU game run had been attempted. The
+owner subsequently allowed C: caches; that old storage restriction is superseded.
+The software fallback is preserved.
 
 The owner suspended full game playtests after observing excessive CPU usage.
 Source review found that the pinned Windows software renderer defaults to all

@@ -1,0 +1,376 @@
+{
+  "schema": "psprecomp.gow-native-gpu-development.v1",
+  "date": "2026-10-27",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-tud.30.13",
+    "beads-tud.30.16",
+    "beads-yge2.2"
+  ],
+  "optimization_campaign": "beads-2wy8.1",
+  "status": "real_game_gpu_route_observed_matched_prefix_cost_reduced_general_contract_open",
+  "workspace_baseline_commit": "ef4d957",
+  "source_files": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\gow_native\\build_gpu_game.py",
+      "sha256": "223d1620641d49d4091192810ef4edb9d716fe980f94d5258b907f0a5cc89037",
+      "bytes": 9822,
+      "repo_relative": "tools/gow_native/build_gpu_game.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\gow_native\\ge_triangles.py",
+      "sha256": "fc2a2c2735b3f5678de403b12d4687231c8fb592666aa19b53b1c0b2a0e0e70d",
+      "bytes": 32916,
+      "repo_relative": "tools/gow_native/ge_triangles.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\gow_native\\ge_triangle_native.py",
+      "sha256": "adde244312b9fc110439ffd5ff67bc46f797530e4abcb926a9bf24dde3bd780e",
+      "bytes": 19847,
+      "repo_relative": "tools/gow_native/ge_triangle_native.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\gow_native\\run_route.py",
+      "sha256": "9238bf07e44bea5e89b5dde8ce2ccb978f8b9fe683e629a7e8547748a222058c",
+      "bytes": 23655,
+      "repo_relative": "tools/gow_native/run_route.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\gow_native\\test_run_route.py",
+      "sha256": "ade57df362c25b309c30b085885a348f626d6a8ce4ee061d0fd8d69c6692bb81",
+      "bytes": 4283,
+      "repo_relative": "tools/gow_native/test_run_route.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\pspref\\ge\\coverage_reference.py",
+      "sha256": "59d4f28dbc01655ab3c4872e7eac4cf2e3cf6e7541ac6d5c7ce745a22c5a6546",
+      "bytes": 16377,
+      "repo_relative": "tools/pspref/ge/coverage_reference.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027\\tools\\pspref\\ge\\triangle_reference.py",
+      "sha256": "8e9d3869c050871af0960320a1ae1daa5a889caaa74f94ac1b8113cd5abacf29",
+      "bytes": 13752,
+      "repo_relative": "tools/pspref/ge/triangle_reference.py"
+    }
+  ],
+  "review_producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\review_gpu_20261027.py",
+    "sha256": "955a8ff06476029683a75f534d7de66fbce0dbdbeb9c3555b9de58fa0cb9b2db",
+    "bytes": 8094
+  },
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-20261027-02\\receipt.json",
+    "sha256": "43f7e957b12401ce8ac600cf201986c07b99667268e9107740cadcd6c037e7e4",
+    "bytes": 44240
+  },
+  "runtime_executable_sha256": "0e0e72edf37a94d65d7d2a3b31b1c9715697ce33354e3d39177b02be8621b535",
+  "unchanged_whole_game_direct_inputs": 130,
+  "native_cpu_memory_allocator_uid_scheduler_and_coroutine_retained": true,
+  "packet_test_entries_linked": false,
+  "triangle_evidence": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-java-20261027\\receipt.json",
+      "sha256": "002b9639a8c8be2ad9ecc859d4b238da8e3be8b1083076562e4922d3c1edaf4a",
+      "bytes": 26863
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-coverage-20261027\\receipt.json",
+      "sha256": "48e98cfadb2547fdfc8181eba85438a34f9927f05b3a9d31ef0457b36408bed9",
+      "bytes": 5648
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-gpu-20261027\\receipt.json",
+      "sha256": "8fdb4c0385bf7f77c65d4ebb974428d012ad685d5fca0abe8bdc5454e87caacb",
+      "bytes": 44974
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-gpu-run-20261027\\receipt.json",
+      "sha256": "20b9b1d5bbf400b28cbf624f4badde61f1af6fc6a7768daf16b44c2be6f60e3c",
+      "bytes": 32460
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-gpu-coverage-20261027\\receipt.json",
+      "sha256": "9d8175d6471fc536aaabc6225e432b93a75130bae078cffe40d6e76cc18e8f10",
+      "bytes": 4706
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-regress-20261027\\receipt.json",
+      "sha256": "6102f17b23f6c173d38a69b900b6d831d5f099f318edd617443181f0ab5e734a",
+      "bytes": 27444
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-origin-control-20261027\\receipt.json",
+      "sha256": "a5b316f060261b2d2771615efb01047fa0be09ae730b2b4fd27dcd7f3a4b5c4d",
+      "bytes": 42563
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-origin-control-run-20261027\\receipt.json",
+      "sha256": "f7392fde5aa83df2ef96456a37205b3203040d684b91ceeb8df5c6499ff4c3e5",
+      "bytes": 25991
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-origin-control-coverage-20261027\\receipt.json",
+      "sha256": "3ee19cb3a2501b6c6f2485ad1c55874267d088f1612f7a1b61da09572901eb1d",
+      "bytes": 4757
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-soft-20261027\\receipt.json",
+      "sha256": "e5890dfa3b2ee3e2c51d213be344040ee83b1e9e4e609553da29b691438f3f39",
+      "bytes": 45045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-soft-run-20261027\\receipt.json",
+      "sha256": "4b69c131e828debebb71147b9d56f2c728a806a70f3c2061c7f310e813f6e407",
+      "bytes": 20584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\root-soft-coverage-20261027\\receipt.json",
+      "sha256": "c93df3fb138925afddd615578634deb0184e6fc5ccdbea4a225982c518186c5e",
+      "bytes": 4711
+    }
+  ],
+  "actual_game_runs": {
+    "gpu": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\receipt.json",
+      "sha256": "b10146d0c872ebffdd3d6d0a5305bca53d263ed1fb23a7f79a8352a74349a95f",
+      "bytes": 19985
+    },
+    "soft": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\receipt.json",
+      "sha256": "64bbe52fabc090b6a830a0c05b98c44c73b1838e504b524b6cfba543e030e1e5",
+      "bytes": 18614
+    }
+  },
+  "actual_visual_review": {
+    "gpu_captures": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_001199.png",
+        "sha256": "8ab5de2a849e28103471af041eaf1709d8144f192e9deacd7835e02abfc45218"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_001259.png",
+        "sha256": "3fc43773d5080252c7c12fff36d5a286dff778512be190f77397c1bb0e3d27c1"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_004500.png",
+        "sha256": "df44494503868a087f850be59940de9014e989a4d0c26ae564df6e84f0fa914a"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_004750.png",
+        "sha256": "293a55c6ecf4bdc7933fcf232c3d64d8366d1c4ac09acfbff378c840e2a1ad66"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_004850.png",
+        "sha256": "66c481349f0c0375bb8656d9a6113d188bba79b30b22283057606e86d12ca2d4"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_005100.png",
+        "sha256": "3a7ed953150fd7b2c56ffaca6c5c3e1ff69b89abbb7a51d92cb2b87326b38ffa"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_005400.png",
+        "sha256": "7e25f673a391abb95b98de4ac38a3e2d2b2d62780fc2c4c6a7c75bd2d83e7e0e"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_005700.png",
+        "sha256": "c014896b0e97dc34fe5fd8101a6ca0d7dc20cc73ba9c1b05e2a87931d6b0494d"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_006000.png",
+        "sha256": "a50a37edb30323d0bfc68dbb2cef77b6e346da83517f86b84c9318751dfdca9c"
+      }
+    ],
+    "matched_prefix_comparisons": [
+      {
+        "callback": 1199,
+        "gpu": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_001199.png",
+          "sha256": "8ab5de2a849e28103471af041eaf1709d8144f192e9deacd7835e02abfc45218",
+          "bytes": 392045
+        },
+        "soft": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\frames\\frame_001199.png",
+          "sha256": "2296705e77adc949f906f04513a089bd766c3df1032efd4c3fdab336ea7e2929",
+          "bytes": 392045
+        },
+        "exact_rgb_equal": false,
+        "different_pixels": 128883,
+        "total_pixels": 130560,
+        "mean_absolute_channel_difference": 5.487168096405229,
+        "max_absolute_channel_difference": 152,
+        "review": "Actual title/difficulty/Attica tutorial images viewed; usable semantic output, pixel equality fails. No tolerance introduced."
+      },
+      {
+        "callback": 1259,
+        "gpu": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_001259.png",
+          "sha256": "3fc43773d5080252c7c12fff36d5a286dff778512be190f77397c1bb0e3d27c1",
+          "bytes": 392045
+        },
+        "soft": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\frames\\frame_001259.png",
+          "sha256": "4c76adcbbdb8f403a672a35e88e0f692096709c690ea05a07db845628417c543",
+          "bytes": 392045
+        },
+        "exact_rgb_equal": false,
+        "different_pixels": 129361,
+        "total_pixels": 130560,
+        "mean_absolute_channel_difference": 1.928952205882353,
+        "max_absolute_channel_difference": 27,
+        "review": "Actual title/difficulty/Attica tutorial images viewed; usable semantic output, pixel equality fails. No tolerance introduced."
+      },
+      {
+        "callback": 4500,
+        "gpu": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\frames\\frame_004500.png",
+          "sha256": "df44494503868a087f850be59940de9014e989a4d0c26ae564df6e84f0fa914a",
+          "bytes": 392045
+        },
+        "soft": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\frames\\frame_004500.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4",
+          "bytes": 392045
+        },
+        "exact_rgb_equal": false,
+        "different_pixels": 129436,
+        "total_pixels": 130560,
+        "mean_absolute_channel_difference": 3.5274152369281047,
+        "max_absolute_channel_difference": 114,
+        "review": "Actual title/difficulty/Attica tutorial images viewed; usable semantic output, pixel equality fails. No tolerance introduced."
+      }
+    ],
+    "gpu_scope": "All9actual captures viewed: real title/difficulty, natural opening-to-Attica transition, movement, attacks, enemies and orb gains. Not checkpoint, native-save, pause or five-minute route acceptance."
+  },
+  "measured_prefix": {
+    "cases": {
+      "gpu": {
+        "callbacks": 4501,
+        "virtual_end_ms": 105418.779,
+        "host_interval_seconds": 12.518834,
+        "ge_wall_seconds": 5.357229,
+        "present_wall_seconds": 1.0572840000000001,
+        "original_receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\receipt.json",
+          "sha256": "b10146d0c872ebffdd3d6d0a5305bca53d263ed1fb23a7f79a8352a74349a95f",
+          "bytes": 19985
+        },
+        "raw_csv": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\perf.csv",
+          "sha256": "c4af7ff4acd64319f20b1c103f05c07a26931f1c58b8151a2338e6a30720bdf0",
+          "bytes": 386611
+        }
+      },
+      "soft": {
+        "callbacks": 4501,
+        "virtual_end_ms": 105418.779,
+        "host_interval_seconds": 169.366491,
+        "ge_wall_seconds": 162.799836,
+        "present_wall_seconds": 0.0,
+        "original_receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\receipt.json",
+          "sha256": "64bbe52fabc090b6a830a0c05b98c44c73b1838e504b524b6cfba543e030e1e5",
+          "bytes": 18614
+        },
+        "raw_csv": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\perf.csv",
+          "sha256": "8948c0b36e4070b43702ce5f5de749b4526b3d71e699ee301995e539ce813a43",
+          "bytes": 303400
+        }
+      }
+    },
+    "all_4501_callback_rows_match_on": [
+      "frame",
+      "virtual_ms",
+      "prims",
+      "verts"
+    ],
+    "host": "Windows; Ryzen7 9800X3D,16logical; NVIDIA RTX3080Ti,driver616.86.0.0",
+    "package": "same native CPU/HLE binary, Vulkan hardware renderer versus portable software GE with2workers; nominal guest time, headless,muted,unpaced,3PNGcaptures within common prefix",
+    "baseline": "soft",
+    "candidate": "gpu",
+    "host_interval_reduction_fraction": 0.9260843515970346,
+    "whole_process_cpu_comparison_qualified": false,
+    "fresh_frame_cadence_input_latency_audio_or_product_performance_qualified": false
+  },
+  "unmatched_whole_process_costs": {
+    "gpu": {
+      "average_cores_used": 0.987761917739368,
+      "average_machine_cpu_percent": 6.173511985871049,
+      "cpu_seconds": 25.453125,
+      "creation_filetime_100ns": 134376335048070727,
+      "elapsed_process_seconds": 25.7684818,
+      "exit_filetime_100ns": 134376335305755545,
+      "game_performance_qualified": false,
+      "host_logical_processors": 16,
+      "kernel_time_100ns": 39062500,
+      "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+      "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak",
+      "scope": "owned process, all threads; excludes child processes",
+      "status": "complete",
+      "user_time_100ns": 215468750
+    },
+    "soft": {
+      "average_cores_used": 1.8866296163134797,
+      "average_machine_cpu_percent": 11.791435101959248,
+      "cpu_seconds": 339.78125,
+      "creation_filetime_100ns": 134376336137299354,
+      "elapsed_process_seconds": 180.0996057,
+      "exit_filetime_100ns": 134376337938295411,
+      "game_performance_qualified": false,
+      "host_logical_processors": 16,
+      "kernel_time_100ns": 62812500,
+      "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+      "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak",
+      "scope": "owned process, all threads; excludes child processes",
+      "status": "complete",
+      "user_time_100ns": 3335000000
+    }
+  },
+  "remaining": [
+    "General rendered RGB equality fails; no tolerance has been admitted",
+    "Maintained full software GE and extracted edge coverage disagree; not resolved by PSP hardware",
+    "Native full-game general3D/texture/depth/ownership/callback GE contracts remain open",
+    "Two fresh five-minute gameplay routes, natural checkpoint/save/reload, pause and normal-cadence input/A-V remain open",
+    "Software arm hit180s bound at4643callbacks and remains failed; whole-run totals are unequal workloads"
+  ],
+  "adoption": "Development candidate only. Portable route retained; no product,whole-GE/LLE or performance gate closed.",
+  "psp_hardware_owner_profile_visible_window_or_subagents_used": false,
+  "retained_task_data": {
+    "roots": [
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-20261027-02",
+      "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-source-freeze-20261027"
+    ],
+    "failed_link": "G:/Temp/Codex/psprecomp/gow-exact-candidate-20261022/gpu-game-build-20261027-01",
+    "cleanup": "Retain source/build identities, original failures, raw CSV/images and private profiles as active evidence. No delivery copy. Remove superseded agent-created build/cache payloads after replacement; preserve owned inputs/saves and driver-owned caches."
+  },
+  "checks": {
+    "unit_methods_passed": 26,
+    "source_policy_modes_passed": [
+      "stubs",
+      "purity"
+    ],
+    "source_AST_and_local_markdown_file_links": "passed",
+    "initial_unit_attempt": "Existing lifecycle tests rejected inherited C: TEMP before creating test profiles; process-local G: TEMP/TMP configured and complete26-method suite passed. No game/runtime failure.",
+    "artifacts": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\checks-gpu-20261027\\unit.txt",
+        "sha256": "bca2a0127ee8da6e2c40d503f061ba100e913b4ef9cbcaf83167a1ee4212e172",
+        "bytes": 8996
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\checks-gpu-20261027\\stubs.txt",
+        "sha256": "57d27b219c493747ba8b9195430c728dd9525d63a5343fec48e6ca66dcf0e63b",
+        "bytes": 44
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\checks-gpu-20261027\\purity.txt",
+        "sha256": "993869a7759e04542ab455e84148ff9f8dfbcfbfb49e9cbb0e5f79f4031914ff",
+        "bytes": 46
+      }
+    ]
+  }
+}
