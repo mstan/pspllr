@@ -351,13 +351,16 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
-**Owner check-in (October 27): implementation is paused pending authorization.**
+**Owner goal resumed (October 27): execute the native CPU/HLE handoff.**
 The [native CPU/HLE handoff](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md)
 preserves the full opportunity list and scoped GoW-first sequence: finish the
 pending correction, qualify reached GPU contracts, extend natural gameplay,
 then select larger native jobs from measured costs. The list is conditional,
 not a requirement to finish every subsystem before delivery. Saving this
-documentation does not resume implementation; PLAN remains the execution authority.
+documentation did not resume implementation; the subsequent owner goal now
+authorizes this scoped sequence. PLAN remains the execution authority. Finish
+the pending texture-color package first, then advance reached GPU contracts and
+natural GoW progression without making unrelated perfection a prerequisite.
 
 **Owner goal (October 25):** finish the complete reachable-menu sweep burndown,
 then resume God of War. Recheck the corrected model's actual inventory, exercise
@@ -384,10 +387,19 @@ gate advances from these UI checks. This finite burndown is recorded; resume
 bounded GoW implementation and validation as ordered above. Keep the five
 declared gaps and network contracts open under their own issues.
 
-**Current GoW action:** use the donor's existing whole-frame comparison/capture
-path on the reached title/Attica data to isolate the GPU-versus-software RGB
-differences. Keep the independent GE/coverage counterparts and failure controls
-runnable. Prefer a captured whole job over further small triangle experiments.
+**Texture-color checkpoint (October 27):** the shared native GPU byte operation
+matches the runnable original software function in2,097,152cases; compiled old
+formulas reject with903,984differing channels. The guarded default game build
+retains130/132inputs, with matching executed shader/source/headers;9actual game
+captures reviewed. Three RGB differences improve but remain, and the fresh
+6,001-row matched cost pair is neutral/inconclusive. [Bounded results](docs/NATIVE_TEXTURE_COLOR_RESULTS.md)
+do not close whole-GE, LLE, product or performance gates.
+
+**Current GoW action:** advance natural Attica gameplay/progression on the native
+GPU candidate and address reached ownership/completion and remaining rendering
+contracts. Use the existing whole-frame diagnostic as needed; keep independent
+GE/coverage counterparts and meaningful negatives runnable. Prefer a captured
+whole job over further small triangle experiments.
 The hardware/portable raster backends both use the same compiled native/HLE
 domain; the independent LLE reference is a separate fixture, not a runtime mode.
 Keep the GPU candidate experimental until the exercised contracts match, then

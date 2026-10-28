@@ -1,0 +1,406 @@
+{
+  "schema": "psprecomp.native-texture-color.v1",
+  "date": "2026-10-27",
+  "plan": "PLAN.md",
+  "status": "byte_operation_matches_reference_game_development_candidate_remains_experimental",
+  "issues": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "optimization_campaign": "beads-2wy8.1",
+  "source_files": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\build_gpu_game.py",
+      "sha256": "7ff86f7aea2c44e313effff334bbb1ec436fe429d36c3da967d4670987a0973f",
+      "bytes": 10420,
+      "repo_relative": "tools/gow_native/build_gpu_game.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\gpu_texture_color.py",
+      "sha256": "23bd8ced0e782b387e0558ffdb2a40c7dc78469ec02d257d90017d52eae50973",
+      "bytes": 4852,
+      "repo_relative": "tools/gow_native/gpu_texture_color.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\gpu_texture_color_check.py",
+      "sha256": "6379420eb0080da542c56227c3e0bd32ed41579bafc781a1bd762e5d923ba479",
+      "bytes": 7497,
+      "repo_relative": "tools/gow_native/gpu_texture_color_check.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\gpu_texture_color_batch.c",
+      "sha256": "82c2211112711f9c9de5a5160971077f90d88385a23440cd5e4c320765ce694c",
+      "bytes": 4324,
+      "repo_relative": "tools/gow_native/gpu_texture_color_batch.c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\run_route.py",
+      "sha256": "cd740cdc4644faa28685c0ea6d20da5281b5dbf69ec21494242fd42aff7303e8",
+      "bytes": 25285,
+      "repo_relative": "tools/gow_native/run_route.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\test_run_route.py",
+      "sha256": "8c28efe2a4cd1fab5aefc1881ed7a6615071bd99e5a9bbe15c4f2abb56883751",
+      "bytes": 4908,
+      "repo_relative": "tools/gow_native/test_run_route.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\gow_native\\test_runner_control.py",
+      "sha256": "11b835012093fa8464032658a14661d5872fef6d6553abfdd0f4756ce9799721",
+      "bytes": 5584,
+      "repo_relative": "tools/gow_native/test_runner_control.py"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027\\tools\\pspref\\ge\\texture_color_reference.py",
+      "sha256": "5010e7cb8ce5f375aad7888f810d5677283ec9df236493679ebca39441571878",
+      "bytes": 3906,
+      "repo_relative": "tools/pspref/ge/texture_color_reference.py"
+    }
+  ],
+  "review_producer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\review_texture_color_20261027.py",
+    "sha256": "4587bef68a47af4f080eab154ce0d95cf3626669aefb555cccd5607809026144",
+    "bytes": 9894
+  },
+  "reference_inputs": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\GPU\\Software\\Sampler.cpp",
+      "sha256": "ac983699311423a69538974dfc3d1b77cf3c5721b9530e311cff0e05442d02ed",
+      "bytes": 44777,
+      "git_blob_sha256": "15cb3fd28cfa175ddc6271d73752e5fd2d71b87c5e7b921df45d66c6dbbf3455",
+      "raw_equal_git_blob": false,
+      "only_checkout_line_endings_may_differ": true
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\GPU\\ge_constants.h",
+      "sha256": "259b5262ce4a8443edb69b0a8a4204d8e0f3f711ea637714a3a857223c191ce3",
+      "bytes": 16055,
+      "git_blob_sha256": "ea9662a0f3e12a5396694c3478a807cdcf9aafce89005a4d68ea746d6a6ad7bb",
+      "raw_equal_git_blob": false,
+      "only_checkout_line_endings_may_differ": true
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\LICENSE.TXT",
+      "sha256": "ff265754cbb2e0d3b674f90a79ef5bbaa1f7f1075aec9f5e241524520e5049fa",
+      "bytes": 19740,
+      "git_blob_sha256": "ff265754cbb2e0d3b674f90a79ef5bbaa1f7f1075aec9f5e241524520e5049fa",
+      "raw_equal_git_blob": true,
+      "only_checkout_line_endings_may_differ": true
+    }
+  ],
+  "byte_contract": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\texture-color-root-20261027-03\\receipt.json",
+      "sha256": "d548c2958a70e9cc645afffe03688e0234725a96df3d10160e334b740d2f51ce",
+      "bytes": 51082
+    },
+    "build_admission": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\texture-color-root-20261027-02\\receipt.json",
+      "sha256": "c204a62376ee18f9aa3e8147f9a57df0d12cc782298ec158b521f0aacba07c93",
+      "cases": 2097152
+    },
+    "cases": 2097152,
+    "native_differing_channels": 0,
+    "legacy_differing_channels": 903984,
+    "domain": "8function codes x4alpha/doubling flags x65536red-byte pairs; other channels bijective, selected dependent environment values",
+    "reference": "original maintained portable software function, scalar vector carriers; shared ancestry, not whole-device LLE",
+    "exclusions": [
+      "input conversion",
+      "interpolation",
+      "sampling",
+      "fog",
+      "blending",
+      "framebuffer ownership",
+      "callbacks",
+      "whole GE"
+    ],
+    "changed_shader_body_rejected": true
+  },
+  "builds": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-byte-color-20261027-02\\receipt.json",
+      "sha256": "8ec4ba049b862f1515252318e3dc015a58398ac10b431452bb1bfe7aa8f6dd7e",
+      "bytes": 47757
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-byte-color-20261027-03\\receipt.json",
+      "sha256": "9e1a76ffc5db8c31e72919c97bac612a778f10143ab92de57d984eb982a37c5c",
+      "bytes": 48012
+    }
+  ],
+  "last_guarded_default_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-game-build-byte-color-20261027-03\\receipt.json",
+    "sha256": "9e1a76ffc5db8c31e72919c97bac612a778f10143ab92de57d984eb982a37c5c",
+    "bytes": 48012
+  },
+  "old_and_final_sources_headers_shader_identical": true,
+  "object_and_executable_hashes_differ": true,
+  "final_guarded_binary_game_run": false,
+  "actual_game_images_reviewed": "9corrected-build title/difficulty/Attica captures; visible attacks, enemies and orb collection",
+  "images": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_001199.png",
+      "sha256": "8ab5de2a849e28103471af041eaf1709d8144f192e9deacd7835e02abfc45218",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_001259.png",
+      "sha256": "3fc43773d5080252c7c12fff36d5a286dff778512be190f77397c1bb0e3d27c1",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_004500.png",
+      "sha256": "df44494503868a087f850be59940de9014e989a4d0c26ae564df6e84f0fa914a",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_004750.png",
+      "sha256": "293a55c6ecf4bdc7933fcf232c3d64d8366d1c4ac09acfbff378c840e2a1ad66",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_004850.png",
+      "sha256": "66c481349f0c0375bb8656d9a6113d188bba79b30b22283057606e86d12ca2d4",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_005100.png",
+      "sha256": "3a7ed953150fd7b2c56ffaca6c5c3e1ff69b89abbb7a51d92cb2b87326b38ffa",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_005400.png",
+      "sha256": "7e25f673a391abb95b98de4ac38a3e2d2b2d62780fc2c4c6a7c75bd2d83e7e0e",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_005700.png",
+      "sha256": "c014896b0e97dc34fe5fd8101a6ca0d7dc20cc73ba9c1b05e2a87931d6b0494d",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_006000.png",
+      "sha256": "a50a37edb30323d0bfc68dbb2cef77b6e346da83517f86b84c9318751dfdca9c",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_001199.png",
+      "sha256": "27d9c46486727af387161c1b72b8f05d4937e3bc2cf54b7e19779b95e4f1d3c7",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_001259.png",
+      "sha256": "7180994dcbc8ec121a9dd4a9a916ba976d269dab883f06d9ac2367c8f37023da",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_004500.png",
+      "sha256": "eb5cae29a228b4edb5b469f948c8065a1ffba59456cf70fc3808298ab7802754",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_004750.png",
+      "sha256": "5178644a944c0de6672d3a132abd57155a84465be81de96e0aa2a35ca8e64d9c",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_004850.png",
+      "sha256": "d41636126f33ac836cd45ea5d4544bef046d86b3327affa44badee5323e0fe5d",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_005100.png",
+      "sha256": "348ffe21477052380c71802635bced2902c0923c276018da5e8642997440cf85",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_005400.png",
+      "sha256": "3176441ce860c1fd7fdde52b449a0f66b8fb0acc37d2304122b1578d6864d82d",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_005700.png",
+      "sha256": "bf1ea619cada4db249da6d71a802ecf20414f6238a8abb0316da44741d1517e3",
+      "bytes": 392045
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_006000.png",
+      "sha256": "f26eec1b3b31f8a828bc5afe330610f657d210bb0459898b9d4e5ea3fb74cdca",
+      "bytes": 392045
+    }
+  ],
+  "game_rgb_comparisons": [
+    {
+      "frame": 1199,
+      "software": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\frames\\frame_001199.png",
+        "sha256": "2296705e77adc949f906f04513a089bd766c3df1032efd4c3fdab336ea7e2929",
+        "bytes": 392045
+      },
+      "old": {
+        "image": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_001199.png",
+          "sha256": "8ab5de2a849e28103471af041eaf1709d8144f192e9deacd7835e02abfc45218",
+          "bytes": 392045
+        },
+        "mean_channel_error": 5.487168096405228,
+        "max_channel_error": 152
+      },
+      "corrected": {
+        "image": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_001199.png",
+          "sha256": "27d9c46486727af387161c1b72b8f05d4937e3bc2cf54b7e19779b95e4f1d3c7",
+          "bytes": 392045
+        },
+        "mean_channel_error": 2.8322354983660127,
+        "max_channel_error": 152
+      },
+      "exact_rgb_match": false,
+      "tolerance_admitted": false
+    },
+    {
+      "frame": 1259,
+      "software": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\frames\\frame_001259.png",
+        "sha256": "4c76adcbbdb8f403a672a35e88e0f692096709c690ea05a07db845628417c543",
+        "bytes": 392045
+      },
+      "old": {
+        "image": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_001259.png",
+          "sha256": "3fc43773d5080252c7c12fff36d5a286dff778512be190f77397c1bb0e3d27c1",
+          "bytes": 392045
+        },
+        "mean_channel_error": 1.928952205882353,
+        "max_channel_error": 27
+      },
+      "corrected": {
+        "image": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_001259.png",
+          "sha256": "7180994dcbc8ec121a9dd4a9a916ba976d269dab883f06d9ac2367c8f37023da",
+          "bytes": 392045
+        },
+        "mean_channel_error": 1.302126736111111,
+        "max_channel_error": 27
+      },
+      "exact_rgb_match": false,
+      "tolerance_admitted": false
+    },
+    {
+      "frame": 4500,
+      "software": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-soft-title-attica-20261027\\frames\\frame_004500.png",
+        "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4",
+        "bytes": 392045
+      },
+      "old": {
+        "image": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\frames\\frame_004500.png",
+          "sha256": "df44494503868a087f850be59940de9014e989a4d0c26ae564df6e84f0fa914a",
+          "bytes": 392045
+        },
+        "mean_channel_error": 3.5274152369281047,
+        "max_channel_error": 114
+      },
+      "corrected": {
+        "image": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\frames\\frame_004500.png",
+          "sha256": "eb5cae29a228b4edb5b469f948c8065a1ffba59456cf70fc3808298ab7802754",
+          "bytes": 392045
+        },
+        "mean_channel_error": 1.5967703227124181,
+        "max_channel_error": 118
+      },
+      "exact_rgb_match": false,
+      "tolerance_admitted": false
+    }
+  ],
+  "costs": {
+    "game": "God of War: Chains of Olympus UCUS98653",
+    "host": "Windows Ryzen7 9800X3D RTX3080Ti; same retained Vulkan settings; muted/headless/unpaced; native CPU/domain",
+    "workload": "6001callbacks, same inputs; all frame/virtual_ms/prims/verts rows equal",
+    "samples": [
+      {
+        "package": "legacy-float-texture-color",
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\receipt.json",
+          "sha256": "6c8f008286880543e3cbf7ff9bc97d9885d901f88705f129a8e48118b03f5988",
+          "bytes": 20166
+        },
+        "perf": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-float-20261027\\perf.csv",
+          "sha256": "7bcc772aaedc4da52eafbe93a30af66c30ea319a03396c622b69fe958f0b5491",
+          "bytes": 387790
+        },
+        "wall_seconds": 30.922,
+        "cpu_seconds": 30.46875,
+        "average_machine_cpu_percent": 6.166341633904017
+      },
+      {
+        "package": "native-byte-texture-color",
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\receipt.json",
+          "sha256": "c1a8020e60ba89ca49904ee08a33beddc0368da74f7a81d1fc95180b12c1129f",
+          "bytes": 20163
+        },
+        "perf": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-color-warm-byte-20261027\\perf.csv",
+          "sha256": "14147a3726c19e23fac265da3b6faa9816668a614d2793b3386216fb360c83c1",
+          "bytes": 387914
+        },
+        "wall_seconds": 30.969,
+        "cpu_seconds": 30.765625,
+        "average_machine_cpu_percent": 6.212305268772374
+      }
+    ],
+    "wall_change_percent": 0.15199534312140273,
+    "cpu_change_percent": 0.9743589743589798,
+    "verdict": "neutral_inconclusive",
+    "controlled_driver_cache": false,
+    "product_performance_qualified": false,
+    "earlier_separated_samples_retained": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-title-attica-20261027\\receipt.json",
+        "sha256": "b10146d0c872ebffdd3d6d0a5305bca53d263ed1fb23a7f79a8352a74349a95f",
+        "bytes": 19985
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-gpu-byte-color-attica-20261027\\receipt.json",
+        "sha256": "ab75fb2fd2787c70b2fa7a2e3aa4fdc73c6038b8ab5322362f377205733c07c7",
+        "bytes": 20212
+      }
+    ],
+    "caveat": "earlier25.781/37.265wall samples differ; cause not established, no cache/load attribution"
+  },
+  "shader_compiler": {
+    "path": "C:/VulkanSDK/1.4.341.1/Bin/dxc.exe",
+    "sha256": "74b2ab9fb05270ca1f1d7b6ced979b40cb65afdfb5842eeda1f98c5181859661",
+    "formats_compiled": [
+      "SPIR-V",
+      "DXIL"
+    ],
+    "format_executed": "SPIR-V",
+    "old_windows_sdk_hash_drift_rejected": true,
+    "d3d12_qualified": false
+  },
+  "validation": {
+    "host_methods": 27,
+    "body_mutation_rejected": true,
+    "all6001rows_matched": true,
+    "native_and_reference_raw_distinct": true,
+    "source_ast": true,
+    "reference_auxiliary_content_matches_git_except_recorded_line_endings": true
+  },
+  "no_product_or_general_lle_or_performance_gate_closed": true,
+  "retained": {
+    "roots": [
+      "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\texture-color-root-20261027-01",
+      "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\texture-color-root-20261027-02",
+      "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\texture-color-root-20261027-03",
+      "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\texture-color-source-freeze-20261027"
+    ],
+    "rationale": "raw positive and legacy-negative data, immutable producers and game builds/captures needed for ongoing qualification",
+    "cleanup": "remove obsolete agent-created builds/profiles/caches only after superseding evidence; preserve raw active results and owner saves"
+  }
+}

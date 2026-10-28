@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 from unittest.mock import mock_open, patch
-from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection
+from run_route import classify_run, collect_perf, summarize_perf, validate_renderer_selection, comparison_frames
 
 
 class RouteCompletionTests(unittest.TestCase):
@@ -11,10 +11,20 @@ class RouteCompletionTests(unittest.TestCase):
         good={'renderer_candidate':{'kind':'gow-vulkan-through-contract-candidate','driver':'vulkan'},
               'packet_test_entries_linked':False}
         validate_renderer_selection('gpu', good)
+        validate_renderer_selection('both', good)
         for bad in [None, {}, dict(good,packet_test_entries_linked=True),
                     dict(good,renderer_candidate={'kind':'gow-vulkan-through-contract-candidate','driver':'direct3d12'})]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 validate_renderer_selection('gpu', bad)
+
+    def test_comparison_needs_real_software_output_and_a_bounded_selection(self):
+        self.assertEqual(comparison_frames('both', '1199', 1200), [1199])
+        self.assertEqual(comparison_frames('gpu', None, 1200), [])
+        for mode,value in [('gpu','1199'),('soft','1199'),('both',None),
+                           ('both','1200'),('both','1,1'),('both','-1'),
+                           ('both','1,2,3,4,5')]:
+            with self.subTest(mode=mode,value=value), self.assertRaises(ValueError):
+                comparison_frames(mode,value,1200)
 
     def classify(self, text, count=6000, code=0):
         return classify_run(timed_out=False, return_code=code, reported_frame_count=count,

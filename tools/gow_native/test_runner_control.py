@@ -15,9 +15,8 @@ from runner_control import process_cpu_usage, renderer_thread_budget, request_st
 
 class RunnerControlTests(unittest.TestCase):
     def setUp(self):
-        # Inherit the caller's verified non-C: TEMP/TMP location.
-        if os.name == 'nt' and Path(tempfile.gettempdir()).drive.upper() == 'C:':
-            self.fail('Set TEMP/TMP to F: or G: before running lifecycle checks')
+        # These small owned fixtures use the caller's TEMP and clean themselves.
+        # C: is allowed; bulk-output placement is a task-level storage decision.
         self.directory = tempfile.TemporaryDirectory(prefix='runner-control-')
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)

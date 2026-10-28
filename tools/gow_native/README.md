@@ -1,5 +1,14 @@
 # Exact-game native candidate
 
+The [native texture-color result](../../docs/NATIVE_TEXTURE_COLOR_RESULTS.md)
+adds a shared byte-domain GPU job and runnable original software-function
+comparison. `gpu_texture_color_check.py --output <fresh-private-directory>` runs
+both the native job and old-formula negative without booting a game. The game
+builder defaults to the corrected job; GPU rendering remains experimental.
+`run_route.py --renderer both --compare-at 1199` uses the donor's dual-renderer
+diagnostic with an explicit whole-game build receipt and matching route config;
+it is not an independent LLE or performance comparison.
+
 This separately built candidate adapts the pinned GoW donor in
 [the catalog](../../docs/DONOR_INVENTORY.md). It is a GPL experiment with one
 allocator, object UID table, scheduler and guest-memory arena. It does not link

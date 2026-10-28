@@ -20,6 +20,10 @@ relicense the rest of the repository or qualify a release package.
   built reference at source revision `cd20cf312b358b4260f26f6754f9c62926c70ba6`;
   upstream source notices remain in the private derived files. This reference
   is not linked into either runtime. See the [paired fixture](../../tools/pspref/sysmem/README.md).
+- [Texture-color adaptation](GPU-TEXTURE-COLOR-NOTICE.md): original portable
+  sampler equations are GPL-2.0-or-later; the separate native HLSL adaptation
+  and GPU caller are GPL-3.0-only. Original notices and [GPL 2](GPL-2.0.txt)
+  remain available. This qualifies a bounded byte operation, not a renderer.
 
 The donor's separate ATRAC dependency has its own LGPL notice and retained
 source; it is hashed in the donor receipt. No private game-generated source,

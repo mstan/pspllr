@@ -67,7 +67,9 @@ def renderer_sources(base: dict, selected: dict, output: Path) -> tuple[Path, Pa
     return paths
 
 
-def build(packet: Path, reference: Path, output: Path) -> dict:
+def build(packet: Path, reference: Path, output: Path, texture_color: str = 'psp8') -> dict:
+    if texture_color not in {'float','psp8'}:
+        raise ValueError('Unknown build-selected texture-color implementation')
     selected, _, gc, _ = triangles.validate_pair(packet, reference)
     if selected['backend'] != 'gpu' or selected['origin'] != 'center8':
         raise ValueError('Select the explicit center8 GPU candidate')
@@ -94,6 +96,10 @@ def build(packet: Path, reference: Path, output: Path) -> dict:
     env = gc.make_environment(output/'toolchain')
     env, compiler, linker = helper.vs_environment(output/'toolchain', env)
     gpu_source, soft_source = renderer_sources(base, selected, output)
+    color_shader = None
+    if texture_color == 'psp8':
+        import gpu_texture_color
+        color_shader = gpu_texture_color.install(base, output, env)
     build_dir = Path(original['build']['build_directory'])
     tlog = Path(base['toolchain']['compile_tlog']['path'])
     gpu=gc.compile_object(helper,tlog,Path(base['source'])/'runtime/rt_gpu.c',
@@ -147,10 +153,12 @@ def build(packet: Path, reference: Path, output: Path) -> dict:
         producer=triangles.pin(Path(__file__)), original_game=triangles.pin(GAME),
         packet_candidate=triangles.pin(packet), original_reference=triangles.pin(reference),
         renderer_objects=[gpu,soft],
+        texture_color_shader=color_shader,
         headers=[triangles.pin(output/'rt_gpu.h'),triangles.pin(output/'gpu_shaders.h')],
         linked_inputs=linked, unchanged_direct_inputs=len(linked)-2,
         response=triangles.pin(rsp), link=log, packet_test_entries_linked=False,
         renderer_candidate=dict(kind='gow-vulkan-through-contract-candidate', driver='vulkan',
+            texture_color=texture_color,
             qualification='bounded packet/coverage only; game,3D,callback,performance scope open'),
         scope='Real game CPU/domain and corrected coroutine; two renderer objects replaced. Build only, no execution or promotion.')
 
@@ -160,8 +168,10 @@ if __name__ == '__main__':
     p.add_argument('--packet-build', type=Path, required=True)
     p.add_argument('--reference', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--texture-color', choices=['float','psp8'], default='psp8',
+                   help='byte-matched job by default; float retains the old arithmetic for diagnostics')
     a=p.parse_args()
-    result=build(a.packet_build, a.reference, a.output)
+    result=build(a.packet_build, a.reference, a.output, a.texture_color)
     triangles.write(a.output.resolve()/'receipt.json',result)
     print(json.dumps(dict(executable=result['executable'], sha256=result['executable_sha256'],
                          unchanged_direct_inputs=result['unchanged_direct_inputs'], game_started=False)))

@@ -55,9 +55,22 @@ def validate_renderer_selection(renderer: str, build_receipt: dict | None) -> No
     if renderer == 'soft':
         return
     candidate = (build_receipt or {}).get('renderer_candidate', {})
-    if (renderer != 'gpu' or candidate.get('kind') != 'gow-vulkan-through-contract-candidate' or
+    if (renderer not in {'gpu', 'both'} or candidate.get('kind') != 'gow-vulkan-through-contract-candidate' or
             candidate.get('driver') != 'vulkan' or build_receipt.get('packet_test_entries_linked') is not False):
         raise ValueError('GPU route requires the explicit whole-game Vulkan candidate without packet test entries')
+
+
+def comparison_frames(renderer: str, value: str | None, frame_budget: int) -> list[int]:
+    if renderer != 'both':
+        if value is not None:
+            raise ValueError('Whole-frame comparison requires both raster backends; GPU-only VRAM is not a software reference')
+        return []
+    if value is None or not re.fullmatch(r'[0-9]+(?:,[0-9]+){0,3}', value):
+        raise ValueError('Diagnostic both renderer requires one to four explicit comparison frames')
+    frames = [int(x) for x in value.split(',')]
+    if len(set(frames)) != len(frames) or any(x >= frame_budget for x in frames):
+        raise ValueError('Comparison frames must be distinct and below the callback budget')
+    return frames
 
 
 def positive_int(value: Any, label: str, *, allow_zero: bool = False) -> int:
@@ -268,7 +281,8 @@ def main() -> int:
     parser.add_argument("--config", help="explicit JSON route definition stored on G:")
     parser.add_argument("--output", help="new route-* directory under the private G: root")
     parser.add_argument("--ge-threads", type=int, default=2, help="software GE thread budget, including caller (default 2)")
-    parser.add_argument("--renderer", choices=['soft', 'gpu'], default='soft', help="GPU requires its explicit candidate build receipt; default portable software route unchanged")
+    parser.add_argument("--renderer", choices=['soft', 'gpu', 'both'], default='soft', help="GPU requires its explicit candidate build receipt; both is a bounded comparison diagnostic")
+    parser.add_argument("--compare-at", help="one to four callback indices for the donor's existing dual-raster comparison; requires both")
     parser.add_argument("--build-receipt", type=Path, help="explicit selected game-profile build; otherwise use the frozen baseline")
     args = parser.parse_args()
 
@@ -307,6 +321,7 @@ def main() -> int:
             expected_exe = build_receipt['executable_sha256']
         validate_renderer_selection(args.renderer, build_receipt)
         actions, captures = validate_route(route, expected_exe)
+        compare_at = comparison_frames(args.renderer, args.compare_at, route['max_frames'])
         exe_hash = sha256_file(exe)
         disc_hash = sha256_file(disc)
         if exe_hash != expected_exe:
@@ -344,6 +359,8 @@ def main() -> int:
             "--wall-ms", str(route["wall_ms"]),
             "--cpu-ms", str(route["cpu_ms"]),
         ]
+        if compare_at:
+            command += ['--gpu-compare-at', ','.join(map(str, compare_at))]
         environment = os.environ.copy()
         removed_env_keys = []
         for key in tuple(environment):
@@ -404,7 +421,9 @@ def main() -> int:
             "movie_skip_setting_enabled": route["movie_skip"],
             "fast_forward": route["fast_forward"],
             "renderer": args.renderer,
-            "gpu_driver": "vulkan" if args.renderer == 'gpu' else None,
+            "gpu_driver": "vulkan" if args.renderer in {'gpu', 'both'} else None,
+            "comparison_frames": compare_at,
+            "comparison_scope": ('shared decoded GE and guest memory; diagnostic, not independent LLE or performance evidence' if compare_at else None),
             "muted": True,
             "window": False,
             "trace_hle": False,
@@ -454,6 +473,9 @@ def main() -> int:
             stdout_text=stdout_text,
             stop_reason=outcome.stop_reason,
         )
+        comparisons = [frames_dir / f'compare_{n:06d}.png' for n in compare_at]
+        if status == 'completed' and any(not p.is_file() for p in comparisons):
+            status = 'comparison_capture_missing'
         final = dict(running_receipt)
         final.update({
             "status": status,
@@ -474,6 +496,8 @@ def main() -> int:
                 {"path": str(frame), "sha256": sha256_file(frame)}
                 for frame in frame_files
             ],
+            "comparison_images": [{"path": str(p), "sha256": sha256_file(p)}
+                                  for p in comparisons if p.is_file()],
             "completed_utc": datetime.now(timezone.utc).isoformat(),
         })
         final["measured_performance"] = collect_perf(perf_csv)

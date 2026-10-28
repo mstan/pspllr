@@ -189,7 +189,17 @@
     "texture_boundary_diagnostic": "GE-TEXTURE-BOUNDARY-20261023.json: original .5/6.5 GPU packet still rejects; .25/6.25 and .75/6.75 input-only variants match4096B software frames. Root reproduced all3. No renderer/shader change or production acceptance; exact interpolation/sampling cause remains open.",
     "Power_wakeup": "POWER-WAKEUP-CONTRACT-20261023.json: two original C949/BA instruction-interpreter cases match through native Kernel dispatcher; wrong-return/omitted-store handlers rejected twice. Root verifies actual caller JALR/delay,38steps/46fetches,18C949 words and BA SW delay slot;22observation/5numeric mutations reject. Explicit GetUserLevel raw4/effective8 dependency; no original permission/Power04B/whole-prefix qualification. GenuineVSH next61001D64 at8871fetches, no frame.",
     "PSCode_provider": "VSH-PSCODE-SOURCE-AUDIT-20261023.json: source inspection only; root decoded module tables and39 instruction sites. Original provider uses semaphore lifetime, leaf0x100 certificate lookup with0x120 failure fallback, crypto verification and derived eight-byte output. Input manifest has no device leaf contents; pinned HLE constant/fake-success paths do not qualify the positive. Keep explicit61001D64 stop; no XMB frame.",
-    "gow_gpu_game_build": "GOW-GPU-RENDERER-BUILD-20261023.json: root reproduced actual-game compile/link only.130/132 direct inputs retained, rt_gesoft/rt_gpu rebuilt, main/core/107AOT/corrected profile/coroutine preserved.33explicit library arguments hashed now; no historical archive identity or transitive dependency claim. Typed GAME receipt rejected by packet runner before launch. No game/device execution, renderer adoption or performance pass."
+    "gow_gpu_game_build": "GOW-GPU-RENDERER-BUILD-20261023.json: root reproduced actual-game compile/link only.130/132 direct inputs retained, rt_gesoft/rt_gpu rebuilt, main/core/107AOT/corrected profile/coroutine preserved.33explicit library arguments hashed now; no historical archive identity or transitive dependency claim. Typed GAME receipt rejected by packet runner before launch. No game/device execution, renderer adoption or performance pass.",
+    "native_texture_color": {
+      "receipt": "NATIVE-TEXTURE-COLOR-20261027.json",
+      "status": "bounded_byte_operation_matches_original_software_function_gpu_game_experimental",
+      "cases": 2097152,
+      "native_differing_channels": 0,
+      "legacy_differing_channels": 903984,
+      "whole_ge_or_product_or_performance_gate_closed": false,
+      "fresh_matched_game_cost": "neutral/inconclusive; 6001guest-time/primitive/vertex rows equal",
+      "next": "Natural GoW progression plus reached ownership/completion and remaining rendering contracts; PLAN owns order."
+    }
   },
   "xmb_foundation_experiment": {
     "receipt": "PPSSPP-XMB-FOUNDATION-20261023.json",
