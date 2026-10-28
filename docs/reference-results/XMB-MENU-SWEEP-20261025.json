@@ -1,0 +1,183 @@
+{
+  "schema": "psprecomp.xmb-finite-menu-sweep.v1",
+  "date": "2026-10-25",
+  "issue": "beads-tud.30.15.2",
+  "status": "three_fresh_sweeps_reviewed_finite_inventory_complete_declared_gaps_open",
+  "fresh_sweeps_required": 3,
+  "fresh_sweeps_reviewed": 3,
+  "cases_per_sweep": 78,
+  "inventory": {
+    "categories": 8,
+    "top_level": 33,
+    "settings_controls_modes": 42,
+    "utility_child_commands": 3
+  },
+  "outcomes_per_reviewed_sweep": {
+    "scoped_first_boundary_or_error_and_return": 73,
+    "declared_missing_entry": 5
+  },
+  "catalog_before_sweeps": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\catalog-before-sweeps.json",
+    "sha256": "3b38e147cf2ac99b6b48171cd334ba5419d7b6bb57903477953c0287b13cfed3",
+    "bytes": 20962
+  },
+  "reviewed_evidence": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\visual-full-sweep-03\\review.json",
+      "sha256": "8dc054fb1d0cd024a79b9055b225aab41be83fa5369d5e941f077f36c69eeb57",
+      "bytes": 13786
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\visual-negative-pack-r1\\review.json",
+      "sha256": "bcdae95abcd47c2dfb719bf149c5ebc34932bf6e23252a1356ca37434405e375",
+      "bytes": 7070
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\visual-complete-sweep-r2c\\review.json",
+      "sha256": "7c98b8ed690b8e3b8d1b9e88a7d50b06695b01d07565058dfebfa232f0ecf872",
+      "bytes": 21705
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\visual-complete-sweep-r3c\\review.json",
+      "sha256": "c8e00375e070d93e156536df1211f09d38341012df9df1337501df8fa63c6e66",
+      "bytes": 23527
+    }
+  ],
+  "source_commits": [
+    "28f24e8",
+    "e82ab3c",
+    "36cc80a"
+  ],
+  "source_validation": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\checks-v6\\receipt.json",
+    "sha256": "72265c74b36d602afde8f42b4daf54ee71e7891c270b3f1c311b2f90be0ed120",
+    "bytes": 317249
+  },
+  "prior_region_validation": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\checks-v5\\receipt.json",
+    "sha256": "9359a86395a8d2625ca63d9817172ac9bbeb454a2cbc1dfc044b3f2b3c9f3dfe",
+    "bytes": 1151
+  },
+  "psn_prefix_actual_and_wrong_neighbor_checks": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\psn-prefix-review.json",
+    "sha256": "74f20e3ddfcb239d105214df623067c0737e75b817f5df032518bd09816dc245",
+    "bytes": 14764
+  },
+  "runtime_executable_sha256": "13c2e32ee5e9fcff230d388ed49af8d21ead1b27b83782c0d073081f51f60812",
+  "native_runtime_hle_clock_model_and_renderer_unchanged": true,
+  "configured_model": 0,
+  "clock_hz": 222000000,
+  "headless": true,
+  "muted": true,
+  "declared_gaps": [
+    {
+      "case": "top:Photo:Camera",
+      "issue": "beads-tud.30.15.7"
+    },
+    {
+      "case": "top:Network:Online Instruction Manuals",
+      "issue": "beads-tud.30.15.8"
+    },
+    {
+      "case": "top:Network:Internet Browser",
+      "issue": "beads-tud.30.15.8"
+    },
+    {
+      "case": "child:Network:Internet Radio:About Internet Radio",
+      "issue": "beads-tud.30.15.8"
+    },
+    {
+      "case": "child:Network:RSS Channel:RSS Channel Guide",
+      "issue": "beads-tud.30.15.8"
+    }
+  ],
+  "network_error_scope": {
+    "issue": "beads-tud.30.15.9",
+    "visually_reviewed_code": "8002013A",
+    "raw_ocr": "80020134",
+    "actual_api_value_cause_and_reference_behavior_qualified": false
+  },
+  "private_flash1_changes": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\visual-full-sweep-03\\flash1-differences.json",
+      "sha256": "d54f935b8b9633c8fd573515c110794a7d3db30f0125a190a7b774174304252d",
+      "bytes": 2343
+    },
+    "second_full_route_matches_first": true,
+    "existing_integer_changes": [
+      "/DATA/COUNT/usb_connect_count increments by1",
+      "/CONFIG/LFTV/version changes0 to1"
+    ],
+    "api_sequence_cause_unqualified": true,
+    "owner_profile_or_source_inputs_modified": false,
+    "all_three_full_routes_match": true
+  },
+  "bounded_soak_evidence": "XMB-MODEL0-SOAK-20261025.json",
+  "source_and_ui_guards": [
+    "Second selected OCR mask only for unclassified nonambiguous primary text; never override a recognized label",
+    "Same recognized canonical selection cannot count as entry after OCR spelling changes",
+    "Explicit bounded guarded cancellation and region/template checks retained",
+    "Five no-entry cases observed for at least10 host seconds with released input and continuing native progress"
+  ],
+  "unqualified": [
+    "Every setting value/deeper operation, credentials, activation, format/restore, actual media/USB transfer and online services",
+    "New or whole HLE/LLE contracts, exact network API cause and relevant time/order",
+    "Expanded-route dynamic native percentage, desktop cadence/input/audio and product performance",
+    "Slim/default memory,3000/Go/Street and full cold boot"
+  ],
+  "god_of_war_resumed": false,
+  "hardware_subagents_visible_windows_or_owner_profiles_used": false,
+  "private_evidence_root": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025",
+  "retention": "Preserve scoped private profiles, owned inputs, original failures, captures, frozen producers and controls until superseded; no firmware/pixels/generated binaries committed.",
+  "reviewed_date": "2026-10-27",
+  "independent_complete_scope_and_health_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\review-complete-01\\review.json",
+    "sha256": "fbd1967d1b330d1a6aa644b713a15db40f9651fd9ebc66a6002ffe031bf39a80",
+    "bytes": 66906
+  },
+  "artifact_pins_verified": 7542,
+  "total_case_outcomes": 234,
+  "fresh_process_accounting": "Round1 positive73 and negative5 use separate fresh supervised processes; rounds2 and3 each exercise all78 in one fresh process. Four fresh processes total; no execution snapshots reused.",
+  "injected_scope_faults_rejected": [
+    "missing",
+    "duplicate",
+    "foreign"
+  ],
+  "reproduction": {
+    "producer": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\drive_reviewable_session.py",
+      "sha256": "4c9a0334cf17af6adcb999929b67af76c186a6b44ae645a0ffcb8fa6e35a3611",
+      "bytes": 7601
+    },
+    "action_plan": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\complete-suite-v6.json",
+      "sha256": "c24b5ba35d099803c157fa3ae7e9527ab307e6324d3e45f5b769895fe107b34e",
+      "bytes": 3776
+    },
+    "command": "python -X utf8 -B <private_evidence_root>/drive_reviewable_session.py --name <fresh-unused-tag> --plan <private_evidence_root>/complete-suite-v6.json",
+    "audit": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\review_complete.py",
+      "sha256": "a138c80066c6a13359e10e8b03ffd5da6e5437b800838b06b4cbcf294d132143",
+      "bytes": 8256
+    },
+    "visual_sheet_producer": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025\\make_visual_review.py",
+      "sha256": "dc74d929fa121fffd3f822c2b781cfdeb3a543423a981784bc6fec230c97fe0c",
+      "bytes": 2124
+    },
+    "runtime_or_game_rerun_required_for_this_review": false
+  },
+  "retained_task_data": {
+    "root": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\menu-qualification-20261025",
+    "purposes": [
+      "Original failed guards and calibration evidence",
+      "Three qualified finite sweeps, actual images and private guest profiles",
+      "Frozen tools, manifests, review producers and bounded source-policy checks"
+    ],
+    "other_retained_inputs": [
+      "Sibling menu-input-mirror-20261025, byte-identical staged owned input",
+      "Sibling psp-sweep-source-review-20261025, exact policy-check source clone"
+    ],
+    "cleanup": "Active evidence: retain until durable replacement/reproduction no longer needs it. Remove only audited agent-owned scratch; preserve owned inputs and private guest writes. No copies in delivery folders."
+  }
+}

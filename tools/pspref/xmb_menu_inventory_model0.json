@@ -1,6 +1,6 @@
 {
   "schema": "psprecomp.xmb-reviewed-menu-inventory.v1",
-  "status": "corrected_model0_listing_reviewed_sweeps_open",
+  "status": "corrected_model0_finite_sweeps_reviewed_declared_gaps_open",
   "fixture": {
     "language": "English",
     "theme": "original orange",
@@ -17,7 +17,7 @@
   "categories": 8,
   "top_level_entries": 33,
   "settings_child_entries": 42,
-  "qualification": "Actual corrected-model0 listing only, not retail/all-model, functional operation, LLE or performance qualification. Full historical mixed-model inventory remains preserved separately.",
+  "qualification": "Three fresh finite78-case sweeps:73 scoped first-boundary/error-and-return paths and5 declared no-entry outcomes each. This is not every value/deeper operation, retail/all-model, whole-HLE/LLE or performance qualification.",
   "evidence_receipt": "../../docs/reference-results/XMB-MENU-SWEEP-DISCOVERY-20261025.json",
   "items": [
     {
@@ -25,72 +25,75 @@
       "index": 0,
       "label": "System Update",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 1,
       "label": "USB Connection",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 2,
       "label": "Video Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "UMD Menu Language",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "UMD Volume",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Audio Language",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Subtitle Language",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "L/R Button",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Sequential Playback",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Title Display",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 3,
       "label": "Photo Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Slideshow Speed",
@@ -105,434 +108,467 @@
             "unqualified": "Exact elapsed time, concurrency/callbacks, malformed/context cases and broader types"
           },
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 4,
       "label": "System Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Nickname",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "System Language",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Character Set",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "UMD Auto-Start",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "USB Auto Connect",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Battery Information",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Format Memory Stick",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Enable WMA Playback",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Enable Flash Player",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Restore Default Settings",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "System Information",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "About PSP (PlayStation Portable)",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 5,
       "label": "Theme Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Theme",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Color",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Background",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 6,
       "label": "Date & Time Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Date and Time",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Date Format",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Time Format",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Time Zone",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Daylight Saving",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 7,
       "label": "Power Save Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Backlight Auto-Off",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Auto Sleep",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "WLAN Power Save",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 8,
       "label": "Sound Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "AVLS",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Dynamic Normalizer",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Key Tone",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 9,
       "label": "Security Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Change Password",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Parental Control Level",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Internet Browser Start Control",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 10,
       "label": "RSS Channel Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Item Save Options",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 11,
       "label": "Network Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "Ad Hoc Mode",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Infrastructure Mode",
           "status": "initialization_error_8002013A_and_return_observed_provider_unqualified",
           "first_boundary": "initialization_error_8002013A_and_return_observed_provider_unqualified",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Settings",
       "index": 12,
       "label": "Debug Settings",
       "listing": "visually_reviewed_capture",
-      "execution": "first_submenu_or_mode_selector_entry_return_observed_complete_sweeps_open",
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
       "children": [
         {
           "label": "NP Environment",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         },
         {
           "label": "Adhoc SSID prefix",
           "status": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
           "first_boundary": "first_picker_dialog_or_protected_boundary_and_cancel_observed",
-          "fresh_complete_sweep_runs": 0
+          "fresh_complete_sweep_runs": 3
         }
-      ]
+      ],
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Extras",
       "index": 0,
       "label": "Digital Comics",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Photo",
       "index": 0,
       "label": "Camera",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "declared_no_recognized_entry_after_bounded_observation",
+      "fresh_complete_sweep_runs": 3,
+      "followup_issue": "beads-tud.30.15.7"
     },
     {
       "category": "Photo",
       "index": 1,
       "label": "Memory Stick",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Music",
       "index": 0,
       "label": "Music Unlimited powered by Qriocity",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Music",
       "index": 1,
       "label": "SensMe channels",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Music",
       "index": 2,
       "label": "Memory Stick",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Video",
       "index": 0,
       "label": "Memory Stick",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Game",
       "index": 0,
       "label": "Game Sharing",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Game",
       "index": 1,
       "label": "Saved Data Utility",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Game",
       "index": 2,
       "label": "Memory Stick",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Network",
       "index": 0,
       "label": "Online Instruction Manuals",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "declared_no_recognized_entry_after_bounded_observation",
+      "fresh_complete_sweep_runs": 3,
+      "followup_issue": "beads-tud.30.15.8"
     },
     {
       "category": "Network",
       "index": 1,
       "label": "LocationFree Player",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Network",
       "index": 2,
       "label": "Remote Play",
       "listing": "visually_reviewed_capture",
-      "execution": "first_local_view_and_return_observed_complete_sweeps_open"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Network",
       "index": 3,
       "label": "Internet Radio",
       "listing": "visually_reviewed_capture",
-      "execution": "first_local_view_and_return_observed_complete_sweeps_open"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Network",
       "index": 4,
       "label": "RSS Channel",
       "listing": "visually_reviewed_capture",
-      "execution": "first_local_view_and_return_observed_complete_sweeps_open"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "Network",
       "index": 5,
       "label": "Internet Browser",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "declared_no_recognized_entry_after_bounded_observation",
+      "fresh_complete_sweep_runs": 3,
+      "followup_issue": "beads-tud.30.15.8"
     },
     {
       "category": "Network",
       "index": 6,
       "label": "Internet Search",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "PlayStation Network",
       "index": 0,
       "label": "Sign Up for PlayStation Network",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "PlayStation Network",
       "index": 1,
       "label": "PlayStation Store",
       "listing": "visually_reviewed_capture",
-      "execution": "not_yet_swept_under_corrected_model"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     },
     {
       "category": "PlayStation Network",
       "index": 2,
       "label": "Information Board",
       "listing": "visually_reviewed_capture",
-      "execution": "first_local_view_and_return_observed_complete_sweeps_open"
+      "execution": "scoped_first_boundary_or_error_and_return_reviewed",
+      "fresh_complete_sweep_runs": 3
     }
   ],
   "absent_from_corrected_model0": [
@@ -544,13 +580,38 @@
       "category": "Network",
       "parent": "Internet Radio",
       "label": "About Internet Radio",
-      "execution": "listed_command_own_launch_not_yet_exercised"
+      "execution": "declared_no_recognized_entry_after_bounded_observation",
+      "fresh_complete_sweep_runs": 3,
+      "followup_issue": "beads-tud.30.15.8"
     },
     {
       "category": "Network",
       "parent": "RSS Channel",
       "label": "RSS Channel Guide",
-      "execution": "listed_command_own_launch_not_yet_exercised"
+      "execution": "declared_no_recognized_entry_after_bounded_observation",
+      "fresh_complete_sweep_runs": 3,
+      "followup_issue": "beads-tud.30.15.8"
+    }
+  ],
+  "finite_sweep_evidence": "../../docs/reference-results/XMB-MENU-SWEEP-20261025.json",
+  "fresh_complete_sweep_runs": 3,
+  "utility_commands": [
+    {
+      "case_id": "child:Network:Internet Radio:About Internet Radio",
+      "fresh_complete_sweep_runs": 3,
+      "outcome": "declared_no_recognized_entry_after_bounded_observation",
+      "followup_issue": "beads-tud.30.15.8"
+    },
+    {
+      "case_id": "child:Network:RSS Channel:RSS Channel Guide",
+      "fresh_complete_sweep_runs": 3,
+      "outcome": "declared_no_recognized_entry_after_bounded_observation",
+      "followup_issue": "beads-tud.30.15.8"
+    },
+    {
+      "case_id": "child:Network:Internet Search:New Search",
+      "fresh_complete_sweep_runs": 3,
+      "outcome": "keyword_keyboard_open_cancel_and_return_reviewed_no_query_submitted"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "psprecomp-native-delivery-gates.v1",
-  "updated": "2026-10-23",
+  "updated": "2026-10-27",
   "plan_file": "PLAN.md",
   "supporting_inventory_only": true,
   "owner_requirements": [
@@ -96,13 +96,27 @@
     },
     {
       "id": "XMB",
-      "status": "pending_no_native_frame",
+      "status": "working_native_menu_three_finite_sweeps_reviewed_contracts_and_performance_open",
       "owner": "beads-tud.30.15",
       "fresh_runs_required": 3,
       "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass.",
-      "initializer_milestone": "Three initializers, six Registry calls and selected RTC/bridge/C949-Power calls return0. Two selected runs reach61001D64 at8871fetches; Power-disabled control8857/C949. Whole prefix unqualified; zero frames.",
       "partial_evidence": "NATIVE-VSH-KERNEL-20261022.json",
-      "latest_frontier_evidence": "POWER-WAKEUP-CONTRACT-20261023.json"
+      "latest_frontier_evidence": "POWER-WAKEUP-CONTRACT-20261023.json",
+      "historical_independent_consumer_frontier": "Three initializers, six Registry calls and selected RTC/bridge/C949-Power calls return0. Two selected runs reach61001D64 at8871fetches; Power-disabled control8857/C949. Whole prefix unqualified; zero frames.",
+      "working_core_evidence": "XMB-MENU-SWEEP-20261025.json",
+      "finite_inventory": {
+        "cases": 78,
+        "fresh_sweeps_reviewed": 3,
+        "fresh_sweeps_required": 3,
+        "outcomes_per_sweep": {
+          "boundary_or_error_and_return": 73,
+          "declared_no_entry": 5
+        },
+        "third_sweep": "actual_visual_scope_and_native_health_review_passed",
+        "product_lle_or_performance_gate_closed": false,
+        "scope_complete_with_declared_gaps": true,
+        "evidence": "XMB-MENU-SWEEP-20261025.json"
+      }
     },
     {
       "id": "HLE-PERFORMANCE",
@@ -124,7 +138,7 @@
     "Full playthrough, unrelated kernel/ISA perfection, runtime switching and old-save-state compatibility are not prerequisites."
   ],
   "active_owner_restrictions": [
-    "Full game playtests suspended by owner; Continue resumes bounded implementation/reference checks only until playtests explicitly resumed.",
+    "October25 owner goal: finish finite reachable-menu sweep burndown, then resume GoW implementation and muted headless validation. No visible owner launch without explicit request; preserve owner profiles/saves.",
     "Work without PSP hardware for now, per owner reply on October23."
   ],
   "bounded_followup": {
