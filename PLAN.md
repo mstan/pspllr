@@ -351,6 +351,14 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
+**Owner check-in (October 27): implementation is paused pending authorization.**
+The [native CPU/HLE handoff](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md)
+preserves the full opportunity list and scoped GoW-first sequence: finish the
+pending correction, qualify reached GPU contracts, extend natural gameplay,
+then select larger native jobs from measured costs. The list is conditional,
+not a requirement to finish every subsystem before delivery. Saving this
+documentation does not resume implementation; PLAN remains the execution authority.
+
 **Owner goal (October 25):** finish the complete reachable-menu sweep burndown,
 then resume God of War. Recheck the corrected model's actual inventory, exercise
 every listed top-level entry and reached Settings control with explicit
