@@ -1,0 +1,265 @@
+{
+  "schema": "pspllr.static-boundary-disposition.v1",
+  "status": "retired-cost-inconclusive-fresh-review-pending",
+  "issue": "beads-tud.30.16.2",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 6,
+  "catalog_state": "Partial-unresolved",
+  "disposition": "Cost neutral/inconclusive, not a proven regression: paired CPU +4.043/+0.224%, confirmation +18.636/-14.494%, baseline variation20.31/24.82%. Neutral is acceptable, but this state-machine duplication has no demonstrated useful benefit; retire rather than add maintenance/default complexity or repeat tuning. Whole-job optimization remains unresolved; no optimization completion or success PR.",
+  "root_check_count": 452,
+  "host_methods": 87,
+  "fixture_state_cases": 412,
+  "rejected_mutants": 3,
+  "samples": [
+    {
+      "label": "a1",
+      "package": "native42-source-rebuild50",
+      "prefix_cpu_seconds": 17.390625,
+      "host_seconds": 18.76500000001397,
+      "peak_working_set_bytes": 469417984,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b1",
+      "package": "native51",
+      "prefix_cpu_seconds": 18.09375,
+      "host_seconds": 19.859000000054948,
+      "peak_working_set_bytes": 490950656,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b2",
+      "package": "native51",
+      "prefix_cpu_seconds": 20.96875,
+      "host_seconds": 23.04700000002049,
+      "peak_working_set_bytes": 468819968,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a2",
+      "package": "native42-source-rebuild50",
+      "prefix_cpu_seconds": 20.921875,
+      "host_seconds": 22.280999999959022,
+      "peak_working_set_bytes": 469336064,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a3",
+      "package": "native42-source-rebuild50",
+      "prefix_cpu_seconds": 17.1875,
+      "host_seconds": 19.18799999996554,
+      "peak_working_set_bytes": 468824064,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b3",
+      "package": "native51",
+      "prefix_cpu_seconds": 20.390625,
+      "host_seconds": 21.25,
+      "peak_working_set_bytes": 466599936,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b4",
+      "package": "native51",
+      "prefix_cpu_seconds": 18.34375,
+      "host_seconds": 19.81200000003446,
+      "peak_working_set_bytes": 466731008,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a4",
+      "package": "native42-source-rebuild50",
+      "prefix_cpu_seconds": 21.453125,
+      "host_seconds": 26.29700000002049,
+      "peak_working_set_bytes": 467206144,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    }
+  ],
+  "pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_delta_percent": 4.043126684636111,
+      "host_delta_percent": 5.830002664749068,
+      "peak_working_set_delta_bytes": 21532672,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_delta_percent": 0.22404779686333587,
+      "host_delta_percent": 3.4379067369636696,
+      "peak_working_set_delta_bytes": -516096,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a1",
+      "candidate": "a2",
+      "cpu_delta_percent": 20.30548068283917,
+      "host_delta_percent": 18.737010391379872,
+      "peak_working_set_delta_bytes": -81920,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "b1",
+      "candidate": "b2",
+      "cpu_delta_percent": 15.889464594127812,
+      "host_delta_percent": 16.053174882706678,
+      "peak_working_set_delta_bytes": -22130688,
+      "png_difference_filenames": [],
+      "full_ram_digest_equal": true,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a3",
+      "candidate": "b3",
+      "cpu_delta_percent": 18.63636363636363,
+      "host_delta_percent": 10.7462997708889,
+      "peak_working_set_delta_bytes": -2224128,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a4",
+      "candidate": "b4",
+      "cpu_delta_percent": -14.493809176984707,
+      "host_delta_percent": -24.660607673806812,
+      "peak_working_set_delta_bytes": -475136,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a3",
+      "candidate": "a4",
+      "cpu_delta_percent": 24.818181818181827,
+      "host_delta_percent": 37.04919741540398,
+      "peak_working_set_delta_bytes": -1617920,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "b3",
+      "candidate": "b4",
+      "cpu_delta_percent": -10.038314176245212,
+      "host_delta_percent": -6.767058823367256,
+      "peak_working_set_delta_bytes": 131072,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    }
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\block-retirement-audit-51.json",
+      "bytes": 119480,
+      "sha256": "73a44abc8d42236a1cba254af64c1f33870086804fcd2a79ed82d926a27adf12"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\block-audit-51.json",
+      "bytes": 79178,
+      "sha256": "a5696b732bcb6af3636190d59461552c525c61736937f1c46a4b334db02d9e9c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\retire-blocks-51.json",
+      "bytes": 7052,
+      "sha256": "d44e5d60de2ccbb94d764d1c6482f8e5de01fe27a3e1ee51a700781a1f73bc7f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\whole-runloop-cost-50\\analysis.json",
+      "bytes": 61890,
+      "sha256": "6bbf6a62cc9dece62d4a02ea38ea5f43970d5461e45d4f5d4f607ca1ac84e7cb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-runloop-cost-50\\receipt.json",
+      "bytes": 25763,
+      "sha256": "4d51af96eb840a37bf820b00087f56afa6dbfdac6911e7555363ca124c717502"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-blocks-51-native\\receipt.json",
+      "bytes": 25783,
+      "sha256": "11825f8b3bca655a547ab3b5272fb72e308b9b554c489003555ef9bc98ea513f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-blocks-51.txt",
+      "bytes": 14874,
+      "sha256": "9f9366eb6a4ff6f6e72378768d4eeae8d19868fa6cf1bf6fb1bc5fdac3dca797"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-blocks-51-archival.txt",
+      "bytes": 14874,
+      "sha256": "387ebcbfcbe77e080b84d359ce9ba2698fa61cc90dab79f47c03ff8c2c4d9e37"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\block-routes-analysis-51.json",
+      "bytes": 4093,
+      "sha256": "b8f3c52522f3ba0bdeb0bf1fa78a8084d3635c8986de595f615df627a831f835"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\block-confirmation-analysis-51.json",
+      "bytes": 4112,
+      "sha256": "2df3a6b73c5a78da3701f5f05aa80feca95183e0ba9c1dc6092c389b84dbfdd0"
+    }
+  ],
+  "source_cache": "all35-native42-byte-exact",
+  "compiled_cache": "retired51-not-product",
+  "baseline": "explicit42-or-unchanged-source50",
+  "aot_coverage_accepted_route07_percent": 99.839769188,
+  "coverage_not_remeasured": true,
+  "lle_comparison": "required-deferred",
+  "ledger": {
+    "historical_bounded_complete": 1,
+    "partial": 20,
+    "open": 12,
+    "parked": 4
+  },
+  "fresh_review": "pending",
+  "success_pr": null
+}

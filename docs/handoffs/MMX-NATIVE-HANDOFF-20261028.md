@@ -20,10 +20,37 @@ Root checks -> FRESH validator -> root ALL controls -> PR-or-Beads disposition/
 SAME remote gate -> ONE next instruction. No coverage/hints/capture/resource
 tuning, gameplay/matrix/visible/desktop/device/hardware/strict-boot/GoW work or
 merge; never push strategy. Preserve all nine WIP/native saves/settings/owner/
-XMB/GoW/builds/evidence and unopened13. SOURCE42 exact; COMPILED49 diagnostic,
-use frozen42. Whole floor/opt-outs/A6/delivery and deferred required LLE remain
+XMB/GoW/builds/evidence and unopened13. SOURCE42 restored, COMPILED51 retired;
+explicit frozen42 or pinned unchanged-source50 baseline. Whole
+floor/opt-outs/A6/delivery and deferred required LLE remain
 open; counts1 historical/20 Partial/12 Open/4 Parked. Latest normal central
 push113.2s/exit0 synced root49 proposal; later fresh/final/reclaim notes need sync.
+
+Private50 builds58.234s/exit0 with all35 source bytes42 exact and matching PE/PDB.
+Its one unchanged110s muted reserved route passes577 samples/zero collector
+failures. All21 StepIRBlock and14 GetIRBlockEnd leaves come through native
+Advance. Counts select work, not CPU shares or matched performance;0.9312s
+suspension bias retained. All14 statuses/ticks/wholePCM match known42; only14s
+PNG differs as baselines. RAM not collected: initial analysis assumption retained
+and corrected without another game run. One candidate51 caches static block-end
+classes, retains original state transitions/live guards/delay reads/mutable
+replacement fallback, and passes87 methods/412 state cases/three rejecting
+mutants plus selected-group CLI freezing. Full35-source reversible proof passes;
+build51 succeeds299.25s/zero warnings/errors/3,584bytes smaller. First unchanged
+110s A/B/B/A gives CPU+4.04/+0.22%; ONE same-binary B3/A3/A4/B4 confirmation
+gives+18.64/-14.49%, baseline variation20.31/24.82%. Neutral/inconclusive, not a
+proven win/regression. Neutral is acceptable; duplicated state machine has no
+demonstrated useful benefit, so RETIRED/no promotion/success PR/completion.
+`.16.2` deferred/unresolved, catalog6 Partial. All8 status/ticks/wholePCM exact42,
+only14s PNG/RAM baseline variation unresolved. All35 SOURCE42 restored/public
+code restored/full candidate context archived, archival87 methods/root452 checks
+pass. FRESH reviewer/root ALL controls/SAME final disposition held before next;
+no metadata/hint/layout/inline retuning. First/A3 capacity refusals0launch; retries
+pass. Storage-ledger key error retained/corrected after successful Beads updates.
+Preserve
+all50 jobs/build/symbols/route/analysis and bounded51 test/preparation under M.
+First51 test capacity refusal launched nothing; unchanged-budget retry passed.
+No visible/owner/save changes or CPU coverage/hint/layout/inline retries.
 
 ## Prior serial A5 guest progress versus presentation item
 
