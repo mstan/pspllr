@@ -1,6 +1,34 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A4 reference inventory/admission item
+## Current serial A5 diagnostic-cost item
+
+A4 `.17.5` passes fresh validation and exact [PR5](https://github.com/mstan/psprecomp/pull/5)
+head445995a/base402e8c44/all14remote blobs. Root reproduces24 added compiled
+controls. This closes only inventory/admission; broader LLE/runtime/interaction
+remains open. The validator directs ONE A5 catalog18 production diagnostic-cost
+item; `.30.16.1` is claimed and related to `beads-2wy8.1`. Start from retained
+content/history evidence and the smallest matched muted/reserved MMX prefix;
+recording already defaults off. Do not disable correctness guards or guest
+observations; preserve capture/reference modes and honest reports. Neutral or
+inconclusive results are allowed, speculation is not a win. No next item before
+its fresh validator and PR/disposition. PLAN remains sole queue.
+
+Current baseline is native24; cache is overlay25original. Use explicit frozen
+overlays for any build, preserve native24/original25/window13 and owner/WIP/GoW/
+XMB/saves. No visible/device/strict-boot launch, CPU conversion, gameplay expansion
+or merge. PR5 stays open/unmerged. Central milestones are local; latest push
+attempt met another running helper, so synchronization was deferred without locks.
+
+Native26 diagnostic default now builds and passes72 host methods/two regenerated
+build audits. Its only generated-source delta is frame-history enabled=false.
+Two matched muted36-second pairs complete; reverse pair matches CPU/six images/
+full RAM, all four PCM files match. First animation/RAM variation also appears
+across baselines; timing is neutral/inconclusive, no speedup. Actual default-off
+one-shot and explicit enable/disable pass. Root is ready for fresh validator/PR;
+no next item yet. Current cache is overlay26native; preserve24/25/13. Catalog18
+stays Partial. [Evidence](../PSPLLR_PRODUCTION_DIAGNOSTICS_RESULTS.md).
+
+## Prior serial A4 reference inventory/admission item
 
 SAS `.17.4` is deferred/unresolved after fresh `terra_validate_a3_sas`
 PASS-failure-disposition:400 checks, independently repeated crypto/import/actual

@@ -534,7 +534,7 @@ No next item before that validator's instruction; successful implementation
 requires its PR and exact remote verification. Preserve ATRAC/window safeguards,
 GoW/XMB/WIP/saves; no CPU conversion, gameplay expansion, visible launch or merge.
 
-**Current item A4 executable reference inventory/admission (`beads-tud.30.17.5`):** SAS validator
+**A4 bounded inventory/admission passed (`beads-tud.30.17.5`):** SAS validator
 directs ONE bounded contract in the owned entry/build path. Preserve exact
 input/build/provenance/dependency identities for runnable original ATRAC and its
 shared native kernel/codec; distinguish original MPEG/PSMF's working prefix from
@@ -551,7 +551,38 @@ builds, and unsupported requests preserve existing inputs/outputs before the
 lifecycle. Four new/prior build regenerations and original18 rehash pass; AOT
 batch/adopted lifecycle prefix remain unchanged. Unchanged stubs/purity policy
 passes after an earlier Git-authority read timeout; fresh review and PR still
-required before advancement. [A4 evidence](docs/PSPLLR_REFERENCE_ADMISSION_RESULTS.md).
+completed: fresh validator passes72 methods/28 release probes/four regenerations
+and24 extra environment/lifecycle controls, which root reproduces. Open/unmerged
+[PR5](https://github.com/mstan/psprecomp/pull/5) has exact head445995a/base402e8c44
+and all14remote blobs independently verified. This bounded issue closes; broader
+A4 floor/final agreement remains open. [A4 evidence](docs/PSPLLR_REFERENCE_ADMISSION_RESULTS.md).
+
+**Current item A5 catalog18 production diagnostics (`beads-tud.30.16.1`):** the
+A4 validator directs ONE cost item. Campaign `beads-2wy8.1` was looked up and this
+concrete child claimed under `.30.16`. Reuse retained content/service-history
+cost evidence (recording already defaults off), then obtain the smallest matched,
+muted, reserved MMX startup/New Game prefix that identifies a material production
+recording/counter/hash cost. Preserve development capture/reference modes, honest
+reports, required CPU/code/data guards and guest-observable timing/ownership/I/O.
+Do not disable correctness validation under a diagnostic label. Keep A/B on one
+host/configuration with raw samples, variation and source/binary/settings/input
+identities; measure the built package and report neutral/inconclusive outcomes
+honestly if there is no material opportunity. No blanket speedup or catalog-row
+completion from a setting or source count. Root implements/verifies only this
+item, then a fresh validator must dispose it, verify its PR on success and direct
+the next single item. No CPU coverage conversion, new gameplay exploration,
+visible/device/strict-boot launch, GoW restart or merge. Broader A3/A4 and final
+LLE comparison remain open/deferred.
+
+Root now prepares native26 with frame history opt-in (only one generated
+initializer differs from native24). Matched A/B then B/A36-second prefixes
+complete with muted identical PCM; reverse pair matches six images/full RAM.
+First-pair animation/RAM variation is retained and also occurs across baseline
+runs. CPU improvement does not repeat; neutral/inconclusive, no speedup claim.
+Default-off one-shot capture and explicit enable/disable pass;72 host methods
+and two regenerated builds pass, all9WIP/prior builds/gates preserved. Fresh
+validation-only review/PR remain before advancement. Catalog18 stays Partial.
+[Evidence](docs/PSPLLR_PRODUCTION_DIAGNOSTICS_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -606,7 +637,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
 | 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |
-| 18 | Diagnostic overhead | **Partial.** Explicit bounded histories/profile modes and frozen receipts exist. Production defaults must disable expensive recording/hashes and quantify remaining cost. |
+| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. Fresh validation/PR and owned interactive/other-consumer overhead remain. |
 | 19 | Synchronization | **Partial.** Bounded uncontended comparisons exist; reached wait/wake/timeout/cancel/callback/exit/destruction still open. |
 | 20 | GE ownership/completion | **Partial.** Packet/transfer/texture cases exist, some fail. Combined boundary must cover aliases, CPU/MPEG/GPU writes, RTT/readback and queue/callback lifetime. |
 | 21 | Media/audio lifecycle | **Partial.** Bounded fixtures and real captures exist; natural tails, buffers, completion/cancel/errors and A/V remain. |

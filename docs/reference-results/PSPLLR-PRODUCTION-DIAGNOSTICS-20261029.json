@@ -1,0 +1,432 @@
+{
+  "schema": "pspllr.production-diagnostic-cost.v1",
+  "status": "bounded-functional-pass-performance-neutral-inconclusive",
+  "owner": "PSPLLR",
+  "issue": "beads-tud.30.16.1",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 18,
+  "checkpoint_commit": "445995ae76702e9722e00fd303a51720bc7b8e57",
+  "change": "New owned builds opt out of frame history by default; explicit debugger recording and one-shot capture remain available",
+  "entire_generated_source_delta": "NativeXmbLive.h enabled initializer true -> false; all other 32 files byte-identical",
+  "policy": "opt-in-frame-history-v1",
+  "cpu_policy": "aot-with-residual",
+  "aot_sites": 68550,
+  "donor_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "game": "Mega Man Maverick Hunter X ULUS10068 v1.01",
+  "input_sha256": "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27",
+  "workload": "Unchanged six checkpoints 2,6,14,18,28,36 guest seconds and retained input macro; later macro entries not reached. Same host/config/backend/2-logical-CPU affinity; muted PCM emulation; no instruction profile.",
+  "measurement": "Process kernel+user delta from paused ready entry through last paused checkpoint, including matched debugger checkpoint observations. RAM read, one-shot/toggle controls, final reports and teardown excluded. Host wall includes observer; not interactive FPS/cadence.",
+  "order": [
+    "a1",
+    "b1",
+    "b2",
+    "a2"
+  ],
+  "samples": [
+    {
+      "label": "a1",
+      "package": "baseline24-default-on",
+      "process_cpu_seconds": 3.765625,
+      "host_wall_seconds_including_observer": 4.14000000001397,
+      "recording": true,
+      "recorded_boundary_rows": 2096,
+      "full_ram": {
+        "bytes": 33554432,
+        "sha256": "84cbb950eb8d6d7189d1f5117cc6036be2436e28bfb2f909c0b4174f2c34b9a3"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "426d46fb89f521daea911c42089fd99babb7028c9b6972a7374d22ec86634622",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "entry_and_terminal_reports_completed": true,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a1\\receipt.json",
+        "bytes": 268731,
+        "sha256": "46a9ec484f374de02dbd57b777b8c50bc98efab354745a52e7fd210c41602136"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-a1.json",
+        "bytes": 2692,
+        "sha256": "ce8bf2d34afcd0ab431216ca4a3a4e12ddd0b486e8e6fe2a7cf6b5f297feb690"
+      }
+    },
+    {
+      "label": "b1",
+      "package": "candidate26-default-off",
+      "process_cpu_seconds": 3.375,
+      "host_wall_seconds_including_observer": 3.76500000001397,
+      "recording": false,
+      "recorded_boundary_rows": 0,
+      "full_ram": {
+        "bytes": 33554432,
+        "sha256": "57f9e3133f2197a0f09f72da7a815a4218215c1a5fbe866c24db75afacc5e29d"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "4d83b6315cdc93457f2080b68d57d3fb337b603c4098f90d2ada6ca198d229d6",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "entry_and_terminal_reports_completed": true,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b1\\receipt.json",
+        "bytes": 375692,
+        "sha256": "9340f42bf45eb94501378cb0f5c3c0a4ca2284a1d907733290e62ea329019bac"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-b1.json",
+        "bytes": 2711,
+        "sha256": "ce63b35b5f5ae377d2ae418fd7d0a547e3dec097be0a596b7d03915d5808e236"
+      }
+    },
+    {
+      "label": "b2",
+      "package": "candidate26-default-off",
+      "process_cpu_seconds": 3.296875,
+      "host_wall_seconds_including_observer": 3.8910000000614673,
+      "recording": false,
+      "recorded_boundary_rows": 0,
+      "full_ram": {
+        "bytes": 33554432,
+        "sha256": "12675153ca59e52f6a19d559a5a1ae7486a57a84248cca146274af84ac3b0969"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "50b83606173971e42ca3fd6e0397dfcbf4a0b3bea074016cc5c3fd9b683c6dec",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "entry_and_terminal_reports_completed": true,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b2\\receipt.json",
+        "bytes": 264780,
+        "sha256": "3b19158ccc7bdc1ccc99b47a5dd2d211739367a77b55104064507d421dc0c5b4"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-b2.json",
+        "bytes": 2653,
+        "sha256": "03085b329cb8fd20836fdc999bc61779b820de4c47452124e0af03e0c5865987"
+      }
+    },
+    {
+      "label": "a2",
+      "package": "baseline24-default-on",
+      "process_cpu_seconds": 3.296875,
+      "host_wall_seconds_including_observer": 3.672000000020489,
+      "recording": true,
+      "recorded_boundary_rows": 2096,
+      "full_ram": {
+        "bytes": 33554432,
+        "sha256": "12675153ca59e52f6a19d559a5a1ae7486a57a84248cca146274af84ac3b0969"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "50b83606173971e42ca3fd6e0397dfcbf4a0b3bea074016cc5c3fd9b683c6dec",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "entry_and_terminal_reports_completed": true,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a2\\receipt.json",
+        "bytes": 268736,
+        "sha256": "51c6262d70753d410eb85211c6e331e259dbbf98521d25be40bc71ae5c9576d4"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-a2.json",
+        "bytes": 2677,
+        "sha256": "b379f5ddb0de6484ec9392547982fe4a2224016dddf406eb9f5631406768c3a3"
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_percent_change": -10.373443983402487,
+      "wall_percent_change": -9.057971014462185,
+      "matching_images": [
+        "screen-18.0.png",
+        "screen-2.0.png",
+        "screen-28.0.png",
+        "screen-36.0.png",
+        "screen-6.0.png"
+      ],
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "ram_hash_equal": false,
+      "pcm_equal": true
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_percent_change": 0.0,
+      "wall_percent_change": 5.96405228866439,
+      "matching_images": [
+        "screen-14.0.png",
+        "screen-18.0.png",
+        "screen-2.0.png",
+        "screen-28.0.png",
+        "screen-36.0.png",
+        "screen-6.0.png"
+      ],
+      "differing_images": [],
+      "ram_hash_equal": true,
+      "pcm_equal": true
+    }
+  ],
+  "variation": "First pair lower candidate CPU does not repeat: reverse pair CPU identical; wall changes sign. Baseline a1/a2 itself varies. Classify neutral/inconclusive, no proven speedup or reproducible regression.",
+  "correctness": {
+    "all_guest_time_tick_pc_clock_checkpoints_match": true,
+    "all_four_pcm_files_identical": true,
+    "reverse_pair_all_six_images_and_full_32MiB_ram_match": true,
+    "first_pair_image14_and_full_ram_differ": true,
+    "baseline_repeat_also_differs": true,
+    "nondeterminism_not_diagnosed": true,
+    "default_off_one_shot_capture_pass": true,
+    "explicit_record_then_disable_pass": true,
+    "enabled_rows": 7,
+    "disabled_rows": 7,
+    "all_processes_exit_zero_and_reports_completed": true
+  },
+  "root_checks": {
+    "host_methods": 72,
+    "source_and_binary_regeneration": 2,
+    "parked_wip_hashes": 9,
+    "prior_original_and_window_rehashed": true
+  },
+  "retained_evidence": [
+    "docs/XMB_CONTENT_COST_RESULTS.md",
+    "docs/XMB_SERVICE_HISTORY_RESULTS.md"
+  ],
+  "limits": [
+    "Only MMX bounded headless prefix measured; XMB/GoW/other platforms and owned window interactive behavior unqualified",
+    "Historical overlays and explicit capture/reference modes unchanged; required code/data guards, residual/error reports and guest clocks/ownership/I/O retained",
+    "No full RAM/image determinism or independent correctness claim from first pair; final LLE comparison required-deferred",
+    "Catalog18 remains Partial; no whole-row optimization/product closure or new CPU-coverage percentage",
+    "Fresh validation-only review and PR remain required at this checkpoint; no visible/device/hardware/strict-boot run or merge"
+  ],
+  "source_pins": [
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "bytes": 11586,
+      "sha256": "fdf97ecb26a616d2cdbe70de7494dcba8518e6fe62ea8fd0622d1583c3efb8c2"
+    },
+    {
+      "relative": "tools/pspref/game_overlay_test.py",
+      "bytes": 3941,
+      "sha256": "60043e4da216f1a0101a38db7e8081e6403355653ec364766ac9bb203f134994"
+    },
+    {
+      "relative": "tools/pspref/pspllr_diagnostics.py",
+      "bytes": 734,
+      "sha256": "493b98a09035a6f461adb5edccf01b6d09985187583dfa3482ec09ef167d6700"
+    }
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a1\\receipt.json",
+      "bytes": 268731,
+      "sha256": "46a9ec484f374de02dbd57b777b8c50bc98efab354745a52e7fd210c41602136"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-a1.json",
+      "bytes": 2692,
+      "sha256": "ce8bf2d34afcd0ab431216ca4a3a4e12ddd0b486e8e6fe2a7cf6b5f297feb690"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-diagnostics-26-a1.json",
+      "bytes": 1284,
+      "sha256": "28397d9fc354c8415c822ec25e8e8edea3a1bfdda1b4f6eb0b2d70940d066a39"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a1\\runner.py",
+      "bytes": 30832,
+      "sha256": "965ef9a2fcd042caccfb0a0f617002d9391c5065a4f785dcd16d70bf6fae373e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b1\\receipt.json",
+      "bytes": 375692,
+      "sha256": "9340f42bf45eb94501378cb0f5c3c0a4ca2284a1d907733290e62ea329019bac"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-b1.json",
+      "bytes": 2711,
+      "sha256": "ce63b35b5f5ae377d2ae418fd7d0a547e3dec097be0a596b7d03915d5808e236"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-diagnostics-26-b1.json",
+      "bytes": 1314,
+      "sha256": "c13ad3dc76c9cd8c13adc4066dda91963add53841336438c11814075fcac9e3f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b1\\runner.py",
+      "bytes": 30832,
+      "sha256": "965ef9a2fcd042caccfb0a0f617002d9391c5065a4f785dcd16d70bf6fae373e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b2\\receipt.json",
+      "bytes": 264780,
+      "sha256": "3b19158ccc7bdc1ccc99b47a5dd2d211739367a77b55104064507d421dc0c5b4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-b2.json",
+      "bytes": 2653,
+      "sha256": "03085b329cb8fd20836fdc999bc61779b820de4c47452124e0af03e0c5865987"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-diagnostics-26-b2.json",
+      "bytes": 1285,
+      "sha256": "221a6d3ae25ded2a7b5181115473a0ab3e810fcd804b04c9b53179e5de94d98e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b2\\runner.py",
+      "bytes": 30832,
+      "sha256": "965ef9a2fcd042caccfb0a0f617002d9391c5065a4f785dcd16d70bf6fae373e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-b2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a2\\receipt.json",
+      "bytes": 268736,
+      "sha256": "51c6262d70753d410eb85211c6e331e259dbbf98521d25be40bc71ae5c9576d4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-diagnostics-26-a2.json",
+      "bytes": 2677,
+      "sha256": "b379f5ddb0de6484ec9392547982fe4a2224016dddf406eb9f5631406768c3a3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-diagnostics-26-a2.json",
+      "bytes": 1284,
+      "sha256": "c05fe333337f00f6d857b13c39dcdb638f6fedcf6845a8f742caebb6a3e3fc6a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a2\\runner.py",
+      "bytes": 30832,
+      "sha256": "965ef9a2fcd042caccfb0a0f617002d9391c5065a4f785dcd16d70bf6fae373e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-diagnostics-26-a2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-references-24-native\\receipt.json",
+      "bytes": 24812,
+      "sha256": "33ce99ebe2cc0fb8701468ba954e9ec08bb51b2b945e65c4c4c99ffe8c4c08f8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-references-24-native\\installation\\PSPLLR.exe",
+      "bytes": 35852288,
+      "sha256": "6b803c717301f5721839f32fdd70f489a9a8f45df45d749e186749dcf4e0c141"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-references-24-native\\receipt.json",
+      "bytes": 66618,
+      "sha256": "96bb407bd51059a47ccd92695cddf22c21217430df5824021d92b1c909e25d28"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostics-26-native\\receipt.json",
+      "bytes": 24839,
+      "sha256": "71d1a6ad0d5706228bf35a5079fa2ce5c5d6a0ead7eb41cb26dda9f84dfacf51"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostics-26-native\\installation\\PSPLLR.exe",
+      "bytes": 35852288,
+      "sha256": "a80cfa9dc1e7b2fdb6636d532666e82b46b27014dba707d2f049c1252d33e544"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-diagnostics-26-native\\receipt.json",
+      "bytes": 66957,
+      "sha256": "dfaf65bdfe114405eba4ac522e662e5f8a3325e33022bdd153cdeb5da8132d78"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-diagnostics-26.json",
+      "bytes": 959,
+      "sha256": "ae039974d09017dca4a819ab73410759db0309bf9168f5e5cb135a6a75ac0781"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-diagnostics-26.py",
+      "bytes": 2797,
+      "sha256": "dd3baa2d244a02386c15e10710c4d36156d31c630d96bb313ab7895d75d0150f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-diagnostics-26.txt",
+      "bytes": 12432,
+      "sha256": "e81e6f08ed09f20c6c521187be66864b038a5de12a1befc5bb5f477517863098"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-diagnostics-26.py",
+      "bytes": 1282,
+      "sha256": "72ed81c7e1b863170353d389725b414e44f217b45bceb2f3594179386bf4cfef"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-host-tests-diagnostics-26.ps1",
+      "bytes": 546,
+      "sha256": "56f7c9420d81eebfb8c6f0bffca437a826340ea2425d8f76c70928f7eebb803a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-tests-diagnostics-26.json",
+      "bytes": 1765,
+      "sha256": "c71659a7d4827c07c02a1b415c9776b64b4c82e2089e1ed016807cd675883149"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-diagnostics-26.json",
+      "bytes": 1713,
+      "sha256": "b35c9f00bf667ceed17f83bbebc9c25f2f12577b8ce469e6f588869c6903c4bf"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-overlay-diagnostics-26.json",
+      "bytes": 2271,
+      "sha256": "7dabc0c19762bb751afc8f2b3d3661479aa32d48e67396da05173e0adf2ba526"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-diagnostics-26.json",
+      "bytes": 2122,
+      "sha256": "588d76d92b5d40cc12ff3d186dc99e9b2e644ee9cb0532b3f941fd85d1ae019d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepare-diagnostics-26.py",
+      "bytes": 5158,
+      "sha256": "08aca9d48726d6033eac4bdd51569e9b3d82191c7f867c3167aa4fd11f996b31"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\game-diagnostic-cost-26.py",
+      "bytes": 30832,
+      "sha256": "965ef9a2fcd042caccfb0a0f617002d9391c5065a4f785dcd16d70bf6fae373e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\summarize-diagnostics-26.py",
+      "bytes": 7497,
+      "sha256": "ec9a034d2d8487734240b0d862d3600f7ac2c29dd9c456a173185e13efc13770"
+    }
+  ]
+}

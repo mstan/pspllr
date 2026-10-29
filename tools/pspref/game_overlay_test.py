@@ -64,6 +64,9 @@ class OverlayCliTests(unittest.TestCase):
                 self.assertIn('pspllr_services.py', helpers)
                 self.assertIn('pspllr_entry.py', helpers)
                 self.assertIn('pspllr_references.py', helpers)
+                self.assertIn('pspllr_diagnostics.py', helpers)
+                from pspllr_diagnostics import POLICY
+                self.assertEqual(runtime['production_diagnostics'], POLICY)
                 from pspllr_references import selection
                 self.assertEqual(runtime['reference_inventory'], selection(expected))
 
