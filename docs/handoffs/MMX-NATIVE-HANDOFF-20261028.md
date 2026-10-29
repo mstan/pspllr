@@ -20,6 +20,38 @@ genuineXMB/GoW/builds/evidence/unopened13; fullcounts1/20/12/4, finalLLErequired
 deferred, wholefloor/optouts/A6/deliveryopen. Centralpush100.3sexit0 syncedproposal;
 fresh/root/final/claimnotes localdurable fornormalnextsync, noforcedlocks.
 
+Private46 readbacktag/count/hostwall/Map/result observer nowAPPLIED/BUILDING,
+37sources/34baselineothers+AOT68550exact42/fullreverseoriginalsretained. SOURCE46
+private/COMPILED45diagnostic; explicitfrozen42productbaseline. No new game run/
+cost/adoption/PRyet. Initialpreparerassertreturncount5vsactual4 failedbefore
+sharedmutation/build/game;V2corrected/freshprivatefolder, originalretained.
+Existingexact110s mutedreservedwitness onlyafterbuild; no otheritem work.
+
+Later46 actualroute:28GetFramebufferdebugreadbacks/29.0262msnestedwall/26.1308msMap,
+ZEROcommonmaterializationcalls/0failures/drops. Sourcesrestored42/headerremoved.
+Sourcefinds duplicatefullreadfornativescaleprobe/discardedpixelsat1x. Product47
+onecapturejob ONLYsuccessfulnative1x reuse; scaled/unknown/failed/default fallback,
+no crosscall/framecache. Root86methods/1920actualhelpercases/twomutantsPASS.
+35sources/ONLYHeadless.cppchanged/other34+AOT68550exact42. Build47PASS12.641s,
+eaf4a4fd93b7a8b9250c4765188548dad8f2dd90732d27109ee921518c24abb0/37672448bytes,
+no privateobservers. SOURCE/COMPILED47candidate, explicitfrozen42baseline. Matched
+mutedexisting110s A/B/B/A nowinprogress; private48preparer existsbut NOTexecuted/
+applied/built/run. Newtools pspllr_images.py/test andgame_overlay/test uncommitted;
+parked9stillpreserved. No capturecost/adoption/PR/nextitem untilroot/freshgate.
+
+
+**Latest catalog13 result: candidate47REJECTED/notpromoted/.16.12DEFERRED/unresolved.**
+All4CPUcostpairs+7.87/+20.10/+20.93/+3.13%, lattertwoONEsamebinaryconfirmation;
+no dependableneutral-positivegate/causeundiagnosed. All8wholePCM/rawgueststatuses
+known42exact;only14sPNG/RAMvariationasbaselines. Private48preparerNEVEREXECUTED:
+no jobs/generator/overlay/build/run, actual28to14countUNVERIFIED. No morecapture/
+resource microtuningafterrejected44/47; reassessmaterialjobsafterfreshgate.
+Fullhelper/testcontext archivedrejected-images-47-tools/public2trackedrestored/
+2newremoved/all35SOURCE42+originalbackendexact,COMPILED47REJECTED/usefrozen42.
+Archive86methods/sourcepolicyPASS; root536checks/367pins PASS. FRESHfailuregate heldbeforeANYnext.
+Catalog13Open/counts1/20/12/4/no successPR; finalLLErequired/deferred/othergatesopen.
+[Capture/readback evidence](../PSPLLR_CAPTURE_READBACK_RESULTS.md).
+
 ## Prior serial A5 geometry/resource reuse item
 
 Callback `.16.10` bounded implementation/review/PR scope closes after fresh407

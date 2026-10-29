@@ -1,0 +1,273 @@
+{
+  "schema": "pspllr.capture-readback-retirement.v1",
+  "issue": "beads-tud.30.16.12",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 13,
+  "catalog_state": "Open",
+  "check_count": 536,
+  "host_methods": 86,
+  "compiled_capture_cases": 1920,
+  "semantic_mutants_rejected": 2,
+  "samples": [
+    {
+      "label": "a1",
+      "package": "native42",
+      "prefix_cpu_seconds": 20.65625,
+      "host_seconds": 21.96799999999348,
+      "peak_working_set_bytes": 468713472,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b1",
+      "package": "native47",
+      "prefix_cpu_seconds": 22.28125,
+      "host_seconds": 23.030999999959022,
+      "peak_working_set_bytes": 491175936,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b2",
+      "package": "native47",
+      "prefix_cpu_seconds": 21.84375,
+      "host_seconds": 22.844000000040978,
+      "peak_working_set_bytes": 467984384,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a2",
+      "package": "native42",
+      "prefix_cpu_seconds": 18.1875,
+      "host_seconds": 19.14000000001397,
+      "peak_working_set_bytes": 469123072,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a3",
+      "package": "native42",
+      "prefix_cpu_seconds": 15.828125,
+      "host_seconds": 18.234000000054948,
+      "peak_working_set_bytes": 468754432,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b3",
+      "package": "native47",
+      "prefix_cpu_seconds": 19.140625,
+      "host_seconds": 25.375,
+      "peak_working_set_bytes": 472113152,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b4",
+      "package": "native47",
+      "prefix_cpu_seconds": 19.03125,
+      "host_seconds": 25.625,
+      "peak_working_set_bytes": 471801856,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a4",
+      "package": "native42",
+      "prefix_cpu_seconds": 18.453125,
+      "host_seconds": 22.186999999918044,
+      "peak_working_set_bytes": 469123072,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    }
+  ],
+  "matched_pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_delta_percent": 7.866868381240555,
+      "host_delta_percent": 4.838856518417045,
+      "peak_working_set_delta_bytes": 22462464,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_delta_percent": 20.10309278350515,
+      "host_delta_percent": 19.35214211088978,
+      "peak_working_set_delta_bytes": -1138688,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a3",
+      "candidate": "b3",
+      "cpu_delta_percent": 20.927936821322813,
+      "host_delta_percent": 39.16310189713465,
+      "peak_working_set_delta_bytes": 3358720,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a4",
+      "candidate": "b4",
+      "cpu_delta_percent": 3.1329381879762863,
+      "host_delta_percent": 15.495560463761016,
+      "peak_working_set_delta_bytes": 2678784,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    }
+  ],
+  "readback_witness": {
+    "schema": "pspllr.readback-cost-selector.v1",
+    "status": "parsed-private-witness-not-optimization",
+    "issue": "beads-tud.30.16.12",
+    "rows": [
+      {
+        "kind": 0,
+        "aspect": 1,
+        "format": 4,
+        "x": 0,
+        "y": 0,
+        "width": 480,
+        "height": 272,
+        "stride": 480,
+        "mode": 0,
+        "tag": "GetFramebuffer",
+        "calls": 28,
+        "hostNs": 29026200,
+        "mapNs": 26130800,
+        "success": 28,
+        "failure": 0,
+        "unclassified": 0
+      }
+    ],
+    "end": {
+      "rows": 1,
+      "dropped": 0,
+      "badTag": 0
+    },
+    "backend": {
+      "calls": 28,
+      "hostNs": 29026200,
+      "mapNs": 26130800,
+      "success": 28,
+      "failure": 0,
+      "unclassified": 0
+    },
+    "common_materialization_requests": {
+      "calls": 0,
+      "hostNs": 0,
+      "mapNs": 0,
+      "success": 0,
+      "failure": 0,
+      "unclassified": 0
+    },
+    "png_differences_to_native42_samples": {
+      "a1": [
+        "screen-14.0.png"
+      ],
+      "a2": [
+        "screen-14.0.png"
+      ],
+      "a3": [
+        "screen-14.0.png"
+      ],
+      "a4": [
+        "screen-14.0.png"
+      ]
+    },
+    "canonical_pcm": true,
+    "all14_reported_guest_points_exact": true,
+    "route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-readback-cost-46\\receipt.json",
+      "sha256": "c3bf76b309613a683293c8172c0fd9cb68067f3527b3feb1427fe57b360d48ed"
+    },
+    "limits": "Nested hostwall includes preemption/driverwaiting, not exclusive CPU/currentroute speedup. Tags and counts do not prove same content/generation or legal elimination. Debug captures remain required. Final LLEcomparison required/deferred; no gameplay/audioAV/interactive/product acceptance.",
+    "raw_guest_status_matches_known_native42": true,
+    "tick_differences_to_native42_a1": [],
+    "full_ram_digest_matches_native42_labels": []
+  },
+  "candidate_promoted": false,
+  "success_pr": null,
+  "actual_reduced_readback_count": "unverified;48 preparer never executed",
+  "source_cache": "35frozen native42 exact and original pinned backend",
+  "compiled_cache": "native47-rejected-candidate",
+  "final_lle_comparison": "required-deferred",
+  "catalog_counts": {
+    "historical_bounded_complete": 1,
+    "partial": 20,
+    "open": 12,
+    "parked": 4
+  },
+  "limits": "Host capture-only scope; GPU/converter/codec doubles explicit. No whole-process neutral-positive qualification; all4CPUhigher, cause undiagnosed.14s/RAM baseline variation not repaired, RAMdigest only. No LLE/gameplay/audioAV/interactive/delivery acceptance. Reassess after rejected44/47; no more capture/resource microtuning.",
+  "status": "rejected-not-promoted-deferred-unresolved-fresh-review-pending",
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\image-retirement-audit-47.json",
+    "bytes": 142316,
+    "sha256": "d2ebfb6eca7e8f18173e1254427defd264232d36d15f977d4e4303da8f01cb08"
+  },
+  "baseline_executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostic-calls-42-native\\installation\\PSPLLR.exe",
+    "sha256": "48b6bc950b80ba2be2fc528a2202a9db1c609287db947a10d22166ea86a086c3",
+    "bytes": 37672448
+  },
+  "rejected_executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-images-47-native\\installation\\PSPLLR.exe",
+    "sha256": "eaf4a4fd93b7a8b9250c4765188548dad8f2dd90732d27109ee921518c24abb0",
+    "bytes": 37672448
+  },
+  "source_proof": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\image-source-proof-47.json",
+    "bytes": 343,
+    "sha256": "d56a9bc5aba8488088677a6ea4ac585dc524ef711d47005cfd2dad9e3c9cfc9e"
+  },
+  "retirement": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\retire-images-47.json",
+    "bytes": 6985,
+    "sha256": "ae3e98d12b9ea85c07029ef6f6defe04844803e7ddfe8ff8eadd6280dc9972de"
+  },
+  "private46_restore": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-readback-cost-46.json",
+    "bytes": 553,
+    "sha256": "a78f29669beacd74e4640aef611230042af14e3a82a8e4f60c6d932de9206abd"
+  },
+  "host_log": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-images-47.txt",
+    "bytes": 14660,
+    "sha256": "552a999e4683cce2ad991e749ba4ac06afbb3de5426f675a6d8607acfd964b41"
+  },
+  "archival_host_log": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-images-47-archival.txt",
+    "bytes": 14660,
+    "sha256": "b0014519f7560a473dda29a12397085e532a94dfd8c33ef132bd3b708b34825f"
+  },
+  "source_policy": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-images-47.json",
+    "bytes": 156,
+    "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+  },
+  "fresh_validation": null
+}

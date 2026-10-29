@@ -938,6 +938,44 @@ evidence/unopened13. Catalog13Open/fullcounts1historical20Partial12Open4Parked;
 wholefloor/opt-outs/A6/deliveryopen, finalLLErequired/deferred. Baseline14s/RAM/
 PCM/rawtickvariation undiagnosed, no harmless/repaired claim.
 
+Private46 smallestreadbackwitness applied:37-sourceclosure, onlyFBcommon
+ReadFramebufferToMemory andD3D11CopyFramebufferToMemory plusstandardheader
+instrumented;34othernative42sources/AOT68550 byteexact, fullreverse/originals
+retained. Tag/kind separatesrequireddebugcapturesfromgamematerialization; records
+bounded128key counts/actualresults/nestedhostwall/Maptime, no API/return/memory/
+guestclock/defaultchange. Firstpreparerreturncountassertion corrected5to4 before
+sharedmutation/build/game, initialfolder/script retained. SOURCE46private,
+COMPILED45diagnostic/build46running atpreparation; laterresultsfollow below.
+
+Private46 actual37-sourcebuild383.922s/0errors completes unchanged110sroute:
+28successfulGetFramebufferdebugreadbacks/29.0262msnestedhostwall/26.1308msMap,
+ZEROcommonReadFramebufferToMemoryrequests/0drops/badTags. All35SOURCE42+original
+backend restored, privateheaderremoved. WholePCM/rawgueststatuses known42exact;
+only14sPNG/RAMdiffasbaselines. No game-side duplicate/readback win demonstrated.
+Sourcefinds secondcapturehelper rereads onlytoprobenativescale, then discards
+pixelsat1x. Onecoherentproduct47 reuses ONLYsuccessful native1xbuffer withinthat
+samecapturejob; scaled/unknown/failed/defaultcallersretainoriginalfullread, no
+crosscall/framecache. Capture-onlyscope, notgameplayFPS. Explicitowned
+capture_readbacks=single-read-1x-captures-v1/frozenhelper; legacyabsencevalid.
+Root86hostmethods/1920actualhelpercases/twomutantsPASS;35sources, ONLYHeadless.cpp
+changed/all34others+AOT68550exact42. Build47PASS12.641s/0privateobserverstrings/
+samebinarysize42. SOURCE/COMPILED47 candidate; explicit42baseline. Matchedmuted
+existing110s A/B/B/A inprogress; prepared48exactreadbackobserver NOTapplied/run.
+No adoption/PR/nextitem beforecost/root/FRESHvalidator/SAMEremotegate disposition.
+
+
+
+**Latest catalog13 result: candidate47REJECTED/notpromoted/.16.12DEFERRED/unresolved.**
+All4CPUcostpairs+7.87/+20.10/+20.93/+3.13%, lattertwoONEsamebinaryconfirmation;
+no dependableneutral-positivegate/causeundiagnosed. All8wholePCM/rawgueststatuses
+known42exact;only14sPNG/RAMvariationasbaselines. Private48preparerNEVEREXECUTED:
+no jobs/generator/overlay/build/run, actual28to14countUNVERIFIED. No morecapture/
+resource microtuningafterrejected44/47; reassessmaterialjobsafterfreshgate.
+Fullhelper/testcontext archivedrejected-images-47-tools/public2trackedrestored/
+2newremoved/all35SOURCE42+originalbackendexact,COMPILED47REJECTED/usefrozen42.
+Archive86methods/sourcepolicyPASS; root536checks/367pins PASS. FRESHfailuregate heldbeforeANYnext.
+Catalog13Open/counts1/20/12/4/no successPR; finalLLErequired/deferred/othergatesopen.
+[Capture/readback evidence](docs/PSPLLR_CAPTURE_READBACK_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
