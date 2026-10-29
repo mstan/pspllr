@@ -77,13 +77,15 @@ class CompiledEntryTests(unittest.TestCase):
 
     def probe(self, args):
         return subprocess.run([str(self.exe), *args], capture_output=True, text=True,
-            timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            cwd=self.folder, timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def session(self):
         image = self.folder/'owned game.iso'
         image.write_bytes(b'isolated lifecycle-spy fixture; not a disc or game')
+        config = self.folder/'config.ini'
+        config.write_bytes(b'[General]\nDisableHLEFlags=73\nForceEnableHLEFlags=97\n')
         return dict(schema='pspllr.session.v1', cpu_policy='aot-with-residual',
-            image=str(image), config='G:/isolated/config.ini', memstick='G:/isolated/memstick',
+            image=str(image), config=str(config), memstick='G:/isolated/memstick',
             nand='G:/isolated/nand', cpu_report=str(self.folder/'cpu.json'),
             entry_report=str(self.folder/'entry.json'), graphics='d3d11',
             debugger_port=29119, wall_seconds=90, guest_seconds=111,
@@ -125,6 +127,97 @@ class CompiledEntryTests(unittest.TestCase):
                 result = self.run_session(bad)
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertNotIn('adopted-host-entered', result.stdout)
+
+    def assert_alias_rejected(self, data):
+        preserved = {Path(data[key]): Path(data[key]).read_bytes() for key in ('image', 'config')}
+        result = self.run_session(data)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn('adopted-host-entered', result.stdout)
+        for path, expected in preserved.items():
+            self.assertEqual(path.read_bytes(), expected)
+        self.assertEqual((self.folder/'session.json').read_text(encoding='utf-8'), json.dumps(data))
+
+    def test_all_output_fields_preserve_input_config_and_session(self):
+        for target in ('image', 'config', 'session'):
+            for output in ('entry_report', 'cpu_report', 'dump_audio', 'screenshots'):
+                with self.subTest(target=target, output=output):
+                    data = self.session()
+                    path = str(self.folder/'session.json') if target == 'session' else data[target]
+                    data[output] = '2:'+path if output == 'screenshots' else path
+                    self.assert_alias_rejected(data)
+
+    def test_output_conflicts_and_existing_file_aliases_reject(self):
+        (self.folder/'nested').mkdir(exist_ok=True)
+        aliases = [str(self.folder/'nested/../owned game.iso'), './owned game.iso']
+        if os.name == 'nt':
+            aliases.append(str(self.folder/'OWNED GAME.ISO'))
+        link = self.folder/'hardlink.iso'
+        if link.exists():
+            link.unlink()
+        os.link(self.session()['image'], link)
+        aliases.append(str(link))
+        try:
+            for alias in aliases:
+                with self.subTest(alias=alias):
+                    data = self.session()
+                    data['entry_report'] = alias
+                    self.assert_alias_rejected(data)
+        finally:
+            link.unlink()
+        for output in ('cpu_report', 'dump_audio', 'screenshots'):
+            with self.subTest(output=output):
+                data = self.session()
+                path = str(self.folder/'nested/../entry.json')
+                data[output] = '2:'+path if output == 'screenshots' else path
+                self.assert_alias_rejected(data)
+        data = self.session()
+        data['screenshots'] = '2:'+str(self.folder/'same.png')+',3:'+str(self.folder/'same.png')
+        self.assert_alias_rejected(data)
+        if os.name == 'nt':
+            data = self.session()
+            data['entry_report'] = str(self.folder/'not-created.json')
+            data['cpu_report'] = str(self.folder/'NOT-CREATED.JSON')
+            self.assert_alias_rejected(data)
+            data['cpu_report'] = str(self.folder/'not-created.json.')
+            self.assert_alias_rejected(data)
+
+    def test_link_alias_preserves_input(self):
+        data = self.session()
+        link = self.folder/'symlink.iso'
+        try:
+            os.symlink(data['image'], link)
+        except OSError as error:
+            if os.name != 'nt' or error.winerror != 1314:
+                raise
+            # Windows file symlinks require a privilege this host lacks. A
+            # native directory junction exercises a real parent-link alias
+            # without that privilege; never change policy or launch a shell.
+            import _winapi
+            target = self.folder/'link-target'
+            target.mkdir()
+            image = target/'image.iso'
+            image.write_bytes(b'isolated junction input')
+            junction = self.folder/'junction-parent'
+            _winapi.CreateJunction(str(target), str(junction))
+            try:
+                data['image'] = str(image)
+                data['dump_audio'] = str(junction/'image.iso')
+                self.assert_alias_rejected(data)
+            finally:
+                junction.rmdir()
+            return
+        try:
+            data['dump_audio'] = str(link)
+            self.assert_alias_rejected(data)
+        finally:
+            link.unlink()
+
+    def test_nonconflicting_existing_output_remains_usable(self):
+        data = self.session()
+        Path(data['entry_report']).write_bytes(b'old disposable report')
+        result = self.run_session(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        validate_report(json.loads(Path(data['entry_report']).read_bytes()), 0)
 
     def test_batch_paths_and_nul_policy_strings_reject_before_lifecycle(self):
         cases = [('image', '@-'), ('image', 'E:/content/...'), ('image', str(self.folder)),

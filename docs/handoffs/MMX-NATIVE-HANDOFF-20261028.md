@@ -6,9 +6,10 @@ R0 passed fresh validation and PR verification:
 [PR1](https://github.com/mstan/psprecomp/pull/1), head09a7426/baseb18b39a.
 Its validator instructed A1. `beads-qqtl` now implements the native PSPLLR
 session entry over the explicit single adopted domain; it is awaiting its own
-fresh validator/stacked PR. `pspllr-overlay-09-entry` is applied to the shared
-cache, and `pspllr-headless-09-entry/installation/PSPLLR.exe` builds. Actual
-native description/admission probes pass; one unchanged muted/unprofiled
+validator/stacked PR. The latest shared cache is `pspllr-overlay-10-entry`.
+`pspllr-headless-10-entry/installation/PSPLLR.exe` builds and passes26 native
+pre-core probes/45host methods. It has no game run;09 remains the witness below.
+One unchanged muted/unprofiled
 New Game route09 captures14images and exits0 with completed entry/CPU reports.
 Normal `aot-with-residual` now has this functional game run; CPU coverage remains
 the accepted earlier capture07 measurement, with no new percentage claimed.
@@ -17,9 +18,13 @@ A3/A4 and other PLAN obligations remain open. Preserve native saves and all
 parked artifacts. [Entry evidence](../PSPLLR_ENTRY_ADOPTION_RESULTS.md).
 
 Initial08 was rejected for batch/NUL/config-selector admission defects despite
-its functional route. Corrected09 repairs them, passes41host methods/13 actual
-native admission probes and rejects original1015602 controls. Its fresh
-validator must still pass and verify its PR before the next item.
+its functional route.09 repairs those but review finds a report/image alias
+can overwrite input. Final10 adds pre-write report/audio/screenshot identity
+checks against image/config/session and other outputs, and rejects old4a6b8a0
+controls while preserving dummy input bytes. Ordinary existing outputs remain
+usable. Its adopted host function source matches09, whose actual game witness
+is reused; no further gameplay run is needed. The validator must still pass
+and verify its PR before the next item. No desktop10 exists.
 
 Older "current/source-only" sections below describe their checkpoint times.
 

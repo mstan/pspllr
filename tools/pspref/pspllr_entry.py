@@ -22,6 +22,9 @@ CPP = r'''
 #include <set>
 #include <string>
 #include <vector>
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 #include "ext/gason/gason.h"
 
 #if !PPSSPP_PLATFORM(IOS)
@@ -94,6 +97,70 @@ static bool Parse(std::string input, Session &s) {
     if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
     return true;
 }
+struct ResolvedPath {
+    std::filesystem::path name;
+    bool exists = false;
+};
+static bool Resolve(const std::string &name, ResolvedPath &out) {
+    if (name.empty()) return false;
+    std::error_code error;
+    const auto raw = std::filesystem::absolute(std::filesystem::u8path(name), error);
+    if (error) return false;
+    out.name = std::filesystem::weakly_canonical(raw, error);
+    if (error) return false;
+    out.exists = std::filesystem::exists(raw, error);
+    if (error) return false;
+    // A dangling final link has no stable file identity to compare yet.
+    const auto status = std::filesystem::symlink_status(raw, error);
+    if (error && error != std::errc::no_such_file_or_directory) return false;
+    if (!out.exists && std::filesystem::is_symlink(status)) return false;
+    return true;
+}
+static bool SameName(const std::filesystem::path &a, const std::filesystem::path &b) {
+#if defined(_WIN32)
+    return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL;
+#else
+    return a == b;
+#endif
+}
+static bool Disjoint(const ResolvedPath &a, const ResolvedPath &b) {
+    if (SameName(a.name, b.name)) return false;
+    if (!a.exists || !b.exists) return true;
+    std::error_code error;
+    const bool same = std::filesystem::equivalent(a.name, b.name, error);
+    return !error && !same;
+}
+static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
+    std::vector<ResolvedPath> inputs;
+    for (const auto &name : {s.image, s.config, std::string(sessionFile)}) {
+        ResolvedPath path;
+        if (!Resolve(name, path)) return false;
+        inputs.push_back(path);
+    }
+    std::vector<std::string> names = {s.entryReport, s.cpuReport};
+    if (!s.dumpAudio.empty()) names.push_back(s.dumpAudio);
+    // Match the adopted host's comma/first-colon screenshot grammar, including
+    // the drive colon in Windows destinations. Items without a colon are ignored
+    // by that host and create no output.
+    size_t start = 0;
+    while (start < s.screenshots.size()) {
+        const size_t end = s.screenshots.find(',', start);
+        const auto item = s.screenshots.substr(start, end == std::string::npos ? end : end - start);
+        const size_t colon = item.find(':');
+        if (colon != std::string::npos) names.push_back(item.substr(colon + 1));
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    std::vector<ResolvedPath> outputs;
+    for (const auto &name : names) {
+        ResolvedPath output;
+        if (!Resolve(name, output)) return false;
+        for (const auto &input : inputs) if (!Disjoint(output, input)) return false;
+        for (const auto &prior : outputs) if (!Disjoint(output, prior)) return false;
+        outputs.push_back(output);
+    }
+    return true;
+}
 static bool Report(const Session &s, const char *status, int code) {
     std::ofstream out(std::filesystem::u8path(s.entryReport), std::ios::binary | std::ios::trunc);
     if (!out) return false;
@@ -131,6 +198,10 @@ static int Main(int argc, const char *argv[]) {
     const auto image = std::filesystem::u8path(s.image);
     if (!image.is_absolute() || !std::filesystem::is_regular_file(image, imageError) || imageError) {
         std::fprintf(stderr, "PSPLLR: session image must be one absolute regular file\n");
+        return 2;
+    }
+    if (!OutputsPreserveInputs(s, argv[2])) {
+        std::fprintf(stderr, "PSPLLR: output aliases an input/another output, or its identity cannot be resolved\n");
         return 2;
     }
 #if defined(_WIN32)

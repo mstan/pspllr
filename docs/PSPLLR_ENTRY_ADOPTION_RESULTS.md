@@ -55,16 +55,31 @@ The group preserves pinned donor default module behavior; it is not independent
 per-service HLE/LLE qualification. The original08 rejection evidence is retained.
 Compiled controls also reject the original1015602 behavior.
 
+Review then rejected09 for an input-preservation defect: a report could name
+the image itself and truncate it. The final10 entry checks every report, audio
+and screenshot destination against the image, config, session file and other
+outputs before any write or lifecycle entry. Canonical paths, Windows case,
+existing-file identity and link aliases are checked; unresolved identity rejects.
+Ordinary nonconflicting existing output files remain usable. This adds no
+directory sandbox or fresh-output requirement. Dummy-input controls reject
+the original4a6b8a0 behavior and verify preserved bytes.
+
 The C++ entry/parser tests link the actual pinned gason parser. The adopted
 lifecycle/config store are declared spies; the actual transformed post-INI
 policy block runs against hostile selector values. No CPU, renderer or kernel runs in those
-tests. Root41 methods pass with no skips. The built native entry also passes13
+tests. Root45 methods pass with no skips;10 affected entry methods were rerun
+after adding a Windows path-spelling case. Windows file-symlink creation is
+unavailable here; a native directory junction tests a real parent-link alias,
+alongside hard-link checks. The built final10 entry also passes26
 actual executable probes: description, missing session, donor navigation/backend,
-unavailable LLE, mismatched CPU, unknown fields, batch paths and NUL rejection. Those probes create
+unavailable LLE, mismatched CPU, unknown fields, batch paths, NULs and output
+aliases. Those probes create
 no guest profile/report directories and enter no core lifecycle.
 
-`pspllr-headless-09-entry` builds successfully with the unchanged68,550 static
-sites and normal `aot-with-residual` policy. `route-pspllr-entry-09` runs the
+`pspllr-headless-10-entry` builds successfully with the unchanged68,550 static
+sites and normal `aot-with-residual` policy. It has not run the game. The adopted
+host function's source exactly matches09; this is source equality, not binary
+or performance equality. The retained `route-pspllr-entry-09` runs the
 existing110guest-second startup/New Game/highway input once, muted and capacity
 reserved. It executes `PSPLLR.exe --session ...`, exits0 and writes completed
 entry/domain and CPU-policy reports plus14 scheduled captures. Eleven PNG
