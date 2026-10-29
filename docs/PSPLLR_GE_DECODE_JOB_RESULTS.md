@@ -7,7 +7,8 @@ including one confirmation, have higher candidate CPU and host cost. The fixed
 job generator/default/tests are retired from public tools; their exact versions
 and all frozen builds/raw results remain in a private archival context. No
 successPR or native/default promotion. Catalog11 remains **Open**. Fresh
-independent validation of the failure disposition remains before advancing.
+independent validation of the failure disposition passes; the same validator
+directs ONE catalog18 diagnostic call-boundary item.
 Root519 source/output/preservation checks and the archived82-method replay pass;
 285 artifact pins and unchanged stubs/purity gates are retained.
 
@@ -87,8 +88,8 @@ refusal launched no archival replay; no budgets/locks were forced or owner jobs
 stopped. The same-budget archival replay passes82 methods without skips. The
 first audit assumed legacy graphics argv; v2 pins/asserts the actual owned
 `--session` manifest. Its original failure is retained; no product finding.
-Root source/output/preservation and unchanged policy gates pass; fresh review
-still remains.
+Root source/output/preservation and unchanged policy gates pass; fresh final
+review passes.
 
 The [machine-readable receipt](reference-results/PSPLLR-GE-DECODE-JOB-20261029.json)
 retains source/helper/input/binary identities, both private witnesses, all eight
@@ -101,9 +102,14 @@ is lexicographic. Filename-keyed v3 compares `screen-14.0.png` explicitly for th
 three varied production comparisons and private39/41; `screen-6.0.png` matches.
 Original v2 and notes remain retained, superseded by this correction. No new game
 run or change to the cost rejection is involved. Root v3 passes519 checks/285pins;
-fresh final disposition is pending.
+fresh final disposition passes.
 
 Fresh review adds71 focused controls, including malformed counters and capture
 identity. Root reproduces all71 with byte-identical output:590 checks including
 corrected root v3. The rejection is recorded DEFERRED/unresolved, with final
-corrected-head review pending; catalog11 remains Open and no success PR is filed.
+corrected-head review passed; catalog11 remains Open and no success PR is filed.
+
+Final disposition passes at5a42851:519root+71fresh+27final=617 recorded checks.
+Root reproduces every added control byte-identically. The precise failure stays
+DEFERRED/unresolved/Open, no success PR. [PLAN](../PLAN.md) records its ONE next
+catalog18 diagnostic call-boundary instruction.

@@ -798,7 +798,7 @@ catalog11 GE batching/decoded reuse item. Catalog10 stays Open, full ledger
 1 historical bounded completion/20Partial/12Open/4Parked. Shared35-source cache/
 compiled native37 unchanged; window13 unopened. [Evidence](docs/PSPLLR_MATH_JOB_COST_RESULTS.md).
 
-**Current item A5 catalog11 GE batching/decoded reuse (`beads-tud.30.16.9`):**
+**Prior item A5 catalog11 GE batching/decoded reuse (`beads-tud.30.16.9`):**
 claimed under `.30.16` after campaign/owning-issue lookup, related to campaign
 `beads-2wy8.1`. Start retained native27/native38 host stacks, native19 service
 attribution and frozen/current native37 sources. Obtain only the smallest
@@ -832,8 +832,27 @@ SOURCE37/COMPILED41diagnostic, use frozen37. Catalog11Open, no successPR/adoptio
 speedup. Root519 checks/285pins and exact archived82-method replay pass;
 unchanged stubs/purity pass. Fresh71 added controls reproduce byte-identically
 (root590 total); screenshot label corrected to filename-keyed14s. `.16.9` is
-DEFERRED/unresolved, not closed; final corrected-head disposition remains before
-ONE next instruction. [Evidence](docs/PSPLLR_GE_DECODE_JOB_RESULTS.md).
+DEFERRED/unresolved, not closed. Fresh final27 controls/root reproduce exact;
+617 recorded checks and final disposition PASS, directing ONE catalog18 item. [Evidence](docs/PSPLLR_GE_DECODE_JOB_RESULTS.md).
+
+**Current item A5 catalog18 production diagnostic no-op call boundary (`beads-tud.30.16.10`):**
+claimed under `.30.16` after campaign/owning-issue lookup, related to
+`beads-2wy8.1`. Prior GE failure disposition64e75cad passes617 recorded checks,
+all added controls reproduced exactly. Retained38 has72 Instruction leaves/828
+activity-triggered stacks; frozen37 emits68550 unconditional calls followed by
+separate enabled-or-observing counter gates. Select one coherent disabled-call
+boundary package or precise deferral, not an exclusive-cost/speedup claim.
+Preserve flag changes/all enabled/observing/ME combinations, Observe-before-ME
+suppression, exact profile/observer/counter outputs, liveword/Before/Advance/data
+and all guard/delay/interrupt/cycle/callback/continuation behavior. Keep existing
+selection and single runtime domain. Frozen37 baseline; focused existing36s or
+exact110s NewGame only as needed, matched/muted/reserved/raw costs and outputs.
+Root serial implementation/checks, fresh validation, stackedPR8success or precise
+Beadsdeferral, SAMEvalidator remote gate/ONE next instruction. No hint/layout/
+coverage/decoder/math/audio/I/O/events/uploads tuning, matrix/newgameplay,
+visible/desktop/device/hardware/strictboot/GoW work or merge. Preserve9WIP/saves/
+settings/owner/genuineXMB/builds/evidence/unopened13. Catalog18 stays Partial and
+full ledger1historical/20Partial/12Open/4Parked until demonstrated exit evidence.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|

@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.ge-decode-rejection.v1",
-  "status": "root-rejection-audit-passed-fresh-review-pending",
+  "status": "rejected-package-fresh-failure-disposition-passed",
   "issue": "beads-tud.30.16.9",
   "campaign": "beads-2wy8.1",
   "catalog_row": 11,
@@ -1658,7 +1658,7 @@
   ],
   "corrected_finding": "Fresh validator found lexicographic screenshot ordering was mislabeled6s. Filename-keyed comparisons establish ONLY screen-14.0.png differs for A3/B3,A1/A2,A3/A4 and private39/41; screen-6.0.png exact. Originalv2 retained; no raw/game rerun or cost/disposition change.",
   "fresh_review": {
-    "status": "initial-review-passed-finding-corrected-final-head-check-pending",
+    "status": "passed-failure-disposition",
     "added_checks": 71,
     "root_reproduced_total": 590,
     "output_byte_identical": true,
@@ -1671,6 +1671,18 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-ge-decode-01\\independent-controls.json",
       "bytes": 17119,
       "sha256": "f971e5ae39f76b3d264e8770132d769b10ae0f433b784079a9efede9b784fef7"
+    },
+    "final_controls": 27,
+    "recorded_total": 617,
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-ge-decode-01\\disposition.json",
+      "bytes": 7259,
+      "sha256": "64e75cadf0e1a4e1820e2700996b140d857fb8cd74f53ebfb5eb86692808758d"
+    },
+    "final_root_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-ge-decode-controls-01\\final-reproduction.json",
+      "bytes": 554,
+      "sha256": "c68d1af1774929b5d73fbbcdf100f4dfb685ce9c23bfaf187071f7382a4f5542"
     }
   }
 }

@@ -1,6 +1,27 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 GE batching/decoded reuse item
+## Current serial A5 diagnostic no-op call-boundary item
+
+Fresh GE failure validator FINALPASS at5a42851;617 recorded checks, all added
+controls reproduced byte-identically. `.16.9` DEFERRED/unresolved/catalog11Open,
+no successPR. Disposition SHA25664e75cadf0e1a4e1820e2700996b140d857fb8cd74f53ebfb5eb86692808758d.
+It directs ONE PLAN A5 catalog18 production diagnostic no-op call boundary.
+Claimed `beads-tud.30.16.10` under `.30.16`, campaignrelated after owningissue lookup.
+Closed `.16.1` remains only prior history-default slice. See current PLAN scope.
+
+Retained38 Instruction72/828leaves selects this boundary, not CPUshare/speedup.
+Frozen37 has68550 unconditional callbacks followed by counter gate. Root one
+coherent disabled-call package or precise deferral; preserve actual Observe/
+profile/ME/flag/counter and all guard/cycle/control/continuation behavior. Existing
+36s/exact110s only when useful for matched muted/reserved built cost. Then fresh
+validator and PR-or-Beads-disposition/ONE next instruction. No new scopes,
+coverage/hints/visible/desktop/device/hardware/strictboot/GoW/merge. Source37/
+compiled41diagnostic, use explicit frozen37. Preserve9WIP/native saves/settings/
+owner/genuineXMB/builds/evidence/unopened13. Fullcounts1/20/12/4, finalLLErequired/
+deferred and wholefloor/othergates open. Centralpush103.1sexit0 completed; latest
+final/claim notes localdurable fornormal nextsync. No forcedlocks.
+
+## Prior serial A5 GE batching/decoded reuse item
 
 Math `.30.16.8` is DEFERRED/unresolved after fresh196+69 checks and root265,
 with byte-identical extra outputs and27 final handoff checks. No product finding,
@@ -44,8 +65,8 @@ unchanged stubs/purity gates pass. Initial audit legacy-argv assumption correcte
 to actual owned --session manifest, original failure retained; no product finding.
 Fresh71 controls reproduce byte-identically at root (519+71=590). Filename-keyed
 14s correction fixes the only finding; prior6s statements superseded. `.16.9` is
-DEFERRED/unresolved, not closed; final corrected-head disposition still required
-before ONE next item. Catalog11Open/fullcounts1/20/12/4.
+DEFERRED/unresolved, not closed. Final27/root reproduce exact;617 recorded
+checks, same-validator finalPASS directs current catalog18 item. Catalog11Open/fullcounts1/20/12/4.
 [Failure evidence](../PSPLLR_GE_DECODE_JOB_RESULTS.md). No hint/layout retry.
 
 The frozen native37 production baseline has all35 sources unchanged; frozen30
