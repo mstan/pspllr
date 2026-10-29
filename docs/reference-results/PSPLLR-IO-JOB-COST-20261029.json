@@ -216,5 +216,25 @@
     "ownership/lifetime",
     "meaningful guesttime and one authority"
   ],
-  "unreached": "No zero/EOF/short/error read reached; cancellation/completion-wait/open/path/cold-storage/decode not measured by these scopes."
+  "unreached": "No zero/EOF/short/error read reached; cancellation/completion-wait/open/path/cold-storage/decode not measured by these scopes.",
+  "fresh_review": {
+    "status": "PASS-precise-deferral",
+    "reviewed_head": "5097007b4844a6f34b48c25d41fd8f79fe9a9fce",
+    "checks": 258,
+    "artifacts": 99,
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-io-01\\disposition.json",
+      "sha256": "24dcedb139ac5df6c6171c476258684aa6459b47c6e861409193ebd02507675d"
+    },
+    "root_reproduced_checks": 258,
+    "root_validation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-io-controls-01\\validation.json",
+      "sha256": "85ccc5e8b36dae8a5700537447c5aa55a23c05be85d9faa6264b362f584272a8"
+    },
+    "harness_failure": "Initial source checker selected short ISO overload; full int&usec signature repairs only fixture selector; first script/failure/pool retained.",
+    "beads_status": "deferred",
+    "catalog17": "Open",
+    "success_pr": false,
+    "next_single_item": "A5 catalog15 scheduling/event cost; beads-tud.30.16.6"
+  }
 }

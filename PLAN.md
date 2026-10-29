@@ -670,7 +670,7 @@ validation passes365checks/73pinned artifacts; root independently reproduces all
 ONE catalog17 file/media I/O cost item. Cache source30 restored exactly, compiled
 cache34diagnostic. [Evidence](docs/PSPLLR_AUDIO_JOB_COST_RESULTS.md).
 
-**Current item A5 catalog17 file/media I/O jobs (`beads-tud.30.16.5`):** claimed
+**Prior item A5 catalog17 file/media I/O jobs (`beads-tud.30.16.5`):** claimed
 under `.30.16`, related to campaign `beads-2wy8.1` after owning-issue lookup.
 Reuse retained native19/native30 profiles and actual file/media input evidence;
 obtain only the smallest missing reached-job cost/bytes/position/EOF/error/
@@ -692,8 +692,36 @@ bytes,15.6085ms nestedhostwall; ISO5.7431ms inside worker.369raw bulk reads
 No product candidate/default: propose precise further-read-batching deferral,
 not row completion or a claim all I/O is cheap. Cold storage, completion waits,
 errors/EOF/cancel/open and other scenes remain unqualified. Fresh disposition
-before next item; cache source30 restored/compiled35diagnostic.
+passes258checks/99pinned artifacts; root independently reproduces all258.
+`.16.5` is deferred/unresolved, catalog17Open/no successPR. Validator directs ONE
+catalog15 scheduling/events item. Cache source30 restored/compiled35diagnostic.
 [Evidence](docs/PSPLLR_IO_JOB_COST_RESULTS.md).
+
+**Current item A5 catalog15 scheduling/event jobs (`beads-tud.30.16.6`):**
+claimed under `.30.16` after campaign/owning-issue lookup; related to campaign
+`beads-2wy8.1` and existing `.30.14` synchronization/lifecycle qualification.
+Begin retained native19 scheduling/event/interrupt profiles and native27 host
+attribution; counts/inclusive costs are selectors, not proof of reducible work.
+Obtain the smallest missing reached combined-boundary witness, then choose one
+material coherent event/scheduling/device job or precise deferral. Preserve
+waits/timeouts/callbacks/interrupts/cancel/completion/order/meaningful guesttime,
+memory/object lifetime and one authoritative runtime domain. Native30 frozen
+production baseline; cache SOURCE30/COMPILED35diagnostic, exact receipts only.
+Final LLE comparison required/deferred, unavailable selections reject honestly.
+Root implements/verifies this ONE item then fresh validator/PR-or-disposition
+and its ONE next instruction. No audio/IO/hint/upload tuning, CPUcoverage chase,
+matrix, gameplay expansion, unsolicited visible/desktop/device/endpoint/hardware/
+strictboot/GoW work or merge. Preserve9WIP/saves/owner/genuineXMB/builds/window13.
+
+Root private36 completes27 aggregate keys/zero invalidindices/truncatednames.
+Existing59,776 idle calls skip7,191,683,235guestcycles; queue74,055insertions/
+2.6117ms/max9visits, callbackscheck8.0775ms/nextthread10.6676ms/switch5.5314ms.
+Nested reschedule185.7491ms/Advance133.6135ms include actual events/recursion; not
+CPU shares or A/B results.108source/output/preservation checks pass; fullPCM/six
+guest checkpoints exact to30,14s/RAM variation remains. No candidate/default:
+propose precise queue/event-consolidation deferral, not row completion or proof
+no future opportunity. Fresh disposition before next. Cache SOURCE30 restored/
+COMPILED36diagnostic. [Evidence](docs/PSPLLR_SCHEDULING_JOB_COST_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|

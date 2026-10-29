@@ -1,6 +1,40 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 file/media I/O job item
+## Current serial A5 scheduling/event job item
+
+I/O `.30.16.5` is deferred/unresolved after fresh258checks/99pinned artifacts;
+root independently reproduces all258 under reservation. Exactobserver controls/
+21tamperedlogs/8actualworker/result-constructor cases pass; lowerdoubles do not
+qualify productEOF/error/cancel. Initial overload-selector harness failure is
+retained, corrected fullsignature only. No candidate/default/successPR; row17Open.
+Disposition `validator-a5-io-01/disposition.json`, SHA256
+`24dcedb139ac5df6c6171c476258684aa6459b47c6e861409193ebd02507675d`.
+Same validator directs ONE A5catalog15 scheduling/event cost item. Root looked
+up campaign/owning issues, claimed `beads-tud.30.16.6`, related `beads-2wy8.1`
+and existing `.30.14` qualification; do not take over owner issue. PLAN solequeue.
+Begin retained native19service/native27hostattribution, smallestmissing reached
+combinedboundary witness before coherentpackage orprecisedeferral. Preserve
+wait/timeout/callback/interrupt/cancel/completion/guesttime/lifetime/oneauthority.
+Frozen30baseline; sharedSOURCE30/COMPILED35diagnostic, exactreceipts only.
+No next until freshvalidator/PR-or-disposition/ONEinstruction. No audio/IO/hint/
+upload tuning, coverage/matrix/gameplay/visible/desktop/device/endpoint/hardware/
+strictboot/GoW excursion or merge. Preserve9WIP/native saves/owner/genuineXMB/
+priorbuilds/window13unopened. Fullcatalog1historicalboundedcomplete19partial13open
+4parked; finalLLErequired/deferred. Latest centralretry foundanotherhelper;
+prior104.1sec push remoteSSHreset retained. Localdurable, no forcedlocks.
+
+Latest catalog15 root36:27aggregate keys/zero outofrange/truncatednames;
+59,776idlecalls skip7,191,683,235guestcycles. Queue2.6117ms/74,055insertions/
+max9visits; callbackcheck8.0775ms/nextthread10.6676ms/switch5.5314ms. Larger
+reschedule185.7491ms/Advance133.6135ms are nested/recursivehostwall including
+actualevents, notCPU/A-B/speedup.108root checks pass, fullPCM/sixguest checkpoints
+exact30,14s/RAMvariation remains. Proposeprecise queue/event consolidationDEFER:
+alreadyeventdriven idle/draining; no material redundant job demonstrated, no
+candidate/default/rowcompletion. Preserve allobservableeffects/guesttime; finalLLE
+requireddeferred. Freshvalidator before next. CacheSOURCE30restored/COMPILED36
+diagnostic. [Evidence](../PSPLLR_SCHEDULING_JOB_COST_RESULTS.md).
+
+## Prior serial A5 file/media I/O job item
 
 Audio `.30.16.4` is deferred/unresolved after fresh validation passes365checks/
 73pinned artifacts and root independently reproduces all365 under reservation.

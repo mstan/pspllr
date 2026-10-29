@@ -1,0 +1,664 @@
+{
+  "schema": "pspllr.scheduling-job-cost.v1",
+  "status": "root-proposes-precise-queue-event-consolidation-deferral-fresh-review-required",
+  "issue": "beads-tud.30.16.6",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 15,
+  "diagnostic_only": true,
+  "optimization_candidate_built": false,
+  "product_source_default_changes": false,
+  "check_count": 108,
+  "production_baseline": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-transfers-30-native\\installation\\PSPLLR.exe",
+    "sha256": "5c65e1f384082554733cc3ef9742b0da32cbf2d046970467cd082b5a008d68e0",
+    "bytes": 35852800
+  },
+  "service_selector": [
+    {
+      "slot": 4108,
+      "nid": 1488058679,
+      "name": "sceKernelPollSema",
+      "calls": 1190,
+      "inclusiveHostNs": 215400
+    },
+    {
+      "slot": 4128,
+      "nid": 1148030438,
+      "name": "sceKernelCreateThread",
+      "calls": 14,
+      "inclusiveHostNs": 105500
+    },
+    {
+      "slot": 274437,
+      "nid": 494804350,
+      "name": "_sceKernelIdle",
+      "calls": 58157,
+      "inclusiveHostNs": 257258800
+    },
+    {
+      "slot": 4149,
+      "nid": 4101342301,
+      "name": "sceKernelStartThread",
+      "calls": 14,
+      "inclusiveHostNs": 70700
+    },
+    {
+      "slot": 4144,
+      "nid": 987073420,
+      "name": "sceKernelSuspendDispatchThread",
+      "calls": 9021,
+      "inclusiveHostNs": 932200
+    },
+    {
+      "slot": 4178,
+      "nid": 3894194063,
+      "name": "sceKernelCreateCallback",
+      "calls": 2,
+      "inclusiveHostNs": 1200
+    },
+    {
+      "slot": 4106,
+      "nid": 3604630433,
+      "name": "sceKernelCreateSema",
+      "calls": 16,
+      "inclusiveHostNs": 15700
+    },
+    {
+      "slot": 57348,
+      "nid": 2555127783,
+      "name": "sceDisplayWaitVblankStart",
+      "calls": 1709,
+      "inclusiveHostNs": 1199000
+    },
+    {
+      "slot": 4111,
+      "nid": 1312428293,
+      "name": "sceKernelWaitSema",
+      "calls": 234541,
+      "inclusiveHostNs": 18288700
+    },
+    {
+      "slot": 12289,
+      "nid": 1254455619,
+      "name": "sceKernelRegisterExitCallback",
+      "calls": 1,
+      "inclusiveHostNs": 400
+    },
+    {
+      "slot": 4177,
+      "nid": 882732396,
+      "name": "sceKernelCheckCallback",
+      "calls": 3438,
+      "inclusiveHostNs": 299400
+    },
+    {
+      "slot": 4110,
+      "nid": 1062463040,
+      "name": "sceKernelSignalSema",
+      "calls": 244689,
+      "inclusiveHostNs": 19460000
+    },
+    {
+      "slot": 4147,
+      "nid": 2597196574,
+      "name": "sceKernelSleepThread",
+      "calls": 5183,
+      "inclusiveHostNs": 1204100
+    },
+    {
+      "slot": 143370,
+      "nid": 2934390861,
+      "name": "sceUmdRegisterUMDCallBack",
+      "calls": 1,
+      "inclusiveHostNs": 200
+    },
+    {
+      "slot": 4133,
+      "nid": 1759157814,
+      "name": "sceKernelDelayThreadCB",
+      "calls": 4236,
+      "inclusiveHostNs": 2560200
+    },
+    {
+      "slot": 4145,
+      "nid": 669134530,
+      "name": "sceKernelResumeDispatchThread",
+      "calls": 9021,
+      "inclusiveHostNs": 664000
+    },
+    {
+      "slot": 1,
+      "nid": 1594938374,
+      "name": "sceKernelCpuResumeIntr",
+      "calls": 9015,
+      "inclusiveHostNs": 1453000
+    },
+    {
+      "slot": 4173,
+      "nid": 3583946031,
+      "name": "sceKernelWakeupThread",
+      "calls": 5180,
+      "inclusiveHostNs": 996200
+    },
+    {
+      "slot": 0,
+      "nid": 153708788,
+      "name": "sceKernelCpuSuspendIntr",
+      "calls": 9015,
+      "inclusiveHostNs": 1797900
+    },
+    {
+      "slot": 4132,
+      "nid": 3467504455,
+      "name": "sceKernelDelayThread",
+      "calls": 11237,
+      "inclusiveHostNs": 4705400
+    },
+    {
+      "slot": 4127,
+      "nid": 1908185201,
+      "name": "sceKernelChangeThreadPriority",
+      "calls": 16,
+      "inclusiveHostNs": 7600
+    },
+    {
+      "slot": 274432,
+      "nid": 3235822270,
+      "name": "__KernelReturnFromThread",
+      "calls": 8,
+      "inclusiveHostNs": 20200
+    },
+    {
+      "slot": 4152,
+      "nid": 943684556,
+      "name": "sceKernelTerminateDeleteThread",
+      "calls": 4,
+      "inclusiveHostNs": 21300
+    },
+    {
+      "slot": 4096,
+      "nid": 1438779904,
+      "name": "sceKernelCreateEventFlag",
+      "calls": 2,
+      "inclusiveHostNs": 2300
+    },
+    {
+      "slot": 4097,
+      "nid": 2166572772,
+      "name": "sceKernelClearEventFlag",
+      "calls": 2,
+      "inclusiveHostNs": 1400
+    },
+    {
+      "slot": 4100,
+      "nid": 1076875042,
+      "name": "sceKernelWaitEventFlag",
+      "calls": 2,
+      "inclusiveHostNs": 4000
+    },
+    {
+      "slot": 4099,
+      "nid": 531716658,
+      "name": "sceKernelSetEventFlag",
+      "calls": 4,
+      "inclusiveHostNs": 4500
+    },
+    {
+      "slot": 4104,
+      "nid": 2792030496,
+      "name": "sceKernelReferEventFlagStatus",
+      "calls": 313,
+      "inclusiveHostNs": 274200
+    },
+    {
+      "slot": 4172,
+      "nid": 663490037,
+      "name": "sceKernelWaitThreadEnd",
+      "calls": 4,
+      "inclusiveHostNs": 2800
+    },
+    {
+      "slot": 4134,
+      "nid": 2859714869,
+      "name": "sceKernelExitThread",
+      "calls": 2,
+      "inclusiveHostNs": 6900
+    },
+    {
+      "slot": 4129,
+      "nid": 2678078675,
+      "name": "sceKernelDeleteThread",
+      "calls": 2,
+      "inclusiveHostNs": 8300
+    },
+    {
+      "slot": 4107,
+      "nid": 683034780,
+      "name": "sceKernelDeleteSema",
+      "calls": 10,
+      "inclusiveHostNs": 4200
+    },
+    {
+      "slot": 4098,
+      "nid": 4020128880,
+      "name": "sceKernelDeleteEventFlag",
+      "calls": 2,
+      "inclusiveHostNs": 2100
+    }
+  ],
+  "scopes": [
+    {
+      "key": 0,
+      "name": "",
+      "calls": 59776,
+      "hostNs": 109457700,
+      "maxDepth": 1,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "idle including reschedule"
+    },
+    {
+      "key": 1,
+      "name": "",
+      "calls": 59776,
+      "hostNs": 1379600,
+      "maxDepth": 2,
+      "units": 7191683235,
+      "maxUnits": 322172,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "existing idle cycle skip"
+    },
+    {
+      "key": 2,
+      "name": "",
+      "calls": 391313,
+      "hostNs": 185749100,
+      "maxDepth": 9,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "reschedule including events"
+    },
+    {
+      "key": 3,
+      "name": "",
+      "calls": 391313,
+      "hostNs": 8077500,
+      "maxDepth": 10,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "callback check within reschedule"
+    },
+    {
+      "key": 4,
+      "name": "",
+      "calls": 373793,
+      "hostNs": 10667600,
+      "maxDepth": 10,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "next thread selection within reschedule"
+    },
+    {
+      "key": 5,
+      "name": "",
+      "calls": 92067,
+      "hostNs": 5531400,
+      "maxDepth": 10,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "context switch within reschedule"
+    },
+    {
+      "key": 6,
+      "name": "",
+      "calls": 402488,
+      "hostNs": 133613500,
+      "maxDepth": 10,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "Advance including events"
+    },
+    {
+      "key": 7,
+      "name": "",
+      "calls": 402488,
+      "hostNs": 114106100,
+      "maxDepth": 11,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "ProcessEvents including callbacks"
+    },
+    {
+      "key": 8,
+      "name": "",
+      "calls": 74055,
+      "hostNs": 2611700,
+      "maxDepth": 9,
+      "units": 222089,
+      "maxUnits": 9,
+      "lateCalls": 0,
+      "minLate": 9223372036854775807,
+      "maxLate": -9223372036854775808,
+      "scope": "ordered queue insertion"
+    },
+    {
+      "key": 64,
+      "name": "HLEDelayedResult",
+      "calls": 2703,
+      "hostNs": 1265000,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 2703,
+      "minLate": 0,
+      "maxLate": 1955,
+      "scope": "event callback HLEDelayedResult"
+    },
+    {
+      "key": 66,
+      "name": "ScheduledWakeup",
+      "calls": 15743,
+      "hostNs": 6802000,
+      "maxDepth": 8,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 15743,
+      "minLate": 0,
+      "maxLate": 195341,
+      "scope": "event callback ScheduledWakeup"
+    },
+    {
+      "key": 68,
+      "name": "BusySyscallDone",
+      "calls": 14,
+      "hostNs": 13800,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 14,
+      "minLate": 1,
+      "maxLate": 1,
+      "scope": "event callback BusySyscallDone"
+    },
+    {
+      "key": 70,
+      "name": "VTimer",
+      "calls": 9218,
+      "hostNs": 5032900,
+      "maxDepth": 8,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 9218,
+      "minLate": 1,
+      "maxLate": 144140,
+      "scope": "event callback VTimer"
+    },
+    {
+      "key": 71,
+      "name": "IoAsyncNotify",
+      "calls": 42,
+      "hostNs": 455400,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 42,
+      "minLate": 0,
+      "maxLate": 1,
+      "scope": "event callback IoAsyncNotify"
+    },
+    {
+      "key": 72,
+      "name": "IoSyncNotify",
+      "calls": 342,
+      "hostNs": 10911100,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 342,
+      "minLate": 1,
+      "maxLate": 1093,
+      "scope": "event callback IoSyncNotify"
+    },
+    {
+      "key": 73,
+      "name": "AudioUpdate",
+      "calls": 25505,
+      "hostNs": 39000500,
+      "maxDepth": 8,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 25505,
+      "minLate": 0,
+      "maxLate": 213030,
+      "scope": "event callback AudioUpdate"
+    },
+    {
+      "key": 74,
+      "name": "AudioUpdateHost",
+      "calls": 3188,
+      "hostNs": 349800,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 3188,
+      "minLate": 1,
+      "maxLate": 178166,
+      "scope": "event callback AudioUpdateHost"
+    },
+    {
+      "key": 75,
+      "name": "SasMix",
+      "calls": 3636,
+      "hostNs": 27693200,
+      "maxDepth": 7,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 3636,
+      "minLate": 1,
+      "maxLate": 221100,
+      "scope": "event callback SasMix"
+    },
+    {
+      "key": 76,
+      "name": "AtracOutput",
+      "calls": 159,
+      "hostNs": 142900,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 159,
+      "minLate": 1,
+      "maxLate": 1093,
+      "scope": "event callback AtracOutput"
+    },
+    {
+      "key": 77,
+      "name": "EnterVBlank",
+      "calls": 2219,
+      "hostNs": 5625300,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 2219,
+      "minLate": 1,
+      "maxLate": 1731,
+      "scope": "event callback EnterVBlank"
+    },
+    {
+      "key": 78,
+      "name": "LeaveVBlank",
+      "calls": 2218,
+      "hostNs": 1911900,
+      "maxDepth": 8,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 2218,
+      "minLate": 1,
+      "maxLate": 126180,
+      "scope": "event callback LeaveVBlank"
+    },
+    {
+      "key": 79,
+      "name": "VBlankWake",
+      "calls": 1770,
+      "hostNs": 788200,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 1770,
+      "minLate": 1,
+      "maxLate": 2092,
+      "scope": "event callback VBlankWake"
+    },
+    {
+      "key": 80,
+      "name": "AfterFlip",
+      "calls": 1743,
+      "hostNs": 658300,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 1743,
+      "minLate": 1,
+      "maxLate": 1731,
+      "scope": "event callback AfterFlip"
+    },
+    {
+      "key": 82,
+      "name": "GeSyncEvent",
+      "calls": 2997,
+      "hostNs": 665600,
+      "maxDepth": 7,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 2997,
+      "minLate": 0,
+      "maxLate": 2400,
+      "scope": "event callback GeSyncEvent"
+    },
+    {
+      "key": 83,
+      "name": "GeInterruptEvent",
+      "calls": 1253,
+      "hostNs": 2590800,
+      "maxDepth": 4,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 1253,
+      "minLate": 1,
+      "maxLate": 1935,
+      "scope": "event callback GeInterruptEvent"
+    },
+    {
+      "key": 87,
+      "name": "UmdChange",
+      "calls": 1,
+      "hostNs": 700,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 1,
+      "minLate": 1,
+      "maxLate": 1,
+      "scope": "event callback UmdChange"
+    },
+    {
+      "key": 97,
+      "name": "CheatEvent",
+      "calls": 37,
+      "hostNs": 24800,
+      "maxDepth": 5,
+      "units": 0,
+      "maxUnits": 0,
+      "lateCalls": 37,
+      "minLate": 0,
+      "maxLate": 469,
+      "scope": "event callback CheatEvent"
+    }
+  ],
+  "functional": {
+    "pcm_exact": true,
+    "guest_checkpoints_exact": true,
+    "differing_images": [
+      "screen-14.0.png"
+    ],
+    "ram_equal": false,
+    "audio_seconds": 37.021315192743764
+  },
+  "scope": "Whole process normal completion after36s checkpoint, including startup and37.021315s PCM; aggregate nested host wall counters, no new guest-clock reads",
+  "timing_limits": "Nested/recursive host steady wall includes observer/preemption; not exclusiveCPU, productionA/B, speedup or hardware/LLEtiming. Units are idle cycles for key1 and queue comparisons for key8, not seconds.",
+  "final_lle_comparison": "required-deferred",
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\scheduling-attribution-36-source-pins.json",
+      "bytes": 6940,
+      "sha256": "d1964f1bdb286934308a8dd746ae20c828de07252f954596ea48fd70068b77f9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-scheduling-attribution-36\\receipt.json",
+      "bytes": 68458,
+      "sha256": "e3d76386f3b748b2536230a1d4090bfbb01f497712ade62b4f5843996cabd23d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-scheduling-attribution-36\\receipt.json",
+      "bytes": 27380,
+      "sha256": "be169732bb8f22eebc035d01d284d422d910116e941935e8ecd1d5e10e3695a7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-scheduling-attribution-36\\receipt.json",
+      "bytes": 270594,
+      "sha256": "8b4ff61a9edf8e2ae4dd239a9c48915c59aedc97fcc462dab522a3c81d1b4017"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-scheduling-attribution-36\\console.txt",
+      "bytes": 5399,
+      "sha256": "189838a4f734126a130ee83776e465180d31ff163014b8092d9d7723648558c0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-private-scheduling-attribution-36.json",
+      "bytes": 830,
+      "sha256": "98f70aa1bf9d815cc9f92d7a38ecbbb769e046849bdc1b6fc9fbccd5e40d629f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-overlay-scheduling-attribution-36.json",
+      "bytes": 2344,
+      "sha256": "9fcbd325bef9a61be1093a1e21d61cb5450fb8c49a9ad78fa6fd69f3929236af"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-scheduling-attribution-36.json",
+      "bytes": 2117,
+      "sha256": "78f9b7eee07353d628f20ba826a34abd29226b353bc7e8b7809ae4eb3ecef169"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-scheduling-attribution-36.json",
+      "bytes": 2661,
+      "sha256": "33de1b59d24421ff627df74c80104ba6769e536eabf6318350625f3aab80208e"
+    }
+  ],
+  "decision": "Defer queue/event consolidation in this reached prefix: already event-driven idle and due-event draining; queue insertion2.6117ms/max9visits, callbackcheck8.0775ms/nextthread10.6676ms/switch5.5314ms are nestedhostwall, no material redundant event package demonstrated. Larger aggregate scopes include required callbacks/completion and recursion; do not sum or infer CPU/A-B/speedup. Preserve effects/order/priority/waits/timeouts/cancel/callbacks/interrupts/guesttime/oneauthority. Not proof nofutureoptimization or a reproducedmismatch.",
+  "catalog15": "Open; no completed optimization; child precise deferral pending fresh disposition",
+  "unqualified": "No production A/B or scheduler/device PSP timing/lifecycle equivalence; other scenes/consumers/active gameplay and original counterpart/final LLE remain unqualified. Counts/late samples do not authorize event drops or altered timing."
+}

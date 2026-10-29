@@ -2,7 +2,8 @@
 
 `beads-tud.30.16.5`, campaign `beads-2wy8.1`, catalog17. Root passes107 source,
 output and preservation checks. This proposes a precise read-batching deferral;
-fresh validation-only disposition is required before advancing. No product
+fresh validation passes258 checks/99 pinned artifacts. Root independently
+reproduces all258; `.30.16.5` is deferred/unresolved. No product
 optimization candidate/default change or success PR is produced. Catalog17
 stays **Open**. Frozen native30 remains production baseline.
 
@@ -74,5 +75,7 @@ pins the exact inputs, source/binary/helper closure, raw rows, outputs, jobs,
 reservations and restoration. Existing runnable originals and unsupported
 selection rejection remain unchanged. Final LLE/native comparison remains
 required/deferred. Full catalog remains1 historical bounded completion,
-19 partial,13 open and4 parked GoW rows. No next item before fresh validation
-and the precise Beads disposition; PLAN remains the sole execution queue.
+19 partial,13 open and4 parked GoW rows. The same validator directs ONE next
+catalog15 scheduling/event cost item after root reproduction and the precise
+Beads deferral. Its initial overload-selector fixture failure is retained; the
+full-signature repair changes only that control. PLAN remains the sole queue.
