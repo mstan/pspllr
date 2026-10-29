@@ -1,48 +1,48 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 RAM/code-access host-cost item
+## Current serial A5 whole mathematical jobs item
 
-Scheduling `.30.16.6` is deferred/unresolved after193fresh/root checks and41pinned
-artifacts. Its validator directs ONE catalog9 RAM/code-access item. Claimed
-`beads-tud.30.16.7` under `.30.16`, related campaign `beads-2wy8.1` after lookup.
-PLAN is solequeue. Prior audio/I/O/event deferrals remain unresolved, notcompleted.
+Memory `.30.16.7` closes only its bounded implementation/review/PR scope.
+Fresh validator passes224 functional/audit controls and79 methods; root
+reproduces all24 added controls with exact C++ fixture/run outputs. PR8 exact
+head `5d6ca05ee100cbd9e86da480c6ea632e6ec08222`, base `0e61f2759a8dff0f5ce34360a2835a26c36ddb06`
+and all16 remote blobs independently verified OPEN/UNMERGED. No merge authorized.
+Disposition `validator-a5-memory-01/disposition.json`, SHA256
+`3e2377b01b89eb0a62ad65b40eddce883c038c82d3f77469c3c441aaa3b8584a`.
+A root-only CRLF-copy/byte-identity harness failure is retained in controls-01;
+exact-byte controls-02 passes, no product finding. [Evidence](../PSPLLR_MEMORY_GUARD_RESULTS.md).
 
-Native37 now builds and passes79host methods/200root source-output-preservation
-checks.10retained aligned-address leaves among171 allcall Before; selectoronly.
-Direct mainRAM predicate is exactly original main-space valid4 firstbranch;
-everyother address/MEspace uses original validator. Everyinstructionword stays
-live-read; allotherdebugger/control/delay/data/error/cycle/continuation behavior
-unchanged. Other33sourcefiles byteexact; reversingoneguarddelta reconstructs
-entireoldAOT. UnchangedMemMap.h additionallyfrozen:35sources. Explicit new
-runtime ram_code_guard policy/helper; historicalreceipts remain valid.260480
-actual old/newBefore/realpredicate cases plus live-code/alignment/omitted-word
-mutants pass with explicitlower word/debuggerdoubles, notLLEqualification.
+The same validator directs ONE next PLAN A5 catalog10 whole mathematical jobs
+cost/viability. Claimed `beads-tud.30.16.8` under `.30.16`, related to campaign
+`beads-2wy8.1` after campaign/owning-issue lookup. Start retained native27/native19
+attribution and frozen native37 sources; obtain the smallest reached combined
+math-job input/cost witness before one useful coherent replacement or precise
+deferral. Preserve outputs, memory/alias/lifetime/errors/state/guest time/
+callbacks/continuation and current honest selections in one adopted domain.
+Root works only this item, then fresh validator and PR-or-Beads-disposition;
+no next item without that validator's ONE instruction. PLAN is the sole queue.
 
-Fourinitial matchedruns CPU-5.62/+17.83% have largebaselinevariation, prompting
-ONE tight serial4run confirmation samebinaries CPU-14.52/-2.16%. Costneutral/
-inconclusive, no provenspeedup or reproducibleregression. All4pairs retained.
-Bothconfirmationpairs matchfull32MiBRAM/all6PNG; all8completePCM/six guestpoints
-exact. Initial14s/RAMvariation remainsundiagnosed.68550sites and exitresidual
-1647022 unchanged, no newnativepercentage. Native37 currentcandidate/frozen30
-baseline; sharedSOURCE/COMPILED37. No desktop37, window13unopened/Unverified.
-[Evidence](../PSPLLR_MEMORY_GUARD_RESULTS.md), immutable initial134audit and
-final200audit/8rawroutes/identities under private M. Root stubs/purity pass
-unchanged; freshvalidator/exactstackedPR gate remain before nextitem. No merge or visiblelaunch.
+Native37 candidate is frozen35 sources: baseline34 plus unchanged MemMap.h,
+with only original mainRAM guard predicate specialized; every other address/ME
+fallback and live instruction-word check retained. All33 other sources exact.
+Eight matched muted reserved prefixes, all4 cost pairs retained: neutral/
+inconclusive, no proven speedup or reproducible regression. Both confirmation
+pairs match every capture/fullRAM; all8 PCM/guest checkpoints exact. Initial14s/
+RAM variation remains undiagnosed. Accepted coverage stays99.839769% route07;
+no new CPU conversion/census. Shared SOURCE/COMPILED37; frozen30 historical
+baseline. No desktop37. Window13 remains unopened/Unverified.
 
-Read gitlog for the latest implementation checkpoint; the bounded memory change
-and final scheduling notes are prepared for fresh review.9parkedWIP stay
-unstaged/unchanged. Remote strategy staysb18b39a; PR7 head0e61f275/base6f84592
-OPEN/UNMERGED. Nextsuccessful reviewbranch stacks onPR7 and includes interim
-failure-record docs; neverpushstrategy. Fullcatalog1historicalboundedcomplete/
-20partial/12open/4parked: row9Partialboundedcandidate, notrow/productcompletion.
-FinalLLErequired/deferred, originalcounterpart gaps/rejection unchanged.
-Preserve9WIP/native saves/settings/GoW/genuineXMB/owner sessions/priorbuilds.
-No unrelatedtuning/coverage/matrix/gameplay/desktop/device/endpoint/hardware/
-strictboot/GoW work. Freshvalidator onlyafterrootchecks thenPR-or-disposition/
-ONE nextinstruction. Centralpush273.6sec exit0 synced through792dab3checkpoint;
-latestfinalscheduling/memoryclaim/results notes localdurable awaitnormalhelper,
-no forcedlocks. Headerlineendingnormalization triggered6min dependentrebuild,
-source semantics unchanged; retainprivateprovenance and cleandisposables later.
+Full ledger remains1 historical bounded completion/20Partial/12Open/4Parked;
+catalog9 stays Partial. Audio/I/O/scheduling deferrals remain unresolved. Final
+LLE comparison is required/deferred; whole-game floor/opt-out/interaction/
+gameplay/save/audio-A-V/delivery remain open. Preserve9 parkedWIP unstaged,
+native saves/settings, owner sessions, genuine XMB, GoW and required evidence.
+No coverage/hints/unrelated tuning/matrix/gameplay/visible/desktop/device/
+endpoint/hardware/strict-boot/GoW work or merge. Remote strategy staysb18b39a;
+next successful PR stacks on reviewed PR8, never push strategy. Central push
+completed110.3s exit0 at20261029T162704Z; final PR8/new math notes follow that
+snapshot and remain durable locally until normal next sync. No forced locks.
+Keep private provenance/control evidence; clean disposable fixtures/temp later.
 
 ## Prior serial A5 scheduling/event job item
 

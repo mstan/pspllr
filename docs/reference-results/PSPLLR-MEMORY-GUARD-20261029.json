@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.memory-guard-cost.v1",
-  "status": "root-functional-and-cost-audit-passed-review-pending",
+  "status": "bounded-implementation-fresh-review-and-pr-verified",
   "issue": "beads-tud.30.16.7",
   "campaign": "beads-2wy8.1",
   "catalog_row": 9,
@@ -592,5 +592,40 @@
       "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
     },
     "pool": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-source-policy-memory-guard-37.json"
+  },
+  "fresh_validator_and_pr": {
+    "pr": "https://github.com/mstan/psprecomp/pull/8",
+    "head": "5d6ca05ee100cbd9e86da480c6ea632e6ec08222",
+    "base": "0e61f2759a8dff0f5ce34360a2835a26c36ddb06",
+    "remote_changed_files": 16,
+    "state": "OPEN",
+    "merged": false,
+    "host_methods": 79,
+    "functional_audit_checks": 224,
+    "root_reproduced_extra_checks": 24,
+    "root_fixture_run_outputs_byte_identical": true,
+    "pr_checks": 68,
+    "final_root_scope_checks": 5,
+    "recorded_checks": 297,
+    "findings": [],
+    "scope": "Only bounded implementation/review/PR issue closes; catalog9 stays Partial; final LLE required/deferred",
+    "next_single_plan_item": "A5 catalog10 whole mathematical jobs",
+    "private_evidence": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-memory-01\\disposition.json",
+        "bytes": 4541,
+        "sha256": "3e2377b01b89eb0a62ad65b40eddce883c038c82d3f77469c3c441aaa3b8584a"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-memory-01\\pr-verification.json",
+        "bytes": 14690,
+        "sha256": "2769a675d4d1a67381412da068e9815ef5b7c2cfa288589af113ada7349579b3"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-memory-controls-02\\root-reproduction.json",
+        "bytes": 1700,
+        "sha256": "f3bb0eb8668adf83cb5ea5921f68622045d33441d66bae75bcfca5fd21823c52"
+      }
+    ]
   }
 }

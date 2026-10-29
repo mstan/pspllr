@@ -2,7 +2,9 @@
 
 `beads-tud.30.16.7`, campaign `beads-2wy8.1`, catalog9. Root native37 builds,
 79 host methods and200 source/output/preservation checks pass. Fresh independent
-validation and its exact stacked PR gate remain before advancement. This is a
+validation adds24 controls, which root reproduces with exact fixture/run outputs.
+[PR8](https://github.com/mstan/psprecomp/pull/8) has exact head5d6ca05/base0e61f275
+and all16 remote blobs independently verified; it remains open and unmerged. This is a
 bounded candidate; catalog9 becomes **Partial**, with wider RAM/code-write work
 and final LLE comparison still open. No additional CPU coverage is claimed.
 
@@ -81,4 +83,5 @@ raw samples/output pins, initial134-check audit and final200-check audit. Header
 line-ending normalization caused a dependent rebuild; its source semantics are
 unchanged. Temporary storage/evidence remains tracked privately. Full catalog:
 1 historical bounded completion,20 partial,12 open and4 parked GoW rows.
-PLAN remains the sole queue; no next item before fresh validation and PR gate.
+Only the bounded implementation/review/PR issue closes. The same validator
+directs one next PLAN item: catalog10 whole mathematical jobs. No merge is authorized.
