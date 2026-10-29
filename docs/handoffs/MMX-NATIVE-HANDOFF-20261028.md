@@ -1,6 +1,20 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A3 synthesis counterpart item
+## Current serial A4 reference inventory/admission item
+
+SAS `.17.4` is deferred/unresolved after fresh `terra_validate_a3_sas`
+PASS-failure-disposition:400 checks, independently repeated crypto/import/actual
+ME command audit; root reproduces all400 under reservation. Native SAS remains
+unchanged; no success PR or selector promotion. The validator directs ONE A4
+executable reference-boundary inventory/admission contract in the owned build/entry.
+Distinguish working ATRAC selection/shared dependencies, original movie prefix
+versus missing coherent selector/unreached PSMFPlayer, and unavailable SAS/ME.
+Reject unavailable original or whole-game LLE requests before output/lifecycle
+changes. No A5/gameplay/strict-boot/visible launch/merge; final comparison stays
+required/deferred. Shared cache remains rejected movie08; preserve all prior
+builds, owner sessions/saves, GoW/XMB/WIP. PLAN is the sole execution queue.
+
+## Prior serial A3 synthesis counterpart item
 
 Movie `beads-tud.30.17.3` is deferred/unresolved after fresh
 `terra_validate_a3_movie` PASS-failure-disposition (362 pin checks/eight routes,
@@ -8,8 +22,13 @@ zero-native CPU control, black/title images,472 gap-free MPEG dispatch rows and
 exact rejected experiment provenance). No success PR/default promotion. Original
 36-second counterpart has430 shared video-codec calls. The same validator directs
 ONE next A3 `sceSasCore` synthesis counterpart viability slice; `.17.4` is claimed.
-Inspect retained profiles/owned `sc_sascore.prx` and ME/decoder dependencies in the
-same domain before any selector or small muted/reserved control. If unavailable,
+Actual discSAS1.03 import/command audit now finds required ME command/memory
+providers absent from the adopted domain. Original6.61 SAS/ME wrapper needs
+further device/kernel closure; Jpcsp command HLE calls native SAS again. Native
+SAS stays unchanged; no selector/default/forced-load game run. Retained profile
+shows3,461 native SAS core calls. Root records the exact blocker and requests a
+fresh validation-only failure disposition before moving.
+[SAS evidence](../PSPLLR_SAS_COUNTERPART_VIABILITY_RESULTS.md). If unavailable,
 record the precise blocker and obtain a fresh validator disposition before moving.
 Preserve ATRAC/window builds, WIP/GoW/XMB/saves and unopened owner window13. No
 CPU conversion/gameplay expansion/visible launch/merge. Shared cache remains

@@ -1,0 +1,211 @@
+{
+  "schema": "pspllr.sas-counterpart-viability.v1",
+  "date": "2026-10-28",
+  "issue": "beads-tud.30.17.4",
+  "source_base": "bd51cb2",
+  "plan_file": "PLAN.md",
+  "supporting_evidence_only": true,
+  "status": "original-counterpart-unavailable-at-source-admission",
+  "native_sas_changed": false,
+  "selector_implemented": false,
+  "success_pr": false,
+  "game_launched": false,
+  "retained_native_profile": {
+    "source": "route-services-19-native/receipt.json",
+    "profile_index": 5,
+    "sas_core_calls": 3461,
+    "sas_get_end_flag_calls": 3460,
+    "sas_voice_calls": 38,
+    "sas_atrac_voice_calls_observed": false
+  },
+  "disc_input": {
+    "path_in_iso": "PSP_GAME/USRDIR/module/sc_sascore.prx",
+    "iso_offset": 47546368,
+    "bytes": 6832,
+    "sha256": "f0f429f113f5da49392052452e303eb25e58841b9c236bfa3e93324eec020ecd"
+  },
+  "decrypted_disc_module": {
+    "bytes": 13120,
+    "sha256": "3a4fc108cf7eae0a8067257ab1fa9b9a7cae938b1ef1bb1dde7b4fbb34a77220",
+    "module": "sceSAScore",
+    "version": "1.03",
+    "execution": "crypto/import audit only; no guest synthesis"
+  },
+  "missing_provider_imports": {
+    "sceMeCore_driver": [
+      "3D5F109C"
+    ],
+    "sceMeMemory_driver": [
+      "C86500E3",
+      "5AD660FA"
+    ]
+  },
+  "source_admission": {
+    "immediate_hle_sources_scanned": 200,
+    "provider_or_nid_matches": 0,
+    "native_sas_hook_has_no_disable_flag": true,
+    "original_sas_me_closure_available": false,
+    "reference_command_hle_calls_native_sas": true
+  },
+  "failure_attempts_retained": [
+    "decrypt01 reference global display initialization unavailable",
+    "decrypt02 crypto bootstrap missing PreDecrypt.init; corrected03 succeeds"
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\module_audit.py",
+      "bytes": 2687,
+      "sha256": "ce464de0b62df411665cac0614ec55eaa86a08ab3cb147f1860d72246526dfd2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\audit_viability.py",
+      "bytes": 5394,
+      "sha256": "50609b8e4a4acc0b208ef8581dbed67640fcd1f7a3ee45329c955e0dcfb3b4eb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\viability.json",
+      "bytes": 76453,
+      "sha256": "83b988cbc7322efc2b0bd158658d1801c05d482ad66428a3c73c557c3a303ff0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\firmware-imports.json",
+      "bytes": 16895,
+      "sha256": "eb56bb4d6b812116b7414dca995b7827353844d0e8319163b291c52331b83d03"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\disc-imports.json",
+      "bytes": 4725,
+      "sha256": "e3f802afc277085c5e4eec9b01ddc1853dd1f6b6e9c4c11961d37028ceabb200"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\disc-me-command-calls.json",
+      "bytes": 485,
+      "sha256": "5df6697a08f0f6787610b9b816c5716df03224d2fa9e152ce2379e09e23792d2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\sc_sascore-disc.prx",
+      "bytes": 6832,
+      "sha256": "f0f429f113f5da49392052452e303eb25e58841b9c236bfa3e93324eec020ecd"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\sc_sascore-disc.elf",
+      "bytes": 13120,
+      "sha256": "3a4fc108cf7eae0a8067257ab1fa9b9a7cae938b1ef1bb1dde7b4fbb34a77220"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\DecryptOwnedSas.java",
+      "bytes": 1059,
+      "sha256": "f7e5154bb8c485c2623d96c0ea4583d25fda6c7bfe02c21a4ec4d87390e7fcc4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\DecryptOwnedSas-01.java.txt",
+      "bytes": 1019,
+      "sha256": "f401aa966c5bc5d13f877c7f711cd97458ad005d11030f167914adbc72e9a093"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\Modules.java",
+      "bytes": 510,
+      "sha256": "f5a948f0360cf385290d8f81da3381c2c5ab6e2f4e1b9dc10d02d902334805d2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\decrypt.ps1",
+      "bytes": 734,
+      "sha256": "9135550a5a3141056d4608a9123658ddc976a1ec2a5778e9013512d5b5a36724"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\decrypt-02.ps1",
+      "bytes": 752,
+      "sha256": "11052e0edf384a744cf88f25099e7476e92e20b6efba3b7443b690ae820601d9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\sas-counterpart-01\\decrypt-03.ps1",
+      "bytes": 752,
+      "sha256": "11052e0edf384a744cf88f25099e7476e92e20b6efba3b7443b690ae820601d9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-sas-decrypt-01.json",
+      "bytes": 501,
+      "sha256": "c5a77f7826df1885a372138ecc41cb74e71876500406ed44d941dd0f686f673c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-sas-decrypt-01",
+      "bytes": 1759,
+      "sha256": "c6a24501adb00732a362f0a799ffa9eb14a970428aa51dfbadd4e66785a42484"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-sas-decrypt-02.json",
+      "bytes": 504,
+      "sha256": "b5b9b1d2a5a344b41d5f889aaa821312d5d0241c62b24d14293e3f4d570b0ffd"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-sas-decrypt-02",
+      "bytes": 1790,
+      "sha256": "5426acaf746af52baad27d3d824a23b78c5bc091b8ab54052e09bf14d20fcaf4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-sas-decrypt-03.json",
+      "bytes": 504,
+      "sha256": "5e414e8a2bf5487ef81344a42b3eb707f078d7571d97562ddc60321080fea52c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-sas-decrypt-03",
+      "bytes": 1784,
+      "sha256": "735b1ecca9ed08f4d2283c348be5026a8d4e5addb984c58a21c914e0bf7a4a87"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a3-sas-01\\disposition.json",
+      "bytes": 6904,
+      "sha256": "6c35dd651db475304f173fcfe866f8d9c26eb8b03ada393da97d57a2c0b6ddb6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a3-sas-01\\validation.json",
+      "bytes": 59193,
+      "sha256": "d34a4e32933a0057f19cc262193a21946d620cb91275e03b94a848672bb2dd5c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-sas-controls-01\\validation.json",
+      "bytes": 59194,
+      "sha256": "0752b4cf0d6a097fc7206fd6d578428aeee5f4d7263267af2b16968f59f92266"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-root-sas-controls-01.json",
+      "bytes": 475,
+      "sha256": "c7d2e85c05a5ed658039032d05e7228a56cc061e171ed711bae9bbe2b8786bee"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-root-sas-controls-01.json",
+      "bytes": 1745,
+      "sha256": "58fcd8e4de50e4bf7221e1e6e11ed19dfec23b605179748a19a0595adae9ae53"
+    }
+  ],
+  "preservation": {
+    "parked_wip_hashes": 9,
+    "atrac_source_private_pins": 34,
+    "all_match": true,
+    "framework_runtime_source_changed": false,
+    "shared_donor_cache_changed": false,
+    "visible_or_device_launch": false
+  },
+  "required_boundary": [
+    "core/voice state",
+    "output PCM",
+    "returns/errors",
+    "wait/continuation/completion",
+    "memory ownership/lifetime",
+    "relevant timing"
+  ],
+  "unresolved_prerequisite": "Original ME command/memory/synthesis closure in the same authoritative runtime domain with versioned dependencies; no native synthesis round-trip, silent fallback or second kernel.",
+  "native_functionality_or_lle_or_audio_or_performance_qualified_by_this_audit": false,
+  "final_lle_comparison": "required-deferred",
+  "next_action": "Validator directs ONE A4 executable reference-boundary inventory/admission contract; reject unavailable original/whole-game LLE selections before outputs/lifecycle. No gameplay/strict-boot/A5.",
+  "validation_disposition": {
+    "status": "PASS-failure-disposition",
+    "validator": "terra_validate_a3_sas",
+    "checks": 400,
+    "root_reproduced_checks": 400,
+    "issue_status": "deferred",
+    "native_sas_changed": false,
+    "original_synthesis_executed": false,
+    "success_pr": false
+  }
+}

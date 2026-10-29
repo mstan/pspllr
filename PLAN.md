@@ -511,7 +511,7 @@ PR or default promotion. Invalid-input rejection remains required. [Failure evid
 Earlier14-second
 diagnostics ended before MPEG startup and are not movie-boundary evidence.
 
-**Current item A3 synthesis counterpart viability (`beads-tud.30.17.4`):** the
+**A3 synthesis counterpart deferred/unresolved (`beads-tud.30.17.4`):** the
 movie validator directs ONE next slice: inspect retained `sceSasCore` profiles
 and owned `sc_sascore.prx`; establish its ME/decoder dependencies and whether an
 original counterpart can run in the existing single memory/kernel/UID/scheduler
@@ -520,9 +520,31 @@ source admission and retained evidence; only then use the smallest muted,
 capacity-reserved existing-prefix control if viable. No counterfeit opt-out
 through native synthesis, silent fallback or second kernel. If unavailable,
 record the exact blocker in Beads and obtain a fresh validation-only disposition.
+Source admission now fails for an honest original counterpart: the actual disc
+SAS1.03 submits ME commands`0x100`/`0x101` and imports `sceMeCore_driver::3D5F109C` and
+`sceMeMemory_driver::C86500E3/5AD660FA`, absent from the adopted HLE providers.
+Owned6.61 SAS/ME wrapper files do not supply a runnable closure in this domain;
+Jpcsp's command HLE calls native SAS again. No selector, forced-load game run or
+source/default change is made. Record this exact missing original ME closure
+in Beads: fresh `terra_validate_a3_sas` passes400 checks, independently decrypts
+and parses the actual module, and root reproduces all400 checks under reservation.
+This original closure stays deferred/unresolved; no success PR or selector
+promotion. [Evidence](docs/PSPLLR_SAS_COUNTERPART_VIABILITY_RESULTS.md).
 No next item before that validator's instruction; successful implementation
 requires its PR and exact remote verification. Preserve ATRAC/window safeguards,
 GoW/XMB/WIP/saves; no CPU conversion, gameplay expansion, visible launch or merge.
+
+**Current item A4 executable reference inventory/admission:** SAS validator
+directs ONE bounded contract in the owned entry/build path. Preserve exact
+input/build/provenance/dependency identities for runnable original ATRAC and its
+shared native kernel/codec; distinguish original MPEG/PSMF's working prefix from
+unreached PSMFPlayer/unimplemented coherent selection, and unavailable original
+SAS/ME closure. Separate counterpart existence, selectable implementation,
+independent original scope and deferred final comparison. Reject unavailable
+original groups and whole-game LLE requests before output/lifecycle mutation;
+no silent fallback or second kernel. Use retained receipts and focused admission
+checks; no gameplay, visible launch, strict boot, exhaustive comparison or A5.
+Root implements/verifies, then appoints a fresh validator before PR/advancement.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
