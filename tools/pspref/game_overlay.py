@@ -123,6 +123,12 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             if not runtime.get('owned_entry') or runtime['ram_code_guard'] != POLICY:
                 raise ValueError('RAM code guard requires the owned product entry')
             expected['ram_code_guard'] = POLICY
+        if 'instruction_diagnostics' in runtime:
+            from pspllr_diagnostics import INSTRUCTION_POLICY, POLICY
+            if (not runtime.get('owned_entry') or runtime.get('production_diagnostics') != POLICY or
+                    runtime['instruction_diagnostics'] != INSTRUCTION_POLICY):
+                raise ValueError('Instruction diagnostics require the owned production diagnostics entry')
+            expected['instruction_diagnostics'] = INSTRUCTION_POLICY
         if (not aot_profile or runtime != expected or
                 runtime['cpu_policy'] not in POLICIES):
             raise ValueError('Unsupported PSPLLR runtime selection')
@@ -155,6 +161,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
         if 'ram_code_guard' in runtime:
             from pspllr_memory import apply
             files = apply(files, root)
+        if 'instruction_diagnostics' in runtime:
+            from pspllr_diagnostics import apply_instruction_calls
+            files = apply_instruction_calls(files, summary['compiled_instructions'])
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -204,6 +213,8 @@ def main():
         runtime['transfer_uploads'] = TRANSFER_POLICY
         from pspllr_memory import POLICY as MEMORY_POLICY
         runtime['ram_code_guard'] = MEMORY_POLICY
+        from pspllr_diagnostics import INSTRUCTION_POLICY
+        runtime['instruction_diagnostics'] = INSTRUCTION_POLICY
     if args.owned_window:
         runtime['owned_window'] = 'pspllr-win32-session-v1'
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)

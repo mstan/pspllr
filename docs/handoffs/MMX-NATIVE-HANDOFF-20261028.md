@@ -21,6 +21,16 @@ owner/genuineXMB/builds/evidence/unopened13. Fullcounts1/20/12/4, finalLLErequir
 deferred and wholefloor/othergates open. Centralpush103.1sexit0 completed; latest
 final/claim notes localdurable fornormal nextsync. No forcedlocks.
 
+Candidate42 source35 changes ONLY68550 diagnostic call/count boundaries; exact
+inverse restores37 and all34otherfiles/profileheader unchanged. Guard skips only
+bothflagsfalse, preserving original postcall flagcheck/ME-after-Observe behavior.
+Root83hostmethods pass, incl1536actualprofiler/controlcases and4semanticmutants.
+No built cost/adoption/PR claim yet. First two6GiB build reservations refused RAM
+headroom with zerojobslaunched; rawoutputs retained. Samebudget retry02 starts
+healthy MSVC compilation; no budget/lock/owner changes. SOURCE42/build42running,
+previousCOMPILED41diagnostic; explicit frozen37baseline until build succeeds.
+Root remains on this item; build/matched cost/freshvalidator/PR gate outstanding.
+
 ## Prior serial A5 GE batching/decoded reuse item
 
 Math `.30.16.8` is DEFERRED/unresolved after fresh196+69 checks and root265,

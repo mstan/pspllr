@@ -854,6 +854,16 @@ visible/desktop/device/hardware/strictboot/GoW work or merge. Preserve9WIP/saves
 settings/owner/genuineXMB/builds/evidence/unopened13. Catalog18 stays Partial and
 full ledger1historical/20Partial/12Open/4Parked until demonstrated exit evidence.
 
+Candidate42 source35 changes ONLY68550 diagnostic call/count boundaries; exact
+inverse restores37 and all34otherfiles/profileheader unchanged. Guard skips only
+bothflagsfalse, preserving original postcall flagcheck/ME-after-Observe behavior.
+Root83hostmethods pass, incl1536actualprofiler/controlcases and4semanticmutants.
+No built cost/adoption/PR claim yet. First two6GiB build reservations refused RAM
+headroom with zerojobslaunched; rawoutputs retained. Samebudget retry02 starts
+healthy MSVC compilation; no budget/lock/owner changes. SOURCE42/build42running,
+previousCOMPILED41diagnostic; explicit frozen37baseline until build succeeds.
+Root remains on this item; build/matched cost/freshvalidator/PR gate outstanding.
+
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
 | A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial.** Headless entry/PR2 and window implementation/preparation/PR3 passed fresh validation and exact remote blob verification. Host13 builds `PSPLLR.exe`, passes57methods/31admission probes and prepares an isolated normal-window/audio session. Never opened; every actual interactive observation remains Unverified. Same adopted domain, no donor application navigation or second kernel. Broader interactive qualification remains open. [Window boundary](docs/PSPLLR_WINDOW_HOST_RESULTS.md). |
