@@ -53,19 +53,20 @@
       "schema": "pspllr.cpu-terminal.v1",
       "owner": "PSPLLR",
       "cpuPolicy": "aot-with-residual",
-      "interpreterDispatches": 2023982,
+      "interpreterDispatches": 2023991,
       "aotCoverageRejected": false,
       "cpuBackendRejected": false,
       "aotRejectedPC": 0
     },
-    "wall_seconds_including_observer": 20.640999999945052,
+    "wall_seconds_including_observer": 32.25,
     "wall_is_matched_performance": false
   },
   "tests": {
-    "methods": 40,
+    "methods": 41,
     "skipped": 0,
-    "actual_native_admission_probes": 7,
-    "lifecycle_spy_is_lle_agreement": false
+    "actual_native_admission_probes": 13,
+    "lifecycle_spy_is_lle_agreement": false,
+    "original_admission_and_service_faults_rejected": true
   },
   "images": [
     {
@@ -203,6 +204,106 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-entry-08.json",
       "sha256": "eb089c2dd69dbd7886506608aeaceb6d021baa8f6f4a5e0f476bb9034b8c0ec7",
       "bytes": 1680
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-09-entry\\receipt.json",
+      "sha256": "ffbfbba9879034d7e9b2a5d552512c21daf77e0669b32ee7c8fc6da9dca36c24",
+      "bytes": 63346
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-09-entry\\receipt.json",
+      "sha256": "1153a727e782a7005859463d554afc03972bfcfef5c64d8d2448678e7d8d9238",
+      "bytes": 19309
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-build-09-entry.json",
+      "sha256": "dac12bbdc5ebef0df95a8c88a92f14a9f0ec3b034ad9ffb32d7051360a045b7a",
+      "bytes": 2101
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\entry-probes-09\\receipt.json",
+      "sha256": "32c1f5826b322cef94884cba1b58bac6d82f9647d8af65440864556222ce2610",
+      "bytes": 5406
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-probe-entry-09.json",
+      "sha256": "ddec1e4487093e6c5a745a9f371e2306277192d5a8dc5efc74c930a1d5d86f91",
+      "bytes": 1706
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-09\\receipt.json",
+      "sha256": "942808c42d9bad66cb7010011449758d44e5862eb427d3fccf076f76ccfbd157",
+      "bytes": 606811
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-09\\session.json",
+      "sha256": "39f8cbde28a9cb057ec931075c3d2892268ccd5324aed514a29723a3a5578590",
+      "bytes": 2416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-09\\entry-report.json",
+      "sha256": "73bb886b4ddbf88d56e3010b4d685f55741cea05871abf66a059a1822020bd75",
+      "bytes": 258
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-09\\cpu-terminal.json",
+      "sha256": "8c31d5acc3062b4603361c431b657671ff0b380eac1d7500186319c9436b504f",
+      "bytes": 190
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-entry-09.json",
+      "sha256": "c49aaba9c96967961ede127570b2ced4053bf7a3ca09abf50d2aff45dd5c955b",
+      "bytes": 2635
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-a1-02.txt",
+      "sha256": "0c9a97b133a43b0e556143a3da03a899f195b7f4c269d45a930de51fa5b8037f",
+      "bytes": 6774
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-a1-02.json",
+      "sha256": "a207ea4b962a74fad1137184d7fe34394b5ee8ac0ba9aea48c8fe7ee05891c27",
+      "bytes": 1777
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\original-entry-rejections-09.txt",
+      "sha256": "d12506b1f3fa2e44cd8c625768c52555bd3ed702193ccb09b961c722f36dc31b",
+      "bytes": 8503
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-original-entry-rejections-09.json",
+      "sha256": "eaa3da28b6dfab0f9bae175d1f2907b9aecec766e62fe2534b5d1d81c3389ee8",
+      "bytes": 1787
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a1-entry-01\\validation.json",
+      "sha256": "8559b0ec8d670a453233289e449207da34ea3ca6fac3cf9a2d8963be703e8563",
+      "bytes": 1843
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a1-entry-01\\adversarial.json",
+      "sha256": "ccef3a52b9b71dac18063adbe87ee9a3c04755f8434dbf74e4263293c5b5aef9",
+      "bytes": 2291
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-entry-09.py",
+      "sha256": "46bf911bce9b4aebf5d2ac2ce7f2874ae408334d6c5440d4425adeaf1f4daeeb",
+      "bytes": 2810
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-entry-09.json",
+      "sha256": "32d3ae4119e591881ede12046537a70ebd3374002610d4259bfe51e608270aa4",
+      "bytes": 361
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-entry-09.json",
+      "sha256": "aeb36f8bfbb5b13482b22e8d0bee62070659d39bcf04e9f4460b4d213916fb22",
+      "bytes": 1099
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-entry-09-retry1.json",
+      "sha256": "a0efc9024e30431985f2c1252cd6e3fab39d4711d3fa577388cdef15ac3a782e",
+      "bytes": 1685
     }
   ],
   "current_source_pins": [
@@ -223,13 +324,26 @@
     },
     {
       "relative": "tools/pspref/pspllr_entry.py",
-      "sha256": "10a78146323b504dde04beb1eef09ef8b35f27b1cf26115d987d0ecc994947aa",
-      "bytes": 8631
+      "sha256": "928145828a27d5157f4bb179caaa3f6f93e0123702b42a42c3e5a0c7d36c5ac0",
+      "bytes": 9426
     },
     {
       "relative": "tools/pspref/pspllr_entry_test.py",
-      "sha256": "346a125274ab3952b534cc85b92ff4c7772994c42796f1739555281fc7323549",
-      "bytes": 6624
+      "sha256": "209aba094d563bf8ef01ad04ee21832837bd4fcd22c92d86a42bbd9e008cd2c2",
+      "bytes": 8536
     }
+  ],
+  "initial_candidate": {
+    "head": "101560275354c6b742bf7366f738cadffe6cc10e",
+    "build": "pspllr-headless-08-entry",
+    "functional_run_passed": true,
+    "admission_review": "failed;batch/NUL/caller-HLE-selector defects",
+    "validator": "validator-a1-entry-01/validation.json"
+  },
+  "corrected_candidate": "pspllr-headless-09-entry",
+  "admission_repairs": [
+    "one absolute regular-file image before lifecycle",
+    "escape-aware NUL rejection before gason keys/value truncation",
+    "reset donor HLE override flags0 after INI, preserving pinned default module policy"
   ]
 }

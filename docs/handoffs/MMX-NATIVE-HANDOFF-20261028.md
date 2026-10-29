@@ -6,15 +6,20 @@ R0 passed fresh validation and PR verification:
 [PR1](https://github.com/mstan/psprecomp/pull/1), head09a7426/baseb18b39a.
 Its validator instructed A1. `beads-qqtl` now implements the native PSPLLR
 session entry over the explicit single adopted domain; it is awaiting its own
-fresh validator/stacked PR. `pspllr-overlay-08-entry` is applied to the shared
-cache, and `pspllr-headless-08-entry/installation/PSPLLR.exe` builds. Actual
+fresh validator/stacked PR. `pspllr-overlay-09-entry` is applied to the shared
+cache, and `pspllr-headless-09-entry/installation/PSPLLR.exe` builds. Actual
 native description/admission probes pass; one unchanged muted/unprofiled
-New Game route08 captures14images and exits0 with completed entry/CPU reports.
+New Game route09 captures14images and exits0 with completed entry/CPU reports.
 Normal `aot-with-residual` now has this functional game run; CPU coverage remains
 the accepted earlier capture07 measurement, with no new percentage claimed.
-No desktop08 exists or visible launch occurred. Interactive owned frontend,
+No desktop09 exists or visible launch occurred. Interactive owned frontend,
 A3/A4 and other PLAN obligations remain open. Preserve native saves and all
 parked artifacts. [Entry evidence](../PSPLLR_ENTRY_ADOPTION_RESULTS.md).
+
+Initial08 was rejected for batch/NUL/config-selector admission defects despite
+its functional route. Corrected09 repairs them, passes41host methods/13 actual
+native admission probes and rejects original1015602 controls. Its fresh
+validator must still pass and verify its PR before the next item.
 
 Older "current/source-only" sections below describe their checkpoint times.
 

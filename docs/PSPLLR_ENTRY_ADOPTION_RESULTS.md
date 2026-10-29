@@ -6,7 +6,8 @@ This is a bounded headless entry/admission slice. It does not complete an
 interactive frontend, service qualification, runnable LLE opt-out or delivery.
 
 The native PSPLLR entry accepts only `--session <session.json>` or `--describe`.
-It validates the session before entering the adopted lifecycle, fixes the CPU
+It requires one absolute regular input file and validates the session before
+entering the adopted lifecycle, fixes the CPU
 policy to the built selection, defaults services to `native-adopted`, and
 rejects unavailable LLE selection. General donor CLI commands, application
 navigation and automatic backend selection are not exposed. The installed
@@ -26,7 +27,7 @@ correctness. No second kernel, guest allocator, UID pool or scheduler is added.
 | Memory/CPU state | Adopted `Core/MemMap.cpp`, `Core/MIPS/MIPS.cpp`, `Core/System.cpp` | Existing memory/address-space and `currentMIPS` authority; no shadow RAM or second guest CPU |
 | Kernel/UID/lifetime | Adopted `Core/HLE/sceKernel.cpp` and existing service/object implementations | Existing `kernelObjects` pool and allocator; broad service lifetime agreement remains unqualified |
 | Guest scheduling/time | Adopted ThreadMan and CoreTiming through the same core | One guest scheduler; host thread pool is platform infrastructure, not a second guest scheduler |
-| HLE/service policy | Explicit `native-adopted` dependency group | Native default; whole-game LLE counterpart unavailable and rejected, so A3/A4 remain open |
+| HLE/service policy | Explicit `native-adopted` default module group | Native default; whole-game LLE counterpart unavailable and rejected, so A3/A4 remain open |
 | Graphics/media/audio | Existing donor GPU/HLE/media modules over the same guest memory | D3D11/software selection is explicit; no renderer-equivalence, audio/A-V or performance pass |
 | Reporting | PSPLLR entry completion report plus existing CPU terminal report | Preserve selected entry/domain/service identity and actual completion/exit; a started or foreign report cannot pass |
 
@@ -42,18 +43,28 @@ The session supplies owned input, isolated config/memstick/NAND/report paths,
 explicit graphics, debugger port and bounded guest/wall limits. Optional input,
 screenshots and PCM requests pass through as typed fields, without shell
 execution or arbitrary donor arguments. Function replacements and vertex JIT
-are disabled after appended configuration is loaded; CPU admission stays fixed
+are disabled, and caller HLE selector flags are cleared after appended
+configuration is loaded; CPU admission stays fixed
 by the build policy. The validation harness uses fresh private directories.
 
-The C++ entry/parser tests link the actual pinned gason parser. Only the
-adopted lifecycle is a declared spy; no CPU, renderer or kernel runs in those
-tests. Root40 methods pass with no skips. The built native entry also passes7
+Independent review rejected the initial08 candidate despite its functional
+route: batch-image syntax, escaped-NUL truncation and caller INI HLE selectors
+could bypass admission. Corrected09 rejects the first two before lifecycle
+entry and resets `iDisableHLE`/`iForceEnableHLE` after appended configuration.
+The group preserves pinned donor default module behavior; it is not independent
+per-service HLE/LLE qualification. The original08 rejection evidence is retained.
+Compiled controls also reject the original1015602 behavior.
+
+The C++ entry/parser tests link the actual pinned gason parser. The adopted
+lifecycle/config store are declared spies; the actual transformed post-INI
+policy block runs against hostile selector values. No CPU, renderer or kernel runs in those
+tests. Root41 methods pass with no skips. The built native entry also passes13
 actual executable probes: description, missing session, donor navigation/backend,
-unavailable LLE, mismatched CPU and unknown-field rejection. Those probes create
+unavailable LLE, mismatched CPU, unknown fields, batch paths and NUL rejection. Those probes create
 no guest profile/report directories and enter no core lifecycle.
 
-`pspllr-headless-08-entry` builds successfully with the unchanged68,550 static
-sites and normal `aot-with-residual` policy. `route-pspllr-entry-08` runs the
+`pspllr-headless-09-entry` builds successfully with the unchanged68,550 static
+sites and normal `aot-with-residual` policy. `route-pspllr-entry-09` runs the
 existing110guest-second startup/New Game/highway input once, muted and capacity
 reserved. It executes `PSPLLR.exe --session ...`, exits0 and writes completed
 entry/domain and CPU-policy reports plus14 scheduled captures. Eleven PNG
@@ -61,9 +72,9 @@ files match capture07 exactly. The three differing pairs are save14's timestamp
 and highway80/90; root reviewed the scenes, without a pixel-equivalence claim.
 The final110 image also matches capture07 exactly.
 
-This run is unprofiled. Its process-terminal interpreter count2,023,982 includes
+This run is unprofiled. Its process-terminal interpreter count2,023,991 includes
 post-checkpoint execution and supplies no native-coverage denominator. Keep the
-accepted capture07 percentage scoped to that earlier profile. Its20.641-second
+accepted capture07 percentage scoped to that earlier profile. Its32.250-second
 wall time includes the observer and differs in diagnostics from capture07;
 there is no matched performance comparison or new performance pass. No visible
 game/desktop launch, new gameplay exploration or CPU conversion occurred.

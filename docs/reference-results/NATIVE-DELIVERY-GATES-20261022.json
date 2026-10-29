@@ -329,6 +329,10 @@
     "hle_opt_out_available": false,
     "final_lle_comparison": "required-deferred-unqualified",
     "performance_qualified": false,
-    "review": "awaiting fresh validator and stacked PR"
+    "review": "awaiting fresh validator and stacked PR",
+    "corrected_candidate": "pspllr-headless-09-entry",
+    "initial_candidate_admission": "08 rejected; batch/NUL/config selectors repaired",
+    "host_methods": 41,
+    "native_admission_probes": 13
   }
 }

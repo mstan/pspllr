@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX
-from pspllr_entry import CPP, validate_report
+from pspllr_entry import CPP, apply, validate_report
 from xmb_build import executable_name
 
 
@@ -45,12 +45,26 @@ class CompiledEntryTests(unittest.TestCase):
         cls.folder = Path(cls.tmp.name)
         cls.exe = cls.folder/'entry.exe'
         source = cls.folder/'entry.cpp'
+        frozen = Path(os.environ['PSPLLR_POLICY_DONOR_ROOT'])/'headless/Headless.cpp'
+        transformed = apply({'headless/Headless.cpp': frozen.read_bytes()})['headless/Headless.cpp'].decode()
+        start = transformed.index('// PSPLLR fixes execution admission')
+        last = 'g_Config.iCpuCore = (int)CPUCore::INTERPRETER;'
+        end = transformed.index(last, start) + len(last)
+        # Execute the real transformed post-INI block with hostile preexisting
+        # selectors. The spy checks its behavior, not a duplicated policy body.
+        configuration = transformed[start:end]
         # Actual gason parser and entry C++; explicit lifecycle spy starts no CPU,
         # renderer, kernel or audio and reveals exactly when admission succeeded.
         source.write_text('#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n'
             '#include <string>\n#include <vector>\n#define PPSSPP_PLATFORM(x) 0\n'
             'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
+            'enum class CPUCore { INTERPRETER=3 };\n'
+            'struct Config { bool bFuncReplacements=true,bVertexDecoderJit=true; '
+            'int iCpuCore=99,iDisableHLE=73,iForceEnableHLE=97; } g_Config;\n'
             'static int PspllrAdoptedHostMain(int argc,const char *argv[]) {\n'
+            +configuration+'\n'
+            'if (g_Config.bFuncReplacements || g_Config.bVertexDecoderJit || '
+            'g_Config.iCpuCore!=3 || g_Config.iDisableHLE || g_Config.iForceEnableHLE) return 71;\n'
             'std::puts("adopted-host-entered");\n'
             'for(int i=0;i<argc;++i) std::puts(argv[i]); return 0; }\n'+CPP, encoding='utf-8')
         result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc', '/Od',
@@ -66,8 +80,10 @@ class CompiledEntryTests(unittest.TestCase):
             timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def session(self):
+        image = self.folder/'owned game.iso'
+        image.write_bytes(b'isolated lifecycle-spy fixture; not a disc or game')
         return dict(schema='pspllr.session.v1', cpu_policy='aot-with-residual',
-            image='E:/owned game.iso', config='G:/isolated/config.ini', memstick='G:/isolated/memstick',
+            image=str(image), config='G:/isolated/config.ini', memstick='G:/isolated/memstick',
             nand='G:/isolated/nand', cpu_report=str(self.folder/'cpu.json'),
             entry_report=str(self.folder/'entry.json'), graphics='d3d11',
             debugger_port=29119, wall_seconds=90, guest_seconds=111,
@@ -107,6 +123,17 @@ class CompiledEntryTests(unittest.TestCase):
             bad = dict(self.session(), **{key: value})
             with self.subTest(key=key, value=value):
                 result = self.run_session(bad)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn('adopted-host-entered', result.stdout)
+
+    def test_batch_paths_and_nul_policy_strings_reject_before_lifecycle(self):
+        cases = [('image', '@-'), ('image', 'E:/content/...'), ('image', str(self.folder)),
+                 ('image', str(self.folder/'missing.iso')), ('image', 'relative.iso'),
+                 ('services', 'native-adopted\0lle'), ('cpu_policy', 'aot-with-residual\0jit'),
+                 ('schema', 'pspllr.session.v1\0foreign'), ('schema\0foreign', 'pspllr.session.v1')]
+        for key, value in cases:
+            with self.subTest(key=key, value=value):
+                result = self.run_session(dict(self.session(), **{key: value}))
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertNotIn('adopted-host-entered', result.stdout)
         for raw in ['{}', '{', '[]', ' '*65537,

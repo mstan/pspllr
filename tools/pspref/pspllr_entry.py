@@ -52,6 +52,14 @@ static bool Number(const JsonValue &root, const char *key, double &out) {
 }
 static bool Parse(std::string input, Session &s) {
     if (input.empty() || input.size() > 65536 || input.find('\0') != std::string::npos) return false;
+    // gason stores strings as NUL-terminated pointers without their decoded
+    // lengths. Reject encoded NULs in keys/values before that representation
+    // can truncate a requested policy. Skip escaped backslashes as a pair.
+    for (size_t i = 0; i + 1 < input.size(); ++i) {
+        if (input[i] != '\\') continue;
+        if (input.compare(i, 6, "\\u0000") == 0) return false;
+        ++i;
+    }
     JsonValue root;
     JsonAllocator allocator;
     char *end = nullptr;
@@ -119,6 +127,12 @@ static int Main(int argc, const char *argv[]) {
         std::fprintf(stderr, "PSPLLR: invalid session or unavailable CPU/service selection; only native-adopted HLE is available\n");
         return 2;
     }
+    std::error_code imageError;
+    const auto image = std::filesystem::u8path(s.image);
+    if (!image.is_absolute() || !std::filesystem::is_regular_file(image, imageError) || imageError) {
+        std::fprintf(stderr, "PSPLLR: session image must be one absolute regular file\n");
+        return 2;
+    }
 #if defined(_WIN32)
     if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
 #else
@@ -163,6 +177,8 @@ def apply(files):
         '\t// PSPLLR fixes execution admission after loading caller presentation settings.\n'
         '\tg_Config.bFuncReplacements = false;\n'
         '\tg_Config.bVertexDecoderJit = false;\n'
+        '\tg_Config.iDisableHLE = 0;\n'
+        '\tg_Config.iForceEnableHLE = 0;\n'
         '\tg_Config.iCpuCore = (int)CPUCore::INTERPRETER;\n')
     text = replace_once(text,
         'coreParameter.bUseVertexDecoderJit = cmdLineOptions.vertexJit.value_or(System_GetPropertyBool(SYSPROP_CAN_JIT));',
