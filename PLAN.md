@@ -819,6 +819,20 @@ audio/I/O/events/uploads tuning, matrix, visible/desktop/device/endpoint/hardwar
 strict-boot/GoW excursion. Preserve9WIP/saves/settings/owner/genuineXMB/GoW/builds
 and unopened window13. No catalog or product gate is closed by attribution alone.
 
+Root39 witness observes16.19M vertices/206.3045ms nested decoder hostwall.
+Native40 fixed-step candidate builds/82host methods pass; private41 proves136688
+actual jobs/15.409M vertices. All35 baseline files remain exact. Eight matched
+existing110s production runs (one confirmation) show candidate CPU+0.94/+4.42/
++16.25/+3.12% and host+1.83/+3.38/+25.51/+8.62%. Reject this package: component
+cost/count improvements do not establish per-game neutral-or-positive built
+cost. Threepairs all14PNG/fullRAM exact; A3B3 only6s/RAMvaries, as baselines do.
+All8PCM/14guestpoints exact. Native job tool/default/tests archived/retired from
+public; decoder/observer source changes reversed and all35 sourcecachefiles exact37.
+SOURCE37/COMPILED41diagnostic, use frozen37. Catalog11Open, no successPR/adoption/
+speedup. Root517 checks/283pins and exact archived82-method replay pass;
+unchanged stubs/purity pass. Fresh failure validator is the remaining gate before
+ONE next instruction. [Evidence](docs/PSPLLR_GE_DECODE_JOB_RESULTS.md).
+
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
 | A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial.** Headless entry/PR2 and window implementation/preparation/PR3 passed fresh validation and exact remote blob verification. Host13 builds `PSPLLR.exe`, passes57methods/31admission probes and prepares an isolated normal-window/audio session. Never opened; every actual interactive observation remains Unverified. Same adopted domain, no donor application navigation or second kernel. Broader interactive qualification remains open. [Window boundary](docs/PSPLLR_WINDOW_HOST_RESULTS.md). |

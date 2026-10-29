@@ -1,0 +1,1601 @@
+{
+  "schema": "pspllr.ge-decode-rejection.v1",
+  "status": "root-rejection-audit-passed-fresh-review-pending",
+  "issue": "beads-tud.30.16.9",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 11,
+  "catalog_state": "Open",
+  "check_count": 517,
+  "samples": [
+    {
+      "label": "a1",
+      "package": "native37",
+      "prefix_cpu_seconds": 18.34375,
+      "host_seconds": 19.655999999959022,
+      "peak_working_set_bytes": 467120128
+    },
+    {
+      "label": "b1",
+      "package": "native40-rejected",
+      "prefix_cpu_seconds": 18.515625,
+      "host_seconds": 20.01500000001397,
+      "peak_working_set_bytes": 489586688
+    },
+    {
+      "label": "b2",
+      "package": "native40-rejected",
+      "prefix_cpu_seconds": 19.1875,
+      "host_seconds": 20.984000000054948,
+      "peak_working_set_bytes": 466653184
+    },
+    {
+      "label": "a2",
+      "package": "native37",
+      "prefix_cpu_seconds": 18.375,
+      "host_seconds": 20.29700000002049,
+      "peak_working_set_bytes": 467181568
+    },
+    {
+      "label": "a3",
+      "package": "native37",
+      "prefix_cpu_seconds": 18.265625,
+      "host_seconds": 19.359000000054948,
+      "peak_working_set_bytes": 467406848
+    },
+    {
+      "label": "b3",
+      "package": "native40-rejected",
+      "prefix_cpu_seconds": 21.234375,
+      "host_seconds": 24.29700000002049,
+      "peak_working_set_bytes": 466976768
+    },
+    {
+      "label": "b4",
+      "package": "native40-rejected",
+      "prefix_cpu_seconds": 19.640625,
+      "host_seconds": 22.45400000002701,
+      "peak_working_set_bytes": 467505152
+    },
+    {
+      "label": "a4",
+      "package": "native37",
+      "prefix_cpu_seconds": 19.046875,
+      "host_seconds": 20.67200000002049,
+      "peak_working_set_bytes": 467947520
+    }
+  ],
+  "pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_delta_percent": 0.9369676320272635,
+      "host_delta_percent": 1.8264143266976784,
+      "png_difference_indices": [],
+      "full_ram_digest_equal": true,
+      "pcm_and_all_guest_checkpoints_equal": true
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_delta_percent": 4.421768707482987,
+      "host_delta_percent": 3.384736660756582,
+      "png_difference_indices": [],
+      "full_ram_digest_equal": true,
+      "pcm_and_all_guest_checkpoints_equal": true
+    },
+    {
+      "baseline": "a3",
+      "candidate": "b3",
+      "cpu_delta_percent": 16.25320786997433,
+      "host_delta_percent": 25.50751588383453,
+      "png_difference_indices": [
+        1
+      ],
+      "full_ram_digest_equal": false,
+      "pcm_and_all_guest_checkpoints_equal": true
+    },
+    {
+      "baseline": "a4",
+      "candidate": "b4",
+      "cpu_delta_percent": 3.1173092698933536,
+      "host_delta_percent": 8.620356037174703,
+      "png_difference_indices": [],
+      "full_ram_digest_equal": true,
+      "pcm_and_all_guest_checkpoints_equal": true
+    }
+  ],
+  "reached_fixed_jobs": [
+    {
+      "kind": 3,
+      "format": 474,
+      "steps": 4,
+      "compiled": 2,
+      "calls": 85754,
+      "hostNs": 27137100,
+      "units": 9066739,
+      "maxUnits": 607,
+      "maxDepth": 4
+    },
+    {
+      "kind": 3,
+      "format": 115650,
+      "steps": 4,
+      "compiled": 2,
+      "calls": 50934,
+      "hostNs": 89347100,
+      "units": 6342435,
+      "maxUnits": 457,
+      "maxDepth": 3
+    }
+  ],
+  "decision": "Reject native40 fixed-step package; keep native37. No per-game neutral-or-positive built cost established. No success PR/default promotion.",
+  "limitations": "Nested private job timings and activity-triggered stacks are selectors, not CPU shares/speedup. One6s/RAM difference also exists across baselines; undiagnosed. Step doubles are control-flow evidence, not real math/GPU/LLE qualification. RAM comparisons use full32MiB observed digests, not retained raw RAM bytes.",
+  "final_lle_comparison": "required-deferred",
+  "catalog_counts": {
+    "historical_bounded_complete": 1,
+    "partial": 20,
+    "open": 12,
+    "parked": 4
+  },
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\receipt.json",
+      "bytes": 25794,
+      "sha256": "5c08499d38659aa793032acd7680798dc208c362054c2a3fbd0351f45876c3ec"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-40-native\\receipt.json",
+      "bytes": 26518,
+      "sha256": "3118915fbdd7844509d7eefb542720c051b1a0595103f61dc6a7f8d33608af36"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\headless\\Headless.cpp",
+      "bytes": 86583,
+      "sha256": "28f376cf412e7d5a301717db08576bcd3278e70db6a42b500c68d9b616384ccc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\CmdLine.cpp",
+      "bytes": 34835,
+      "sha256": "ef381be83621033ce5947bebd1f5d2d8df1d2620d9e6946bae82dc954306aff2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceKernelModule.cpp",
+      "bytes": 160175,
+      "sha256": "49a5c051a048991d88d38b04e3c2ae099173a9e1e3fbd3c5ff5cfce978ff778b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceChkreg.cpp",
+      "bytes": 1311,
+      "sha256": "0963c2731b200277f78db424434ccf378ade6f1bb41941e39f91692a7ed775fe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceVshBridge.cpp",
+      "bytes": 2531,
+      "sha256": "a99fa397d564eb0f9c0abf6a9be4f2affaa962909e1ddc953fe4519be3c83a9f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\MIPS.cpp",
+      "bytes": 16679,
+      "sha256": "0177c2840d07c7f314cd1986b1bc2bb5098546caf793d34860365845704b0d8e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\LICENSE.TXT",
+      "bytes": 19740,
+      "sha256": "ff265754cbb2e0d3b674f90a79ef5bbaa1f7f1075aec9f5e241524520e5049fa"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\MIPSTables.cpp",
+      "bytes": 69496,
+      "sha256": "ad282f87387cdec5399b8b49d65f699f3f558c573bdb62dd62d35a63180a830b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\Interpreter.cpp",
+      "bytes": 40556,
+      "sha256": "6ef5cbe144f9e2f9cf2f9a999df254c29334c648f7097470f287ca372f2e70df"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\HLE.cpp",
+      "bytes": 55246,
+      "sha256": "a4be2ab450aa6fcefc829f27a7178c3debca0c9e07ea5ec6cbf4cda803731660"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\Debugger\\WebSocket\\CPUCoreSubscriber.cpp",
+      "bytes": 30885,
+      "sha256": "3b9082b932e90ccfa8b61b8cf1ca79ad0250bb051d9f6b0e107db1d5de129620"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\UI\\NativeApp.cpp",
+      "bytes": 72638,
+      "sha256": "17f3cb97c67e1ea1b4aff87c1bc746bbe71cc24fc18a12b01888247711fcac1e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Windows\\main.cpp",
+      "bytes": 46488,
+      "sha256": "7fb8c013c5639d9b92c93e4f95c2ebc14b450ad3c433828c19d4c182a432f3d7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbProfile.h",
+      "bytes": 2533,
+      "sha256": "2ef68ffd467f0cc9730b7bef5c5add2b653026f7d7b2be6116d29b96668b1d98"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbAot.inl",
+      "bytes": 41934377,
+      "sha256": "7106d8c592a486521dab508357f8d8067d9eedb6160e52922ae792f635bff87a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\Screenshot.cpp",
+      "bytes": 17719,
+      "sha256": "33c186e21408b4741930194c20b30acb1454a27614433a2d1844cf2d64e7ae62"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbLive.h",
+      "bytes": 6813,
+      "sha256": "c3c4dc5c5da4fe3365260e877109f5eb96434651c7bd78350d16be338a125982"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceReg.cpp",
+      "bytes": 77857,
+      "sha256": "ede8f2848519243506fac613eff8cc403b5f37a1ad88acc02f11bce4fe91cf5f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\NativeRegistryIntegerImage.h",
+      "bytes": 14254,
+      "sha256": "ee8a7f847a64f894ae93f572fbc62ead990fab251dc9da2dcc08309ba6476f7b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceKernelHeap.cpp",
+      "bytes": 13634,
+      "sha256": "22a16ecb063c17f6c63cb5fb7ed74d83a79426a59002005c3294cad286beaa10"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceKernelMemory.cpp",
+      "bytes": 75657,
+      "sha256": "fa8df40b26aa33f4cac7b2a9572570f0bbcdf6e2b1241c81c8c11ac910164349"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbContent.h",
+      "bytes": 4817,
+      "sha256": "2a8a205834a5d49063e0f3302e8d89f5c4e7464325c0edf98be8c3e89a41312b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbFrame.h",
+      "bytes": 609,
+      "sha256": "04f74ca91163e7c0ad56a700ec1c6a7fc8d06e8c85285a99cb8d99443ba6c9bc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\PspllrServices.h",
+      "bytes": 1075,
+      "sha256": "ccaa0765e4bd9472b064c8161885691ab13d20efe95828dfdac3a087ef53a13c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\headless\\WindowsHeadlessHost.cpp",
+      "bytes": 1927,
+      "sha256": "519f62e3410e6008be273958991d12278cc125330facc169e080d1525404b7a5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\headless\\Headless.vcxproj",
+      "bytes": 27073,
+      "sha256": "25f887bd01011e23c84e6cdb5e1946952505c8ad7174ac58dfa503368f097e6c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Windows\\WASAPIContext.cpp",
+      "bytes": 30724,
+      "sha256": "a80f5f2d7b863908a0b5996a186e078d39ea018c724d94bc77210a629e4b1c67"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Windows\\GPU\\D3D11Context.cpp",
+      "bytes": 10317,
+      "sha256": "d454a5f6fb9332027130fb63693533abcdb332413d6d914bd20871d2082b5182"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Common\\Crypto\\sha256.h",
+      "bytes": 1247,
+      "sha256": "b56996a99c0e204fed2ecf515d552687e92fa717a9d41ed9992b55ee53b38eb7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Common\\Crypto\\sha256.cpp",
+      "bytes": 9070,
+      "sha256": "5978a51cdf51701d650d34a31c73808f3d56d8a36954b18b0a85668f36703832"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\SaveState.cpp",
+      "bytes": 54447,
+      "sha256": "cd5f78ab56d305994ee4de56fd1f035febf955a800d74d6e36acd75c17b90dd8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\PspllrReferences.h",
+      "bytes": 519,
+      "sha256": "e8ad8e73c58a54522197cf7def1f92c1a7ed496a4677aaace3a14248fd4f33ab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\GPU\\Common\\FramebufferManagerCommon.cpp",
+      "bytes": 176213,
+      "sha256": "77178f0299e7b2d1c3e15cf6cdc26d49c438df3236d00e2b8d67d13181775e50"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MemMap.h",
+      "bytes": 31208,
+      "sha256": "12a4fdec3e3c7dbb2161644eb20b0b81439a9f137c98ad84aafe6fdaa8cdbbb0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\Util\\PPGeDraw.cpp",
+      "bytes": 46317,
+      "sha256": "30287ac3ae0e960be6c0eb0360d0c6ff02c7fbd06060bf465954cc8e5ca2ba6b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\receipt.json",
+      "bytes": 4068,
+      "sha256": "c66bc74fd3bad63c29eacb690801c315fc5288e9adecc2014216da76ddad20a8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\game_overlay.py",
+      "bytes": 13487,
+      "sha256": "888e8c2b9a8f9342ea22e2d1b673b7a66212cc222bce736add2dda1a50930962"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\game_overlay_test.py",
+      "bytes": 4563,
+      "sha256": "a185a906e557d2888ed114bd5070b0c059e32e684748629a603216f050586953"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_ge_decode.py",
+      "bytes": 1781,
+      "sha256": "504bcba0540083f3eade025ef008755433aade0bafd761c3344c15ef92e206d5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_ge_decode_test.py",
+      "bytes": 7178,
+      "sha256": "ba9a8d89244548be397a527c2e9949b7a60c982b658bdc18f6765f9a8370d8a3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\game_native_cpu.py",
+      "bytes": 3702,
+      "sha256": "c49fba1508759684b28be2aad45db1ff80220197ba393cc6dd8a6e0caf9ebd71"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\game_runtime_policy.py",
+      "bytes": 10156,
+      "sha256": "29a81ae948b7d782e20457e8ee767c78cdf2163cb07b2e9d7e2a5e92e5685abc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\game_native_syscall.py",
+      "bytes": 1898,
+      "sha256": "6a62fbea11d7322a511a404f885ac16e54e96f0426a39946cbced236f0c0ea5a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_entry.py",
+      "bytes": 12443,
+      "sha256": "594636d0d56a739c0749947e433efee47ac160dd30e34993b3b4838fe7ae6f52"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_services.py",
+      "bytes": 8439,
+      "sha256": "73ec99ae635d01b7cac21566d078b6e4d513f5eea6976778974a46d898d2f2ff"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_references.py",
+      "bytes": 9540,
+      "sha256": "9fe466f79c54fe1f4e24cde6c9949e3ef3b418524b9d3bf55050464098b39507"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_diagnostics.py",
+      "bytes": 734,
+      "sha256": "493b98a09035a6f461adb5edccf01b6d09985187583dfa3482ec09ef167d6700"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_transfers.py",
+      "bytes": 2119,
+      "sha256": "4afaba137a92548e91128376c2dd99fc173feb4606aa5997730034a510c4ba97"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_memory.py",
+      "bytes": 1845,
+      "sha256": "886f44e99d5678ddb23d5ed1ec9cd92ca85d2cdc8d5cbb71fcdec28a96cfd1b7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\rejected-ge-decode-40-tools\\pspllr_ge_decode.py",
+      "bytes": 1781,
+      "sha256": "504bcba0540083f3eade025ef008755433aade0bafd761c3344c15ef92e206d5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-ge-decode-40-native\\receipt.json",
+      "bytes": 68496,
+      "sha256": "599deb74a2971b0ff704dad17ef7cc199bc283dd6af0fa26bb32417575bfab26"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-memory-37-native\\receipt.json",
+      "bytes": 67814,
+      "sha256": "9c70051df396b821c05e4a407a933e0eb9454973fcb43f7e740ee7c73e33a3ae"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-39b-generator\\original\\GPU\\Common\\VertexDecoderCommon.cpp",
+      "bytes": 60705,
+      "sha256": "dc6ce638bd4abb473beaf5c9cab9e39dfb7dc92756bf94660f23a8f5a5b11b05"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-40-native\\sources\\GPU\\Common\\VertexDecoderCommon.cpp",
+      "bytes": 61652,
+      "sha256": "c90b5f72a8e3c1debd65ad40aa40417d2b8486b0b6d6a31fec967686f98047e3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\installation\\PSPLLR.exe",
+      "bytes": 35852800,
+      "sha256": "1ac16d86c30b6b096f11d6f2e281d2cbf0b7adf6f05bf6e2cf9e46a7e5aa401d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-40-native\\installation\\PSPLLR.exe",
+      "bytes": 35853824,
+      "sha256": "2d7e095836cb272d5e47ef7d2cbf3ab0e7f371b2aa902de14394762e8bcb9bab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\receipt.json",
+      "bytes": 28516,
+      "sha256": "fb759038858743659b9283459e1b297bff7ab7e915c8a4200bbde9323bc0c3fe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\PspllrGeDecodeProfile.h",
+      "bytes": 2269,
+      "sha256": "44bee2c744afa4787eea598fff47e11682f3436a2c879206dd75456de529c632"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\D3D11\\DrawEngineD3D11.cpp",
+      "bytes": 20738,
+      "sha256": "0b277d67231c665b5fdc940f4c9ef0542b130fe24a51843b6d94e14741dd6e2d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\VertexDecoderCommon.cpp",
+      "bytes": 60832,
+      "sha256": "5636f7878e95ff68e6f3e5e3a962a0b8dba5aa4ad01c78fc4ff932c7ebe0be33"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\DrawEngineCommon.cpp",
+      "bytes": 51457,
+      "sha256": "855f9abe54d94baabfe24f68b3d796defd7d96f5a7be7e00667cf0125386f5fd"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-39-source-pins.json",
+      "bytes": 3231,
+      "sha256": "3a9d97b3e3ad752d90d7810dfb8539f2fb46b250c318c75b5d7b778ad34a43a0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-39\\receipt.json",
+      "bytes": 623843,
+      "sha256": "1d566021a6b9b630b2bd3a3f565eacacce244a6c3abfdd387b74f519b7a42728"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-39\\console.txt",
+      "bytes": 4817,
+      "sha256": "ca4e2cca9711e92a16709a05fb78595a7c4d06c17c0995528b33e23f01696571"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-39\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-attribution-39.json",
+      "bytes": 1318,
+      "sha256": "9072851dc6e4203a603f76fea59dbd6658cb25052a67ed6444b318099b4927ef"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-attribution-39.json",
+      "bytes": 2692,
+      "sha256": "d20ee072d6ff3d97bccd0793731ea6ea2a8ad0ac825b260e1746b409409b2dd5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\receipt.json",
+      "bytes": 28516,
+      "sha256": "8175be02e978193386092b17246a6cfc3b3adc02ad6c5b1828c1c363fd446e00"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\PspllrGeDecodeProfile.h",
+      "bytes": 2269,
+      "sha256": "44bee2c744afa4787eea598fff47e11682f3436a2c879206dd75456de529c632"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\D3D11\\DrawEngineD3D11.cpp",
+      "bytes": 20738,
+      "sha256": "0b277d67231c665b5fdc940f4c9ef0542b130fe24a51843b6d94e14741dd6e2d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\VertexDecoderCommon.cpp",
+      "bytes": 61909,
+      "sha256": "7282a5820c6db6cdbff0978ab5b06d5259c62233274bf9ee2ccbfbcce2b7356f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\DrawEngineCommon.cpp",
+      "bytes": 51457,
+      "sha256": "855f9abe54d94baabfe24f68b3d796defd7d96f5a7be7e00667cf0125386f5fd"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-41-source-pins.json",
+      "bytes": 3234,
+      "sha256": "f97f3488e7e4b33e1179d8c551f9caebb76e7019567662007872ae1faa354693"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-41-fixed-job-rules.json",
+      "bytes": 1200,
+      "sha256": "57dddcacf4c0f072b90cd4622a9c8e38e0828bd1dc138d6ec7cf6edb293c8d24"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-41\\receipt.json",
+      "bytes": 616998,
+      "sha256": "902f4cf4b869b8ceed9d121418a90cf05611e24af6dcd3be02508e001bfc8da1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-41\\console.txt",
+      "bytes": 5106,
+      "sha256": "19688c18b1ecb8edcebc193d775f659116e14a4ccebc4809a49224dc3cd16616"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-41\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-attribution-41.json",
+      "bytes": 1318,
+      "sha256": "ca0d63d230ec81acc044a1d5c8daad9b80840dbea3c2940de0cb67f9d76f230f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-attribution-41.json",
+      "bytes": 2688,
+      "sha256": "010659f237ea9de040425fa13d4e820488d2c34360d70f69b4c1587db22d1ec1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-capture-07\\receipt.json",
+      "bytes": 34904904,
+      "sha256": "9b6757261a1f4bdf706269c646991a8db14f8717cddbebc6b1d993b909ca487e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\receipt.json",
+      "bytes": 616742,
+      "sha256": "a039f5c5fe1fa366e7c3048ea1ba61228291b0d863ff0734ed5346b45e362caa"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-a1.json",
+      "bytes": 1301,
+      "sha256": "478358d7017eb2b13702af7223082a9cee2cc5a8beb89792bd08aba0ade43c5d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a1.json",
+      "bytes": 2665,
+      "sha256": "5cdfb904c3b1156a4281e63c3a08b26762660e23d80b3ea7d6ee55c0c04dbf1b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a1.txt",
+      "bytes": 1168,
+      "sha256": "0a15d3278aee22c326f03a63bcb9f189039edb9c74d1c8ad9bf9027d195e72d6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\session.json",
+      "bytes": 2548,
+      "sha256": "08e2dabf6449ffaea8b50d41fa0a5b9a995ef28e32330c91040f0759fd827dd3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-14.0.png",
+      "bytes": 114549,
+      "sha256": "d793b7993297d6201fa434364f8ab22c83978d30b83bdd2911160bdb36f82941"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\console.txt",
+      "bytes": 1615,
+      "sha256": "b8a65a2b90dc5ee6ab00cc172c3f5b57fc3bc3d5108365f0635681a0fe1fcf6b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a1\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\receipt.json",
+      "bytes": 616799,
+      "sha256": "c02758f0b3cbaf1d0240a0a1ada0b31dedf08e848d346a98340c32f2755bbf5a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-b1.json",
+      "bytes": 1304,
+      "sha256": "28ee86787a0bcfd3b9fc5d39568bc9581581ded51af6a856d95f4ac70e207fff"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b1.json",
+      "bytes": 2669,
+      "sha256": "cd62536f9b406ea11d6c6b02d51df0766fa850991660f2a5b2fe4c86a12ba050"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b1.txt",
+      "bytes": 1171,
+      "sha256": "87372725166d480fd80ecf6fdba5097c88367bfd43a964c6a72fc2e4d1257da8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\session.json",
+      "bytes": 2548,
+      "sha256": "95b13419682d7f839bfc9860935a9f270bbb1578c76615522714113bc2544de1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-14.0.png",
+      "bytes": 114549,
+      "sha256": "d793b7993297d6201fa434364f8ab22c83978d30b83bdd2911160bdb36f82941"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\console.txt",
+      "bytes": 1615,
+      "sha256": "66f39befb58539e7678454b2af8f516bab244fdd26415da9f8cb1db6e3a62837"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b1\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\receipt.json",
+      "bytes": 623703,
+      "sha256": "b0d9ea8529e628387cf6273a59a0da0e6971fca837574f4cdeb4f2272b3aee21"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-b2.json",
+      "bytes": 1304,
+      "sha256": "8b7df3e835702757f60d1433da1648e9c9bf16991b14154ccefbc57915ff5432"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b2.json",
+      "bytes": 2690,
+      "sha256": "7aa7f692221c417edebc8448ae2949f1f757fec331a9410cfdbf5d601a39ed5b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b2.txt",
+      "bytes": 1171,
+      "sha256": "56f86ea2a43fb661af4cc9056df1608ad996ca6dfea87844dd3f7c793f2c3a92"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\session.json",
+      "bytes": 2547,
+      "sha256": "d4e7909e49154ef58cb8f6bd65ef1cc1c7b03d447d410921979580b6f05ed49f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-14.0.png",
+      "bytes": 114541,
+      "sha256": "17336f9613316a32b4c76f8035c617f088de4c03aa0254729338dcb0297dd46c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\console.txt",
+      "bytes": 1615,
+      "sha256": "d4a3d32fcd2ba9c5bf0e90467549e39d5a6f166ce0b253e375ae3d380cc03fac"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b2\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\receipt.json",
+      "bytes": 616742,
+      "sha256": "f0aac05f3a74a4cca3071d27ed6fb99ad9e6869ecd17f6c845b33a145ff02a4d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-a2.json",
+      "bytes": 1301,
+      "sha256": "06c19795a5834de10c050148f25ccf95475942a1af4a92c5865b67341444ec8b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a2.json",
+      "bytes": 2669,
+      "sha256": "22d572ce11a6ce3038277ddb7bdb18dd43aab03b457fa57918ee1ff86cc488f0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a2.txt",
+      "bytes": 1169,
+      "sha256": "93fbc13e0d281f4ae09cc84015b523139c5ddbca9662468a876765e806a009c7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\session.json",
+      "bytes": 2547,
+      "sha256": "0c403fc951f72eecdb7d410d7381ed054beaf36e51865a64014dc0ef7694bf2f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-14.0.png",
+      "bytes": 114541,
+      "sha256": "17336f9613316a32b4c76f8035c617f088de4c03aa0254729338dcb0297dd46c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\console.txt",
+      "bytes": 1615,
+      "sha256": "e85b73c42d5ebb928f703aa1c04a6436e1d7732cf1c351d356968050cc040c11"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a2\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\receipt.json",
+      "bytes": 621916,
+      "sha256": "7e5dabd468584f04417b971ff98cfb19b15bc96c3aad8317e41395546422b5c7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-a3.json",
+      "bytes": 1301,
+      "sha256": "171df09c311def5a348bde9f7c4e09b8b2072a208545724b392910fc7e8a1b4b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a3.json",
+      "bytes": 2668,
+      "sha256": "92f7ed4315ac0964740b5bfe19383c42ac8ecf6879d495e64ab1d98be9b0aa14"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a3.txt",
+      "bytes": 1170,
+      "sha256": "44b38bb9ab4b3db7a3e59db262054b817d9c42f7cdbac457cdf5eb9df145b74c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\session.json",
+      "bytes": 2548,
+      "sha256": "455521cf02c9df6a1ea89e661579a03a08f3e850eb662616c1a2045186ab0478"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-14.0.png",
+      "bytes": 114584,
+      "sha256": "cbb9ec8ee5c883a26a296999486cd57838679eb69be39cfae1de6b9bcd2fc51d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\console.txt",
+      "bytes": 1615,
+      "sha256": "6ca48bce2caa1e646d5d35ad98add3a23340f327208a8ba59940fe8c913e0f22"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a3\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\receipt.json",
+      "bytes": 621970,
+      "sha256": "c2036da101faed918971dada34ce2c8dbc46930c233e9489c42536f5deacf813"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-b3.json",
+      "bytes": 1304,
+      "sha256": "3de16a83a7964835f39bd951ae1d2e7619fc893b52518a4af7288f2a24f3a11e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b3.json",
+      "bytes": 2690,
+      "sha256": "5183489d70063115d6645047de6ad3af8ab966009254f5bade4ba87e1a4b9a84"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b3.txt",
+      "bytes": 1173,
+      "sha256": "7bd971176894ff602918f856693c62ac6bc05ef3d0f01704524f8bd16e7f6abe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\session.json",
+      "bytes": 2547,
+      "sha256": "c310ad2932b3cb3ec03ded8b33bb197c19e5755751bb6c6bf833b58f17d7acae"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-14.0.png",
+      "bytes": 114427,
+      "sha256": "734ab40c5bf847d4adde7238b03c4fd0eacd1193740b27042cb090c06ec00ff6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\console.txt",
+      "bytes": 1615,
+      "sha256": "ae8ae3091e8528ba7d39307a3d1dcfb6e834b9fe3ab6d86f5bf864c21c437193"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b3\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\receipt.json",
+      "bytes": 616796,
+      "sha256": "4279655ee9814b40203ca22a8f5b44f69db184eab394e3670a857065d915b013"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-b4.json",
+      "bytes": 1304,
+      "sha256": "40f9944bf2a958b1cefd364b20d48755a3bd9508fee1449b14e169da49472afc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b4.json",
+      "bytes": 2672,
+      "sha256": "0a69f8abb2835848392a266777cbf5ac5bea4aa6000939b3cbbec4b89067b835"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-b4.txt",
+      "bytes": 1169,
+      "sha256": "94426d931557e545f8211b8659a449f45628ffa666d7ffd1796e7b2ee5f489b6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\session.json",
+      "bytes": 2548,
+      "sha256": "260503323b5f41ef73bdfb3d350d7723f9f521708763b4b39ffc47e4f11f2a60"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-14.0.png",
+      "bytes": 114583,
+      "sha256": "6da9b47d3ad7a6d5219272ec48fe74053dff1f0774c9fc37d79650d8689042b5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\console.txt",
+      "bytes": 1615,
+      "sha256": "b436103f8579cb9e8ce7f858c87fb8620fe4df8f8250225cdfbd74115240a6ba"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-b4\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\receipt.json",
+      "bytes": 618465,
+      "sha256": "87c1d7ccd108fda181c36d3d8fb228311d9031a211ecda6c8e86c13076208222"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-ge-decode-40-a4.json",
+      "bytes": 1301,
+      "sha256": "205c7c0b43057c0e765719cc81630671c4bc628b5e39afda09a58b4bdc372a30"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a4.json",
+      "bytes": 2697,
+      "sha256": "b2ace2e9ef826d814b1e9f2064e12abc365f17316511b0432c84be15d68b5b67"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-ge-decode-40-a4.txt",
+      "bytes": 1195,
+      "sha256": "13e3ecdac6dcbf4853cbb771459c7efa09d17bfa3015b8effb0450a6c1b2db69"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\session.json",
+      "bytes": 2548,
+      "sha256": "99acf876ff3e5d56206e0c45955d5941492351255c3385c9fa75b6f99dec4433"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-14.0.png",
+      "bytes": 114583,
+      "sha256": "6da9b47d3ad7a6d5219272ec48fe74053dff1f0774c9fc37d79650d8689042b5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\console.txt",
+      "bytes": 1615,
+      "sha256": "32b17545e77c789c5a2eb6bd256b438e5af33fbf1cb34ad65bb295112c7ca513"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-40-a4\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-ge-decode-40.txt",
+      "bytes": 13922,
+      "sha256": "6dfaeb62a5280594909f819b25b07d9b76cf6272e0bce49174fa8057d441e7c9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-rejected-ge-decode-40.txt",
+      "bytes": 13922,
+      "sha256": "22805a3686f6f57aa177674b4215ce9ea4fc4227ff1bccd8b5f33064c0c9fa2b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-host-tests-rejected-ge-decode-40.json",
+      "bytes": 287,
+      "sha256": "eccc397e56e6aef3880f021fea863771f7663e8715f33700778e00fbc22afa9b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-rejected-ge-decode-40-retry01.json",
+      "bytes": 1725,
+      "sha256": "dd9f6fcc633995369c8a3394e416256876b0e14b11949568ac8366b1945467e1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-rejected-ge-decode-40.json",
+      "bytes": 1098,
+      "sha256": "d932693813b5c5e130cd9937bfc1ae418503f3468e6d945baec8f8f22c81615d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-candidate-40-retired.json",
+      "bytes": 427,
+      "sha256": "144a3f0220ff7d62f62a66e0ca944718329e910cf0f13f8c356ebea7a7c6c3d7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-39-restored.json",
+      "bytes": 918,
+      "sha256": "469a6ce1deba1fc76432a01316a3561a2c0a14b680af366f86c27d38158f70d9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-41-restored.json",
+      "bytes": 612,
+      "sha256": "f3f7aee9bf0fc88648892356ac56418bb3ccc029f5fe08b58118dacc2c17fdfc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-all-pairs-40.json",
+      "bytes": 1594,
+      "sha256": "3c1fa30a286e1d71530781b6c9a612964a58164f110048fcf8ee5fa4e4c7274a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-ge-decode-pairs-40.py",
+      "bytes": 1028,
+      "sha256": "12f1ecf663455898639d0dbd3812a9242152c2e87bd89096f5130e8ec93b7b2d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-ge-decode-confirm-40.py",
+      "bytes": 1030,
+      "sha256": "9519e4b14dcb18129ef4bb2ca5f2ecef5473670ac3b0485a51bb79d3c27e9166"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-retirement-40-initial-harness-failure.json",
+      "bytes": 311,
+      "sha256": "8613aa116b7b90d44687a652b6d45eb1a6013c75f89547e25a9519b56dba4515"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-aggregates-39.initial-parser-empty.json",
+      "bytes": 30,
+      "sha256": "85fb24aca670c76b7c790624e39f78199a026b7b8ad144a272f985639f016c2e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-39-source-pins.json.initial-null-unsafe",
+      "bytes": 3218,
+      "sha256": "925afed8a98699dda40d59f351008ccfb1a3f8cf6701415986535c7895bf608b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-ge-decode-rejection-40.json",
+      "bytes": 156,
+      "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\checkpoint.json",
+      "bytes": 2806,
+      "sha256": "f5bf7a41566d3b8ffdc802e00d9328d3a2e19ef92b2281d8ea3e5375f6461fd7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v2.py",
+      "bytes": 16512,
+      "sha256": "af821b67644b6c2b28f1ee365e28a0da8557e827521723e64be38194700bb60d"
+    }
+  ],
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v2.json",
+    "bytes": 108712,
+    "sha256": "94252d3fc69df4cf2db45b210ac2eebd949698548ad8f8e078d1c410f06607bf"
+  },
+  "host_methods": 82,
+  "host_methods_scope": "Exact rejected candidate tool context replayed from private archive, no skips; public code/defaults restored37",
+  "additional_provenance": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-audit-ge-decode-rejection-40-v2.json",
+      "bytes": 480,
+      "sha256": "890fd9744b2504aee06c723b94c41313530a5aeef4e14347d0fbd58f19984182"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-ge-decode-rejection-40-v2.json",
+      "bytes": 1839,
+      "sha256": "04c4e601fb5ed05d8fc754a13c05f82ceefc4cec543c1eb533745fc8607b9921"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40.py",
+      "bytes": 16171,
+      "sha256": "836d96cc90a47658606e2784625c099c7e9316758b549ef1528efc38caf85836"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-ge-decode-rejection-40.json",
+      "bytes": 1852,
+      "sha256": "1ded6e1225a0187f52ee3fca722dc841b4e07284b613b7f51a90d271db30c463"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-audit-40-initial-session-arg-failure.json",
+      "bytes": 602,
+      "sha256": "a1eaa3f15b576f09e02175f6f26456e4470d4bf7f9fd454d6167e356da7ff598"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-ge-decode-rejection-40.json",
+      "bytes": 156,
+      "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-source-policy-ge-decode-rejection-40.json",
+      "bytes": 1775,
+      "sha256": "f878a4753a6235df602c887a59f1b0a5f3083764c7717b133f52d2d10f48a2d6"
+    }
+  ]
+}
