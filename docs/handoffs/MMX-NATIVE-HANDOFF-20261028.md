@@ -11,8 +11,16 @@ Distinguish working ATRAC selection/shared dependencies, original movie prefix
 versus missing coherent selector/unreached PSMFPlayer, and unavailable SAS/ME.
 Reject unavailable original or whole-game LLE requests before output/lifecycle
 changes. No A5/gameplay/strict-boot/visible launch/merge; final comparison stays
-required/deferred. Shared cache remains rejected movie08; preserve all prior
-builds, owner sessions/saves, GoW/XMB/WIP. PLAN is the sole execution queue.
+required/deferred. `.17.5` is claimed. Native24/original25 reference-inventory
+builds succeed,72 host methods/28 actual binary admission probes pass. Four
+new/prior builds regenerate; original18 rehash passes. AOT/adopted lifecycle
+prefixes match previous builds. No new game/device/window launch. Unchanged
+stubs/purity source policy passes; fresh review/stacked PR remain before advancement.
+[A4 evidence](../PSPLLR_REFERENCE_ADMISSION_RESULTS.md). Shared cache now has
+`pspllr-overlay-references-25-original-library`; exact rejected movie08 source is
+preserved and only its checked cache copy was restored before these overlays.
+Preserve native24/window13 and all prior builds, owner sessions/saves, GoW/XMB/WIP.
+PLAN is the sole execution queue.
 
 ## Prior serial A3 synthesis counterpart item
 

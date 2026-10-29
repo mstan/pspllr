@@ -1,0 +1,332 @@
+{
+  "schema": "pspllr.reference-admission-results.v1",
+  "date": "2026-10-29",
+  "issue": "beads-tud.30.17.5",
+  "source_base": "1e3ef06",
+  "plan_file": "PLAN.md",
+  "supporting_evidence_only": true,
+  "status": "implementation-tested-awaiting-fresh-validation",
+  "owner": "PSPLLR",
+  "domain": "adopted-single-domain-v1",
+  "inventory_schema": "pspllr.reference-boundaries.v1",
+  "reference_inventory_bound_to_frozen_build_digest": true,
+  "session_requirements": "optional reference_selections object, requests must match implemented compiled group",
+  "native_hle_default_or_lle_floor_added": false,
+  "whole_game_lle_available": false,
+  "final_lle_comparison": "required-deferred",
+  "builds": [
+    {
+      "name": "pspllr-headless-references-24-native",
+      "atrac": "native",
+      "built": true,
+      "game_run": false
+    },
+    {
+      "name": "pspllr-headless-references-25-original-library",
+      "atrac": "original-library",
+      "built": true,
+      "game_run": false
+    }
+  ],
+  "tests": {
+    "host_methods": 72,
+    "host_skips": 0,
+    "actual_release_binary_admission_probes": 28,
+    "new_and_prior_builds_regenerated": 4,
+    "additional_original18_frozen_rehash": true,
+    "new_gameplay_or_strict_boot": false,
+    "visible_or_device_run": false,
+    "source_policy": "stubs-and-purity-passed-unchanged-authority"
+  },
+  "rejection_contract": [
+    "whole-game LLE",
+    "either movie choice",
+    "original SAS",
+    "mismatched ATRAC",
+    "unknown groups",
+    "wrong types",
+    "nested duplicate keys",
+    "encoded NUL"
+  ],
+  "observable_preservation": [
+    "image/config/session/library bytes",
+    "pre-existing entry/CPU reports",
+    "pre-existing PCM/screenshot outputs",
+    "no lifecycle entry on rejected request"
+  ],
+  "source_difference": {
+    "common_changed": [
+      "headless/Headless.cpp"
+    ],
+    "added": [
+      "Core/HLE/PspllrReferences.h"
+    ],
+    "adopted_lifecycle_prefix_unchanged": true,
+    "aot_batch_unchanged": true,
+    "compiled_sites": 68550
+  },
+  "source_pins": [
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_overlay.py",
+      "bytes": 10930,
+      "sha256": "89a77be0b6f6f8b3161bf1b205085e40668811e2795b97e18032e7ed68375a7b"
+    },
+    {
+      "relative": "tools/pspref/game_overlay_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_overlay_test.py",
+      "bytes": 3747,
+      "sha256": "8d29e86a0d41e06844f7617621c97da5cca2ce9084ce2fc2fcbdb501b3ec0688"
+    },
+    {
+      "relative": "tools/pspref/game_route.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_route.py",
+      "bytes": 27783,
+      "sha256": "a01e3544d785eb5946ac52d705c15c0fcab61321837b3a47f916dbfdeefe6e8b"
+    },
+    {
+      "relative": "tools/pspref/pspllr_references.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_references.py",
+      "bytes": 9540,
+      "sha256": "9fe466f79c54fe1f4e24cde6c9949e3ef3b418524b9d3bf55050464098b39507"
+    },
+    {
+      "relative": "tools/pspref/pspllr_references_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_references_test.py",
+      "bytes": 9936,
+      "sha256": "1ba83e683f197bab9dcfe3d794aed54996c32ed614bb389186285f7249a09e56"
+    }
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-references-24-native\\receipt.json",
+      "bytes": 24812,
+      "sha256": "33ce99ebe2cc0fb8701468ba954e9ec08bb51b2b945e65c4c4c99ffe8c4c08f8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-references-25-original-library\\receipt.json",
+      "bytes": 25213,
+      "sha256": "9b0b06d010ad74620c5394c55bb6d7b90c68490cb8d5a530d07b68d3253c480e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-references-24-native\\receipt.json",
+      "bytes": 66618,
+      "sha256": "96bb407bd51059a47ccd92695cddf22c21217430df5824021d92b1c909e25d28"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-references-25-original-library\\receipt.json",
+      "bytes": 67028,
+      "sha256": "ebcda0e64cc5a808280e821ae59251c835672a5b4a64b43d3cb221913a807775"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-references-24.py",
+      "bytes": 1280,
+      "sha256": "f693858bc36ff44d04aa16bea70dca999994a5d95afc5634603a07dda16eca13"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-references-24.txt",
+      "bytes": 12432,
+      "sha256": "51791a46d3d165ff18a05609b7eb9abfd5944773009bd71b75375fdb2fced296"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-host-tests-references-24.ps1",
+      "bytes": 545,
+      "sha256": "3b091584e67e30afc5323a7ed80f92ce35d96a8ea156f3d0d5b1071f65073431"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-host-tests-references-24.json",
+      "bytes": 317,
+      "sha256": "bcc6040864a45cdda78e3b1fb51bb911aa70edfe667781dc2fea07067c527e98"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-references-24.json",
+      "bytes": 1761,
+      "sha256": "f6c71a2dd83b54902828b9a197a40f37e2fbe4598833bec08b9828f63e4df8b0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probe-references-25.py",
+      "bytes": 4661,
+      "sha256": "4e815560d19b26be2491f569501c707f0f7b7244c74c7252d929c1f9926991df"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probes-references-25\\receipt.json",
+      "bytes": 7116,
+      "sha256": "70f6612dda53ab458fd8309ec6f1a5a27f08d6d3034d5f6d9caaf6345d4aa486"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probes-references-25\\native\\description.json",
+      "bytes": 5153,
+      "sha256": "4791c9e6966ef7405106c88d7e9e6005946d580ac2f3ec9a1e887a0b1e5abbca"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probes-references-25\\original-library\\description.json",
+      "bytes": 5173,
+      "sha256": "decb4d039b6125ef829ba870c1bc0fea21c07e694fa38aab53e19c6b0c2209fe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-probe-references-25.json",
+      "bytes": 273,
+      "sha256": "afb1a21db8137b0b623c8222b84d89284bae63b36a0e5e26f89d925704d0b089"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-probe-references-25.json",
+      "bytes": 1760,
+      "sha256": "d492c81703d964c597c2727a44b3403c4e9c7ea12f85ea9af5827fe2dca7838c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-references-25.py",
+      "bytes": 5327,
+      "sha256": "0eae61d0b1165491a1b96315537551d800d55c0e66622e7987cf38e8fe882ea2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-references-25.json",
+      "bytes": 38266,
+      "sha256": "4fbf5b5b7b1a497ac17ca574a6737bf7c90261fe6a8df48055df8ac4bc4864c4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-audit-references-25.json",
+      "bytes": 273,
+      "sha256": "1f00847c7a85eb22ee0df7d16f345ca0146ef10209d91be905099434c34949f0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-references-25.json",
+      "bytes": 1727,
+      "sha256": "aebc19c0bdbc8fc47e6f1af1a8df1ed0b29d55fd5eb146ce6d03828a5787fc39"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-references-23-attempt01.py",
+      "bytes": 5191,
+      "sha256": "f7bebd60fa8bc7307772eac3b16e1f87afae2b94c2377d7fec75e5d0906b315c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-references-23.json",
+      "bytes": 1758,
+      "sha256": "ca96f85040b2f444a6ea1831e3363e8ba590333a90b260faebc11a31eb716a45"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\cache-references-22-restore.json",
+      "bytes": 565,
+      "sha256": "3c6880c187d21365f8932a03e5ba4bf8cc2e37e07f423cd26d2188163a9f2d64"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\storage-references-22.json",
+      "bytes": 1942,
+      "sha256": "f614038c8d5b46d6c520762ed7f14377758060434cb0bc4eb9ad5177f76f4f18"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\refresh-references-25.py",
+      "bytes": 1146,
+      "sha256": "5e5a7e0c17660c875c3895786ec3c30685d847831b3ddb81a025b2d45e4cbdb3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\refresh-references-25.json",
+      "bytes": 443,
+      "sha256": "aaf8031bdf2187914e1259fe23a084ee3a825b8235b0276f5ceb98c2e28c969a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-references-23.py",
+      "bytes": 905,
+      "sha256": "8125a734cbe33796a240ae2bcf20aa4a010c9b1c093c41f179947101e730f03f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-references-23.txt",
+      "bytes": 152,
+      "sha256": "86d1bf9fe7c7bd8b01f4578b9a02b5f2794673d74e55fc50b9ab60aa7eb4c43b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-source-policy-references-23.json",
+      "bytes": 279,
+      "sha256": "856cc98837cf1194f8edcb0f6d22979a93a77cd5ffd78ce4922fa376b229a63c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-source-policy-references-23.json",
+      "bytes": 1718,
+      "sha256": "33fbb0d90c7d21cdff97354fd02e7a68ddefcbded3aa029757e91ebb9c06ddf6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-overlay-references-24.json",
+      "bytes": 777,
+      "sha256": "f16717f4b7a03f25ca1882da4915489b349688be83149f1509bd54179972fa6a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-overlay-references-24.json",
+      "bytes": 2297,
+      "sha256": "66ec43cedaf7f0259ec3b39591bc54a30f02715647d4e3b2de538dea661470c0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-build-references-24.json",
+      "bytes": 599,
+      "sha256": "ae38c36ca1992f6752aedca717a6dbeab0ff0f1f94ff03664e57041d53aa4aee"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-references-24.json",
+      "bytes": 2115,
+      "sha256": "1770d0607a8932c4f35eec1d5b6e7b872f0f039271ee28ae289ca29212ebc136"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-overlay-references-25.json",
+      "bytes": 834,
+      "sha256": "4ffe75bc6b3c13cba49ea22d792823ba8647adbed9fe94b7ea971dc8db67881c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-overlay-references-25.json",
+      "bytes": 2379,
+      "sha256": "5e1fcfdf8728cc7c9a7d5181948351d4a447ccc3dc9c99c396b220833280bad5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-build-references-25.json",
+      "bytes": 619,
+      "sha256": "f10b95efca7926cdf16e9a4d97a9ca48ec08dce8f99ee5704f741bbfcb35e8b4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-references-25.json",
+      "bytes": 2136,
+      "sha256": "e02f12b168ebf0a6bdbeb3dcaa120e52b1b01e9ee5ed86554c8f134038998eb6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-references-25.py",
+      "bytes": 905,
+      "sha256": "e875d285df3793324cb2c31700a4a5332dfc725ae82d221b29d33a23ae4b63b9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-references-25.txt",
+      "bytes": 43,
+      "sha256": "5aa0f21f09dbecbc4fc19cadf8ffaf4252fcc28f65cb870e92353360522bc64c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-references-25.json",
+      "bytes": 156,
+      "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-source-policy-references-25.json",
+      "bytes": 279,
+      "sha256": "c0e736c2de22dbc2f3920926492ff855615258e3095e22c11ce2241b8155b3eb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-source-policy-references-25.json",
+      "bytes": 1717,
+      "sha256": "ec75478adca1e89f2db83fe955da2b7494612d4978aaa4b937be98693dd1a2a1"
+    }
+  ],
+  "preservation": {
+    "parked_wip_hashes": 9,
+    "prior_atrac_source_at_commit402e8c44": 5,
+    "prior_atrac_private_pins": 29,
+    "canonical_gates_unchanged": true,
+    "window13_unopened_and_unverified": true,
+    "owner_native_saves_or_GoW_XMB_changed": false
+  },
+  "retained_checker_failure": "Initial historical SAS source resolver omitted the exact retained rejected movie08 MPEG source; fixed resolver uses its pinned copy. Product checks/builds passed; no product repair inferred. First source-policy attempt timed out in unchanged60second Git authority read while F:busy; not a source finding or passing gate. Fresh unchanged policy retry is required.",
+  "shared_cache": "pspllr-overlay-references-25-original-library; native24/window13 retained",
+  "review": {
+    "fresh_validator": "required-before-PR-and-next-item",
+    "success_pr": null,
+    "merge_authorized": false,
+    "A5_started": false
+  },
+  "deferred_service_gaps": [
+    "movie .17.3 native functionality/coherent selector/PSMFPlayer",
+    "SAS .17.4 original ME command/memory/synthesis closure"
+  ]
+}

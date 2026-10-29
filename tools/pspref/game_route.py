@@ -454,7 +454,10 @@ def run(args):
     if session_path:
         try:
             path = out / 'entry-report.json'
-            if 'atrac_streaming_backend' in runtime:
+            if 'reference_inventory' in runtime:
+                from pspllr_references import validate_report
+                record['entry_report'] = validate_report(json.loads(path.read_bytes()), record['exit_code'], runtime)
+            elif 'atrac_streaming_backend' in runtime:
                 from pspllr_services import validate_report
                 record['entry_report'] = validate_report(json.loads(path.read_bytes()), record['exit_code'], runtime)
             else:

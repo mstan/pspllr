@@ -63,6 +63,9 @@ class OverlayCliTests(unittest.TestCase):
                 self.assertEqual(receipt['runtime'], runtime)
                 self.assertIn('pspllr_services.py', helpers)
                 self.assertIn('pspllr_entry.py', helpers)
+                self.assertIn('pspllr_references.py', helpers)
+                from pspllr_references import selection
+                self.assertEqual(runtime['reference_inventory'], selection(expected))
 
     def test_service_selection_requires_owned_entry_before_output_publication(self):
         with self.assertRaisesRegex(ValueError, 'owned entry'):

@@ -534,7 +534,7 @@ No next item before that validator's instruction; successful implementation
 requires its PR and exact remote verification. Preserve ATRAC/window safeguards,
 GoW/XMB/WIP/saves; no CPU conversion, gameplay expansion, visible launch or merge.
 
-**Current item A4 executable reference inventory/admission:** SAS validator
+**Current item A4 executable reference inventory/admission (`beads-tud.30.17.5`):** SAS validator
 directs ONE bounded contract in the owned entry/build path. Preserve exact
 input/build/provenance/dependency identities for runnable original ATRAC and its
 shared native kernel/codec; distinguish original MPEG/PSMF's working prefix from
@@ -545,12 +545,19 @@ original groups and whole-game LLE requests before output/lifecycle mutation;
 no silent fallback or second kernel. Use retained receipts and focused admission
 checks; no gameplay, visible launch, strict boot, exhaustive comparison or A5.
 Root implements/verifies, then appoints a fresh validator before PR/advancement.
+Native24/original25 now build;72 host methods and28 actual release admission
+probes pass without a game/device/window run. Inventory identities bind frozen
+builds, and unsupported requests preserve existing inputs/outputs before the
+lifecycle. Four new/prior build regenerations and original18 rehash pass; AOT
+batch/adopted lifecycle prefix remain unchanged. Unchanged stubs/purity policy
+passes after an earlier Git-authority read timeout; fresh review and PR still
+required before advancement. [A4 evidence](docs/PSPLLR_REFERENCE_ADMISSION_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
 | A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial.** Headless entry/PR2 and window implementation/preparation/PR3 passed fresh validation and exact remote blob verification. Host13 builds `PSPLLR.exe`, passes57methods/31admission probes and prepares an isolated normal-window/audio session. Never opened; every actual interactive observation remains Unverified. Same adopted domain, no donor application navigation or second kernel. Broader interactive qualification remains open. [Window boundary](docs/PSPLLR_WINDOW_HOST_RESULTS.md). |
 | A2 | AOT CPU with accepted explicit residual (`beads-tud.30.16`) | **Accepted for the bounded MMX route.** 68,550 sites; route07 executes1,257,780,310 /1,259,798,896 instructions natively (99.839769%), leaving2,018,586 interpreted (0.160231%). Owner accepts above99.5% and directs moving on. Normal selection is `aot-with-residual`; actual validated07 binary is development `capture`. JIT/IR are disabled. Keep residual reporting, guarded code admission and optional fail-closed `aot-only`; no more VRAM/runtime-page coverage conversion now. Other routes/games remain unqualified. |
-| A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Partial.** ATRAC group/PR4 passed fresh validation and exact remote blob verification. Movie-group native viability fails24decodes/black output in AOT and reference controls; first repair rejected; fresh failure disposition passes, explicitly deferred/unresolved. Original MPEG/PSMF counterpart works; PSMFPlayer not reached. Other groups and whole-game opt-out remain open. Reject unavailable/incompatible choices; no silent fallback, second kernel or live switching. No whole-game LLE floor is claimed. |
+| A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Partial.** ATRAC group/PR4 passed fresh validation and exact remote blob verification. Movie-group native viability fails24decodes/black output in AOT and reference controls; first repair rejected; fresh failure disposition passes, explicitly deferred/unresolved. Original MPEG/PSMF counterpart works; PSMFPlayer not reached. Original SAS/ME closure is separately deferred after400 independently reproduced checks. Other groups and whole-game opt-out remain open. Reject unavailable/incompatible choices; no silent fallback, second kernel or live switching. No whole-game LLE floor is claimed. |
 | A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Partial fixtures, product floor open.** Keep existing bounded original-firmware references runnable; identify unimplemented combined counterparts and their uncertainties. Strict own-runtime boot is still pre-kernel, not a game-capable reference. Preserve input/output/error/ownership/completion witnesses during changes. Final LLE/native agreement is required but deferred; no exhaustive micro-comparison campaign during bring-up. |
 | A5 | Full catalog optimization burndown (`beads-tud.30.16`, campaign `beads-2wy8.1`) | **In progress.** A2's bounded coverage target is accepted. After owned entry/selection, select demonstrated run-loop/whole-job/diagnostic costs6–10/18, coupled rendering3/5/11–14/20, scheduling/services15–17/19/21–24 and measured presentation4/33. CPU residual conversion is deferred by owner request. Record package-specific per-consumer matched neutral/positive measurements, raw samples and regressions. Cover every row below; unmeasured speculation and deferral are not completed optimizations. Keep GoW-specific work parked. |
 | A6 | Functional qualification after native/optimization work (`beads-7n7.1.2`, `.30.15`) | **Deferred by owner priority.** New Game remains available for bounded validation. Later finish two fresh five-minute active MMX routes, broader mechanics/progression, native progress-save/fresh-process reload, audio/A-V and actual interactive performance. XMB deeper provider/model/persistence gaps remain explicit. Preserve owner sessions and native saves. |

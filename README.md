@@ -42,6 +42,13 @@ to native HLE and can select a separately built original-library counterpart
 over the same kernel and native codec. Whole-game LLE opt-out and final
 agreement remain open. [Selected group and limits](docs/PSPLLR_SERVICE_SELECTION_RESULTS.md).
 
+New owned builds also report a frozen reference-boundary inventory. Optional
+session requirements must match the compiled ATRAC/native-SAS choices;
+unavailable movie, original-SAS and whole-game LLE requests reject before output
+or lifecycle changes. The original movie prefix and missing original SAS/ME
+closure stay explicit, with final comparison required and deferred.
+[Inventory and admission](docs/PSPLLR_REFERENCE_ADMISSION_RESULTS.md).
+
 ## Current routes and status
 
 The strict research route is built with
