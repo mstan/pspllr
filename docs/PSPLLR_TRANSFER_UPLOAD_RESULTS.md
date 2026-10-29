@@ -24,14 +24,21 @@ Native30 changes only `MakePixelTexture` in the adopted framebuffer manager.
 When D3D11 receives matching RGBA8888 bytes with a usable row pitch, it uploads
 the visible rectangle using the existing `UpdateTextureRegions` interface.
 The adopted D3D11 backend implements that interface through `UpdateSubresource`.
-This removes the temporary staging-texture allocation, mapping, intermediate
-pixel copy and resource copy from this matching upload path. New textures are
+This removes the explicit staging-texture allocation, mapping, intermediate
+pixel copy and resource copy from the adopted matching upload path. The API and
+driver can still perform internal copies. New textures are
 initialized by that upload before their first draw. Existing retired textures
 receive the same full rectangle. Content hashing, exact-content cache hits,
 the existing three-frame retirement check, rendering and upload statistics stay
 intact. Other backends, formats and unsupported geometry retain the original
 conversion callback. No platform-specific headers, assembly or new host API
 dependency enter the common source.
+
+The source remains valid through the upload call. Microsoft documents that
+`UpdateSubresource` captures its source before returning and accepts the source
+row pitch; resource contention can still cause internal copies. This preserves
+the existing caller's source-buffer lifetime without promising a physical
+zero-copy transfer. [API contract](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-updatesubresource).
 
 All33 native26 frozen source files remain identical, including the full AOT
 translation unit, guards, CPU policy and kernel/service lifecycle. Only the

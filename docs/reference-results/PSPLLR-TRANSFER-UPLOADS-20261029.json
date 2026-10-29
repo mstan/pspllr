@@ -458,5 +458,12 @@
       "bytes": 639,
       "sha256": "bf11baa514923b4adde8921cec9f47e45eeaae712084ff3449dd24140fb3a271"
     }
-  ]
+  ],
+  "public_api_contract": {
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-updatesubresource",
+    "verified_utc_date": "2026-10-29",
+    "source_lifetime": "Source contents captured before return; caller may subsequently reuse/free its source buffer.",
+    "row_pitch": "API accepts source row pitch; existing backend forwards the actual stride.",
+    "copy_limit": "Removal concerns explicit adopted staging operations. Driver may still make internal copies, particularly under resource contention; no physical zero-copy or speedup claim."
+  }
 }
