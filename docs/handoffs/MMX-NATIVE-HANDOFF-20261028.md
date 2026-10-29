@@ -1,6 +1,50 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 scheduling/event job item
+## Current serial A5 RAM/code-access host-cost item
+
+Scheduling `.30.16.6` is deferred/unresolved after193fresh/root checks and41pinned
+artifacts. Its validator directs ONE catalog9 RAM/code-access item. Claimed
+`beads-tud.30.16.7` under `.30.16`, related campaign `beads-2wy8.1` after lookup.
+PLAN is solequeue. Prior audio/I/O/event deferrals remain unresolved, notcompleted.
+
+Native37 now builds and passes79host methods/200root source-output-preservation
+checks.10retained aligned-address leaves among171 allcall Before; selectoronly.
+Direct mainRAM predicate is exactly original main-space valid4 firstbranch;
+everyother address/MEspace uses original validator. Everyinstructionword stays
+live-read; allotherdebugger/control/delay/data/error/cycle/continuation behavior
+unchanged. Other33sourcefiles byteexact; reversingoneguarddelta reconstructs
+entireoldAOT. UnchangedMemMap.h additionallyfrozen:35sources. Explicit new
+runtime ram_code_guard policy/helper; historicalreceipts remain valid.260480
+actual old/newBefore/realpredicate cases plus live-code/alignment/omitted-word
+mutants pass with explicitlower word/debuggerdoubles, notLLEqualification.
+
+Fourinitial matchedruns CPU-5.62/+17.83% have largebaselinevariation, prompting
+ONE tight serial4run confirmation samebinaries CPU-14.52/-2.16%. Costneutral/
+inconclusive, no provenspeedup or reproducibleregression. All4pairs retained.
+Bothconfirmationpairs matchfull32MiBRAM/all6PNG; all8completePCM/six guestpoints
+exact. Initial14s/RAMvariation remainsundiagnosed.68550sites and exitresidual
+1647022 unchanged, no newnativepercentage. Native37 currentcandidate/frozen30
+baseline; sharedSOURCE/COMPILED37. No desktop37, window13unopened/Unverified.
+[Evidence](../PSPLLR_MEMORY_GUARD_RESULTS.md), immutable initial134audit and
+final200audit/8rawroutes/identities under private M. Root stubs/purity pass
+unchanged; freshvalidator/exactstackedPR gate remain before nextitem. No merge or visiblelaunch.
+
+Read gitlog for the latest implementation checkpoint; the bounded memory change
+and final scheduling notes are prepared for fresh review.9parkedWIP stay
+unstaged/unchanged. Remote strategy staysb18b39a; PR7 head0e61f275/base6f84592
+OPEN/UNMERGED. Nextsuccessful reviewbranch stacks onPR7 and includes interim
+failure-record docs; neverpushstrategy. Fullcatalog1historicalboundedcomplete/
+20partial/12open/4parked: row9Partialboundedcandidate, notrow/productcompletion.
+FinalLLErequired/deferred, originalcounterpart gaps/rejection unchanged.
+Preserve9WIP/native saves/settings/GoW/genuineXMB/owner sessions/priorbuilds.
+No unrelatedtuning/coverage/matrix/gameplay/desktop/device/endpoint/hardware/
+strictboot/GoW work. Freshvalidator onlyafterrootchecks thenPR-or-disposition/
+ONE nextinstruction. Centralpush273.6sec exit0 synced through792dab3checkpoint;
+latestfinalscheduling/memoryclaim/results notes localdurable awaitnormalhelper,
+no forcedlocks. Headerlineendingnormalization triggered6min dependentrebuild,
+source semantics unchanged; retainprivateprovenance and cleandisposables later.
+
+## Prior serial A5 scheduling/event job item
 
 I/O `.30.16.5` is deferred/unresolved after fresh258checks/99pinned artifacts;
 root independently reproduces all258 under reservation. Exactobserver controls/

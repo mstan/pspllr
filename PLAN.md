@@ -1,6 +1,6 @@
 # PSPLLR: authoritative execution plan
 
-Updated 2026-10-28. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-29. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -697,7 +697,7 @@ passes258checks/99pinned artifacts; root independently reproduces all258.
 catalog15 scheduling/events item. Cache source30 restored/compiled35diagnostic.
 [Evidence](docs/PSPLLR_IO_JOB_COST_RESULTS.md).
 
-**Current item A5 catalog15 scheduling/event jobs (`beads-tud.30.16.6`):**
+**Prior item A5 catalog15 scheduling/event jobs (`beads-tud.30.16.6`):**
 claimed under `.30.16` after campaign/owning-issue lookup; related to campaign
 `beads-2wy8.1` and existing `.30.14` synchronization/lifecycle qualification.
 Begin retained native19 scheduling/event/interrupt profiles and native27 host
@@ -720,8 +720,44 @@ Nested reschedule185.7491ms/Advance133.6135ms include actual events/recursion; n
 CPU shares or A/B results.108source/output/preservation checks pass; fullPCM/six
 guest checkpoints exact to30,14s/RAM variation remains. No candidate/default:
 propose precise queue/event-consolidation deferral, not row completion or proof
-no future opportunity. Fresh disposition before next. Cache SOURCE30 restored/
-COMPILED36diagnostic. [Evidence](docs/PSPLLR_SCHEDULING_JOB_COST_RESULTS.md).
+no future opportunity. Fresh validation passes193checks/41pinned artifacts; root
+independently reproduces all193. `.16.6` is deferred/unresolved, row15Open, no
+successPR. Validator directs ONE catalog9 RAM/code-access cost item. Cache
+SOURCE30 restored/COMPILED36diagnostic. [Evidence](docs/PSPLLR_SCHEDULING_JOB_COST_RESULTS.md).
+
+**Current item A5 catalog9 RAM/code-access host costs (`beads-tud.30.16.7`):**
+claimed under `.30.16` after campaign/owning-issue lookup; related to campaign
+`beads-2wy8.1`. Start retained native27 aligned-address callsite/stack samples
+and native30 exact sources. Ten aligned-address leaf samples among171 are a
+selector, not exclusive CPU attribution or a proven package. Obtain the smallest
+useful cost/alias/mutability/invalidation witness, then one material coherent
+RAM/code-access optimization or precise deferral. Preserve effective alignment/
+range/MMIO/alias validity and errors, memory ownership/lifetime, mutable-code/
+cache invalidation, delays/interrupts/callbacks/continuation and observable I/O.
+No guard weakening, residual/VRAM/runtime-page conversion or rejected hint work.
+Native30 frozen baseline; cache SOURCE30/COMPILED36diagnostic, exactreceipts only.
+Final LLE required/deferred and fixed honest native/original selection remain.
+Root implements/verifies only this item then fresh validator/PR-or-disposition
+and ONE next instruction. No unrelated audio/IO/event/upload tuning, matrix,
+gameplay/visible/desktop/device/endpoint/hardware/strictboot/GoW work or merge.
+Preserve9WIP/native saves/owner/genuineXMB/builds/window13unopened.
+
+Root37 candidate is implemented/source-checked;79host methods pass, including
+260,480actual old/new guards with original donor predicates, live-word mutation,
+and bad-alignment/omitted-word-check rejection. Retained10aligned-address leaf
+samples alljoin Before. Direct mainRAM fastpredicate is identical to original;
+every other address/ME space retains originalvalidator, all code words remain
+read live. Other33source files exact, oldAOT reconstructedexact by reversingone
+guarddelta; unchangedMemMap.h additionallyfrozen, runtime marker explicit.
+Build37 and eight muted reserved existing-prefix runs now complete;200root
+source/output/preservation checks pass. Initial CPU-5.62/+17.83% under large
+variation prompts one tight confirmation-14.52/-2.16%. Cost neutral/inconclusive,
+no proven speedup/reproducible regression. Confirmation pairs match fullRAM/all6
+images; all8PCM/sixguestcheckpoints exact. Initial14s/RAMvariation remains.
+Fresh validator/PR still before next item. Cache SOURCE/COMPILED37candidate;
+frozen30baseline, no desktop37. Catalog9Partial boundedcandidate, fullcatalog
+1historicalboundedcomplete/20partial/12open/4parked, not row/product completion.
+[Evidence](docs/PSPLLR_MEMORY_GUARD_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -745,8 +781,8 @@ ownership, whole-game coverage, performance or LLE agreement.
 | Original catalog state | Rows | Count |
 |---|---|---:|
 | Bounded implementation complete, historical GoW scope | 1 | 1 |
-| Partial implementation/evidence, acceptance still open | 3,4,6,7,8,14,18–24,31–36 | 19 |
-| Open candidate or functional/delivery gap | 5,9–13,15–17,28–30,37 | 13 |
+| Partial implementation/evidence, acceptance still open | 3,4,6–9,14,18–24,31–36 | 20 |
+| Open candidate or functional/delivery gap | 5,10–13,15–17,28–30,37 | 12 |
 | Parked GoW scope, unfinished | 2,25–27 | 4 |
 | Total | 1–37 | 37 |
 
@@ -767,7 +803,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 6 | Native run-loop cost | **Partial.** XMB attribution shows main loop dominates, housekeeping small. Select substantial host-cost work from measurements; accepted MMX residual is not an active conversion task. |
 | 7 | Static CPU regions | **Partial optimization, coverage accepted.** MMX68,550 sites/99.839769% route07 meets the owner's above99.5% threshold. Leave0.160231% interpretation explicit. Larger regions/handoff reduction require measured benefit and preservation of mutable code, interrupts, delays and callbacks; no coverage chase now. |
 | 8 | Linking / target resolution | **Partial.** Indexed XMB route roughly45s to14s wall and58–59s to27–28s CPU. Extend only where measured material; preserve code validation/invalidation and the explicit accepted residual policy. |
-| 9 | RAM/code-write paths | **Open optimization; residual conversion deferred.** Remove a demonstrated material host cost only when selected from measurements, preserving MMIO, aliases, alignment, code writes and cache effects. Do not resume VRAM/runtime-page CPU coverage work. |
+| 9 | RAM/code-write paths | **Partial bounded candidate.** Native37 specializes the exact original mainRAM instruction-address predicate, retaining the original fallback and every live-word check.79methods/200root checks and four matched MMX pairs pass; cost neutral/inconclusive, no speedup or reproducible regression. Fresh validator/PR remains. Other RAM/write/MMIO/alias/cache paths stay unqualified; no residual/VRAM/runtime-page coverage conversion. |
 | 10 | Whole mathematical jobs | **Open.** Static per-op VFPU emission is CPU coverage, not completion of whole matrix/skinning/transform HLE jobs. Attribute useful combined jobs before replacement. |
 | 11 | GE batching/decoded reuse | **Open.** Preserve live command effects, content/generation/state identity and continuation. |
 | 12 | Geometry/resource reuse | **Open.** Complete dependency/lifetime invalidation plus measured benefit. |

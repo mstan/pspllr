@@ -2,7 +2,8 @@
 
 `beads-tud.30.16.6`, campaign `beads-2wy8.1`, catalog15. Root passes108 source,
 output and preservation checks. This proposes a precise queue/event-consolidation
-deferral; fresh validation-only disposition is required before advancing. No
+deferral. Fresh validation passes193 checks/41 pinned artifacts; root independently
+reproduces all193. `.30.16.6` is deferred/unresolved. No
 optimization candidate/default change or success PR is produced. Catalog15
 stays **Open**; explicit frozen native30 remains production baseline.
 
@@ -83,5 +84,7 @@ The [machine-readable receipt](reference-results/PSPLLR-SCHEDULING-JOB-COST-2026
 pins raw counters, exact sources/helpers/binaries/input/runner, reservations,
 outputs and restoration. Full catalog remains1 historical bounded completion,
 19 partial,13 open and4 parked GoW rows. This does not close catalog15 or wider
-synchronization/lifecycle `.30.14`; no next item before fresh disposition.
-PLAN remains the sole execution queue.
+synchronization/lifecycle `.30.14`. Initial output-path/x64 affinity-control
+harness failures are retained; their repairs affect only private controls. The
+same validator directs ONE next catalog9 RAM/code-access host-cost item after
+root reproduction and Beads deferral. PLAN remains the sole execution queue.

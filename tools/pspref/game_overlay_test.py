@@ -70,6 +70,9 @@ class OverlayCliTests(unittest.TestCase):
                 self.assertIn('pspllr_transfers.py', helpers)
                 from pspllr_transfers import POLICY as TRANSFER_POLICY
                 self.assertEqual(runtime['transfer_uploads'], TRANSFER_POLICY)
+                self.assertIn('pspllr_memory.py', helpers)
+                from pspllr_memory import POLICY as MEMORY_POLICY
+                self.assertEqual(runtime['ram_code_guard'], MEMORY_POLICY)
                 from pspllr_references import selection
                 self.assertEqual(runtime['reference_inventory'], selection(expected))
 

@@ -1,0 +1,596 @@
+{
+  "schema": "pspllr.memory-guard-cost.v1",
+  "status": "root-functional-and-cost-audit-passed-review-pending",
+  "issue": "beads-tud.30.16.7",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 9,
+  "check_count": 200,
+  "source": {
+    "baseline": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-transfers-30-native\\installation\\PSPLLR.exe",
+      "sha256": "5c65e1f384082554733cc3ef9742b0da32cbf2d046970467cd082b5a008d68e0",
+      "bytes": 35852800
+    },
+    "candidate": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\installation\\PSPLLR.exe",
+      "sha256": "1ac16d86c30b6b096f11d6f2e281d2cbf0b7adf6f05bf6e2cf9e46a7e5aa401d",
+      "bytes": 35852800
+    },
+    "all33_other_sources_exact": true,
+    "only_semantic_delta": "Before mainRAM validity predicate; fallback/liveword/debugger/delay/data/lifecycle unchanged",
+    "extra_header": "Core/MemMap.h",
+    "aot_sites_unchanged": 68550,
+    "policy": "main-ram-code-guard-v1"
+  },
+  "samples": [
+    {
+      "label": "a1",
+      "package": "native30-original-code-guard",
+      "cpu_seconds": 5.5625,
+      "host_seconds_with_observer": 6.702999999979511,
+      "boot_ready_seconds_with_debugger": 0.6720000000204891,
+      "peak_resident_bytes": 484732928,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "3fddda4603e2b7e0342ae3408cd484e2830e91d35052004fbf5d3f290ea761cb"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "ed336e1b21adf623f3099c9249a241a12d6bc0ec9ce262a464135720625595ad",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a1\\receipt.json",
+        "bytes": 266968,
+        "sha256": "4a9ea0817d8d4535ac68db356bcb636ee5b7a31da6dd6388dfce0aed10c66a24"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a1.json",
+        "bytes": 2634,
+        "sha256": "637c48b22b41c89a62b3c32d4f28084111ca52350b93a3bc161b2dec5d758f0b"
+      }
+    },
+    {
+      "label": "b1",
+      "package": "mainRAM-code-guard37",
+      "cpu_seconds": 5.25,
+      "host_seconds_with_observer": 5.484000000054948,
+      "boot_ready_seconds_with_debugger": 0.6560000000754371,
+      "peak_resident_bytes": 485711872,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "edb3d9dba72399421a7d5f7e6e10fdb6bbc3227c53281257b939c48b7804d768"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "9634723138d005202084c3d25e62e05c21055c58c0be2fc248487460cc5e8665",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b1\\receipt.json",
+        "bytes": 270467,
+        "sha256": "06720d123ea2b6eaed6f36b62d3d5248591b98c66d4fe9f0239ebff8e12ab821"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b1.json",
+        "bytes": 2685,
+        "sha256": "5d7b1a5f3e306fc94d800156e17ff21d7719de0975b82da09885e56ee775c196"
+      }
+    },
+    {
+      "label": "b2",
+      "package": "mainRAM-code-guard37",
+      "cpu_seconds": 4.75,
+      "host_seconds_with_observer": 5.094000000040978,
+      "boot_ready_seconds_with_debugger": 1.0469999999040738,
+      "peak_resident_bytes": 453734400,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "64235816301b7ad33c445231aa31811ce06d381ac6fd91a4517c58a0a1eece85"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "d3fee64e2819b83b17985b85a37582abcc50a4e5250811a2440167179ec11127",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b2\\receipt.json",
+        "bytes": 265289,
+        "sha256": "ef3d005af9519c67f4ae06f9c5d93148e1feb59b1de9c24d9b2864d816c74879"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b2.json",
+        "bytes": 2660,
+        "sha256": "07589d31bc5b3b506774bbda08eb16ffbe6ff86b099a2244491be17e58b9fc13"
+      }
+    },
+    {
+      "label": "a2",
+      "package": "native30-original-code-guard",
+      "cpu_seconds": 4.03125,
+      "host_seconds_with_observer": 4.717999999993481,
+      "boot_ready_seconds_with_debugger": 1.172000000020489,
+      "peak_resident_bytes": 453480448,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "5413833231660a4e848b4638c8c5baf8baa548c7195d4570e093a6fd89040725"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "23fb72a4e1f58db008d3f3b850468cdf3956b3f180c78e9e7d2b3cf1b7152bb7",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a2\\receipt.json",
+        "bytes": 265239,
+        "sha256": "0387d49a2737fd4fe49010136ae1c3d172abb42d5fea6ae61b38f0f82156d0cf"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a2.json",
+        "bytes": 2658,
+        "sha256": "1162f019bd88dd6a0ebbd19ef101aa822c5e598320310ca4e3e5d3a6cd8839ef"
+      }
+    },
+    {
+      "label": "a3",
+      "package": "native30-original-code-guard",
+      "cpu_seconds": 3.875,
+      "host_seconds_with_observer": 4.26500000001397,
+      "boot_ready_seconds_with_debugger": 0.6559999999590218,
+      "peak_resident_bytes": 454406144,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "02c3e0c5ec477acb490039d74ca03ed5b7f6334d686a9f32496a72701e587d4d"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "769de7426aaf92de7a004c689a44bfb70fbb36eaee89afee02de26f1c952d38f",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a3\\receipt.json",
+        "bytes": 267143,
+        "sha256": "0906bf572f820cc70569f8ac31f07e869922dd9654f1588413ea70eb440be648"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a3.json",
+        "bytes": 2685,
+        "sha256": "76c0d2e6a15788fe99e2b8920f385a0e1b05896a5dd9b0887421c86f8faa1856"
+      }
+    },
+    {
+      "label": "b3",
+      "package": "mainRAM-code-guard37",
+      "cpu_seconds": 3.3125,
+      "host_seconds_with_observer": 3.625,
+      "boot_ready_seconds_with_debugger": 0.625,
+      "peak_resident_bytes": 454008832,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "02c3e0c5ec477acb490039d74ca03ed5b7f6334d686a9f32496a72701e587d4d"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "769de7426aaf92de7a004c689a44bfb70fbb36eaee89afee02de26f1c952d38f",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b3\\receipt.json",
+        "bytes": 267166,
+        "sha256": "287d37cd68367edd50ee52c7889241387d25beb8751398c81e5e95e1d8836dab"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b3.json",
+        "bytes": 2684,
+        "sha256": "9a46b356c2b6e9c1b02cd31c469bd6d696c4407191d5d588f7742cc0556bb6ca"
+      }
+    },
+    {
+      "label": "b4",
+      "package": "mainRAM-code-guard37",
+      "cpu_seconds": 3.53125,
+      "host_seconds_with_observer": 3.702999999979511,
+      "boot_ready_seconds_with_debugger": 0.5150000000139698,
+      "peak_resident_bytes": 453812224,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "ec0bdd95fa06a2a65af6f6d0d46f744f4fdf255dfa06f88d33cbd0b09254585f"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "73c62a8c75708591b2a1bbb472c8936965bab4a23e1b58bb633114b0e782b54e",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b4\\receipt.json",
+        "bytes": 265282,
+        "sha256": "900aa83442f6509ec1c4a7b64f973011dda9d0dd2fbc7a8dc6e7f96c4bfa454d"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b4.json",
+        "bytes": 2670,
+        "sha256": "e6348df43fe49c0c8fc43634a0a70fa6c68de8e96b43483f37b23335c03641bc"
+      }
+    },
+    {
+      "label": "a4",
+      "package": "native30-original-code-guard",
+      "cpu_seconds": 3.609375,
+      "host_seconds_with_observer": 3.9679999999934807,
+      "boot_ready_seconds_with_debugger": 0.5310000000754371,
+      "peak_resident_bytes": 453361664,
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "ec0bdd95fa06a2a65af6f6d0d46f744f4fdf255dfa06f88d33cbd0b09254585f"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "73c62a8c75708591b2a1bbb472c8936965bab4a23e1b58bb633114b0e782b54e",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a4\\receipt.json",
+        "bytes": 266974,
+        "sha256": "acf34c23c884179770741f819f589a58bec6a2929f7ac0df8eb32a9437b1d5a2"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a4.json",
+        "bytes": 2664,
+        "sha256": "cf8322c104e6d26206d648983a6ee02ce23c8272e60032db174b735d2a440a88"
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_percent_change": -5.61797752808989,
+      "host_percent_change": -18.185886915236292,
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "ram_equal": false,
+      "pcm_equal": true
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_percent_change": 17.829457364341096,
+      "host_percent_change": 7.969478593641743,
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "ram_equal": false,
+      "pcm_equal": true
+    },
+    {
+      "baseline": "a3",
+      "candidate": "b3",
+      "cpu_percent_change": -14.516129032258062,
+      "host_percent_change": -15.005861664991171,
+      "differing_images": [],
+      "ram_equal": true,
+      "pcm_equal": true
+    },
+    {
+      "baseline": "a4",
+      "candidate": "b4",
+      "cpu_percent_change": -2.164502164502169,
+      "host_percent_change": -6.6784274197178695,
+      "differing_images": [],
+      "ram_equal": true,
+      "pcm_equal": true
+    }
+  ],
+  "measurement": "Initial four matched A/B/B/A plus one tight four-run confirmation of existing36s startup/movie/title prefixes, same D3D11/affinity3/settings/frozenrunner/input/checkpoints. ProcessCPU/host includes observations, peakRAM before RAMread, boot includes debuggerconnect. Headroom not a win; no interactive/wholegame claim.",
+  "boundary": "Exact original main-space mainRAM valid4 predicate at Before callsite, general original validation every other address/space; live instruction word re-read each time. Original code-write/cache/data/MMIO/alias/errors/debugger/continuation behavior retained, no CPU coverage conversion.",
+  "final_lle_comparison": "required-deferred",
+  "limitations": [
+    "Only bounded MMX prefix; other scenes/consumers/interactive performance unqualified.",
+    "14s animation/fullRAM can vary across retained baselines; no determinism claim.",
+    "Original whole-game floor/coherent opt-outs and final LLE comparison remain incomplete/deferred.",
+    "No gameplay expansion/save progression/audioAV/product or owner-handoff gate closes."
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a1\\receipt.json",
+      "bytes": 266968,
+      "sha256": "4a9ea0817d8d4535ac68db356bcb636ee5b7a31da6dd6388dfce0aed10c66a24"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a1\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a1.json",
+      "bytes": 2634,
+      "sha256": "637c48b22b41c89a62b3c32d4f28084111ca52350b93a3bc161b2dec5d758f0b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-a1.json",
+      "bytes": 1308,
+      "sha256": "8adf1ef4ac5e70a7f6733e2f8b5d3d17887942c39c9972d40b7b760be79c4564"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b1\\receipt.json",
+      "bytes": 270467,
+      "sha256": "06720d123ea2b6eaed6f36b62d3d5248591b98c66d4fe9f0239ebff8e12ab821"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b1\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b1.json",
+      "bytes": 2685,
+      "sha256": "5d7b1a5f3e306fc94d800156e17ff21d7719de0975b82da09885e56ee775c196"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-b1.json",
+      "bytes": 1305,
+      "sha256": "cbb0fbd669f29bd85e2326e8a3b4b8465ded9de03377cf312464a2468a0133d1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b2\\receipt.json",
+      "bytes": 265289,
+      "sha256": "ef3d005af9519c67f4ae06f9c5d93148e1feb59b1de9c24d9b2864d816c74879"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b2\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b2.json",
+      "bytes": 2660,
+      "sha256": "07589d31bc5b3b506774bbda08eb16ffbe6ff86b099a2244491be17e58b9fc13"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-b2.json",
+      "bytes": 1305,
+      "sha256": "de41a8b91798973f1a3bb31ecf28bdd3e332382302cc35ea12868aa9dab07b93"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a2\\receipt.json",
+      "bytes": 265239,
+      "sha256": "0387d49a2737fd4fe49010136ae1c3d172abb42d5fea6ae61b38f0f82156d0cf"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a2\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a2.json",
+      "bytes": 2658,
+      "sha256": "1162f019bd88dd6a0ebbd19ef101aa822c5e598320310ca4e3e5d3a6cd8839ef"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-a2.json",
+      "bytes": 1308,
+      "sha256": "7bc77b3ce6bb13202f768dab6a833446e1bda84f3c60fe7413dd054c39321ed7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a3\\receipt.json",
+      "bytes": 267143,
+      "sha256": "0906bf572f820cc70569f8ac31f07e869922dd9654f1588413ea70eb440be648"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a3\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a3\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a3.json",
+      "bytes": 2685,
+      "sha256": "76c0d2e6a15788fe99e2b8920f385a0e1b05896a5dd9b0887421c86f8faa1856"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-a3.json",
+      "bytes": 1308,
+      "sha256": "271d9fa7f1690cd7a01a8f0bee0a93ebf56b839ecdca6bae32d47b1d173f60c5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b3\\receipt.json",
+      "bytes": 267166,
+      "sha256": "287d37cd68367edd50ee52c7889241387d25beb8751398c81e5e95e1d8836dab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b3\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b3\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b3.json",
+      "bytes": 2684,
+      "sha256": "9a46b356c2b6e9c1b02cd31c469bd6d696c4407191d5d588f7742cc0556bb6ca"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-b3.json",
+      "bytes": 1305,
+      "sha256": "f9223f0befc82105b786e804ce17fcd2e6f4210c63d465c40716d1e252272b4a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b4\\receipt.json",
+      "bytes": 265282,
+      "sha256": "900aa83442f6509ec1c4a7b64f973011dda9d0dd2fbc7a8dc6e7f96c4bfa454d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b4\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-b4\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-b4.json",
+      "bytes": 2670,
+      "sha256": "e6348df43fe49c0c8fc43634a0a70fa6c68de8e96b43483f37b23335c03641bc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-b4.json",
+      "bytes": 1305,
+      "sha256": "5e4d66ddc3ef2407c544f1329d8c759b0e9261aad56a5363cad5d766a652bc3e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a4\\receipt.json",
+      "bytes": 266974,
+      "sha256": "acf34c23c884179770741f819f589a58bec6a2929f7ac0df8eb32a9437b1d5a2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a4\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-memory-37-a4\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-memory-37-a4.json",
+      "bytes": 2664,
+      "sha256": "cf8322c104e6d26206d648983a6ee02ce23c8272e60032db174b735d2a440a88"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-memory-37-a4.json",
+      "bytes": 1308,
+      "sha256": "0a43eca075da79b615254497a17db445e6cfe4b7d270c0e227c28c1529b66828"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\memory-guard-selector-37.json",
+      "bytes": 9615,
+      "sha256": "73e21c850d810401ce8857fb2e36fd628170381737aaf0312b9135f83fe815d6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\receipt.json",
+      "bytes": 25794,
+      "sha256": "5c08499d38659aa793032acd7680798dc208c362054c2a3fbd0351f45876c3ec"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-transfers-30-native\\receipt.json",
+      "bytes": 25388,
+      "sha256": "ae19520d933b838a6f06a811b7fbebf7fb99bf0c6a7f0ac06b8f5aea218b3b53"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-memory-37.json",
+      "bytes": 2145,
+      "sha256": "b857a3ebe1413242acf444fac2e63cdec981647659eb492e204d6f4a1320bdc4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-memory-37.json",
+      "bytes": 1731,
+      "sha256": "61f6e338e7805d4e4d2686693502260e99cd50a446e3ae9a274ffe54bbb14761"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-memory-37.txt",
+      "bytes": 13442,
+      "sha256": "9c0483b9dd00cbe835e3a37994d0426feb1588a3fd804b84a6e7954459e63eab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-memory-guard-37.py",
+      "bytes": 9616,
+      "sha256": "87001e43e012a2222057e5dd30858f917477ca44b8c9ca1da5e14be71a164072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-memory-guard-37.json",
+      "bytes": 21795,
+      "sha256": "7ccf28f1ddd0c26d09180dce4dc3ae5d72391f72ab638514720764689a18b7db"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-memory-guard-confirm-37.py",
+      "bytes": 9856,
+      "sha256": "fb11d4a1a4a7a9a0bb9b26a4681e49c5a3839b69aa6caa34125c7a2f4973b245"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-memory-confirm-37.py",
+      "bytes": 1651,
+      "sha256": "9378a5f42970c523f8d8a000e77cd984f296d8744226e942255990964f6cae01"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\memory-confirmation-37.json",
+      "bytes": 636,
+      "sha256": "665f7d32495eda3ab0162f2f8290ea5fef7745e25ef899370182c4889a052eb3"
+    }
+  ],
+  "performance_classification": "neutral/inconclusive under large variation; no proven speedup or reproducible regression; all4pairs retained",
+  "confirmation_reason": "First CPU-5.62/+17.83% and variablebaselines prompted one tight serial4run confirmation with same binaries; confirmation-14.52/-2.16%, no further package/matrix/gameplay.",
+  "catalog9": "Partial bounded candidate; fresh validation/PR and broader RAM/code-write qualification remain open.",
+  "source_policy": {
+    "status": "passed",
+    "stubs": "unchanged",
+    "purity": "unchanged",
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-memory-guard-37.json",
+      "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+    },
+    "pool": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-source-policy-memory-guard-37.json"
+  }
+}

@@ -660,5 +660,25 @@
   ],
   "decision": "Defer queue/event consolidation in this reached prefix: already event-driven idle and due-event draining; queue insertion2.6117ms/max9visits, callbackcheck8.0775ms/nextthread10.6676ms/switch5.5314ms are nestedhostwall, no material redundant event package demonstrated. Larger aggregate scopes include required callbacks/completion and recursion; do not sum or infer CPU/A-B/speedup. Preserve effects/order/priority/waits/timeouts/cancel/callbacks/interrupts/guesttime/oneauthority. Not proof nofutureoptimization or a reproducedmismatch.",
   "catalog15": "Open; no completed optimization; child precise deferral pending fresh disposition",
-  "unqualified": "No production A/B or scheduler/device PSP timing/lifecycle equivalence; other scenes/consumers/active gameplay and original counterpart/final LLE remain unqualified. Counts/late samples do not authorize event drops or altered timing."
+  "unqualified": "No production A/B or scheduler/device PSP timing/lifecycle equivalence; other scenes/consumers/active gameplay and original counterpart/final LLE remain unqualified. Counts/late samples do not authorize event drops or altered timing.",
+  "fresh_review": {
+    "status": "PASS-precise-deferral",
+    "reviewed_head": "792dab30d66ed080461ec0c1a1064a055794f921",
+    "checks": 193,
+    "artifacts": 41,
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-scheduling-01\\disposition.json",
+      "sha256": "dfe51f032ebd5e91c5de81b5e444531a6e0b3ec26a8dde59d73d4605348d1640"
+    },
+    "root_reproduced_checks": 193,
+    "root_reproduction": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-scheduling-controls-01\\root-reproduction.json",
+      "sha256": "712768fa9ea4ed1c5fb628da894e14b658563ff670daef540b089d4f50436634"
+    },
+    "harness_failures": "First audit output path had Windows literal escaping; first extra-control wrapper lacked x64 HANDLE/size_t affinity types. Corrected private wrappers, original attempts retained; no product defect.",
+    "beads_status": "deferred",
+    "catalog15": "Open",
+    "success_pr": false,
+    "next_single_item": "A5 catalog9 RAM/code-access host costs; beads-tud.30.16.7"
+  }
 }
