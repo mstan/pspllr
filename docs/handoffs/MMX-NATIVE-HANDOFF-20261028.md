@@ -1,56 +1,48 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 native run-loop whole-job item
+## Current serial A5 linking / target-resolution item
 
-Catalog5 precise unresolved deferral passes fresh317 checks and root reproduction
-of all89 added controls/six artifacts byte-identically. SAME validator final
-`7d004ad2ce5d7063098b49826ca1d10a3566b4c8fe942fd0f07b352b701652d0`
-directs ONE catalog6 Native run-loop whole-job cost item. Reclaimed existing
-`beads-tud.30.16.2` after campaign/normal-owner lookup; preserve rejected28 and
-its history, no duplicate investigation or hint/layout/inline retry.
+**Current serial item: A5 catalog8, Linking / target-resolution whole-job cost
+(`beads-tud.30.16.14`).** Catalog6's SAME validator FINALPASS123e4eeb follows
+ROOT reproduction of ALL305 added controls/757 recorded checks and directs this
+ONE item. Normal campaign/parent/global linking and project dispatch/target
+lookups find no existing owner; created/claimed under `.30.16`, campaign-related.
+Explicit actor codex corrects an initial normal claim identity mismatch; no force
+or other owner change.
 
-Start explicit reviewed frozen42/current restored sources and retained27/38
-selectors, which are not current CPU shares. Assess substantial donor run-loop/
-dispatch reuse, obtain only the smallest missing current42 whole-job cost and
-continuation witness on existing36s or exact110s muted reserved routes when
-useful, then one coherent material package or precise unresolved deferral.
-Preserve clocks, waits/scheduling/interrupts/callbacks/ME publication, every
-live-word/code-admission check, CPU policy and continuation in one domain.
-Root checks -> FRESH validator -> root ALL controls -> PR-or-Beads disposition/
-SAME remote gate -> ONE next instruction. No coverage/hints/capture/resource
-tuning, gameplay/matrix/visible/desktop/device/hardware/strict-boot/GoW work or
-merge; never push strategy. Preserve all nine WIP/native saves/settings/owner/
-XMB/GoW/builds/evidence and unopened13. SOURCE42 restored, COMPILED51 retired;
-explicit frozen42 or pinned unchanged-source50 baseline. Whole
-floor/opt-outs/A6/delivery and deferred required LLE remain
-open; counts1 historical/20 Partial/12 Open/4 Parked. Latest normal central
-push113.2s/exit0 synced root49 proposal; later fresh/final/reclaim notes need sync.
+Start explicit reviewed frozen42/current restored35-source42 and retained27/38/50
+selectors, which are not current CPU shares. Assess substantial existing donor
+indexed dispatch/linking and whole-region handoff reuse before local edits.
+Obtain only the smallest missing current matched cost/continuation witness on
+existing36s or exact110s muted reserved workloads if useful, then one coherent
+material package or precise unresolved deferral. Preserve all live-code/data
+admission, mutable code, delay/branch/prefix semantics, cycles, waits/scheduler,
+interrupts/callbacks, ME publication, CPU policy and authoritative domain.
 
-Private50 builds58.234s/exit0 with all35 source bytes42 exact and matching PE/PDB.
-Its one unchanged110s muted reserved route passes577 samples/zero collector
-failures. All21 StepIRBlock and14 GetIRBlockEnd leaves come through native
-Advance. Counts select work, not CPU shares or matched performance;0.9312s
-suspension bias retained. All14 statuses/ticks/wholePCM match known42; only14s
-PNG differs as baselines. RAM not collected: initial analysis assumption retained
-and corrected without another game run. One candidate51 caches static block-end
-classes, retains original state transitions/live guards/delay reads/mutable
-replacement fallback, and passes87 methods/412 state cases/three rejecting
-mutants plus selected-group CLI freezing. Full35-source reversible proof passes;
-build51 succeeds299.25s/zero warnings/errors/3,584bytes smaller. First unchanged
-110s A/B/B/A gives CPU+4.04/+0.22%; ONE same-binary B3/A3/A4/B4 confirmation
-gives+18.64/-14.49%, baseline variation20.31/24.82%. Neutral/inconclusive, not a
-proven win/regression. Neutral is acceptable; duplicated state machine has no
-demonstrated useful benefit, so RETIRED/no promotion/success PR/completion.
-`.16.2` deferred/unresolved, catalog6 Partial. All8 status/ticks/wholePCM exact42,
-only14s PNG/RAM baseline variation unresolved. All35 SOURCE42 restored/public
-code restored/full candidate context archived, archival87 methods/root452 checks
-pass. FRESH reviewer/root ALL controls/SAME final disposition held before next;
-no metadata/hint/layout/inline retuning. First/A3 capacity refusals0launch; retries
-pass. Storage-ledger key error retained/corrected after successful Beads updates.
-Preserve
-all50 jobs/build/symbols/route/analysis and bounded51 test/preparation under M.
-First51 test capacity refusal launched nothing; unchanged-budget retry passed.
-No visible/owner/save changes or CPU coverage/hint/layout/inline retries.
+No accepted-residual conversion, metadata/hint/layout/inline retuning, capture/
+resource tuning, new gameplay/matrix, visible/desktop/device/hardware/strictboot/
+GoW work or merge. Root checks -> FRESH validation-only reviewer -> ROOT ALL
+added controls -> success PR on reviewedPR9 with SAME exact remote/head/base/all-
+blob gate or precise Beads deferral -> SAME reviewer ONE next instruction.
+Never push strategy. SOURCE42 exact/COMPILED51 retired; product baseline explicit
+42 or pinned unchanged-source50. Preserve nineWIP/native saves/settings/owner/
+XMB/GoW/builds/evidence/unopened13. Counts1historical20Partial12Open4Parked and
+whole floor/opt-outs/A6/delivery/required deferred final LLE remain open.
+
+Catalog6 candidate51 is RETIRED, `.16.2` deferred/unresolved, catalog6 Partial,
+no success PR or optimization completion. CPU+4.04/+0.22%, one same-binary
+confirmation+18.64/-14.49%, baseline variation20.31/24.82%: neutral/inconclusive,
+not a proven win/regression. Neutral is allowed; copied state-machine maintenance
+has no demonstrated useful benefit. All35 SOURCE42 restored/public code restored,
+full private context retained,87 host methods/archived87 pass. All8 raw guest
+status/tick/wholePCM sequences match known42; only14s PNG/RAM variation remains
+undiagnosed. No raw RAM bytes retained. Private50 selector577 samples/zero failures/
+matching PDB/0.9312s suspension is not a CPU-share or performance claim; RAM not
+collected. Fresh757 recorded controls, all30 artifacts and selector JSON exact,
+initial harness failure reproduced. Final123e4eeb/rootf312143e and separate final
+pin readback pass. [Run-loop result](docs/PSPLLR_STATIC_BOUNDARIES_RESULTS.md).
+Normal central push102.6s/exit0 synced root proposal; later fresh/final/next notes
+need normal sync. No forced locks.
 
 ## Prior serial A5 guest progress versus presentation item
 

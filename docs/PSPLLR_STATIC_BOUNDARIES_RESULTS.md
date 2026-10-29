@@ -5,7 +5,7 @@ Candidate51 is **retired, not promoted**. Runtime cost is neutral/inconclusive;
 neither a speedup nor a reproducible regression is established. Neutral results
 are acceptable, but this duplicated state machine adds maintenance without a
 demonstrated useful benefit. No success PR or completed optimization is claimed.
-Catalog6 remains Partial and unresolved. Root checks pass; fresh review is pending.
+Catalog6 remains Partial and unresolved. Fresh final review and root reproduction pass757 recorded checks.
 
 The existing native CPU caches cycle cost and whether an instruction ends a
 block. Candidate51 keeps its full block-end class in the same byte of metadata,
@@ -81,3 +81,21 @@ The [machine-readable receipt](reference-results/PSPLLR-STATIC-BOUNDARIES-202610
 pins raw evidence and root checks. PLAN is the sole queue. Fresh validation,
 root reproduction of ALL added controls and the same reviewer's final disposition
 are required before one next instruction; no merge or strategy push.
+
+Fresh review adds257 controls and48 raw-selector checks. Root reproduces all305:
+6,144 actual transitions at donor96/8 limits,16 independent expected edges,
+six rejecting semantic mutants and ten generator rejections. All30 deterministic
+artifacts and selector JSON match byte-for-byte. The original reviewer case-count/
+CRLF harness mistake is retained and reproduced; the corrected C++ is unchanged.
+Truncated Bead-reading, local-path/SERVER selection, count-prediction and root
+missing-output-parent corrections are retained as infrastructure/bookkeeping,
+not product failures. Normal capacity refusals launch nothing; unchanged budgets
+pass naturally. The original reviewed public inputs are frozen at7bc91cc.
+
+Final disposition123e4eeb and root immutable prooff312143e validate the precise
+unresolved deferral. Final artifact readback adds zero behavioral controls;
+root verifies all121 final pins and115 root-proof rows. Both agents remove only
+their16 disposable compiler exe/obj files each, retaining source/results/argv/
+environment and failures. The same validator directs ONE next PLAN item:
+A5 catalog8 linking/target-resolution, claimed as `beads-tud.30.16.14` after normal
+campaign/owner lookup. No success PR, merge, new product or completion is claimed.

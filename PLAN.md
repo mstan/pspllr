@@ -451,56 +451,47 @@ PRs may stack against the preceding reviewed head; filing does not authorize
 merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
 launch, desktop control or hardware probe.
 
-**Current serial item: A5 catalog6, Native run-loop whole-job cost
-(`beads-tud.30.16.2`, reclaimed).** Catalog5's same validator passes its precise
-deferral and root317-check reproduction, then directs this ONE item. Normal
-campaign/owning lookup finds the existing run-loop issue, which is reused.
-Preserve rejected28 and its history; no hint/layout/inline retry. Start from
-reviewed frozen42/current restored sources and retained27/38 selectors, which
-are not current CPU percentages. Assess substantial existing donor run-loop/
-dispatch work. Obtain only the smallest missing current42 cost/continuation
-witness to select one coherent material whole-job package or precise deferral.
+**Current serial item: A5 catalog8, Linking / target-resolution whole-job cost
+(`beads-tud.30.16.14`).** Catalog6's SAME validator FINALPASS123e4eeb follows
+ROOT reproduction of ALL305 added controls/757 recorded checks and directs this
+ONE item. Normal campaign/parent/global linking and project dispatch/target
+lookups find no existing owner; created/claimed under `.30.16`, campaign-related.
+Explicit actor codex corrects an initial normal claim identity mismatch; no force
+or other owner change.
 
-Preserve clocks, scheduling/waits, interrupts/callbacks, ME publication,
-live-word/code admission, CPU policy and continuation in the one authoritative
-domain. Only existing36s or exact110s workloads when useful, serial/muted/
-capacity-reserved with matched raw per-game evidence. No coverage conversion,
-capture/resource tuning, new gameplay/matrix, visible/desktop/device/hardware/
-strict-boot/GoW work or merge. Root checks precede a FRESH validation-only
-reviewer and reproduction of ALL added controls, then precise Beads failure
-disposition or a success PR stacked on reviewed PR9 with the SAME reviewer's
-exact remote/all-blob gate and ONE next instruction. Never push strategy.
-Shared compiled51 is retired; sources are restored42. Explicitly select
-frozen42 or the pinned unchanged-source50 baseline. Preserve nine
-parked WIP, saves/settings, owner/XMB/GoW sessions/builds/evidence and unopened13.
-All broader gates remain open.
+Start explicit reviewed frozen42/current restored35-source42 and retained27/38/50
+selectors, which are not current CPU shares. Assess substantial existing donor
+indexed dispatch/linking and whole-region handoff reuse before local edits.
+Obtain only the smallest missing current matched cost/continuation witness on
+existing36s or exact110s muted reserved workloads if useful, then one coherent
+material package or precise unresolved deferral. Preserve all live-code/data
+admission, mutable code, delay/branch/prefix semantics, cycles, waits/scheduler,
+interrupts/callbacks, ME publication, CPU policy and authoritative domain.
 
-Current catalog6 witness50 builds58.234s/exit0 from all35 reviewed42 sources.
-The unchanged110s muted reserved route completes with577 owned-process stacks,
-zero collector failures and matching PE/PDB. All21 StepIRBlock and14
-GetIRBlockEnd leaf samples come through native Advance. Counts select work;
-they are not CPU shares or A/B evidence. Sampler suspension totals0.9312s;
-RAM was not collected. All14 raw guest statuses/ticks and wholePCM match known42;
-only14s PNG varies as baselines. Initial postprocessing's nonexistent RAM-field
-assumption is retained/corrected without rerunning the game.
+No accepted-residual conversion, metadata/hint/layout/inline retuning, capture/
+resource tuning, new gameplay/matrix, visible/desktop/device/hardware/strictboot/
+GoW work or merge. Root checks -> FRESH validation-only reviewer -> ROOT ALL
+added controls -> success PR on reviewedPR9 with SAME exact remote/head/base/all-
+blob gate or precise Beads deferral -> SAME reviewer ONE next instruction.
+Never push strategy. SOURCE42 exact/COMPILED51 retired; product baseline explicit
+42 or pinned unchanged-source50. Preserve nineWIP/native saves/settings/owner/
+XMB/GoW/builds/evidence/unopened13. Counts1historical20Partial12Open4Parked and
+whole floor/opt-outs/A6/delivery/required deferred final LLE remain open.
 
-One coherent candidate51 predecodes native block-end classes while preserving
-the original block state machine, live-code admission, live delay reads and
-dynamic replacement fallback. All87 host methods pass, including412 original/
-candidate state cases and three rejecting mutants; owned-entry native/original
-frontend CLI helper freezing also passes. Full35-source inverse proof passes;
-build51 succeeds299.25s/zero warnings/errors,3,584bytes smaller. Initial unchanged
-110s unprofiled A/B/B/A gives CPU+4.04/+0.22%; ONE same-binary reversed
-B3/A3/A4/B4 confirmation gives+18.64/-14.49%, baseline variation20.31/24.82%.
-**Neutral/inconclusive, not a proven win or regression.** Neutral is acceptable;
-this duplicated state machine has no demonstrated useful benefit, so retire
-without a success PR or optimization completion. `.16.2` DEFERRED/unresolved,
-catalog6 Partial. All8 status/tick/wholePCM sequences match known42; only14s
-PNG/RAM variation as baselines remains unresolved. All35 SOURCE42 exact, full
-candidate helper/test context archived, public code restored; archived87 methods
-pass. Root452 checks pass. FRESH validation/root ALL controls/SAME reviewer final
-disposition required before any next item. No metadata/hint/layout/inline retry,
-new scene or visible launch. [Run-loop result](docs/PSPLLR_STATIC_BOUNDARIES_RESULTS.md).
+Catalog6 candidate51 is RETIRED, `.16.2` deferred/unresolved, catalog6 Partial,
+no success PR or optimization completion. CPU+4.04/+0.22%, one same-binary
+confirmation+18.64/-14.49%, baseline variation20.31/24.82%: neutral/inconclusive,
+not a proven win/regression. Neutral is allowed; copied state-machine maintenance
+has no demonstrated useful benefit. All35 SOURCE42 restored/public code restored,
+full private context retained,87 host methods/archived87 pass. All8 raw guest
+status/tick/wholePCM sequences match known42; only14s PNG/RAM variation remains
+undiagnosed. No raw RAM bytes retained. Private50 selector577 samples/zero failures/
+matching PDB/0.9312s suspension is not a CPU-share or performance claim; RAM not
+collected. Fresh757 recorded controls, all30 artifacts and selector JSON exact,
+initial harness failure reproduced. Final123e4eeb/rootf312143e and separate final
+pin readback pass. [Run-loop result](docs/PSPLLR_STATIC_BOUNDARIES_RESULTS.md).
+Normal central push102.6s/exit0 synced root proposal; later fresh/final/next notes
+need normal sync. No forced locks.
 
 Catalog5 result: private49 builds72.547s/exit0 and completes the exact
 existing110s muted route.6,635 turnovers cost57.3064ms inclusive host wall;
@@ -1091,7 +1082,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 3 | Accelerated XMB rendering | **Partial.** D3D11 candidate lowers matched diagnostic CPU65.1%/66.3%; finish adopted combined GE boundary and interactive qualification under PSPLLR. |
 | 4 | Interactive performance | **Partial evidence, acceptance open.** Owner MMX qualitative praise, headless costs and image observations exist. Measure final fresh-content cadence/tails, input, startup, CPU/GPU/I/O and audio/A-V; no formal performance pass. |
 | 5 | Progress versus presentation | **Open/deferred.** Private49 measures zero D3D11 presents, one final output copy and57.3064ms nested host frame turnover on the unchanged MMX route. No material redundant presentation job demonstrated or package adopted. Source42 restored; fresh317-check/root reproduction and same-validator final disposition pass. Interactive/other-consumer costs and legal content/generation reuse remain open. |
-| 6 | Native run-loop cost | **Partial/deferred.** Native51 static block-end metadata is retired: CPU+4.04/+0.22%, confirmation+18.64/-14.49%, baseline variation20.31/24.82%; neutral/inconclusive, no proven win/regression or promotion. All35 sources restored42; root452 checks/archived87 methods pass, fresh review pending. Reassess whole jobs; accepted residual is not an active coverage task. |
+| 6 | Native run-loop cost | **Partial/deferred.** Native51 static block-end metadata is retired: CPU+4.04/+0.22%, confirmation+18.64/-14.49%, baseline variation20.31/24.82%; neutral/inconclusive, no proven win/regression or promotion. All35 sources restored42; fresh757 checks/archived87 methods and root ALL-controls reproduction pass; same validator directs catalog8. Reassess whole jobs; accepted residual is not an active coverage task. |
 | 7 | Static CPU regions | **Partial optimization, coverage accepted.** MMX68,550 sites/99.839769% route07 meets the owner's above99.5% threshold. Leave0.160231% interpretation explicit. Larger regions/handoff reduction require measured benefit and preservation of mutable code, interrupts, delays and callbacks; no coverage chase now. |
 | 8 | Linking / target resolution | **Partial.** Indexed XMB route roughly45s to14s wall and58–59s to27–28s CPU. Extend only where measured material; preserve code validation/invalidation and the explicit accepted residual policy. |
 | 9 | RAM/code-write paths | **Partial bounded candidate.** Native37 specializes the exact original mainRAM instruction-address predicate, retaining the original fallback and every live-word check.79methods/200root checks and four matched MMX pairs pass; cost neutral/inconclusive, no speedup or reproducible regression. Fresh224checks/79methods and exact PR8 remote16blob gate pass; OPEN/UNMERGED. Other RAM/write/MMIO/alias/cache paths stay unqualified; no residual/VRAM/runtime-page coverage conversion. |

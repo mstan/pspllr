@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.static-boundary-disposition.v1",
-  "status": "retired-cost-inconclusive-fresh-review-pending",
+  "status": "fresh-final-passed-retired-cost-inconclusive",
   "issue": "beads-tud.30.16.2",
   "campaign": "beads-2wy8.1",
   "catalog_row": 6,
@@ -246,6 +246,36 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\block-confirmation-analysis-51.json",
       "bytes": 4112,
       "sha256": "2df3a6b73c5a78da3701f5f05aa80feca95183e0ba9c1dc6092c389b84dbfdd0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-block-ends-01\\disposition-final.json",
+      "bytes": 5886,
+      "sha256": "123e4eeb0c7c2b81d6e3d72c77442ee5523d58c6b9f8f95f339ebe9380e7f0a8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-block-ends-01\\review-initial.json",
+      "bytes": 5740,
+      "sha256": "22f253dc71cb13792c883da5bf53467741761a4032ebaa0ddc0c5ea837e5cea3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-block-ends-01\\final-artifact-readback.json",
+      "bytes": 39198,
+      "sha256": "ff3c693b11547436b1e0688c6caf5a3ba2202905028c48a17defe30fbafffd53"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-block-ends-controls-01\\root-reproduction.json",
+      "bytes": 29636,
+      "sha256": "f312143ec9b16822dba1a5f61621780954f803df760af0cb507e4fa0a6e509e3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-block-ends-controls-01\\final-receipt.json",
+      "bytes": 31288,
+      "sha256": "76a7b12f5b4134be474a63e7d112d4bf46f2f4afa034f93b9a7bad590ced513e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\reviewed-public-7bc91cc\\manifest.json",
+      "bytes": 1402,
+      "sha256": "4022cc93bbad4ad698c7853223e5b76bb4b41e34e85fcbb500d29dd212d9c1b2"
     }
   ],
   "source_cache": "all35-native42-byte-exact",
@@ -260,6 +290,23 @@
     "open": 12,
     "parked": 4
   },
-  "fresh_review": "pending",
-  "success_pr": null
+  "fresh_review": {
+    "status": "FINAL-PASS-precise-unresolved-deferral",
+    "recorded_checks": 757,
+    "added_checks_reproduced": 305,
+    "added_transitions": 6144,
+    "independent_expected_edges": 16,
+    "added_semantic_mutants": 6,
+    "added_generator_rejections": 10,
+    "deterministic_artifacts_byte_identical": 30,
+    "selector_json_byte_identical": true,
+    "original_harness_failure_reproduced": true,
+    "final_pin_check_new_behavioral_controls": 0
+  },
+  "success_pr": null,
+  "next_plan_item": {
+    "catalog_row": 8,
+    "issue": "beads-tud.30.16.14",
+    "title": "Linking / target-resolution whole-job cost"
+  }
 }
