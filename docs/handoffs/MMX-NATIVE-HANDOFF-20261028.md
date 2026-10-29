@@ -1,5 +1,30 @@
 # MMX native pilot: stopping handoff
 
+## Current serial A3 service-group item
+
+A1 window implementation/preparation passed its fresh validator at `462fab9`;
+[PR3](https://github.com/mstan/psprecomp/pull/3) has exact head/base and all10
+remote blobs independently verified. `beads-tud.30.17.1` closes only that bounded
+implementation. Actual window/input/audio/performance remains Unverified.
+`prepared-window-13` has never opened and must remain unopened unless requested.
+
+The validator directed one next A3 reached-service-group selection. Claimed
+`beads-tud.30.17.2`: ATRAC streaming, native by default with an original-library
+build over the same adopted kernel and `sceAudiocodec`. The original-library
+viability prefix runs successfully; it is not a whole-game LLE floor or final
+comparison. Owned native19/original18 build/run the same six-capture prefix,
+save/load their own disposable states and reject the other selection's state.
+66host methods/20actual native admission probes pass; no interactive launch.
+Shared cache is now `pspllr-overlay-services-18-original-library`; the immutable
+window13/prepared profile stays preserved. Native17's adapter state-version
+failure and earlier private checker errors are retained; native19 fixes it.
+Root final preservation/stubs/purity audits pass; fresh validator and stacked PR
+remain. No next
+item until a fresh validation-only agent disposes this item, followed by its
+PR verification and instruction. [Scope](../PSPLLR_SERVICE_SELECTION_RESULTS.md).
+
+The A1 sections below retain their checkpoint-time observations.
+
 ## Current serial A1 window-host checkpoint
 
 The headless A1 entry passed fresh validation and exact PR2 remote file

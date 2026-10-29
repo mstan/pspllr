@@ -37,6 +37,11 @@ with owned presentation/input/audio paths and no donor application navigation.
 It is prepared and never opened; actual interactive behavior and performance
 remain Unverified. [Window host evidence](docs/PSPLLR_WINDOW_HOST_RESULTS.md).
 
+The first explicit service group is ATRAC streaming: new owned builds default
+to native HLE and can select a separately built original-library counterpart
+over the same kernel and native codec. Whole-game LLE opt-out and final
+agreement remain open. [Selected group and limits](docs/PSPLLR_SERVICE_SELECTION_RESULTS.md).
+
 ## Current routes and status
 
 The strict research route is built with

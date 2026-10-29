@@ -13,7 +13,7 @@ import game_overlay
 
 
 class OverlayCliTests(unittest.TestCase):
-    def invoke(self, aot):
+    def invoke(self, aot, extra=()):
         with tempfile.TemporaryDirectory(prefix='pspllr-overlay-cli-') as tmp:
             root = Path(tmp)/'source'
             root.mkdir()
@@ -28,6 +28,7 @@ class OverlayCliTests(unittest.TestCase):
                 profile.write_text('{}', encoding='utf-8')
                 args += ['--aot-profile', str(profile), '--compiler-donor', str(root)]
                 summary = dict(functions=1, compiled_instructions=1, unsupported=[])
+            args += list(extra)
             # Exercise real parsing, selection, file/receipt publication and helper
             # freezing. Rendering is the external donor boundary, explicitly mocked.
             with patch.object(sys, 'argv', args), contextlib.redirect_stdout(io.StringIO()), \
@@ -53,6 +54,19 @@ class OverlayCliTests(unittest.TestCase):
         self.assertEqual(receipt['runtime'], runtime)
         self.assertFalse(runtime['data_guard_observations'])
         self.assertCountEqual(helpers, ['game_native_cpu.py', 'game_native_syscall.py', 'game_runtime_policy.py'])
+
+    def test_owned_entry_defaults_native_and_freezes_selected_group_generator(self):
+        for extra, expected in (([], 'native'), (['--atrac-backend', 'original-library'], 'original-library')):
+            with self.subTest(expected=expected):
+                receipt, runtime, helpers = self.invoke(True, ['--owned-entry', *extra])
+                self.assertEqual(runtime['atrac_streaming_backend'], expected)
+                self.assertEqual(receipt['runtime'], runtime)
+                self.assertIn('pspllr_services.py', helpers)
+                self.assertIn('pspllr_entry.py', helpers)
+
+    def test_service_selection_requires_owned_entry_before_output_publication(self):
+        with self.assertRaisesRegex(ValueError, 'owned entry'):
+            self.invoke(True, ['--atrac-backend', 'original-library'])
 
 
 if __name__ == '__main__':

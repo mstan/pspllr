@@ -29,6 +29,8 @@ def runtime_helpers(runtime):
         names.append('pspllr_entry.py')
     if runtime.get('owned_window'):
         names.append('pspllr_window.py')
+    if 'atrac_streaming_backend' in runtime:
+        names.append('pspllr_services.py')
     return names
 
 
@@ -87,6 +89,11 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             expected['owned_entry'] = 'pspllr-session-v1'
         if 'owned_window' in runtime:
             expected['owned_window'] = 'pspllr-win32-session-v1'
+        if 'atrac_streaming_backend' in runtime:
+            from pspllr_services import BACKENDS
+            if not runtime.get('owned_entry') or runtime['atrac_streaming_backend'] not in BACKENDS:
+                raise ValueError('ATRAC selection requires an owned entry and supported counterpart')
+            expected['atrac_streaming_backend'] = runtime['atrac_streaming_backend']
         if (not aot_profile or runtime != expected or
                 runtime['cpu_policy'] not in POLICIES):
             raise ValueError('Unsupported PSPLLR runtime selection')
@@ -104,6 +111,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
                 raise ValueError('PSPLLR window host requires owned session entry')
             from pspllr_window import apply
             files = apply(files, root)
+        if 'atrac_streaming_backend' in runtime:
+            from pspllr_services import apply
+            files = apply(files, root, runtime['atrac_streaming_backend'], bool(runtime.get('owned_window')))
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -120,6 +130,9 @@ def main():
     parser.add_argument('--compiler-donor', type=Path)
     parser.add_argument('--owned-entry', action='store_true', help='Emit the PSPLLR native headless session entry')
     parser.add_argument('--owned-window', action='store_true', help='Build the PSPLLR Windows session host; never launches it')
+    from pspllr_services import BACKENDS
+    parser.add_argument('--atrac-backend', choices=BACKENDS,
+                        help='Fixed ATRAC frontend for an owned entry; native is the default')
     from game_runtime_policy import POLICIES
     parser.add_argument('--cpu-policy', choices=POLICIES, default='aot-with-residual',
                         help='Explicit measured residual policy; aot-only rejects every fallback; capture/reference are development modes')
@@ -130,6 +143,8 @@ def main():
     root = args.source_root.resolve(strict=True)
     if args.owned_entry and not args.aot_profile:
         raise ValueError('PSPLLR session entry requires a static AOT profile')
+    if args.atrac_backend and not args.owned_entry:
+        raise ValueError('ATRAC selection requires the PSPLLR owned entry')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -139,6 +154,7 @@ def main():
                    data_guard_observations=args.cpu_policy == 'capture') if args.aot_profile else None
     if args.owned_entry:
         runtime['owned_entry'] = 'pspllr-session-v1'
+        runtime['atrac_streaming_backend'] = args.atrac_backend or 'native'
     if args.owned_window:
         runtime['owned_window'] = 'pspllr-win32-session-v1'
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)

@@ -1,0 +1,271 @@
+{
+  "schema": "pspllr.service-selection-checkpoint.v1",
+  "date": "2026-10-28",
+  "plan_file": "PLAN.md",
+  "supporting_inventory_only": true,
+  "issue": "beads-tud.30.17.2",
+  "source_base": "462fab9284d00b8884a4cb8946bdbcddecf62cba",
+  "owner": "PSPLLR",
+  "domain": "adopted-single-domain-v1",
+  "group": "atrac-streaming",
+  "default": "native",
+  "opt_out": "original-library",
+  "fixed": "build-selected; optional startup field must match",
+  "shared_lower_layers": [
+    "native adopted kernel/memory/UID/scheduler",
+    "native sceAudiocodec"
+  ],
+  "whole_game_hle_opt_out_available": false,
+  "whole_hardware_lle_floor": false,
+  "final_lle_comparison": "required-deferred-unqualified",
+  "performance_qualified": false,
+  "audio_quality_or_av_qualified": false,
+  "compiled_sites": 68550,
+  "accepted_cpu_batch_unchanged": true,
+  "source_pins": [
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_overlay.py",
+      "sha256": "7d4a19f58e5d62e0f3565e27c785c88ec38e40716566d6b69f7666eb6211dec4",
+      "bytes": 10079
+    },
+    {
+      "relative": "tools/pspref/game_overlay_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_overlay_test.py",
+      "sha256": "466434b97b98c4c5d594b1e6493b8a511a2b8e8f9d170860f53015e3dd324a15",
+      "bytes": 3542
+    },
+    {
+      "relative": "tools/pspref/game_route.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_route.py",
+      "sha256": "53bb74825fb41deb618baddda1e626344ab53cbbd57dec76f55b85c267468161",
+      "bytes": 27552
+    },
+    {
+      "relative": "tools/pspref/pspllr_services.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_services.py",
+      "sha256": "73ec99ae635d01b7cac21566d078b6e4d513f5eea6976778974a46d898d2f2ff",
+      "bytes": 8439
+    },
+    {
+      "relative": "tools/pspref/pspllr_services_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_services_test.py",
+      "sha256": "adb319f064dcc8d3099e9601990aa89ddbf1819b1a590005f7e6c9881782fad4",
+      "bytes": 16187
+    }
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-services-19-native\\receipt.json",
+      "sha256": "d78ef7ef41586d5cd4b5bbe7eafc26fffc0b84ed5d8a5b2824ed7352c3294a9e",
+      "bytes": 24161
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-services-18-original-library\\receipt.json",
+      "sha256": "fcd524665a687aea233d0bdd17d935814dfa79580ad2910d40027dcaaffbaeb5",
+      "bytes": 24551
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-services-19-native\\receipt.json",
+      "sha256": "3c2466dde35625844bac3980542470da9456e037aa06625d20b82d30fd16dbb5",
+      "bytes": 65883
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-services-18-original-library\\receipt.json",
+      "sha256": "b714d0304a19940797a422e48c3a2c6579d0365532500f578e7fe22d884eb000",
+      "bytes": 66273
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\receipt.json",
+      "sha256": "e7cfe90bb0148a7af735a83fc193b54f69823be7c32720f2f595ac27bb510cbe",
+      "bytes": 9486484
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-18-original-library\\receipt.json",
+      "sha256": "0a43f33a78c2ec36c4af8434f3d5c6a21ea4160229cd4856afdbc45fb8b553f1",
+      "bytes": 9626687
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\runner.py",
+      "sha256": "e6f9e450f08bacb62df603d4a0b093028879e324279277b28a8c22f2eb967990",
+      "bytes": 30335
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-18-original-library\\runner.py",
+      "sha256": "0799b67f1a51c9d44bd79acc187beea7c7fdb6ec8cc7beaed260841773029118",
+      "bytes": 31051
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\audio.wav",
+      "sha256": "d93aa349807bd9c20f3c339efdbf9f0cf934ca68023b2941633ddee84e99aad3",
+      "bytes": 6533676
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-18-original-library\\audio.wav",
+      "sha256": "83cdc0e4f7bcfd99d3270bc20580b9a8864c1eda5ddafe6ea82b55009afc787d",
+      "bytes": 6530348
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probes-services-19\\receipt.json",
+      "sha256": "78bc276ea9152b3d08d4ba289125a9711a50ae831e1eb37ff549991197fe106a",
+      "bytes": 4743
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probe-services-19.py",
+      "sha256": "67c6b754df54ef1eee364a8d7afff04070c569de1d124155e8b7e02734ff267d",
+      "bytes": 4171
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-services-19.json",
+      "sha256": "8445145300c6c882db8372b810f7378a4712994cc537d4c683ba0fda7ad07331",
+      "bytes": 2705
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-services-19.py",
+      "sha256": "82df808d4630903b57490996a81c1362dde12bf7f623ac14b4524622409fbc40",
+      "bytes": 5139
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-services-20.txt",
+      "sha256": "e2e6206b6aaa0cf36fd0fb2f6c86890a2e950452d806d77673b0721e4e8217be",
+      "bytes": 11218
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-services-20.py",
+      "sha256": "e4e3d0113a9b1ce1a3cc8d72e0949c932cf8beac81cd1548d99a3090ee0ed36e",
+      "bytes": 1270
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-host-tests-services-20.ps1",
+      "sha256": "72741616c9fe5cd8a635fe5609290c6d3c96c41ace36b7b74abe613b31654b4c",
+      "bytes": 550
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-services-20.json",
+      "sha256": "7541e498985980b5a6c2247c5bc6d757ecae546eb2fe80e68f9362c86b74a6e9",
+      "bytes": 1715
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-probe-services-19.json",
+      "sha256": "c32501aac2eb35dd905e032435c3c15025f27bfa0498c36a24e78b6e17a45146",
+      "bytes": 1708
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-services-19.json",
+      "sha256": "e3ddac74e0319d99815ee53c8835f25323178dbdcd8747ebf08fa2551f99a51c",
+      "bytes": 1731
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-services-19-native.json",
+      "sha256": "53086d3a9b7b563c6bf994fd29fe6aa14976a721fa6299b8379e45411126fd1d",
+      "bytes": 2637
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-services-18-original-library.json",
+      "sha256": "71f8c7998417fbef8a133ae6a88c13662f91f4c47985230da07daab1e2c9f66a",
+      "bytes": 2792
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-finish-services-19-native.json",
+      "sha256": "0efc111948e43b865147dcbd1f6b8d70b60852683095f1ea4a4037bac7675b4a",
+      "bytes": 1691
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-finish-services-18-original-library.json",
+      "sha256": "41ceef26d27f38f2f481664a6ecbf734161c5ab59c37bae13b0514805fafcbc9",
+      "bytes": 1727
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-17-native\\receipt.json",
+      "sha256": "75f7180270c38c7479043696987dcfd46451756c6745c1a77f7755e181cfa6cf",
+      "bytes": 9482048
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-17b-native\\receipt.json",
+      "sha256": "ef31b513fadf36304523c5dd1c31687d2b4e38862581e58981fcdbbb28469e6f",
+      "bytes": 9485059
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-17c-native\\receipt.json",
+      "sha256": "6838e7c21a101132c0c0e35b1dc39e1d13999b24e6e902778a5bd304511d7735",
+      "bytes": 9486518
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-services-17-native\\receipt.json",
+      "sha256": "41e41d926972b3d7d231c217b15bbdcb34006fdfdd1fb8c658f6e2e458cf901c",
+      "bytes": 24161
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-services-19.txt",
+      "sha256": "5d1c7a552cac295a85724f8854bb1ad6c16a7035336ed360ee0bf46a3eb5ef74",
+      "bytes": 88
+    }
+  ],
+  "owned_library": {
+    "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\flash0-decrypted\\kd\\libatrac3plus.prx",
+    "sha256": "f973a6596291c8030211971824bceae304ca583200714d720bac3c689d9df8cb",
+    "bytes": 17458
+  },
+  "owned_library_manifest": {
+    "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\input-manifest.json",
+    "sha256": "3ee2aea655c5ddfb46657d76816e7f7bfba3c58300d46b2c9d65ae15a7428086",
+    "bytes": 244943
+  },
+  "functional": {
+    "workload": "unchanged startup/movie prefix through36guest seconds; six captures per build; state operations after captures",
+    "native": {
+      "build": "pspllr-headless-services-19-native",
+      "route": "route-services-19-native",
+      "exit_code": 0,
+      "atrac_decode_calls": 115,
+      "current_build_state_roundtrip": true
+    },
+    "original": {
+      "build": "pspllr-headless-services-18-original-library",
+      "route": "route-services-18-original-library",
+      "exit_code": 0,
+      "original_module_pcs": 1125,
+      "original_module_guest_instructions": 38311,
+      "native_atrac_service_rows": 0,
+      "shared_codec_decode_calls": 429,
+      "current_build_state_roundtrip": true,
+      "native_snapshot_rejected_at_SaveStart": true
+    },
+    "muted": true,
+    "reserved": true,
+    "no_visible_or_device_launch": true,
+    "not_matched_performance": true
+  },
+  "tests": {
+    "host_methods": 66,
+    "skips": 0,
+    "actual_binary_admission_probes": 20,
+    "source_policy": {
+      "stubs": "passed",
+      "purity": "passed",
+      "log": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-services-19.txt",
+        "sha256": "5d1c7a552cac295a85724f8854bb1ad6c16a7035336ed360ee0bf46a3eb5ef74",
+        "bytes": 88
+      }
+    }
+  },
+  "preservation": {
+    "parked_files": 9,
+    "prior_window_source_pins_at_reviewed_commit": 4,
+    "prior_window_private_pins": 37,
+    "canonical_gates_unchanged": true,
+    "owned_iso_unchanged": true,
+    "prior_frozen_entry_and_window_valid": true,
+    "owner_window_unopened": true
+  },
+  "retained_failures": [
+    "17 private checker mistook deferred acknowledgement for completion",
+    "17b private checker used unsupported cpu.break; corrected from pinned debugger source",
+    "17c actual same-build state reload rejected: adapter cast section through bool; fixed by Version() in19; real donor section type added to regression"
+  ],
+  "review": {
+    "state": "root checks complete; fresh validation-only agent and PR pending",
+    "next_item": "validator disposition required; PLAN sole queue"
+  }
+}

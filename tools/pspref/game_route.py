@@ -174,6 +174,10 @@ def retained_build(path, frontend='headless'):
 def run(args):
     build = retained_build(args.build)
     runtime = json.loads(Path(build['overlay']['path']).read_bytes()).get('runtime')
+    from pspllr_services import owned_library
+    library = owned_library(getattr(args, 'atrac_library', None),
+                            (runtime or {}).get('atrac_streaming_backend'))
+    library_input = identity(library) if library else None
     source = json.loads(args.input.read_bytes())
     if source.get('schema') != 'psprecomp.game-input.v1' or source.get('status') != 'inspected':
         raise ValueError('Require inspected game ISO')
@@ -193,6 +197,11 @@ def run(args):
     sys.path.insert(0, str(wheel))
     import websocket
     out.mkdir(parents=True)
+    if library:
+        staged_library = out / 'nand/flash0/kd/libatrac3plus.prx'
+        staged_library.parent.mkdir(parents=True)
+        shutil.copyfile(library, staged_library)
+        owned_library(staged_library, 'original-library')
     env = os.environ.copy()
     for key in list(env):
         if key.startswith(('PSPLLR_', 'PSPRECOMP_', 'RT_', 'PSPWEB_')) or key in ('SDL_AUDIODRIVER', 'SDL_AUDIO_DRIVER'):
@@ -231,6 +240,8 @@ def run(args):
             graphics='d3d11', debugger_port=port, wall_seconds=args.wall_seconds,
             guest_seconds=checkpoints[-1] + 1,
             screenshots=','.join(str(t) + ':' + str(out / ('screen-' + str(t) + '.png')) for t in checkpoints))
+        if 'atrac_streaming_backend' in runtime:
+            session['atrac_backend'] = runtime['atrac_streaming_backend']
         if args.press and not args.debug_input:
             session['press'] = args.press
         if args.dump_audio:
@@ -249,6 +260,9 @@ def run(args):
                   input_script=args.press, checkpoint_reporting_tolerance_us=0,
                   checkpoint_stops=[])
     record['runtime_selection'] = runtime
+    if library:
+        record['atrac_library_input'] = library_input
+        record['atrac_library_staged'] = identity(staged_library)
     if session_path:
         record['entry_session'] = identity(session_path)
     record['runtime_code_captures'] = []
@@ -438,13 +452,23 @@ def run(args):
     if record['exit_code'] != 0 and record['status'] == 'captured':
         record['status'] = 'failed'
     if session_path:
-        from pspllr_entry import validate_report
         try:
             path = out / 'entry-report.json'
-            record['entry_report'] = validate_report(json.loads(path.read_bytes()), record['exit_code'])
+            if 'atrac_streaming_backend' in runtime:
+                from pspllr_services import validate_report
+                record['entry_report'] = validate_report(json.loads(path.read_bytes()), record['exit_code'], runtime)
+            else:
+                from pspllr_entry import validate_report
+                record['entry_report'] = validate_report(json.loads(path.read_bytes()), record['exit_code'])
             record['entry_report_file'] = identity(path)
         except (OSError, ValueError) as error:
             record.update(status='failed', entry_report_error=str(error))
+    if library:
+        try:
+            record['atrac_library_input_after'] = identity(owned_library(library, 'original-library'))
+            record['atrac_library_staged_after'] = identity(owned_library(staged_library, 'original-library'))
+        except (OSError, ValueError) as error:
+            record.update(status='failed', atrac_library_error=str(error))
     if record['status'] == 'captured' and len(record['images']) != len(checkpoints):
         record.update(status='failed', error='Incomplete scheduled framebuffer captures')
     if args.dump_audio:
@@ -468,6 +492,8 @@ def main():
     parser.add_argument('--profile', action='store_true')
     parser.add_argument('--wall-seconds', type=int, default=180)
     parser.add_argument('--dump-audio', action='store_true', help='Capture mixed PCM without speaker output')
+    parser.add_argument('--atrac-library', type=Path,
+                        help='Pinned owned libatrac3plus.prx for an original-library build only')
     parser.add_argument('--debug-input', action='store_true',
                         help='Replay pulses through the debugger without a competing headless input script')
     parser.add_argument('--affinity-mask', type=lambda value: int(value, 0), choices=(3, 15), default=15,
