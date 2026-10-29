@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""PSPLLR's native session entry over the explicitly adopted headless host.
+
+The donor host owns platform/core lifecycle inside the same executable. This
+entry owns admission/configuration and exposes none of the donor application
+or its general CLI. It does not create a second CPU, kernel or memory domain.
+The adopted native-HLE group has no runnable whole-game LLE opt-out yet.
+"""
+from xmb_native_leaf import replace_once
+
+ENTRY = 'pspllr-session-v1'
+DOMAIN = 'adopted-single-domain-v1'
+
+CPP = r'''
+// PSPLLR session entry. GPL-3.0-only; adopted host retains its original notices.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <string>
+#include <vector>
+#include "ext/gason/gason.h"
+
+#if !PPSSPP_PLATFORM(IOS)
+namespace PspllrEntry {
+struct Session {
+    std::string image, config, memstick, nand, cpuReport, entryReport;
+    std::string graphics, press, screenshots, dumpAudio;
+    int port = 0;
+    double wall = 0, guest = 0;
+};
+static bool Text(const JsonValue &root, const char *key, std::string &out, bool required = true) {
+    for (auto node : root) {
+        if (std::strcmp(node->key, key)) continue;
+        if (node->value.getTag() != JSON_STRING) return false;
+        out = node->value.toString();
+        return out.size() <= 8192 && (!required || !out.empty());
+    }
+    return !required;
+}
+static bool Number(const JsonValue &root, const char *key, double &out) {
+    for (auto node : root) {
+        if (std::strcmp(node->key, key)) continue;
+        if (node->value.getTag() != JSON_NUMBER) return false;
+        out = node->value.toNumber();
+        return std::isfinite(out);
+    }
+    return false;
+}
+static bool Parse(std::string input, Session &s) {
+    if (input.empty() || input.size() > 65536 || input.find('\0') != std::string::npos) return false;
+    JsonValue root;
+    JsonAllocator allocator;
+    char *end = nullptr;
+    if (jsonParse(&input[0], &end, &root, allocator) != JSON_OK || root.getTag() != JSON_OBJECT) return false;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
+    if (*end) return false;
+    const std::set<std::string> allowed = {"schema", "cpu_policy", "services", "image", "config",
+        "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port",
+        "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio"};
+    std::set<std::string> seen;
+    for (auto node : root) {
+        if (!allowed.count(node->key) || !seen.insert(node->key).second) return false;
+    }
+    std::string schema, policy, services = "native-adopted";
+    if (!Text(root, "schema", schema) || schema != "pspllr.session.v1" ||
+        !Text(root, "cpu_policy", policy) || policy != PspllrCpuPolicy::name ||
+        !Text(root, "services", services, false) || services != "native-adopted") return false;
+    // 'lle' is unavailable, rather than a request to silently keep HLE enabled.
+    if (!Text(root, "image", s.image) || !Text(root, "config", s.config) ||
+        !Text(root, "memstick", s.memstick) || !Text(root, "nand", s.nand) ||
+        !Text(root, "cpu_report", s.cpuReport) || !Text(root, "entry_report", s.entryReport) ||
+        !Text(root, "graphics", s.graphics) ||
+        !Text(root, "press", s.press, false) || !Text(root, "screenshots", s.screenshots, false) ||
+        !Text(root, "dump_audio", s.dumpAudio, false)) return false;
+    double port = 0;
+    if (!Number(root, "debugger_port", port) || port < 1 || port > 65535 || std::floor(port) != port ||
+        !Number(root, "wall_seconds", s.wall) || s.wall < 1 || s.wall > 900 ||
+        !Number(root, "guest_seconds", s.guest) || s.guest < 1 || s.guest > 661) return false;
+    s.port = (int)port;
+    if (s.graphics != "d3d11" && s.graphics != "software") return false;
+    // Positional content must never be interpreted as a donor CLI option.
+    if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
+    return true;
+}
+static bool Report(const Session &s, const char *status, int code) {
+    std::ofstream out(std::filesystem::u8path(s.entryReport), std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+    out << "{\"schema\":\"pspllr.entry-report.v1\",\"owner\":\"PSPLLR\","
+        "\"entry\":\"pspllr-session-v1\",\"domain\":\"adopted-single-domain-v1\","
+        "\"services\":\"native-adopted\",\"hleOptOutAvailable\":false,"
+        "\"presentation\":\"headless-no-application-navigation\",\"status\":\"" << status
+        << "\",\"exitCode\":" << code << "}\n";
+    out.close();
+    return !out.fail();
+}
+static int Main(int argc, const char *argv[]) {
+    if (argc == 2 && !std::strcmp(argv[1], "--describe")) {
+        std::printf("{\"owner\":\"PSPLLR\",\"entry\":\"pspllr-session-v1\","
+            "\"domain\":\"adopted-single-domain-v1\",\"cpuPolicy\":\"%s\","
+            "\"services\":\"native-adopted\",\"hleOptOutAvailable\":false,"
+            "\"presentation\":\"headless-no-application-navigation\"}\n", PspllrCpuPolicy::name);
+        return 0;
+    }
+    if (argc != 3 || std::strcmp(argv[1], "--session")) {
+        std::fprintf(stderr, "PSPLLR: use --session <session.json> or --describe\n");
+        return 2;
+    }
+    std::ifstream file(std::filesystem::u8path(argv[2]), std::ios::binary | std::ios::ate);
+    if (!file || file.tellg() <= 0 || file.tellg() > 65536) return 2;
+    std::string input((size_t)file.tellg(), '\0');
+    file.seekg(0);
+    if (!file.read(&input[0], input.size())) return 2;
+    Session s;
+    if (!Parse(input, s)) {
+        std::fprintf(stderr, "PSPLLR: invalid session or unavailable CPU/service selection; only native-adopted HLE is available\n");
+        return 2;
+    }
+#if defined(_WIN32)
+    if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
+#else
+    if (setenv("PSPLLR_CPU_REPORT", s.cpuReport.c_str(), 1)) return 2;
+#endif
+    std::vector<std::string> args = {"PSPLLR", s.image, "--cpu=interpreter", "--graphics=" + s.graphics,
+        "--appendconfig=" + s.config, "--memstick=" + s.memstick, "--nand=" + s.nand,
+        "--debugger=" + std::to_string(s.port), "--timeout-wall=" + std::to_string(s.wall),
+        "--timeout-emulated=" + std::to_string(s.guest)};
+    if (!s.press.empty()) args.push_back("--press=" + s.press);
+    if (!s.screenshots.empty()) args.push_back("--screenshot-at=" + s.screenshots);
+    if (!s.dumpAudio.empty()) args.push_back("--dump-audio=" + s.dumpAudio);
+    std::vector<const char *> pointers;
+    for (const auto &arg : args) pointers.push_back(arg.c_str());
+    if (!Report(s, "started", 0)) return 2;
+    // One adopted lifecycle initializes the existing CPU/memory/kernel/UID/
+    // scheduler/render/audio domain, executes it and tears it down exactly once.
+    const int result = PspllrAdoptedHostMain((int)pointers.size(), pointers.data());
+    if (!Report(s, "completed", result)) return 1;
+    return result;
+}
+}  // namespace PspllrEntry
+int main(int argc, const char *argv[]) {
+    try { return PspllrEntry::Main(argc, argv); }
+    catch (const std::exception &error) {
+        std::fprintf(stderr, "PSPLLR: session setup failed: %s\n", error.what());
+        return 2;
+    }
+}
+#endif
+'''
+
+
+def apply(files):
+    files = dict(files)
+    name = 'headless/Headless.cpp'
+    text = files[name].decode()
+    text = replace_once(text, 'int main(int argc, const char* argv[]) {',
+                        'static int PspllrAdoptedHostMain(int argc, const char* argv[]) {')
+    text = replace_once(text, '\tcmdLineOptions.ApplyToConfig();',
+        '\tcmdLineOptions.ApplyToConfig();\n'
+        '\t// PSPLLR fixes execution admission after loading caller presentation settings.\n'
+        '\tg_Config.bFuncReplacements = false;\n'
+        '\tg_Config.bVertexDecoderJit = false;\n'
+        '\tg_Config.iCpuCore = (int)CPUCore::INTERPRETER;\n')
+    text = replace_once(text,
+        'coreParameter.bUseVertexDecoderJit = cmdLineOptions.vertexJit.value_or(System_GetPropertyBool(SYSPROP_CAN_JIT));',
+        'coreParameter.bUseVertexDecoderJit = false; // Fixed PSPLLR host decoding policy.')
+    files[name] = (text + CPP).encode()
+    return files
+
+
+def validate_report(report, exit_code):
+    expected = dict(schema='pspllr.entry-report.v1', owner='PSPLLR', entry=ENTRY,
+        domain=DOMAIN, services='native-adopted', hleOptOutAvailable=False,
+        presentation='headless-no-application-navigation', status='completed', exitCode=exit_code)
+    if report != expected:
+        raise ValueError('PSPLLR entry/domain report differs or did not complete')
+    return report

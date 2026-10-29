@@ -451,15 +451,22 @@ PRs may stack against the preceding reviewed head; filing does not authorize
 merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
 launch, desktop control or hardware probe.
 
-**Current item R0:** freeze the ownership/burndown correction, static VFPU and
-syscall bindings, explicit CPU policy and accepted route07 evidence. This is a
-bounded checkpoint, not completion of A1/A3/A4 or a measured performance win.
-Validate and file its PR first, then the next item is A1's owned entry and
-component/domain adoption. CPU residual conversion is stopped by owner request.
+**R0 passed:** [PR1](https://github.com/mstan/psprecomp/pull/1), head `09a7426`,
+base `b18b39a`. Fresh validator reproduced35methods, original rejection probes,
+four retained builds, raw evidence and all9 parked hashes, then verified all22
+PR file blobs and instructed A1. No merge is authorized.
+
+**Current item A1 entry slice (`beads-qqtl`):** implement and validate the native
+PSPLLR session entry/configuration/admission/reporting over an explicit adopted
+component/domain closure. Keep one memory/kernel/UID/scheduler authority and no
+donor application navigation. This bounded headless entry does not complete an
+interactive frontend, A3/A4 or measured performance. Finish its checks, then
+spawn a fresh validator before its stacked PR and next-item instruction.
+CPU residual conversion remains stopped by owner request.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
-| A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Open.** Adopt useful donor components into PSPLLR's selected execution domain, with an explicit component/ABI/dependency inventory and one memory/kernel/UID/scheduler authority. PSPLLR owns entry, configuration, CPU/service policy and reporting. Remove donor application navigation from future product handoffs; PSPLLR caption alone cannot pass this package. Preserve notices and exact source identities. |
+| A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial, entry slice awaiting fresh review.** `beads-qqtl` implements native PSPLLR session admission/configuration/CPU-service policy/reporting over one explicitly adopted domain. Headless08 executes the unchanged unprofiled New Game route,14 captures/exit0;40host methods and7 actual native admission probes pass. No donor application navigation is exposed by this entry. Interactive PSPLLR frontend/presentation and broader qualification remain open; a caption alone cannot pass. Preserve notices/source identities. [Adoption boundary](docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md). |
 | A2 | AOT CPU with accepted explicit residual (`beads-tud.30.16`) | **Accepted for the bounded MMX route.** 68,550 sites; route07 executes1,257,780,310 /1,259,798,896 instructions natively (99.839769%), leaving2,018,586 interpreted (0.160231%). Owner accepts above99.5% and directs moving on. Normal selection is `aot-with-residual`; actual validated07 binary is development `capture`. JIT/IR are disabled. Keep residual reporting, guarded code admission and optional fail-closed `aot-only`; no more VRAM/runtime-page coverage conversion now. Other routes/games remain unqualified. |
 | A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Open.** Replace implicit donor-wide HLE admission with explicit selected combined operations and their dependency groups. Native is default; build/startup opt-out chooses runnable LLE counterparts. Reject unavailable/mixed incompatible selections before execution; no silent fallback, second allocator/kernel or live switching. The current donor app's always-on HLE and standalone interpreter bridge do not pass this. |
 | A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Partial fixtures, product floor open.** Keep existing bounded original-firmware references runnable; identify unimplemented combined counterparts and their uncertainties. Strict own-runtime boot is still pre-kernel, not a game-capable reference. Preserve input/output/error/ownership/completion witnesses during changes. Final LLE/native agreement is required but deferred; no exhaustive micro-comparison campaign during bring-up. |
@@ -540,8 +547,10 @@ CPU-profile drops. Its bounded address observer drops8 attempts, explicitly
 separate from the complete instruction profile. Eleven of14 PNG files match
 route03 exactly; all three differing pairs were visually reviewed. This is
 functional coverage evidence, not a performance or final LLE pass. The normal
-`aot-with-residual` selection is source/unit-tested; no normal-policy game run
-or new desktop07 is claimed. [Checkpoint](docs/PSPLLR_RUNTIME_OWNERSHIP_RESULTS.md).
+`aot-with-residual` selection now runs through the A1 headless08 entry in one
+unprofiled integration check; it supplies no new coverage percentage. No new
+desktop is claimed. [CPU checkpoint](docs/PSPLLR_RUNTIME_OWNERSHIP_RESULTS.md)
+and [entry integration](docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md).
 
 Checkpoint `b18b39a` is pushed after the original `c5549dc`. Headless02 actually
 ran: unchanged stage input in fresh route03 executes1,239,723,990 of

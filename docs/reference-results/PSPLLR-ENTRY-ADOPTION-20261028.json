@@ -1,0 +1,235 @@
+{
+  "schema": "pspllr.entry-adoption-checkpoint.v1",
+  "date": "2026-10-28",
+  "plan_file": "PLAN.md",
+  "supporting_inventory_only": true,
+  "issue": "beads-qqtl",
+  "source_base": "09a7426246686437af13f2a3eca5c9c937a950c0",
+  "product_owner": "PSPLLR",
+  "entry": "pspllr-session-v1",
+  "domain": "adopted-single-domain-v1",
+  "adopted_lifecycle": "PPSSPP headless host/core; existing single memory/kernel/UID/scheduler",
+  "donor_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "native_hle": "native-adopted",
+  "hle_opt_out_available": false,
+  "interactive_owned_frontend_complete": false,
+  "strict_standalone_runtime_has_run_mmx": false,
+  "final_lle_comparison": "required-deferred-unqualified",
+  "performance_qualified": false,
+  "cpu_coverage_conversion_stopped": true,
+  "accepted_cpu_measurement": "Earlier capture07 only:99.839769% native;0.160231% interpreted",
+  "compiled_sites": 68550,
+  "runtime_selection": {
+    "schema": "pspllr.runtime-selection.v1",
+    "owner": "PSPLLR",
+    "cpu_policy": "aot-with-residual",
+    "static_vfpu": true,
+    "presentation": "PSPLLR",
+    "native_hle": "inherited-donor-fixed",
+    "hle_opt_out_available": false,
+    "lle_floor": "bounded-fixtures-only",
+    "static_syscalls": true,
+    "data_guard_observations": false,
+    "owned_entry": "pspllr-session-v1"
+  },
+  "route": {
+    "guest_checkpoint_seconds": 110,
+    "input_unchanged": true,
+    "profiled": false,
+    "native_percent": null,
+    "exit_code": 0,
+    "entry_report": {
+      "schema": "pspllr.entry-report.v1",
+      "owner": "PSPLLR",
+      "entry": "pspllr-session-v1",
+      "domain": "adopted-single-domain-v1",
+      "services": "native-adopted",
+      "hleOptOutAvailable": false,
+      "presentation": "headless-no-application-navigation",
+      "status": "completed",
+      "exitCode": 0
+    },
+    "cpu_terminal": {
+      "schema": "pspllr.cpu-terminal.v1",
+      "owner": "PSPLLR",
+      "cpuPolicy": "aot-with-residual",
+      "interpreterDispatches": 2023982,
+      "aotCoverageRejected": false,
+      "cpuBackendRejected": false,
+      "aotRejectedPC": 0
+    },
+    "wall_seconds_including_observer": 20.640999999945052,
+    "wall_is_matched_performance": false
+  },
+  "tests": {
+    "methods": 40,
+    "skipped": 0,
+    "actual_native_admission_probes": 7,
+    "lifecycle_spy_is_lle_agreement": false
+  },
+  "images": [
+    {
+      "name": "screen-110.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-14.0.png",
+      "exact_file_match": false
+    },
+    {
+      "name": "screen-18.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-2.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-28.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-36.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-40.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-44.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-50.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-6.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-60.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-70.0.png",
+      "exact_file_match": true
+    },
+    {
+      "name": "screen-80.0.png",
+      "exact_file_match": false
+    },
+    {
+      "name": "screen-90.0.png",
+      "exact_file_match": false
+    }
+  ],
+  "image_limit": "11exact files;3differing pairs visually reviewed, no pixel-equivalence claim",
+  "parked_files_unchanged": 9,
+  "delivery_gate_objects_unchanged": true,
+  "private_evidence": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-08-entry\\receipt.json",
+      "sha256": "50ea1a259f94000d16320cc2b0ff6d75bf75db930639d3398c6b1ebd18608c7e",
+      "bytes": 63346
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-08-entry\\receipt.json",
+      "sha256": "1508ae041117d5c123193f3b761a0c3571ed1578a46af0dff107d01d67b7b12e",
+      "bytes": 19309
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-build-08-entry.json",
+      "sha256": "66d77921a9464ab829b32e5d41de028bb81c2bd31210ca3a478b79dd8ad4b5c6",
+      "bytes": 2127
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\entry-probes-08\\receipt.json",
+      "sha256": "b52e5a543a6a79ca0baed7746bb6a535a60277faab6e79c7284a1baf58c3696b",
+      "bytes": 3042
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-probe-entry-08.json",
+      "sha256": "c779d6299bbc786a9aef2de537daf6db72c378ba7cdd628cf4cbda7f59ff55cf",
+      "bytes": 1711
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-08\\receipt.json",
+      "sha256": "378bf2bcce770eb73aeb984b45159850259072fc4b516cf140a99a922cf00055",
+      "bytes": 606820
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-08\\session.json",
+      "sha256": "127dcffa0247ff25c9fa3e66d975dc5a1ad220b1624f89fe0455d80d693a00eb",
+      "bytes": 2416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-08\\entry-report.json",
+      "sha256": "73bb886b4ddbf88d56e3010b4d685f55741cea05871abf66a059a1822020bd75",
+      "bytes": 258
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-entry-08\\cpu-terminal.json",
+      "sha256": "880339983dd05b2f082d86e2737d659e3252458da24b36b554ac70b119e9d8f0",
+      "bytes": 190
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-entry-08.json",
+      "sha256": "b59055cd3a6e070325505fee2ec2ddd5551fd36be350f8f56f8afc4b996b5c13",
+      "bytes": 2632
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-a1-01.txt",
+      "sha256": "7262a91226c7e013513b8d1d2879fe07ab66a1e18171efc4acb0a36ef70bbdf1",
+      "bytes": 6599
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-a1-01.json",
+      "sha256": "0727279c17213f057414f8ee86a9ad9b83d9014f3f69e4ddd1848b87f1ff133a",
+      "bytes": 1804
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-entry-08.py",
+      "sha256": "acb63579a53a27325fddace2e592a558b0b15dc07a8e29cb242ea5c016f6d012",
+      "bytes": 2709
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-entry-08.json",
+      "sha256": "da03f472c247d7057e70b45e2a1a090ba8882f8285df78d7207673108458b833",
+      "bytes": 350
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-entry-08.json",
+      "sha256": "eb089c2dd69dbd7886506608aeaceb6d021baa8f6f4a5e0f476bb9034b8c0ec7",
+      "bytes": 1680
+    }
+  ],
+  "current_source_pins": [
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "sha256": "6249e42479c1f0d515560834eccf999b5500dabce0354e29da84fb28e9a8875e",
+      "bytes": 8293
+    },
+    {
+      "relative": "tools/pspref/xmb_build.py",
+      "sha256": "f06dfe5340e20669b268db61f120c75cf4bb90db1fa99b11ad0f410fb2d7efb1",
+      "bytes": 22428
+    },
+    {
+      "relative": "tools/pspref/game_route.py",
+      "sha256": "905898de5c36589d74499b370619a498a3622bb9226a8fc9080b2b0e17cef071",
+      "bytes": 26029
+    },
+    {
+      "relative": "tools/pspref/pspllr_entry.py",
+      "sha256": "10a78146323b504dde04beb1eef09ef8b35f27b1cf26115d987d0ecc994947aa",
+      "bytes": 8631
+    },
+    {
+      "relative": "tools/pspref/pspllr_entry_test.py",
+      "sha256": "346a125274ab3952b534cc85b92ff4c7772994c42796f1739555281fc7323549",
+      "bytes": 6624
+    }
+  ]
+}

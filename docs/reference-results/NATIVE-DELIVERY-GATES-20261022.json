@@ -318,5 +318,17 @@
     "normal_source_policy": "aot-with-residual",
     "validated_game_policy": "capture",
     "current_item": "R0 checkpoint validation and PR; then validator directs A1"
+  },
+  "pspllr_entry_adoption": {
+    "receipt": "PSPLLR-ENTRY-ADOPTION-20261028.json",
+    "issue": "beads-qqtl",
+    "entry": "pspllr-session-v1",
+    "domain": "adopted-single-domain-v1",
+    "native_session_new_game_pass": true,
+    "interactive_owned_frontend_complete": false,
+    "hle_opt_out_available": false,
+    "final_lle_comparison": "required-deferred-unqualified",
+    "performance_qualified": false,
+    "review": "awaiting fresh validator and stacked PR"
   }
 }

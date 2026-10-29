@@ -221,6 +221,22 @@ def run(args):
         command.append('--press=' + args.press)
     if args.dump_audio:
         command.append('--dump-audio=' + str(out / 'audio.wav'))
+    session_path = None
+    if runtime and runtime.get('owned_entry'):
+        session_path = out / 'session.json'
+        session = dict(schema='pspllr.session.v1', cpu_policy=runtime['cpu_policy'],
+            services='native-adopted', image=str(image), config=str(config),
+            memstick=str(out / 'memstick'), nand=str(out / 'nand'),
+            cpu_report=str(out / 'cpu-terminal.json'), entry_report=str(out / 'entry-report.json'),
+            graphics='d3d11', debugger_port=port, wall_seconds=args.wall_seconds,
+            guest_seconds=checkpoints[-1] + 1,
+            screenshots=','.join(str(t) + ':' + str(out / ('screen-' + str(t) + '.png')) for t in checkpoints))
+        if args.press and not args.debug_input:
+            session['press'] = args.press
+        if args.dump_audio:
+            session['dump_audio'] = str(out / 'audio.wav')
+        session_path.write_text(json.dumps(session, indent=2), encoding='utf-8')
+        command = [str(exe), '--session', str(session_path)]
     # Freeze the executed harness before later iterations change the worktree.
     # The ISO, generated native code and screenshots remain private artifacts.
     shutil.copyfile(__file__, out / 'runner.py')
@@ -233,6 +249,8 @@ def run(args):
                   input_script=args.press, checkpoint_reporting_tolerance_us=0,
                   checkpoint_stops=[])
     record['runtime_selection'] = runtime
+    if session_path:
+        record['entry_session'] = identity(session_path)
     record['runtime_code_captures'] = []
     record['requested_code_pages'] = code_pages
     record['limits'] = dict(last_guest_checkpoint=checkpoints[-1], wall_seconds=args.wall_seconds)
@@ -419,6 +437,14 @@ def run(args):
             record.update(status='failed', error='Missing requested PSPLLR terminal policy report')
     if record['exit_code'] != 0 and record['status'] == 'captured':
         record['status'] = 'failed'
+    if session_path:
+        from pspllr_entry import validate_report
+        try:
+            path = out / 'entry-report.json'
+            record['entry_report'] = validate_report(json.loads(path.read_bytes()), record['exit_code'])
+            record['entry_report_file'] = identity(path)
+        except (OSError, ValueError) as error:
+            record.update(status='failed', entry_report_error=str(error))
     if record['status'] == 'captured' and len(record['images']) != len(checkpoints):
         record.update(status='failed', error='Incomplete scheduled framebuffer captures')
     if args.dump_audio:

@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Compile the actual native entry/parser; only its adopted-host call is a spy."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from game_runtime_policy_test import DEFAULT_CXX
+from pspllr_entry import CPP, validate_report
+from xmb_build import executable_name
+
+
+class EntryMetadataTests(unittest.TestCase):
+    def test_owned_entry_never_selects_donor_desktop(self):
+        overlay = dict(runtime=dict(owned_entry='pspllr-session-v1'))
+        self.assertEqual(executable_name('headless', overlay), 'PSPLLR.exe')
+        with self.assertRaises(ValueError):
+            executable_name('desktop', overlay)
+        self.assertEqual(executable_name('headless', {}), 'PPSSPPHeadless.exe')
+        self.assertEqual(executable_name('desktop', None), 'PPSSPPWindows64.exe')
+
+    def test_partial_or_foreign_domain_reports_reject(self):
+        good = dict(schema='pspllr.entry-report.v1', owner='PSPLLR', entry='pspllr-session-v1',
+            domain='adopted-single-domain-v1', services='native-adopted', hleOptOutAvailable=False,
+            presentation='headless-no-application-navigation', status='completed', exitCode=0)
+        self.assertEqual(validate_report(good, 0), good)
+        for key, value in [('status', 'started'), ('domain', 'second-kernel'), ('exitCode', 1),
+                           ('hleOptOutAvailable', True), ('owner', 'PPSSPP')]:
+            bad = dict(good, **{key: value})
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate_report(bad, 0)
+
+
+class CompiledEntryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        donor_path = os.environ.get('PSPLLR_ENTRY_DONOR_ROOT')
+        if not donor_path:
+            raise unittest.SkipTest('Set PSPLLR_ENTRY_DONOR_ROOT to the pinned donor checkout')
+        donor = Path(donor_path).resolve(strict=True)
+        cls.tmp = tempfile.TemporaryDirectory(prefix='pspllr-entry-')
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.folder = Path(cls.tmp.name)
+        cls.exe = cls.folder/'entry.exe'
+        source = cls.folder/'entry.cpp'
+        # Actual gason parser and entry C++; explicit lifecycle spy starts no CPU,
+        # renderer, kernel or audio and reveals exactly when admission succeeded.
+        source.write_text('#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n'
+            '#include <string>\n#include <vector>\n#define PPSSPP_PLATFORM(x) 0\n'
+            'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
+            'static int PspllrAdoptedHostMain(int argc,const char *argv[]) {\n'
+            'std::puts("adopted-host-entered");\n'
+            'for(int i=0;i<argc;++i) std::puts(argv[i]); return 0; }\n'+CPP, encoding='utf-8')
+        result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc', '/Od',
+            '/I'+str(donor), str(source), str(donor/'ext/gason/gason.cpp'),
+            '/Fe:'+str(cls.exe), '/link', '/INCREMENTAL:NO'], cwd=cls.folder,
+            capture_output=True, text=True, timeout=60,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if result.returncode:
+            raise AssertionError(result.stdout+result.stderr)
+
+    def probe(self, args):
+        return subprocess.run([str(self.exe), *args], capture_output=True, text=True,
+            timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+    def session(self):
+        return dict(schema='pspllr.session.v1', cpu_policy='aot-with-residual',
+            image='E:/owned game.iso', config='G:/isolated/config.ini', memstick='G:/isolated/memstick',
+            nand='G:/isolated/nand', cpu_report=str(self.folder/'cpu.json'),
+            entry_report=str(self.folder/'entry.json'), graphics='d3d11',
+            debugger_port=29119, wall_seconds=90, guest_seconds=111,
+            press='3:0x2000:0.15', screenshots='2:G:/isolated/screen.png')
+
+    def run_session(self, data):
+        path = self.folder/'session.json'
+        path.write_text(data if isinstance(data, str) else json.dumps(data), encoding='utf-8')
+        return self.probe(['--session', str(path)])
+
+    def test_describe_is_owned_and_enters_no_adopted_lifecycle(self):
+        result = self.probe(['--describe'])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        description = json.loads(result.stdout)
+        self.assertEqual(description['owner'], 'PSPLLR')
+        self.assertFalse(description['hleOptOutAvailable'])
+        for args in [[], ['--vsh'], ['--cpu=jit'], ['--describe', '--vsh']]:
+            result = self.probe(args)
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn('adopted-host-entered', result.stdout)
+
+    def test_session_selects_one_fixed_native_domain_and_records_completion(self):
+        result = self.run_session(self.session())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('adopted-host-entered'), 1)
+        self.assertIn('--cpu=interpreter', result.stdout)
+        self.assertIn('--memstick=G:/isolated/memstick', result.stdout)
+        self.assertIn('--press=3:0x2000:0.15', result.stdout)
+        report = json.loads((self.folder/'entry.json').read_bytes())
+        validate_report(report, 0)
+
+    def test_unavailable_and_malformed_selections_reject_before_lifecycle(self):
+        for key, value in [('services', 'lle'), ('cpu_policy', 'jit'), ('graphics', 'automatic'),
+                           ('debugger_port', 0), ('debugger_port', 2.5), ('wall_seconds', 0),
+                           ('guest_seconds', 900), ('image', '--vsh'), ('schema', 'other'),
+                           ('unrecognized', 'option'), ('entry_report', str(self.folder/'absent/report.json'))]:
+            bad = dict(self.session(), **{key: value})
+            with self.subTest(key=key, value=value):
+                result = self.run_session(bad)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn('adopted-host-entered', result.stdout)
+        for raw in ['{}', '{', '[]', ' '*65537,
+                    json.dumps(self.session())+'{}',
+                    json.dumps(self.session()).replace('"schema":', '"cpu_policy":"aot-with-residual","schema":')]:
+            with self.subTest(raw=raw[:40]):
+                result = self.run_session(raw)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn('adopted-host-entered', result.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()

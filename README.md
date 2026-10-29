@@ -26,6 +26,12 @@ and has stopped further CPU-coverage work. The normal policy is explicitly
 `aot-with-residual`; strict `aot-only` remains a diagnostic. No JIT is selected.
 This is not whole-game coverage or completed runtime ownership.
 
+A native PSPLLR headless session entry now owns admission/configuration and
+reporting over an explicitly adopted donor core domain. It runs the existing
+New Game validation input without exposing donor application navigation; an
+interactive owned frontend and HLE/LLE selection remain open.
+[Entry boundary and evidence](docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md).
+
 ## Current routes and status
 
 The strict research route is built with

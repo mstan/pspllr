@@ -50,6 +50,14 @@ def git(root: Path, *args: str) -> str:
                                    creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).strip()
 
 
+def executable_name(frontend, overlay):
+    if overlay and overlay.get('runtime', {}).get('owned_entry'):
+        if frontend != 'headless':
+            raise ValueError('PSPLLR session entry currently supports the headless host only')
+        return 'PSPLLR.exe'
+    return 'PPSSPPHeadless.exe' if frontend == 'headless' else 'PPSSPPWindows64.exe'
+
+
 def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     schema=json.loads(path.read_bytes()).get('schema')
     if schema=='psprecomp.game-overlay.v1':
@@ -180,6 +188,7 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
     overlay = None
     if overlay_path is not None:
         overlay,files,FILES=overlay_material(root,overlay_path)
+        executable_name(frontend, overlay)
         for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         changed = {n: hashlib.sha256(data).hexdigest() for n,data in files.items()}
         names = set(git(root, 'diff', '--no-ext-diff', '--name-only', 'HEAD').splitlines())
@@ -249,7 +258,7 @@ def validate_build(path: Path, frontend: str = 'headless') -> dict:
         if source.resolve()!=Path(row['file']['path']).resolve():raise ValueError('Frozen source path differs')
         if row['file']['sha256']!=expected[row['relative']]:raise ValueError('Frozen source hash metadata differs')
         checked(source,expected[row['relative']])
-    name='PPSSPPHeadless.exe' if frontend=='headless' else 'PPSSPPWindows64.exe'
+    name=executable_name(frontend, overlay if overlay_path else None)
     exe=path.parent/'installation'/name
     if exe.resolve()!=Path(build['executable']['path']).resolve():raise ValueError('Frozen executable path differs')
     checked(exe,build['executable']['sha256'])
@@ -303,7 +312,8 @@ def run(args) -> dict:
         validate_source(root, args.overlay, frontend)
         install = out / 'installation'
         install.mkdir()
-        exe = install / ('PPSSPPHeadless.exe' if frontend == 'headless' else 'PPSSPPWindows64.exe')
+        overlay = json.loads(args.overlay.read_bytes()) if args.overlay else None
+        exe = install / executable_name(frontend, overlay)
         built = root / 'Windows/x64/Release/PPSSPPHeadless.exe' if frontend == 'headless' else root / exe.name
         shutil.copyfile(built, exe)
         shutil.copytree(root / 'assets', install / 'assets')

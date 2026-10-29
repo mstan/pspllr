@@ -25,6 +25,8 @@ def runtime_helpers(runtime):
         names.append('game_native_syscall.py')
     if runtime.get('data_guard_observations'):
         names.append('game_native_observe.py')
+    if runtime.get('owned_entry'):
+        names.append('pspllr_entry.py')
     return names
 
 
@@ -79,12 +81,19 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             expected['static_syscalls'] = True
         if 'data_guard_observations' in runtime:
             expected['data_guard_observations'] = runtime.get('cpu_policy') == 'capture'
+        if 'owned_entry' in runtime:
+            expected['owned_entry'] = 'pspllr-session-v1'
         if (not aot_profile or runtime != expected or
                 runtime['cpu_policy'] not in POLICIES):
             raise ValueError('Unsupported PSPLLR runtime selection')
         files = apply_headless_report(apply_presentation(apply_cpu_policy(files, runtime['cpu_policy'])))
         if runtime.get('data_guard_observations'):
             from game_native_observe import apply
+            files = apply(files)
+        if runtime.get('owned_entry'):
+            if runtime['cpu_policy'] not in ('aot-with-residual', 'aot-only'):
+                raise ValueError('PSPLLR session entry requires an explicit product CPU policy')
+            from pspllr_entry import apply
             files = apply(files)
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
@@ -100,12 +109,15 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--aot-profile', type=Path)
     parser.add_argument('--compiler-donor', type=Path)
+    parser.add_argument('--owned-entry', action='store_true', help='Emit the PSPLLR native headless session entry')
     from game_runtime_policy import POLICIES
     parser.add_argument('--cpu-policy', choices=POLICIES, default='aot-with-residual',
                         help='Explicit measured residual policy; aot-only rejects every fallback; capture/reference are development modes')
     args = parser.parse_args()
     out = args.output.resolve()
     root = args.source_root.resolve(strict=True)
+    if args.owned_entry and not args.aot_profile:
+        raise ValueError('PSPLLR session entry requires a static AOT profile')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -113,6 +125,8 @@ def main():
                    native_hle='inherited-donor-fixed', hle_opt_out_available=False,
                    lle_floor='bounded-fixtures-only', static_syscalls=True,
                    data_guard_observations=args.cpu_policy == 'capture') if args.aot_profile else None
+    if args.owned_entry:
+        runtime['owned_entry'] = 'pspllr-session-v1'
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)
     out.mkdir(parents=True)
     shutil.copyfile(__file__, out / 'generator.py')

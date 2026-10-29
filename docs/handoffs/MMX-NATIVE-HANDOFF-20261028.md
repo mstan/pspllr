@@ -1,5 +1,23 @@
 # MMX native pilot: stopping handoff
 
+## Current serial A1 checkpoint
+
+R0 passed fresh validation and PR verification:
+[PR1](https://github.com/mstan/psprecomp/pull/1), head09a7426/baseb18b39a.
+Its validator instructed A1. `beads-qqtl` now implements the native PSPLLR
+session entry over the explicit single adopted domain; it is awaiting its own
+fresh validator/stacked PR. `pspllr-overlay-08-entry` is applied to the shared
+cache, and `pspllr-headless-08-entry/installation/PSPLLR.exe` builds. Actual
+native description/admission probes pass; one unchanged muted/unprofiled
+New Game route08 captures14images and exits0 with completed entry/CPU reports.
+Normal `aot-with-residual` now has this functional game run; CPU coverage remains
+the accepted earlier capture07 measurement, with no new percentage claimed.
+No desktop08 exists or visible launch occurred. Interactive owned frontend,
+A3/A4 and other PLAN obligations remain open. Preserve native saves and all
+parked artifacts. [Entry evidence](../PSPLLR_ENTRY_ADOPTION_RESULTS.md).
+
+Older "current/source-only" sections below describe their checkpoint times.
+
 ## Current PSPLLR ownership / optimization-first resume
 
 **Latest owner direction:** accept above99.5% native CPU coverage and move on.
