@@ -1,6 +1,39 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 duplicate raster/readback item
+## Current serial A5 guest progress versus presentation item
+
+Catalog13 candidate47 remains rejected/not promoted, `.16.12` deferred and
+unresolved, catalog13 Open, with no success PR. Fresh review and root
+reproduction pass828 recorded checks,2,016 helper cases/two fresh captures,
+three mutants and12 parser negatives;35 deterministic artifacts match byte for
+byte. Both validator harness failures were retained and reproduced. The final
+artifact check adds no behavioral control. Authoritative disposition
+`validator-a5-readback-01/disposition-final.json`, SHA256
+`5bdbc09723e58b53d25aa4011d7527eac2c0570791c3e19ad5a7e9a3d9045863`,
+directs ONE next PLAN item: A5 catalog5, Guest progress versus presentation.
+
+Claimed `beads-tud.30.16.13`, campaign-related after normal-owner lookup. Start
+from reviewed frozen native42/current restored sources, retained27/38 host
+attribution and existing content/cadence evidence. Assess donor frame/output
+reuse; obtain only the smallest missing reached cost/content/generation witness
+for one material whole-frame/presentation/conversion package or precise
+unresolved deferral. Repeated images/counts alone do not establish legal reuse.
+Preserve clocks/simulation, captures, CPU/MPEG/GPU visibility/aliases,
+ownership/lifetime and completion/ordering in one domain. Root checks, then a
+fresh validation-only reviewer, root reproduction of all added controls,
+PR-or-failure disposition, same-reviewer remote gate and ONE next instruction.
+
+All35 SOURCE42 and original backend remain exact. COMPILED47 is rejected;
+use explicit frozen42. No desktop47/48 or48 execution; actual reduced readback
+count remains Unverified. Do not tune captures/resources/hints or expand
+gameplay/coverage/matrices. No visible/desktop/device/hardware/strict-boot/GoW
+work or merge; never push strategy. Preserve nine WIP, native saves/settings,
+owner/XMB/GoW sessions/builds/evidence and unopened window13. Counts remain
+1 historical bounded completion/20 Partial/12 Open/4 Parked. Whole floor,
+opt-outs, A6/delivery and required deferred LLE comparison remain open. Normal
+central push completed107.3s/exit0 before the fresh-review milestone.
+
+## Prior serial A5 duplicate raster/readback item
 
 Resource `.16.11` failuredisposition FINALPASS6a58df35797f7293b151d9cdeafaba7553c39ccc94f697e744c69433522b295a.
 Root reproducesALL269+25 addedcontrols/39cacheassertions/fivemutants/nineobserver

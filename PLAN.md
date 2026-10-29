@@ -451,6 +451,29 @@ PRs may stack against the preceding reviewed head; filing does not authorize
 merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
 launch, desktop control or hardware probe.
 
+**Current serial item: A5 catalog5, Guest progress versus presentation
+(`beads-tud.30.16.13`).** Catalog13's failure disposition passed fresh review
+and root reproduction; its same validator directs this ONE item. Start from
+reviewed frozen native42 and restored sources, retained27/38 attribution and
+existing content/cadence evidence. Assess existing donor frame/output reuse.
+Obtain only the smallest missing reached cost/content/generation witness to
+select one material redundant whole-frame/presentation/conversion job, then
+implement and measure that coherent package or record precise unresolved
+deferral. Repeated images/counts alone do not justify eliminating work.
+
+Preserve simulation/guest clocks, required captures, CPU/MPEG/GPU visibility and
+aliases, ownership/lifetime, completion/callback ordering and continuation in
+one domain. Use only existing36s or exact110s workloads when useful, serial,
+muted and capacity-reserved, with matched raw per-game evidence. No more
+capture/resource/hint tuning, coverage conversion, gameplay expansion, matrix,
+GoW/strict boot, visible launch, desktop/device/hardware work or merge. Root
+checks precede a FRESH validation-only reviewer and reproduction of ALL added
+controls, then precise Beads failure disposition or a success PR stacked on
+reviewed PR9 with the SAME reviewer's exact remote/all-blob gate and ONE next
+instruction. Never push strategy. Shared compiled47 is rejected; explicitly
+select frozen42. Preserve the nine parked WIP, saves, settings, owner/XMB/GoW
+sessions, builds/evidence and unopened window13. All broader gates remain open.
+
 **R0 passed:** [PR1](https://github.com/mstan/psprecomp/pull/1), head `09a7426`,
 base `b18b39a`. Fresh validator reproduced35methods, original rejection probes,
 four retained builds, raw evidence and all9 parked hashes, then verified all22
@@ -918,7 +941,7 @@ useexplicitfrozen42. `.16.11` DEFERRED/unresolved NOTclosed; catalog12Open/count
 unchanged1/20/12/4, no successPR. Root742/433pins plus fresh269+25=1036recordedchecks/90methods FINALPASS; rootALL29artifacts exact. No successPR. Samevalidator directs catalog13 below.
 [Current boundary/evidence](docs/PSPLLR_PIXEL_RESOURCE_REUSE_RESULTS.md).
 
-**Current item A5 catalog13 duplicate raster/readback (`beads-tud.30.16.12`):** claimed
+**Prior item A5 catalog13 duplicate raster/readback (`beads-tud.30.16.12`):** claimed
 under `.30.16` and related to `beads-2wy8.1` after campaign/parent/title lookup.
 Fresh resourcefailure validator final6a58df35/rootALL269+25 controls reproduces
 and directs this ONE item. Start reviewed frozen native42/currentrestored sources,
@@ -973,7 +996,11 @@ no jobs/generator/overlay/build/run, actual28to14countUNVERIFIED. No morecapture
 resource microtuningafterrejected44/47; reassessmaterialjobsafterfreshgate.
 Fullhelper/testcontext archivedrejected-images-47-tools/public2trackedrestored/
 2newremoved/all35SOURCE42+originalbackendexact,COMPILED47REJECTED/usefrozen42.
-Archive86methods/sourcepolicyPASS; root536checks/367pins PASS. FRESHfailuregate heldbeforeANYnext.
+Archive86methods/sourcepolicyPASS; root536checks/367pins PASS. Fresh failure
+review and root reproduction pass828 recorded checks,2,016 helper cases/two
+fresh captures/three mutants/12 parser negatives;35 deterministic artifacts
+byte-identical. Both harness failures retained/reproduced. Same validator final
+5bdbc097 directs the current catalog5 item above; no success PR.
 Catalog13Open/counts1/20/12/4/no successPR; finalLLErequired/deferred/othergatesopen.
 [Capture/readback evidence](docs/PSPLLR_CAPTURE_READBACK_RESULTS.md).
 
@@ -1025,7 +1052,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 10 | Whole mathematical jobs | **Open.** Static per-op VFPU emission is CPU coverage, not completion of whole matrix/skinning/transform HLE jobs. Attribute useful combined jobs before replacement. |
 | 11 | GE batching/decoded reuse | **Open.** Preserve live command effects, content/generation/state identity and continuation. |
 | 12 | Geometry/resource reuse | **Open/deferred.** Candidate44 reduces pixel-texture creations581to1, but CPU confirmation+15.22/+4.99% fails runtime gate. Rejected; source42 restored, fresh1036checks/90methods and root reproduction validate failure. No success PR or completed optimization. |
-| 13 | Duplicate raster/readback | **Open.** One authoritative image with correct feedback, CPU access and capture behavior. |
+| 13 | Duplicate raster/readback | **Open/deferred.** Capture-only47 rejected after all four matched CPU costs increased; actual28-to14 reduction remains Unverified. Source42 restored. Fresh828 recorded checks/root reproduction validate the failure disposition; no success PR or completed optimization. Game-side authority/feedback/CPU access remain open. |
 | 14 | Transfer/conversion batches | **Partial.** Native30 removes reached matching-RGBA D3D11 staging work;75methods/273fresh/root checks and two matched MMX pairs pass. Process cost neutral/inconclusive. PR7 exact head/base/all10blobs verified open/unmerged. Other transfer/conversion jobs, overlaps/partial writes/visibility and consumers remain unqualified. |
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |

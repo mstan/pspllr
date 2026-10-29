@@ -3,7 +3,7 @@
 PLAN A5 catalog13, `beads-tud.30.16.12`, under campaign `beads-2wy8.1`.
 **Candidate47 is rejected, not promoted.** The owning issue is deferred/unresolved,
 catalog13 remains Open and no success PR is warranted. Fresh validation of this
-failure disposition is pending.
+failure disposition and root reproduction are complete.
 
 The selected D3D11 renderer already tracks framebuffer memory freshness until
 the next render, supports shadow reuse for selected partial color downloads, and
@@ -108,4 +108,27 @@ candidate47 tests/retirement and the unused48 preparer remain under
 
 Root retirement audit passes536 recorded checks/367 artifact pins. Archival86
 methods and unchanged source-policy stubs/purity gates pass.
+
+The fresh reviewer independently recomputed all four cost pairs and raw output
+identities. Root reproduced its292 added checks plus the536-check retirement
+audit,2,016 extracted capture-helper cases, two consecutive fresh captures,
+three rejected semantic mutants and12 raw-accounting corruptions. All35
+deterministic generated source, fixture and output artifacts match byte for byte.
+The original86-method suite was not repeated during this focused review.
+
+Two validator harness defects were retained and reproduced: an enum/int
+initializer-list compilation error, then an incorrect expected error marker
+for the added empty-save-path mutant. Neither is a product finding. The first
+compiler environment was not snapshotted; its recipe and that limitation remain
+explicit. Corrected compiler identities, arguments and selected environments
+are retained. An unpublished malformed disposition pin row was also retained
+and superseded by the authoritative `disposition-final.json`.
+
+The same reviewer verified root's proof and issued final disposition
+`5bdbc09723e58b53d25aa4011d7527eac2c0570791c3e19ad5a7e9a3d9045863`.
+Its456 final identity/semantic bookkeeping checks introduce no new behavioral
+controls. Root checked all eight final evidence pins. The reviewer directs one
+next PLAN item: catalog5, Guest progress versus presentation, claimed as
+`beads-tud.30.16.13`. No further capture/resource microtuning is authorized by
+this result.
 [Machine-readable evidence](reference-results/PSPLLR-CAPTURE-READBACK-20261029.json).

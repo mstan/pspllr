@@ -223,7 +223,7 @@
     "parked": 4
   },
   "limits": "Host capture-only scope; GPU/converter/codec doubles explicit. No whole-process neutral-positive qualification; all4CPUhigher, cause undiagnosed.14s/RAM baseline variation not repaired, RAMdigest only. No LLE/gameplay/audioAV/interactive/delivery acceptance. Reassess after rejected44/47; no more capture/resource microtuning.",
-  "status": "rejected-not-promoted-deferred-unresolved-fresh-review-pending",
+  "status": "rejected-not-promoted-deferred-unresolved-fresh-failure-disposition-passed",
   "root_audit": {
     "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\image-retirement-audit-47.json",
     "bytes": 142316,
@@ -269,5 +269,52 @@
     "bytes": 156,
     "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
   },
-  "fresh_validation": null
+  "fresh_validation": {
+    "status": "final-pass-failure-disposition",
+    "reviewed_head": "393297fb9787ccecde864febb8c715f65312d61c",
+    "initial_packet": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-readback-01\\initial-packet.json",
+      "bytes": 50744,
+      "sha256": "861d8cd7c144f4f2671857450b1b837ba5ee90bd777dc7d5a51b01222c2eb0fc"
+    },
+    "initial_result": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-readback-01\\validator-result-v3.json",
+      "bytes": 72571,
+      "sha256": "faa867648d29196f61264f2c62d3f67a431abe16675e51af5d78c3d7c51b029f"
+    },
+    "root_reproduction": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-readback-controls-01\\root-reproduction.json",
+      "bytes": 23454,
+      "sha256": "abe5c9c6c0dc0345ac8e042533f4c02e1c3508fc5a3c77e7fa9f76240e97f7bf"
+    },
+    "final_disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-readback-01\\disposition-final.json",
+      "bytes": 6219,
+      "sha256": "5bdbc09723e58b53d25aa4011d7527eac2c0570791c3e19ad5a7e9a3d9045863"
+    },
+    "root_final_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-readback-controls-01\\final-receipt.json",
+      "bytes": 758,
+      "sha256": "a7cf6d00f3ea6cb4e2bf781f59d457bbabce96a7307c71de5cc12253e4823357"
+    },
+    "reviewer_added_checks": 292,
+    "root_retirement_checks": 536,
+    "total_recorded_checks": 828,
+    "compiled_capture_cases": 2016,
+    "fresh_capture_cases": 2,
+    "semantic_mutants": 3,
+    "strict_parser_negatives": 12,
+    "byte_identical_root_artifacts": 35,
+    "original_full_host_suite_repeated": false,
+    "both_harness_failures_retained_and_reproduced": true,
+    "final_artifact_bookkeeping": {
+      "checks": 456,
+      "pins": 372,
+      "new_behavioral_controls": 0
+    },
+    "final_evidence_pins_root_verified": 8,
+    "next_plan_item": "A5 catalog5 Guest progress versus presentation",
+    "next_issue": "beads-tud.30.16.13",
+    "limits": "Failure disposition only. Candidate47 rejected; actual reduced readback count unverified; no product/game/LLE/audioAV acceptance. Earlier unpublished malformed final metadata row retained and superseded."
+  }
 }
