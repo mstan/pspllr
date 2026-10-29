@@ -835,7 +835,7 @@ unchanged stubs/purity pass. Fresh71 added controls reproduce byte-identically
 DEFERRED/unresolved, not closed. Fresh final27 controls/root reproduce exact;
 617 recorded checks and final disposition PASS, directing ONE catalog18 item. [Evidence](docs/PSPLLR_GE_DECODE_JOB_RESULTS.md).
 
-**Current item A5 catalog18 production diagnostic no-op call boundary (`beads-tud.30.16.10`):**
+**Prior item A5 catalog18 production diagnostic no-op call boundary (`beads-tud.30.16.10`):**
 claimed under `.30.16` after campaign/owning-issue lookup, related to
 `beads-2wy8.1`. Prior GE failure disposition64e75cad passes617 recorded checks,
 all added controls reproduced exactly. Retained38 has72 Instruction leaves/828
@@ -864,7 +864,9 @@ healthy MSVC compilation; no budget/lock/owner changes. SOURCE42/build42running,
 previousCOMPILED41diagnostic; explicit frozen37baseline until build succeeds.
 Root remains on this item; fresh initial review311checks/83methods passes.
 All26 added controls/144actualprofilercases reproduce with exactfixture/result/
-stdout. The same validator must verify the root-filed stacked PR before ONE next.
+stdout. The same validator verifies PR9 exacthead73f48b30/base5d6/all14blobs OPEN/UNMERGED;
+407recorded checks/83methods, rootreproduced26+96. `.16.10` closes only bounded
+scope; final disposition36db806d directs ONE catalog12 item.
 
 Candidate42 build succeeds0warnings/0errors in271.437s;35sources with only68550
 call/count boundaries changed, executable+5.08%. Four matched existing110s MMX
@@ -875,10 +877,31 @@ fivepoints; all reportedus/PC/event/stepping/paused/clockHz exact at originalzer
 ustolerance. Only14sPNG/fullRAM vary across pairs and baselines; causes unqualified,
 not harmless/repaired. Original strict audit and CRLFharness failures retained;
 corrected root285 checks/83methods and unchanged stubs/purity pass. Source/compiled
-cache42, explicit frozen37baseline. Fresh initialPASS311/rootreproduction; PR remote gate pending; catalog18
+cache42, explicit frozen37baseline. Fresh finalPASS407/rootreproduction; PR9 remote gate passes; catalog18
 Partial/fullcounts1/20/12/4, finalLLErequired/deferred and othergates open.
 [Evidence](docs/PSPLLR_INSTRUCTION_DIAGNOSTICS_RESULTS.md).
 
+
+**Current item A5 catalog12 geometry/resource reuse (`beads-tud.30.16.11`):**
+claimed under `.30.16` after campaign/normal owning-issue lookup, related to
+`beads-2wy8.1`. Prior callback finalPASS407checks/83methods and exactPR9remote
+head73f48b30/base5d6/all14blobs OPEN/UNMERGED directs this ONE item. Frozen
+reviewed native42 is current baseline/source/compiled cache;37 historicalmatched
+reference. Start retained38/27 selectors and39/41 GE witnesses plus current42
+sources/costs. Assess existing substantial donor reuse before local fixes; obtain
+only the smallest missing reached combined cost/lifetime/content witness, then
+one material coherent package or precise unresolved deferral. Preserve complete
+content/generation/state/dependency identity, mutable CPU/MPEG/GPU writes, aliases,
+ownership/lifetime/visibility/feedback/readback, completion/order/callbacks/guest
+clock/continuation in one domain. No stale unproven reuse or second domain.
+Root serial implementation/checks, fresh validator, rootstackedPR9success with
+SAMEvalidator exactremoteallblob gate or precise Beadsdeferral, thenONE next.
+Existing36s/exact110s only when useful, matched/muted/reserved/raw per-game costs;
+no new gameplay/matrix/coverage/hints/decoder/audio/I/O/events/uploads/strictboot/
+GoW/visible/desktop/device/hardware work or merge. Preserve9WIP/native saves/
+settings/owner/genuineXMB/builds/evidence/unopened13. Catalog12Open/fullcounts
+1historical/20Partial/12Open/4Parked, wholefloor/opt-outs/A6/deliveryopen and final
+LLErequired/deferred. Baseline14s/RAM/PCM/tickvariation remains undiagnosed.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -933,7 +956,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
 | 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |
-| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. PR6 passes fresh validation/remote checks. Native42 skips disabled instruction callbacks, with285root checks/83methods and paired MMX CPU-26.70/-12.14%; fresh initial311/root reproduction passes, PR remote gate pending and baseline variation retained. Owned interactive/other-consumer overhead remains. |
+| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. PR6 passes fresh validation/remote checks. Native42 skips disabled instruction callbacks, with285root checks/83methods and paired MMX CPU-26.70/-12.14%; fresh407/root reproduction and exactPR9head/base/all14blob gate pass OPEN/UNMERGED; baseline variation retained. Owned interactive/other-consumer overhead remains. |
 | 19 | Synchronization | **Partial.** Bounded uncontended comparisons exist; reached wait/wake/timeout/cancel/callback/exit/destruction still open. |
 | 20 | GE ownership/completion | **Partial.** Packet/transfer/texture cases exist, some fail. Combined boundary must cover aliases, CPU/MPEG/GPU writes, RTT/readback and queue/callback lifetime. |
 | 21 | Media/audio lifecycle | **Partial.** Bounded fixtures and real captures exist; natural tails, buffers, completion/cancel/errors and A/V remain. |

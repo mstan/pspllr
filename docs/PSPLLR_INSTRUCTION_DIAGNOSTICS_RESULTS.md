@@ -5,7 +5,8 @@ Native42 removes the disabled profiler/observer callback from the AOT hot path.
 Both matched MMX pairs use less prefix CPU: **26.70% and12.14% lower**; host
 elapsed with observations is27.48% and10.56% lower. Baseline variation is visible,
 so these are bounded route results, not universal percentages or interactive FPS.
-Root and fresh initial review pass; the exact remote PR gate remains.
+Root and fresh final review pass; [PR9](https://github.com/mstan/psprecomp/pull/9)
+exact head/base/all14 blobs is verified open/unmerged.
 
 New owned builds select `guarded-instruction-diagnostics-v1`. At every existing
 instruction, call the unchanged profiler only when profiling or observation is
@@ -77,8 +78,7 @@ No desktop42 exists; window13 remains unopened. Nine parked WIP, owner native
 saves/settings/sessions, genuine XMB, GoW and prior evidence/builds are preserved.
 Catalog18 remains Partial; full ledger1historical bounded complete/20Partial/
 12Open/4Parked. Final LLE comparison remains required/deferred. PLAN is the sole
-queue; fresh review precedes a stacked PR or precise unresolved deferral and
-exactly ONE next instruction.
+queue; the same validator directs ONE catalog12 geometry/resource-reuse item.
 
 The [machine-readable receipt](reference-results/PSPLLR-INSTRUCTION-DIAGNOSTICS-20261029.json)
 pins the sources, helpers, binaries, raw samples/settings/reservations, tests,
@@ -89,5 +89,11 @@ Fresh initial review passes at4bf413a:285 reproduced checks plus26 controls,
 all26 with byte-identical fixture/result/stdout. Legacy descriptor admission,
 edge-map capacity/drop counters, wrapping totals and PC bounds pass. A preparer
 AST parenthesis error was caught/corrected before controls launched; original
-retained, no product finding. Only the bounded PR remote gate remains before a
-final same-validator disposition/ONE next item.
+retained, no product finding. The bounded remote gate passes; the same validator issues its final disposition
+and ONE next item.
+
+Final407 recorded checks/83 methods pass. Root reproduces all26 added semantic
+and96 remote controls with byte-identical outputs. PR9 head73f48b30/base5d6ca05/
+all14 raw blob identities is OPEN/UNMERGED; no merge. `.16.10` closes only the
+bounded implementation/review/PR scope. Disposition SHA256
+`36db806db44e399a86ff67e133651ddbfcbd6ae1998a2fee870b46a915479585`.

@@ -1,6 +1,31 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 diagnostic no-op call-boundary item
+## Current serial A5 geometry/resource reuse item
+
+Callback `.16.10` bounded implementation/review/PR scope closes after fresh407
+checks/83methods, rootreproducedALL26semantic+96remotecontrols exact. PR9 exact
+head73f48b30dddd6f67cc158652a0008070d7afff25/base5d6ca05ee100cbd9e86da480c6ea632e6ec08222/
+ALL14blobs is OPEN/UNMERGED, no merge. Final disposition36db806db44e399a86ff67e133651ddbfcbd6ae1998a2fee870b46a915479585.
+Samevalidator directs ONE PLAN A5catalog12geometry/resource reuse. Claimed
+`beads-tud.30.16.11` under `.30.16`, campaignrelated after lookup, no duplicate task.
+
+Frozen reviewed native42 is currentbaseline and source/compiledcache. Native37
+historicalmatchedreference. Start retained38/27costselectors,39/41GE witnesses
+and current42sources; one material coherent resource/geometry package or precise
+deferral. Existingdonorreuse beforelocalfixes; smallestmissingcombinedcost/content/
+lifetimewitness. Preserve content/generation/state/dependency identity, mutable
+CPU/MPEG/GPUwrites/aliases/lifetime/visibility/feedback/readback/completion/order/
+callbacks/guesttime/continuation in one domain. Current PLAN gives exact limits.
+Rootserialchecks thenFRESHvalidator/PR-or-Beads-disposition/SAMEremote gate/ONE next.
+No newgameplay/matrix/coverage/hint/decoder/audio/I/O/event/upload tuning, visible/
+desktop/device/hardware/strictboot/GoW work or merge. Preserve9WIP/native saves/
+settings/owner/genuineXMB/builds/evidence/unopened13. Fullcounts1/20/12/4 and
+finalLLErequired/deferred/wholefloor/optouts/A6/deliveryopen. BaselineA2PCM/ticks and
+14s/RAMvariation remain undiagnosed, no harmless/repaired claim. Latest88.7s
+centralpush syncedrootproposal; fresh/PR/final/claim notes localdurable fornormal
+nextsync. No forcedlocks. [Callback evidence](../PSPLLR_INSTRUCTION_DIAGNOSTICS_RESULTS.md).
+
+## Prior serial A5 diagnostic no-op call-boundary item
 
 Fresh GE failure validator FINALPASS at5a42851;617 recorded checks, all added
 controls reproduced byte-identically. `.16.9` DEFERRED/unresolved/catalog11Open,

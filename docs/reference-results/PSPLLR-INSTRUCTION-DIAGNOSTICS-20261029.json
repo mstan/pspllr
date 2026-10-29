@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.instruction-diagnostic-cost.v1",
-  "status": "fresh-initial-review-passed-pr-remote-gate-pending",
+  "status": "fresh-final-passed-pr9-open-unmerged",
   "issue": "beads-tud.30.16.10",
   "campaign": "beads-2wy8.1",
   "catalog_row": 18,
@@ -1165,6 +1165,26 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-diagnostic-calls-controls-01\\root-reproduction.json",
       "bytes": 1629,
       "sha256": "e13e91598de95db0abe2e0febfd719468696033f2bd406f2c63f94379f333004"
+    }
+  },
+  "fresh_final_review": {
+    "status": "passed",
+    "recorded_checks": 407,
+    "host_methods": 83,
+    "remote_blobs": 14,
+    "head": "73f48b30dddd6f67cc158652a0008070d7afff25",
+    "base": "5d6ca05ee100cbd9e86da480c6ea632e6ec08222",
+    "pr": "https://github.com/mstan/psprecomp/pull/9",
+    "merged": false,
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-diagnostic-calls-01\\disposition.json",
+      "bytes": 3029,
+      "sha256": "36db806db44e399a86ff67e133651ddbfcbd6ae1998a2fee870b46a915479585"
+    },
+    "root_remote_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-diagnostic-calls-controls-01\\remote-reproduction.json",
+      "bytes": 1528,
+      "sha256": "f2b9784d877fef9ac279be387f35c227fe80b1292c58c035d75653131c3c9ece"
     }
   }
 }
