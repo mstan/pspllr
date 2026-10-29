@@ -4,7 +4,8 @@ PLAN A5 catalog5, `beads-tud.30.16.13`, campaign `beads-2wy8.1`.
 **No material redundant presentation job is demonstrated on the existing MMX
 D3D11 headless route.** Root proposes a precise unresolved deferral; catalog5
 remains Open. No product candidate/default change, success PR or optimization
-completion is claimed. Fresh validation of this disposition is pending.
+completion is claimed. Fresh validation and root reproduction of this
+disposition are complete.
 
 The adopted headless loop already omits D3D11 presents at frame boundaries and
 performs its display output copy at shutdown. It still turns frames over for
@@ -66,7 +67,15 @@ product work.** No desktop49 exists, window13 remains unopened, and all nine
 parked WIP files, saves/settings, owner/XMB/GoW sessions and evidence are preserved.
 The ledger remains1 historical bounded completion/20 Partial/12 Open/4 Parked.
 Final LLE comparison remains required and deferred; broader product gates remain
-open. Root audit passes228 checks/181 pins. A fresh reviewer and root reproduction
-of every added control must precede final disposition and ONE next instruction.
+open. Root audit passes228 checks/181 pins. Fresh review adds89 independent
+source/raw-output/session/preservation controls; root reproduces all317 checks
+and six output artifacts byte for byte. No additional game/build/compiler run
+was needed. The same reviewer verifies the proof and issues final disposition
+`7d004ad2ce5d7063098b49826ca1d10a3566b4c8fe942fd0f07b352b701652d0`.
+It passes the unresolved deferral and directs ONE next PLAN item: catalog6,
+Native run-loop whole-job cost, reusing `beads-tud.30.16.2`. The rejected28
+inlining experiment stays retired. Final artifact checks add no behavioral
+control; a retained pre-execution shell quoting diagnostic was not a product
+finding and was not replayed unsafely.
 
 [Machine-readable evidence](reference-results/PSPLLR-FRAME-OUTPUT-COST-20261029.json).

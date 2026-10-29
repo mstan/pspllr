@@ -451,30 +451,30 @@ PRs may stack against the preceding reviewed head; filing does not authorize
 merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
 launch, desktop control or hardware probe.
 
-**Current serial item: A5 catalog5, Guest progress versus presentation
-(`beads-tud.30.16.13`).** Catalog13's failure disposition passed fresh review
-and root reproduction; its same validator directs this ONE item. Start from
-reviewed frozen native42 and restored sources, retained27/38 attribution and
-existing content/cadence evidence. Assess existing donor frame/output reuse.
-Obtain only the smallest missing reached cost/content/generation witness to
-select one material redundant whole-frame/presentation/conversion job, then
-implement and measure that coherent package or record precise unresolved
-deferral. Repeated images/counts alone do not justify eliminating work.
+**Current serial item: A5 catalog6, Native run-loop whole-job cost
+(`beads-tud.30.16.2`, reclaimed).** Catalog5's same validator passes its precise
+deferral and root317-check reproduction, then directs this ONE item. Normal
+campaign/owning lookup finds the existing run-loop issue, which is reused.
+Preserve rejected28 and its history; no hint/layout/inline retry. Start from
+reviewed frozen42/current restored sources and retained27/38 selectors, which
+are not current CPU percentages. Assess substantial existing donor run-loop/
+dispatch work. Obtain only the smallest missing current42 cost/continuation
+witness to select one coherent material whole-job package or precise deferral.
 
-Preserve simulation/guest clocks, required captures, CPU/MPEG/GPU visibility and
-aliases, ownership/lifetime, completion/callback ordering and continuation in
-one domain. Use only existing36s or exact110s workloads when useful, serial,
-muted and capacity-reserved, with matched raw per-game evidence. No more
-capture/resource/hint tuning, coverage conversion, gameplay expansion, matrix,
-GoW/strict boot, visible launch, desktop/device/hardware work or merge. Root
-checks precede a FRESH validation-only reviewer and reproduction of ALL added
-controls, then precise Beads failure disposition or a success PR stacked on
-reviewed PR9 with the SAME reviewer's exact remote/all-blob gate and ONE next
-instruction. Never push strategy. Shared compiled47 is rejected; explicitly
-select frozen42. Preserve the nine parked WIP, saves, settings, owner/XMB/GoW
-sessions, builds/evidence and unopened window13. All broader gates remain open.
+Preserve clocks, scheduling/waits, interrupts/callbacks, ME publication,
+live-word/code admission, CPU policy and continuation in the one authoritative
+domain. Only existing36s or exact110s workloads when useful, serial/muted/
+capacity-reserved with matched raw per-game evidence. No coverage conversion,
+capture/resource tuning, new gameplay/matrix, visible/desktop/device/hardware/
+strict-boot/GoW work or merge. Root checks precede a FRESH validation-only
+reviewer and reproduction of ALL added controls, then precise Beads failure
+disposition or a success PR stacked on reviewed PR9 with the SAME reviewer's
+exact remote/all-blob gate and ONE next instruction. Never push strategy.
+Shared compiled49 is diagnostic; explicitly select frozen42. Preserve nine
+parked WIP, saves/settings, owner/XMB/GoW sessions/builds/evidence and unopened13.
+All broader gates remain open.
 
-Current catalog5 result: private49 builds72.547s/exit0 and completes the exact
+Catalog5 result: private49 builds72.547s/exit0 and completes the exact
 existing110s muted route.6,635 turnovers cost57.3064ms inclusive host wall;
 zero D3D11 presents, one final output preparation/copy, zero RAM display draws.
 Nested counters are not additive CPU shares or GPU timing. No material redundant
@@ -487,8 +487,10 @@ pass. Initial AST preparation failure/capacity refusals retained. All35 SOURCE42
 and three added donor original bytes restored/private header removed; COMPILED49
 diagnostic/use explicit frozen42. All14 raw guest statuses including ticks and
 whole PCM match known42; only14s PNG/RAM variation remains undiagnosed. Fresh
-failure-disposition review/root ALL added controls/SAME validator ONE next gate
-is held before any advancement. [Evidence](docs/PSPLLR_FRAME_OUTPUT_COST_RESULTS.md).
+failure-disposition review adds89 controls; root reproduces all317 recorded
+checks and six artifacts byte-identically. SAME validator final7d004ad2 passes
+the unresolved deferral and directs the current catalog6 item above. No success
+PR or completed optimization. [Evidence](docs/PSPLLR_FRAME_OUTPUT_COST_RESULTS.md).
 
 **R0 passed:** [PR1](https://github.com/mstan/psprecomp/pull/1), head `09a7426`,
 base `b18b39a`. Fresh validator reproduced35methods, original rejection probes,
@@ -1060,7 +1062,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 2 | GoW GPU renderer | **Parked.** Running Vulkan candidate and large measured GE cost reduction; RGB/ownership/completion failures remain. Preserve builds/evidence/portable software and saves. |
 | 3 | Accelerated XMB rendering | **Partial.** D3D11 candidate lowers matched diagnostic CPU65.1%/66.3%; finish adopted combined GE boundary and interactive qualification under PSPLLR. |
 | 4 | Interactive performance | **Partial evidence, acceptance open.** Owner MMX qualitative praise, headless costs and image observations exist. Measure final fresh-content cadence/tails, input, startup, CPU/GPU/I/O and audio/A-V; no formal performance pass. |
-| 5 | Progress versus presentation | **Open/deferred.** Private49 measures zero D3D11 presents, one final output copy and57.3064ms nested host frame turnover on the unchanged MMX route. No material redundant presentation job demonstrated or package adopted. Source42 restored; root228-check audit passes, fresh failure review pending. Interactive/other-consumer costs and legal content/generation reuse remain open. |
+| 5 | Progress versus presentation | **Open/deferred.** Private49 measures zero D3D11 presents, one final output copy and57.3064ms nested host frame turnover on the unchanged MMX route. No material redundant presentation job demonstrated or package adopted. Source42 restored; fresh317-check/root reproduction and same-validator final disposition pass. Interactive/other-consumer costs and legal content/generation reuse remain open. |
 | 6 | Native run-loop cost | **Partial.** XMB attribution shows main loop dominates, housekeeping small. Select substantial host-cost work from measurements; accepted MMX residual is not an active conversion task. |
 | 7 | Static CPU regions | **Partial optimization, coverage accepted.** MMX68,550 sites/99.839769% route07 meets the owner's above99.5% threshold. Leave0.160231% interpretation explicit. Larger regions/handoff reduction require measured benefit and preservation of mutable code, interrupts, delays and callbacks; no coverage chase now. |
 | 8 | Linking / target resolution | **Partial.** Indexed XMB route roughly45s to14s wall and58–59s to27–28s CPU. Extend only where measured material; preserve code validation/invalidation and the explicit accepted residual policy. |

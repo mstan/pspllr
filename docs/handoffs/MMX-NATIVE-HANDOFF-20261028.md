@@ -1,6 +1,31 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 guest progress versus presentation item
+## Current serial A5 native run-loop whole-job item
+
+Catalog5 precise unresolved deferral passes fresh317 checks and root reproduction
+of all89 added controls/six artifacts byte-identically. SAME validator final
+`7d004ad2ce5d7063098b49826ca1d10a3566b4c8fe942fd0f07b352b701652d0`
+directs ONE catalog6 Native run-loop whole-job cost item. Reclaimed existing
+`beads-tud.30.16.2` after campaign/normal-owner lookup; preserve rejected28 and
+its history, no duplicate investigation or hint/layout/inline retry.
+
+Start explicit reviewed frozen42/current restored sources and retained27/38
+selectors, which are not current CPU shares. Assess substantial donor run-loop/
+dispatch reuse, obtain only the smallest missing current42 whole-job cost and
+continuation witness on existing36s or exact110s muted reserved routes when
+useful, then one coherent material package or precise unresolved deferral.
+Preserve clocks, waits/scheduling/interrupts/callbacks/ME publication, every
+live-word/code-admission check, CPU policy and continuation in one domain.
+Root checks -> FRESH validator -> root ALL controls -> PR-or-Beads disposition/
+SAME remote gate -> ONE next instruction. No coverage/hints/capture/resource
+tuning, gameplay/matrix/visible/desktop/device/hardware/strict-boot/GoW work or
+merge; never push strategy. Preserve all nine WIP/native saves/settings/owner/
+XMB/GoW/builds/evidence and unopened13. SOURCE42 exact; COMPILED49 diagnostic,
+use frozen42. Whole floor/opt-outs/A6/delivery and deferred required LLE remain
+open; counts1 historical/20 Partial/12 Open/4 Parked. Latest normal central
+push113.2s/exit0 synced root49 proposal; later fresh/final/reclaim notes need sync.
+
+## Prior serial A5 guest progress versus presentation item
 
 Catalog13 candidate47 remains rejected/not promoted, `.16.12` deferred and
 unresolved, catalog13 Open, with no success PR. Fresh review and root
@@ -45,8 +70,9 @@ preparation failure/capacity refusals retained. All35 SOURCE42 and three added
 donor original bytes restored/private header removed. COMPILED49 diagnostic,
 always explicit frozen42 for product.14 guest statuses/ticks/wholePCM known42
 exact, only14s PNG/RAM variation unresolved. Fresh validation/root ALL added
-controls/SAME reviewer final disposition and ONE next instruction remain before
-advancement. [Frame/output evidence](../PSPLLR_FRAME_OUTPUT_COST_RESULTS.md).
+controls/SAME reviewer final disposition pass317 checks/six byte-identical
+artifacts. Final7d004ad2 directs current catalog6 above; no success PR or
+optimization completion. [Frame/output evidence](../PSPLLR_FRAME_OUTPUT_COST_RESULTS.md).
 Latest normal central push111.5s/exit0 synced catalog13 final review and catalog5
 claim; subsequent private49 notes will need normal sync. No forced locks.
 

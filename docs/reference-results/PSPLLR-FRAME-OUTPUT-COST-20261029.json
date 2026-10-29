@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.frame-output-cost-audit.v1",
-  "status": "precise-deferral-unresolved-fresh-review-pending",
+  "status": "precise-deferral-unresolved-fresh-final-review-passed",
   "issue": "beads-tud.30.16.13",
   "campaign": "beads-2wy8.1",
   "catalog_row": 5,
@@ -203,7 +203,37 @@
     "bytes": 1883,
     "sha256": "b1a8ae2a580aa253b4ae75dc7d910ffd7c5777e6784668dc89c4bc291f0bc632"
   },
-  "fresh_validation": null,
+  "fresh_validation": {
+    "status": "FINAL-PASS-precise-unresolved-deferral",
+    "initial_assessment": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-frame-output-01\\initial-assessment.json",
+      "bytes": 6620,
+      "sha256": "486e0cf459765ddb169f969f229b64df2bfaa9703b591c74350fe5a9eb2e85d4"
+    },
+    "root_reproduction": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-frame-output-controls-01\\root-reproduction.json",
+      "bytes": 5123,
+      "sha256": "f6d20acbf889889e8968ea813435e6aa8f074b1c5d70fad10b7d7f402be44cf2"
+    },
+    "final_disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-frame-output-01\\disposition-final.json",
+      "bytes": 3846,
+      "sha256": "7d004ad2ce5d7063098b49826ca1d10a3566b4c8fe942fd0f07b352b701652d0"
+    },
+    "final_pin_readback": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-frame-output-controls-01\\final-pin-readback.json",
+      "bytes": 969,
+      "sha256": "843604df46439bdebed508bd04c3e289d214b89540276991cd672fcdba53ee5e"
+    },
+    "added_controls": 89,
+    "root_audit_checks": 228,
+    "recorded_checks": 317,
+    "byte_identical_artifacts": 6,
+    "new_game_build_or_compiler_run": false,
+    "new_final_behavioral_controls": false,
+    "next_plan_item": "A5 catalog6 Native run-loop whole-job cost",
+    "reused_issue": "beads-tud.30.16.2"
+  },
   "catalog_counts": {
     "historical_bounded_complete": 1,
     "partial": 20,
