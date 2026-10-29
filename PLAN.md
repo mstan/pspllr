@@ -557,32 +557,47 @@ and24 extra environment/lifecycle controls, which root reproduces. Open/unmerged
 and all14remote blobs independently verified. This bounded issue closes; broader
 A4 floor/final agreement remains open. [A4 evidence](docs/PSPLLR_REFERENCE_ADMISSION_RESULTS.md).
 
-**Current item A5 catalog18 production diagnostics (`beads-tud.30.16.1`):** the
-A4 validator directs ONE cost item. Campaign `beads-2wy8.1` was looked up and this
-concrete child claimed under `.30.16`. Reuse retained content/service-history
-cost evidence (recording already defaults off), then obtain the smallest matched,
-muted, reserved MMX startup/New Game prefix that identifies a material production
-recording/counter/hash cost. Preserve development capture/reference modes, honest
-reports, required CPU/code/data guards and guest-observable timing/ownership/I/O.
-Do not disable correctness validation under a diagnostic label. Keep A/B on one
-host/configuration with raw samples, variation and source/binary/settings/input
-identities; measure the built package and report neutral/inconclusive outcomes
-honestly if there is no material opportunity. No blanket speedup or catalog-row
-completion from a setting or source count. Root implements/verifies only this
-item, then a fresh validator must dispose it, verify its PR on success and direct
-the next single item. No CPU coverage conversion, new gameplay exploration,
-visible/device/strict-boot launch, GoW restart or merge. Broader A3/A4 and final
-LLE comparison remain open/deferred.
+**Completed bounded A5 catalog18 production-default slice (`beads-tud.30.16.1`):**
+new owned native26 builds default frame history off, preserving explicit debugger
+recording/one-shot capture. The only generated-source delta is one initializer;
+all other32 files, CPU/code/data guards, residual/error reports and guest runtime
+behavior remain unchanged. Four matched muted36-second MMX prefixes in A/B/B/A
+order complete; reverse pair matches six images/full RAM and all four PCM files
+match. First animation/RAM variability also occurs across baselines. Performance
+is neutral/inconclusive; no speedup. Fresh validation passes72 methods/191 checks
+and compiled actual-header/inverted-default controls; root reproduces the added
+checks. [PR6](https://github.com/mstan/psprecomp/pull/6) exact head6f84592/base445995a/
+all7remote blobs is verified open/unmerged. Only this bounded issue closes;
+catalog18 stays Partial. [Evidence](docs/PSPLLR_PRODUCTION_DIAGNOSTICS_RESULTS.md).
 
-Root now prepares native26 with frame history opt-in (only one generated
-initializer differs from native24). Matched A/B then B/A36-second prefixes
-complete with muted identical PCM; reverse pair matches six images/full RAM.
-First-pair animation/RAM variation is retained and also occurs across baseline
-runs. CPU improvement does not repeat; neutral/inconclusive, no speedup claim.
-Default-off one-shot capture and explicit enable/disable pass;72 host methods
-and two regenerated builds pass, all9WIP/prior builds/gates preserved. Fresh
-validation-only review/PR remain before advancement. Catalog18 stays Partial.
-[Evidence](docs/PSPLLR_PRODUCTION_DIAGNOSTICS_RESULTS.md).
+**Current item A5 catalog6 native run-loop cost (`beads-tud.30.16.2`):** the same
+validator directs ONE next item. Campaign `beads-2wy8.1` is related; this concrete
+child is claimed under `.30.16`. Reuse main-loop-dominates/housekeeping<0.01s
+evidence, then obtain the smallest useful current native26 MMX host-cost
+attribution. Select one demonstrated material coherent change and measure its
+built matched package on one host/configuration with raw inputs/settings/source/
+binary/telemetry/samples/variation. No speculative microtuning or coverage chase;
+retain required validity guards, reports and guest memory/ownership/clocks/
+callbacks/continuation/I/O. If no material useful opportunity is found, document
+neutral/inconclusive or precise deferral. Root implements/verifies only this
+item, then a fresh validator must dispose it and verify its PR on success before
+directing another. No new gameplay, visible/device/hardware/strict-boot launch,
+GoW restart, benchmark matrix or merge. Final LLE comparison remains required/
+deferred. Preserve9WIP, owner saves/sessions, genuine XMB and prior builds.
+
+Root completes one native26 host attribution and one private native28 boundary
+inlining experiment. Both helpers retain their exact bodies/guards/68,550 sites;
+all other32files match. Four muted reserved36-second prefixes complete with
+identical PCM/guest checkpoints and residual counts. First-pair RAM matches;
+reverse/baseline RAM and14-second animation variability remain undiagnosed.
+CPU changes+3.31%/-13.62% are neutral/inconclusive under host variation; the binary
+grows46.22% and resident memory about8MiB. **Reject the hint package**, retain
+native26 and reassess broader architectural/job boundaries. No speedup or proven
+reproducible regression is claimed. Production generator/test changes are
+retired, the exact rejected cache AOT source restored to26, and frozen experiment/
+PDB/raw costs retained. Root regeneration/preservation audits pass. Fresh failure
+validation disposition is pending; no success PR or next item yet.
+[Evidence](docs/PSPLLR_NATIVE_BOUNDARY_COST_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -637,7 +652,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
 | 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |
-| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. Fresh validation/PR and owned interactive/other-consumer overhead remain. |
+| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. PR6 passes fresh validation/remote checks; owned interactive/other-consumer overhead remains. |
 | 19 | Synchronization | **Partial.** Bounded uncontended comparisons exist; reached wait/wake/timeout/cancel/callback/exit/destruction still open. |
 | 20 | GE ownership/completion | **Partial.** Packet/transfer/texture cases exist, some fail. Combined boundary must cover aliases, CPU/MPEG/GPU writes, RTT/readback and queue/callback lifetime. |
 | 21 | Media/audio lifecycle | **Partial.** Bounded fixtures and real captures exist; natural tails, buffers, completion/cancel/errors and A/V remain. |

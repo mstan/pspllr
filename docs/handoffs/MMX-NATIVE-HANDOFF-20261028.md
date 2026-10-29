@@ -1,6 +1,38 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 diagnostic-cost item
+## Current serial A5 native run-loop cost item
+
+Catalog18 bounded default/PR6 passes fresh validation and exact remote head
+6f84592/base445995a/all7blobs, open/unmerged. Root reproduces191 added checks and
+compiled controls. `.30.16.1` closes only that slice; no speedup, row18 stays
+Partial. The validator directs ONE next A5 catalog6 native run-loop cost item;
+`beads-tud.30.16.2` is claimed and related to campaign `beads-2wy8.1`.
+
+Use native26 as the current frozen baseline/cache. First obtain the smallest
+useful host-cost attribution on the existing muted/reserved MMX startup/New Game
+prefix, reusing retained main-loop-dominates/housekeeping<0.01s evidence. Select
+one material coherent change from measurement, preserve all required guards/
+reports/guest observations, and measure matched built cost with raw identities/
+settings/telemetry/variation. Neutral/inconclusive or precise deferral is valid;
+unmeasured speculation is not. No next item before fresh validator/PR disposition.
+No coverage chase, gameplay expansion, visible/device/hardware/strict-boot run,
+GoW restart, matrix or merge. Preserve WIP/owner/saves/XMB/builds24/25/26/window13.
+Final LLE comparison stays required/deferred; PLAN is sole queue.
+
+Current catalog6 checkpoint: native28 completes its build and four matched
+muted36-second prefixes, but timing is mixed (+3.31%/-13.62% CPU) with high host
+variation. Binary grows46.22%, resident memory about8MiB; no dependable benefit.
+Root rejects the hint package and restores native26 production defaults and
+exact cache AOT source. Public generator/test bytes match6f84592; untracked
+experimental helper removed after frozen-copy verification. Frozen28 remains
+private and regenerates only with its exact retained renderer/helper closure.
+Root audit preserves9WIP/prior original/window/gates/unopened13. All PCM/guest
+checkpoints/residual counts match; first RAM pair exact, other RAM/14sec animation
+variation retained. No coverage, full determinism, speedup or reproducible
+regression claim. Fresh validation-only failure disposition remains before next
+item; no success PR or merge. [Evidence](../PSPLLR_NATIVE_BOUNDARY_COST_RESULTS.md).
+
+## Prior serial A5 diagnostic-cost item
 
 A4 `.17.5` passes fresh validation and exact [PR5](https://github.com/mstan/psprecomp/pull/5)
 head445995a/base402e8c44/all14remote blobs. Root reproduces24 added compiled

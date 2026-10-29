@@ -1,0 +1,811 @@
+{
+  "schema": "pspllr.rejected-native-boundary-cost.v1",
+  "status": "candidate-rejected-performance-neutral-inconclusive",
+  "owner": "PSPLLR",
+  "issue": "beads-tud.30.16.2",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 6,
+  "baseline": "native26",
+  "candidate": "private-inline-boundaries28",
+  "aot_sites_unchanged": 68550,
+  "input_sha256": "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27",
+  "workload": "Same muted36second MMX startup/movie/title prefix and six checkpoints, retained input macro. Same host/backend/configuration/two-logical-CPU affinity. No sampler or instruction profiler in matched costs.",
+  "measurement": "Process CPU/host interval from paused ready entry through last paused checkpoint, includes matched debugger observations. Peak memory is queried before RAM read, outside CPU interval. Boot-ready includes debugger connection; not isolated startup latency or interactive performance.",
+  "attribution": {
+    "schema": "pspllr.native-run-loop-attribution.v1",
+    "status": "useful-diagnostic-selector-not-a-performance-comparison",
+    "issue": "beads-tud.30.16.2",
+    "build": "native26",
+    "owned_pid": 35164,
+    "samples": 171,
+    "failures": 0,
+    "sample_duration_seconds": 4.0020178,
+    "thread_cpu": [
+      {
+        "tid": 87980,
+        "name": "EmuThread",
+        "cpu_seconds": 3.390625
+      },
+      {
+        "tid": 10812,
+        "name": "",
+        "cpu_seconds": 0.109375
+      },
+      {
+        "tid": 93144,
+        "name": "WebSocketDebugger",
+        "cpu_seconds": 0.015625
+      }
+    ],
+    "leaf": [
+      [
+        "NativeXmbAot::Before",
+        29
+      ],
+      [
+        "NativeXmbAot::Advance",
+        20
+      ],
+      [
+        "NtWaitForSingleObject",
+        16
+      ],
+      [
+        "Memory::AddressSpace::IsValid4AlignedAddress",
+        10
+      ],
+      [
+        "NativeXmbAot::Run",
+        10
+      ],
+      [
+        "NativeXmbAot::Group1134",
+        9
+      ],
+      [
+        "NativeXmbAot::Group1752",
+        7
+      ],
+      [
+        "NativeXmbProfile::Instruction",
+        6
+      ],
+      [
+        "StepIRBlock",
+        5
+      ],
+      [
+        "get_cabac_noinline",
+        5
+      ],
+      [
+        "NativeXmbAot::Group1584",
+        4
+      ],
+      [
+        "MIPSGetInstruction",
+        3
+      ],
+      [
+        "NtWriteFile",
+        3
+      ],
+      [
+        "longest_match",
+        3
+      ],
+      [
+        "RunUntilDowncountZeroFast",
+        3
+      ],
+      [
+        "CallSyscallWithPC",
+        3
+      ],
+      [
+        "select_filter",
+        2
+      ],
+      [
+        "ZwWaitForAlertByThreadId",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1298",
+        2
+      ],
+      [
+        "NativeXmbAot::Group960",
+        2
+      ],
+      [
+        "GetIRBlockEnd",
+        2
+      ],
+      [
+        "WriteTiledYCbCr",
+        2
+      ],
+      [
+        "Memory::AddressSpace::IsValidAddress",
+        2
+      ],
+      [
+        "hleEatCycles",
+        1
+      ],
+      [
+        "NtGdiDdDDIGetDeviceState",
+        1
+      ],
+      [
+        "NativeXmbAot::Group231",
+        1
+      ],
+      [
+        "__InterruptsEnabled",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1653",
+        1
+      ],
+      [
+        "NtGdiDdDDICreateAllocation",
+        1
+      ],
+      [
+        "MpegCscRangeSws",
+        1
+      ]
+    ],
+    "inclusive": [
+      [
+        "RunTests",
+        162
+      ],
+      [
+        "RunAutoTest",
+        162
+      ],
+      [
+        "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+        161
+      ],
+      [
+        "RunGraphicsLoop",
+        161
+      ],
+      [
+        "BaseThreadInitThunk",
+        160
+      ],
+      [
+        "Core_RunLoopUntil",
+        157
+      ],
+      [
+        "RtlUserThreadStart",
+        157
+      ],
+      [
+        "MIPSInterpret_RunUntil",
+        156
+      ],
+      [
+        "MainThreadFunc",
+        155
+      ],
+      [
+        "PspllrAdoptedHostMain",
+        153
+      ],
+      [
+        "PspllrEntry::Main",
+        153
+      ],
+      [
+        "__scrt_common_main_seh",
+        152
+      ],
+      [
+        "main",
+        152
+      ],
+      [
+        "NativeXmbAot::Run",
+        148
+      ],
+      [
+        "RunUntilDowncountZeroFast",
+        148
+      ],
+      [
+        "NativeXmbAot::Before",
+        41
+      ],
+      [
+        "NativeXmbAot::Group1134",
+        38
+      ],
+      [
+        "CallSyscallWithPC",
+        33
+      ],
+      [
+        "NativeXmbAot::Advance",
+        29
+      ],
+      [
+        "CallSyscallWithoutFlags",
+        23
+      ],
+      [
+        "NativeXmbAot::Group1584",
+        20
+      ],
+      [
+        "SetDependencyInfo",
+        17
+      ],
+      [
+        "NtWaitForSingleObject",
+        16
+      ],
+      [
+        "WaitForSingleObjectEx",
+        15
+      ],
+      [
+        "NativeXmbAot::Group1752",
+        13
+      ],
+      [
+        "Memory::AddressSpace::IsValid4AlignedAddress",
+        10
+      ],
+      [
+        "WrapI_UI<&sceVideocodecDecode>",
+        10
+      ],
+      [
+        "sceVideocodecDecode",
+        10
+      ],
+      [
+        "NativeXmbAot::Group1807",
+        10
+      ],
+      [
+        "D3DKMTOpenResource",
+        9
+      ]
+    ],
+    "thread_suspend_total_seconds": 0.1799048,
+    "thread_suspend_max_seconds": 0.0046553,
+    "matching_pdb": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\symbols\\PPSSPPHeadless.pdb",
+    "pdb_unmatched": false,
+    "symbol_type": 3,
+    "selected_candidate": "Inline existing Before/Advance scaffolding calls; preserve entire bodies, admission, breakpoint and original cycle/delay/scheduling operations.",
+    "limitations": [
+      "Only one bounded36second startup/movie/title prefix; not gameplay or whole-game performance",
+      "Activity-triggered samples use coarse thread CPU deltas and may capture a wait after an active interval. Counts and inclusive stacks are not precise exclusive CPU shares.",
+      "Sampler suspends only explicitly owned/exact-image-admitted target threads and adds observation overhead. No timings from this run establish a speedup.",
+      "System profiling was not started; shell is not administrator. No privilege/device/desktop/global-trace change.",
+      "Final LLE comparison required-deferred; no CPU coverage conversion or acceptance expansion"
+    ],
+    "api_sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/dbghelp/nf-dbghelp-stackwalk64",
+      "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadcontext",
+      "https://learn.microsoft.com/en-us/windows/win32/api/dbghelp/nf-dbghelp-syminitialize"
+    ],
+    "private_pins": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-host-cost-27\\host-samples.json",
+        "bytes": 90506,
+        "sha256": "c24d4ae2e96630fc6d494c7d876e1fa255c2e1eed86c24f5598977c363b96193"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-host-cost-27\\receipt.json",
+        "bytes": 260860,
+        "sha256": "7cc8f1c9684746b07cab8c0ab8855a3d2d890d03ea0d8bd3f0155cf1773c4f35"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-host-cost-27.json",
+        "bytes": 2629,
+        "sha256": "d42ebaada72a71e4fcb45e266f771148732438be8258f3b6640d8ff1e53e3b5e"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-host-cost-27.json",
+        "bytes": 1300,
+        "sha256": "5cd6bc34c46f4a21652665d04f77f4a37f9d65d8216dd9b531db61c7ac1df55f"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\game-host-cost-27.py",
+        "bytes": 30072,
+        "sha256": "a340a4d375e6b4a6ede6597f6d2bd3011c8ded3ef643e8965ae3a0226c0649f5"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepare-host-cost-27.py",
+        "bytes": 3695,
+        "sha256": "eb457e3e2d0cff2e3034ff36098b579bd88464e9e359b5eaab9ff4918c991c45"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\native-host-sample-27.cpp",
+        "bytes": 8552,
+        "sha256": "ef835b5eb1820e16c0f1e954a2ef7272509a24abbcdfc52d4a3ca9080eef2ac1"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-native-host-sample-27.ps1",
+        "bytes": 1084,
+        "sha256": "959892938622892ffd6f69e7d0da29f446d91a5bab4f9cf5b63f4bac329b2615"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\test-native-host-sample-27.py",
+        "bytes": 1586,
+        "sha256": "5214e1569a499592d09eccec3e04c76e3286bd09fc3f7146a8e7b227c5208018"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\sampler.exe",
+        "bytes": 1322496,
+        "sha256": "79caf7cd049c08743c3e4f36ecf5da0d76eea7e5140276ea2af5f4d1413420d6"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\sampler.pdb",
+        "bytes": 12627968,
+        "sha256": "0aea43497aef8df2b0ccc9a6a7b52d6f2082edc8de6a5c5559bd2b526598aada"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\fixture.json",
+        "bytes": 21075,
+        "sha256": "6feaabf0884536fef0d97e4cf5ffceb77ac96e22e483d27c93f67dafbb5d28b7"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\pool-build.json",
+        "bytes": 1756,
+        "sha256": "834e2b137b864ef5b1ecd0428ba709856fa0597da8a1f1e51ea936cab1f02a02"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\symbols\\PPSSPPHeadless.pdb",
+        "bytes": 154079232,
+        "sha256": "c8b1fb2af8cdcaba0e621e03f6488897653ed1f3c72c1f7715752694077c9d4c"
+      }
+    ]
+  },
+  "generated_source_delta": "Only inlining declaration/macro in NativeXmbAot.inl; both complete helper bodies and entire remaining translation unit byte-identical after hint normalization; all other32files exact.",
+  "samples": [
+    {
+      "label": "a1",
+      "package": "guarded-baseline26",
+      "process_cpu_seconds": 3.78125,
+      "host_seconds_including_observer": 4.030999999959022,
+      "boot_ready_seconds_including_debugger": 0.765999999945052,
+      "memory": {
+        "cb": 72,
+        "page_faults": 134785,
+        "peak_working_set_bytes": 453259264,
+        "working_set_bytes": 450777088,
+        "quota_peak_paged_pool_bytes": 1223600,
+        "quota_paged_pool_bytes": 1223600,
+        "quota_peak_nonpaged_pool_bytes": 48960,
+        "quota_nonpaged_pool_bytes": 47952,
+        "pagefile_bytes": 780701696,
+        "peak_pagefile_bytes": 783233024
+      },
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "4c9c29fc523da55be55bbbad8043549639b7ec3ca756512b1cb11e761331cd0c"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "72f74202cdff76336723690d4a4510a8257f186924297122e91d4bbc65a2184b",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a1\\receipt.json",
+        "bytes": 265413,
+        "sha256": "283e4be1bb8e322ec83232e421ebdd86230c892f3fadf4dae9a39e6a864335d4"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-a1.json",
+        "bytes": 2696,
+        "sha256": "b18a32bade24a390123dc34df5429a0ac974492e670c7eaf698914d30cdcd17a"
+      }
+    },
+    {
+      "label": "b1",
+      "package": "inline-boundaries28",
+      "process_cpu_seconds": 3.90625,
+      "host_seconds_including_observer": 4.25,
+      "boot_ready_seconds_including_debugger": 0.6400000000139698,
+      "memory": {
+        "cb": 72,
+        "page_faults": 136713,
+        "peak_working_set_bytes": 461803520,
+        "working_set_bytes": 459350016,
+        "quota_peak_paged_pool_bytes": 1249984,
+        "quota_paged_pool_bytes": 1249984,
+        "quota_peak_nonpaged_pool_bytes": 48768,
+        "quota_nonpaged_pool_bytes": 48088,
+        "pagefile_bytes": 773423104,
+        "peak_pagefile_bytes": 775995392
+      },
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "4c9c29fc523da55be55bbbad8043549639b7ec3ca756512b1cb11e761331cd0c"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "aff09637712777a13d99cd173f91a58c9b028d760ac6d37c551e5f71496e274e",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b1\\receipt.json",
+        "bytes": 267022,
+        "sha256": "e407d9089a8e864d0cebfe2d459138a7c50fa241cca981fe9bedff6919308c95"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-b1.json",
+        "bytes": 2642,
+        "sha256": "f7de7e29bf670871cbae6948b21648cf42fd546925c4e2164a5166cf217acc08"
+      }
+    },
+    {
+      "label": "b2",
+      "package": "inline-boundaries28",
+      "process_cpu_seconds": 4.65625,
+      "host_seconds_including_observer": 5.23499999998603,
+      "boot_ready_seconds_including_debugger": 0.8440000000409782,
+      "memory": {
+        "cb": 72,
+        "page_faults": 135930,
+        "peak_working_set_bytes": 460935168,
+        "working_set_bytes": 457584640,
+        "quota_peak_paged_pool_bytes": 1249840,
+        "quota_paged_pool_bytes": 1249840,
+        "quota_peak_nonpaged_pool_bytes": 48768,
+        "quota_nonpaged_pool_bytes": 48088,
+        "pagefile_bytes": 773869568,
+        "peak_pagefile_bytes": 777289728
+      },
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "2e4f3407f82281c73c0cecfa1849cfe5026d484137f46869f8dbf036d75f946e"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "6fcd6066b6b745763c9a717a8aab9a9a1ccd3a2914c972ddeea0a27f886d6dc9",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b2\\receipt.json",
+        "bytes": 267772,
+        "sha256": "6163f6090df19693b1fc34570ce3deb422c53d0008354ac1a6fd455cda4c0f21"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-b2.json",
+        "bytes": 2668,
+        "sha256": "6e6110e7d088bcb6651905498a66d9c56a60854f1c00a4c53b17af0690ee3a77"
+      }
+    },
+    {
+      "label": "a2",
+      "package": "guarded-baseline26",
+      "process_cpu_seconds": 5.390625,
+      "host_seconds_including_observer": 5.594000000040978,
+      "boot_ready_seconds_including_debugger": 0.5470000000204891,
+      "memory": {
+        "cb": 72,
+        "page_faults": 134579,
+        "peak_working_set_bytes": 453320704,
+        "working_set_bytes": 450244608,
+        "quota_peak_paged_pool_bytes": 1220512,
+        "quota_paged_pool_bytes": 1220512,
+        "quota_peak_nonpaged_pool_bytes": 48496,
+        "quota_nonpaged_pool_bytes": 47816,
+        "pagefile_bytes": 775778304,
+        "peak_pagefile_bytes": 779927552
+      },
+      "ram": {
+        "bytes": 33554432,
+        "sha256": "82cdd11b1f8f1909c16e649c164f7de7e4e4b9301a488ac391afd6c929768cf5"
+      },
+      "pcm_sha256": "50a9f9bb5c83abe8b2342f22b220871d930056ea9de80b8facc1c6eb92968c58",
+      "images": {
+        "screen-14.0.png": "e9e56567f6f0fc1c9df18b9cb574ee556f5307488db34eb073ab07021c6f19eb",
+        "screen-18.0.png": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a",
+        "screen-2.0.png": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203",
+        "screen-28.0.png": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+        "screen-36.0.png": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86",
+        "screen-6.0.png": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a2\\receipt.json",
+        "bytes": 266962,
+        "sha256": "9778ea75b6a5a9c392368ca2a65d9a2fcd318dd34d06890cf1c4f913d28fa986"
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-a2.json",
+        "bytes": 2645,
+        "sha256": "94d2e7f60d0484060bcf3eb635f3c76ad864b6274e4b900c000051f6d0c556a6"
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_percent_change": 3.305785123966931,
+      "host_percent_change": 5.432895064331533,
+      "ram_equal": true,
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "pcm_equal": true
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_percent_change": -13.623188405797105,
+      "host_percent_change": -6.417590276230212,
+      "ram_equal": false,
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "pcm_equal": true
+    }
+  ],
+  "order": [
+    "a1",
+    "b1",
+    "b2",
+    "a2"
+  ],
+  "binary": {
+    "baseline": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostics-26-native\\installation\\PSPLLR.exe",
+      "sha256": "a80cfa9dc1e7b2fdb6636d532666e82b46b27014dba707d2f049c1252d33e544",
+      "bytes": 35852288
+    },
+    "candidate": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-boundaries-28-native\\installation\\PSPLLR.exe",
+      "sha256": "1f9548ce57674d59ffc00ca62a4374a2a5aced073c3bcbedd382e782e1299fe8",
+      "bytes": 52421632
+    },
+    "increase_bytes": 16569344,
+    "percent_change": 46.21558322860733
+  },
+  "decision": "Do not adopt. Mixed timing with large baseline variation establishes no dependable benefit; larger executable and modest resident-memory cost lack a demonstrated return. Reject hint package, retain guarded baseline, reassess broader architectural/job boundaries rather than more local hint tuning. This is not a proven reproducible runtime regression or a functional failure.",
+  "behavior": {
+    "all_exit_zero": true,
+    "all_guest_time_tick_pc_clock_checkpoints_match": true,
+    "all_pcm_files_identical": true,
+    "five_of_six_images_match_each_pair": true,
+    "image14_animation_varies_also_across_baselines": true,
+    "first_pair_full32MiB_ram_equal": true,
+    "reverse_and_baseline_ram_vary": true,
+    "variation_not_diagnosed": true,
+    "final_lle_comparison": "required-deferred"
+  },
+  "preservation": {
+    "parked_wip_hashes": 9,
+    "prior_original_and_window_rehashed": true,
+    "owner_window13_unopened": true,
+    "canonical_gates_unchanged": true,
+    "public_generator_and_test_restored_to": "6f84592",
+    "public_experimental_helper_removed": true,
+    "cache_aot_restored_to26": true,
+    "exact_rejected_generator_helper_sources_build_routes_and_pdb_retained": true
+  },
+  "fresh_validator_disposition": "pending; no next item yet",
+  "catalog6": "Partial; rejected package is not an accepted optimization",
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a1\\receipt.json",
+      "bytes": 265413,
+      "sha256": "283e4be1bb8e322ec83232e421ebdd86230c892f3fadf4dae9a39e6a864335d4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-a1.json",
+      "bytes": 2696,
+      "sha256": "b18a32bade24a390123dc34df5429a0ac974492e670c7eaf698914d30cdcd17a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-boundaries-28-a1.json",
+      "bytes": 1282,
+      "sha256": "2f088fe55460efda7a95f9638e45010158c7955cd4595b618038e7c37d4a2ad4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a1\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b1\\receipt.json",
+      "bytes": 267022,
+      "sha256": "e407d9089a8e864d0cebfe2d459138a7c50fa241cca981fe9bedff6919308c95"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-b1.json",
+      "bytes": 2642,
+      "sha256": "f7de7e29bf670871cbae6948b21648cf42fd546925c4e2164a5166cf217acc08"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-boundaries-28-b1.json",
+      "bytes": 1281,
+      "sha256": "19316c639d1c65f79989fc069e9bb9a3df15ebdfdea9e52893367825eb187ab1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b1\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b1\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b2\\receipt.json",
+      "bytes": 267772,
+      "sha256": "6163f6090df19693b1fc34570ce3deb422c53d0008354ac1a6fd455cda4c0f21"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-b2.json",
+      "bytes": 2668,
+      "sha256": "6e6110e7d088bcb6651905498a66d9c56a60854f1c00a4c53b17af0690ee3a77"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-boundaries-28-b2.json",
+      "bytes": 1281,
+      "sha256": "84d5ec7630758a3b218f6201c3307264f4081f67cd87cbd8d51ef9c4a2118ed2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b2\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-b2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a2\\receipt.json",
+      "bytes": 266962,
+      "sha256": "9778ea75b6a5a9c392368ca2a65d9a2fcd318dd34d06890cf1c4f913d28fa986"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-boundaries-28-a2.json",
+      "bytes": 2645,
+      "sha256": "94d2e7f60d0484060bcf3eb635f3c76ad864b6274e4b900c000051f6d0c556a6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-boundaries-28-a2.json",
+      "bytes": 1282,
+      "sha256": "0600e37eceba9b7df9f5a38f47c5f9423deecd7d60be135b331ea2a71526c716"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a2\\runner.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-boundaries-28-a2\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\analysis.json",
+      "bytes": 8235,
+      "sha256": "851a269a7d1ea3bea59e1dde1ca33430fa6ba9fb629833c3f20d8d631a58f447"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-rejected-boundaries-28.json",
+      "bytes": 531,
+      "sha256": "fb51bb3c33271a45f2a923b1de1caa81ea73197ecc52e0b3f457ce000ff00e83"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\game-boundary-cost-28.py",
+      "bytes": 31887,
+      "sha256": "7c1893f7c00d4b23c420eca776166859034a131f7a0117763e40965cbfcf8553"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-rejected-boundaries-28.py",
+      "bytes": 9780,
+      "sha256": "7865b4c4c4d47a0b98852a83452f71a4fece6e9d5f443b31adf5ca5d6f190475"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostics-26-native\\receipt.json",
+      "bytes": 24839,
+      "sha256": "71d1a6ad0d5706228bf35a5079fa2ce5c5d6a0ead7eb41cb26dda9f84dfacf51"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-boundaries-28-native\\receipt.json",
+      "bytes": 24802,
+      "sha256": "bdcf5968cc4f9077336dce32249616a8448db7efbcb6fc7d3cf7f3f28f3f006c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-boundaries-28-native\\generator.py",
+      "bytes": 12261,
+      "sha256": "1610a495bd5eb2075e1e4d10b678b0053a80712cec92b75f82660765797a993a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-boundaries-28-native\\installation\\PSPLLR.exe",
+      "bytes": 52421632,
+      "sha256": "1f9548ce57674d59ffc00ca62a4374a2a5aced073c3bcbedd382e782e1299fe8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostics-26-native\\installation\\PSPLLR.exe",
+      "bytes": 35852288,
+      "sha256": "a80cfa9dc1e7b2fdb6636d532666e82b46b27014dba707d2f049c1252d33e544"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-boundaries-28-native\\receipt.json",
+      "bytes": 67223,
+      "sha256": "17b4b325d474713e3b43f4aeef908b7870c7d4a96738bb4c19679f930dd973a2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-boundaries-28.json",
+      "bytes": 2124,
+      "sha256": "7defdae8f8dad2ce958f8585af318c9e5f9c491baf04a9ca1516eab9251ae456"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-overlay-boundaries-28.json",
+      "bytes": 2297,
+      "sha256": "36a44d2e4119dc85f31f07ea3a5b68f4829f518415b39dd4280b1296316b95b0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-boundaries-28-native\\pspllr_cpu_boundaries.py",
+      "bytes": 1253,
+      "sha256": "e65c320bb303cd347ae8f7b55ccf685d1a3eb42a8725674280eba127bb6d576e"
+    }
+  ],
+  "checkpoint_commit": "6f84592790ea738aac5ce0d235d821c0e78e1145",
+  "residual_dispatches_at36_seconds": 1641655,
+  "residual_dispatches_at_exit": 1647022,
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-rejected-boundaries-28.json",
+    "bytes": 27890,
+    "sha256": "b930569fbbfa6efcff6e1f49d9c1a51b7d63e54ed0daa38e755e23cbdb27f3c3"
+  },
+  "root_audit_reservation": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-rejected-boundaries-28.json",
+    "bytes": 1743,
+    "sha256": "21d8fd723a17a493a0d615f60a144881c55fa3a2c8dfbcf27b4065c3d1b75e9e"
+  },
+  "source_pins_at_checkpoint": [
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "bytes": 11586,
+      "sha256": "fdf97ecb26a616d2cdbe70de7494dcba8518e6fe62ea8fd0622d1583c3efb8c2"
+    },
+    {
+      "relative": "tools/pspref/game_overlay_test.py",
+      "bytes": 3941,
+      "sha256": "60043e4da216f1a0101a38db7e8081e6403355653ec364766ac9bb203f134994"
+    },
+    {
+      "relative": "tools/pspref/pspllr_diagnostics.py",
+      "bytes": 734,
+      "sha256": "493b98a09035a6f461adb5edccf01b6d09985187583dfa3482ec09ef167d6700"
+    }
+  ]
+}
