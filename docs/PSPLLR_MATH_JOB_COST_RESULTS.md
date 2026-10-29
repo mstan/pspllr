@@ -2,8 +2,9 @@
 
 Catalog10, `beads-tud.30.16.8`, campaign `beads-2wy8.1`. No product candidate or
 default changes. Root proposes a precise deferral of further whole-math replacement;
-196 root source/output/preservation checks pass, with77 artifact pins; fresh
-validation remains before disposition. Catalog10 stays
+196 root source/output/preservation checks pass, with77 artifact pins. Fresh
+validation adds69 controls; root reproduces all265 checks, with byte-identical
+extra outputs and no product finding. The task is deferred/unresolved, not closed. Catalog10 stays
 **Open**. This records reached jobs and the reuse decision, not a completed
 optimization or proof that no future opportunity exists.
 
@@ -55,7 +56,9 @@ unopened/Unverified. Nine parked WIP files, owner native saves/settings/sessions
 GoW and genuine XMB remain preserved. No successPR, merge, whole-game/LLE,
 interactive, gameplay/save, audio/A-V or delivery gate closes. Full ledger:
 1 historical bounded completion,20 partial,12 open and4 parked. PLAN is the sole
-queue; fresh validation must dispose this item before directing ONE next item.
+queue. The validator directs exactly ONE next item: catalog11 GE batching/decoded
+reuse. Its independent PE/PDB GUID-age check and18 malformed identity controls
+pass; the original selector/import-shadow harness failures remain retained.
 
 The [machine-readable receipt](reference-results/PSPLLR-MATH-JOB-COST-20261029.json)
 pins the frozen source/binary/input, retained/current profiles and stacks, matching

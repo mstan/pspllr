@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.math-job-cost.v1",
-  "status": "root-deferral-audit-passed-fresh-review-pending",
+  "status": "precise-deferral-fresh-validation-passed-unresolved",
   "issue": "beads-tud.30.16.8",
   "campaign": "beads-2wy8.1",
   "catalog_row": 10,
@@ -1335,5 +1335,35 @@
     "sha256": "fc3128774b7500dbd0505c9705ca92148d4e6922001ee4d7664d34d2e27cb7b8"
   },
   "host_methods": "Reuse unchanged native37 79-method pass; no product code or defaults changed in math38",
-  "cost_classification": "No A/B package implemented/measured. Reached-job attribution only, no speedup or regression claim."
+  "cost_classification": "No A/B package implemented/measured. Reached-job attribution only, no speedup or regression claim.",
+  "fresh_validation": {
+    "reviewed_head": "664cb2a6d0a8d57b808d88bdf815cbc1b82fc163",
+    "root_checks": 196,
+    "independent_extra_checks": 69,
+    "root_reproduced_checks": 265,
+    "root_extra_outputs_byte_identical": true,
+    "final_handoff_checks": 27,
+    "findings": [],
+    "issue_disposition": "deferred-unresolved-not-closed",
+    "catalog10": "Open",
+    "successful_product_pr": null,
+    "next_single_plan_item": "A5 catalog11 GE batching/decoded reuse",
+    "private_evidence": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-math-01\\disposition.json",
+        "bytes": 7836,
+        "sha256": "e4ed898d6b9eff17c8a023c049a97c47a5d7594e43d61c085d53d620aafbc69c"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-math-controls-01\\root-reproduction.json",
+        "bytes": 1362,
+        "sha256": "b1f2ce65a533c8a483ed715314d40fede01cc1a7aa0f1d9fd66d499a30dc2ed9"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-math-01\\initial-review.json",
+        "bytes": 3872,
+        "sha256": "b6e3a280ddcdc4a20039f221e22505160926ce3b2618e9c0b5235b552f26fc12"
+      }
+    ]
+  }
 }

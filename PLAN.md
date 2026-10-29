@@ -763,7 +763,7 @@ frozen30baseline, no desktop37. Catalog9Partial boundedcandidate, fullcatalog
 1historicalboundedcomplete/20partial/12open/4parked, not row/product completion.
 [Evidence](docs/PSPLLR_MEMORY_GUARD_RESULTS.md).
 
-**Current item A5 catalog10 whole mathematical jobs (`beads-tud.30.16.8`):**
+**Prior item A5 catalog10 whole mathematical jobs (`beads-tud.30.16.8`):**
 claimed under `.30.16` after campaign and owning-issue lookup, related to
 `beads-2wy8.1`. Start retained native27 host stacks/native19 service attribution
 and exact frozen native37 sources. Obtain the smallest reached combined
@@ -792,9 +792,32 @@ matrix routines. Reuse assessment finds original x64 SSE2 dots, while combined
 multi-dot fast path is ARM64-only and Windows still uses four dot calls/copies.
 No compatible useful replacement is established; propose precise deferral, no
 product candidate/default/successPR or cost win.196 root checks/77 pins pass;
-fresh validation remains before next item. Catalog10 stays Open, full ledger
+fresh validation adds69 controls and root reproduces all265, extra outputs byte
+identical. `.16.8` is deferred/unresolved, no successPR. Validator directs ONE
+catalog11 GE batching/decoded reuse item. Catalog10 stays Open, full ledger
 1 historical bounded completion/20Partial/12Open/4Parked. Shared35-source cache/
 compiled native37 unchanged; window13 unopened. [Evidence](docs/PSPLLR_MATH_JOB_COST_RESULTS.md).
+
+**Current item A5 catalog11 GE batching/decoded reuse (`beads-tud.30.16.9`):**
+claimed under `.30.16` after campaign/owning-issue lookup, related to campaign
+`beads-2wy8.1`. Start retained native27/native38 host stacks, native19 service
+attribution and frozen/current native37 sources. Obtain only the smallest
+missing reached combined command/decode/batch/reuse witness before one useful
+coherent package or precise deferral. Preserve live command effects, mutable
+code/data/state/generation identity, aliases/resource lifetime, CPU/MPEG/GPU
+visibility, callbacks/completion/order/continuation and observable guest time
+in one adopted domain. Native37 remains the exact35-source candidate/baseline.
+Use existing36s prefix or the exact existing110s NewGame workload only when
+needed to attribute a reached job; no new mechanics/scenes or repeated gameplay
+acceptance. Matched built per-game neutral/positive rule, one host/configuration,
+raw source/binary/input/settings/telemetry/variation, muted/reserved/serial.
+Final LLE comparison stays required/deferred, current honest selections retained.
+Root alone implements/verifies, then fresh Terra validation and PR-or-Beads-
+disposition before its ONE next instruction. A successPR stacks on reviewed PR8;
+never push strategy or merge without owner authorization. No coverage/hint/math/
+audio/I/O/events/uploads tuning, matrix, visible/desktop/device/endpoint/hardware/
+strict-boot/GoW excursion. Preserve9WIP/saves/settings/owner/genuineXMB/GoW/builds
+and unopened window13. No catalog or product gate is closed by attribution alone.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|

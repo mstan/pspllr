@@ -1,6 +1,42 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 whole mathematical jobs item
+## Current serial A5 GE batching/decoded reuse item
+
+Math `.30.16.8` is DEFERRED/unresolved after fresh196+69 checks and root265,
+with byte-identical extra outputs and27 final handoff checks. No product finding,
+candidate/default/build/successPR or A/B win; catalog10 stays Open. Final
+`validator-a5-math-01/disposition.json` SHA256
+`e4ed898d6b9eff17c8a023c049a97c47a5d7594e43d61c085d53d620aafbc69c`.
+Its original selector/import-shadow harness failures are retained; corrected69
+controls pass. Actual PE/PDB GUID-age identity and18 malformed-input rejections
+are verified independently. [Evidence](../PSPLLR_MATH_JOB_COST_RESULTS.md).
+
+The same validator directs ONE next PLAN A5 catalog11 GE batching/decoded reuse
+cost/viability. Claimed `beads-tud.30.16.9` under `.30.16`, related to campaign
+`beads-2wy8.1` after owning-issue lookup. Start retained native27/native38 stacks,
+native19 service attribution and exact frozen/current native37 sources. Smallest
+missing reached combined-job witness, then one justified coherent package or
+precise deferral. Preserve live commands, state/generation/mutable inputs, aliases/
+lifetime, CPU/MPEG/GPU visibility, callback/completion/order/continuation/guest time
+in one authoritative domain. Existing36s prefix or exact existing110s NewGame
+workload only when useful for missing cost, no new gameplay acceptance/scenes.
+Root serial implementation/checks, then fresh validator/PR-or-Beads-disposition/
+ONE next instruction. PLAN is sole queue; no advancement ahead of that gate.
+
+Source/compiled cache remains native37 with all35 sources unchanged; frozen30
+historical baseline. PR8 head5d6ca05/base0e61f275/all16blobs is OPEN/UNMERGED;
+next successPR stacks on its reviewed branch, never push strategy (b18b39a).
+Full ledger1historical bounded completion/20Partial/12Open/4Parked. Final LLE
+required/deferred; original/whole-game and other acceptance gaps remain explicit.
+Preserve9WIP unstaged/native saves/settings/owner/genuineXMB/GoW/priorbuilds and
+unopened window13. No coverage/hint/math/audio/I/O/events/uploads tuning, matrix,
+visible/desktop/device/endpoint/hardware/strict-boot/GoW work or merge.
+Central push113.3s exit0 at20261029T164604Z synced through math root proposal;
+new final disposition/GE claim notes follow normal later sync. No forced locks.
+Retain math38 PDB/raw110s witness and root/validator evidence until no longer
+needed; clean only known disposable copied symbols/fixture/temp later.
+
+## Prior serial A5 whole mathematical jobs item
 
 Memory `.30.16.7` closes only its bounded implementation/review/PR scope.
 Fresh validator passes224 functional/audit controls and79 methods; root
@@ -29,7 +65,7 @@ zero collector failures; eight actual transform/matrix stacks. Retained07 counts
 finds x64 alreadySSE2 dot, combined multi-dot fast path ARM64-only; Windows reuse
 still four dots/copies. No compatible useful replacement established. Propose
 precise further whole-math deferral, not row completion or proof no opportunity.
-196 root checks/77 pins pass; fresh validator still required before moving.
+196 root checks/77 pins and fresh/root265 pass; final deferral is recorded above.
 [Evidence](../PSPLLR_MATH_JOB_COST_RESULTS.md). No new product sources/defaults/build.
 
 Native37 candidate is frozen35 sources: baseline34 plus unchanged MemMap.h,
