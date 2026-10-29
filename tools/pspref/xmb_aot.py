@@ -165,6 +165,35 @@ def donor(root):
 
 def selection(profile_path,discovery_path,limit,excluded=(),scope='navigation',module_capture=None,reached_blocks=False):
     p=json.loads(profile_path.read_bytes());d=json.loads(discovery_path.read_bytes())
+    if p.get('schema')=='psprecomp.game-route.v1':
+        if p.get('status')!='captured' or scope!='whole' or not reached_blocks or excluded:
+            raise ValueError('Game AOT requires a complete whole-route reached-block capture')
+        from xmb_route_profile import validate_profile
+        validate_profile(p['profiles'][-1],True)
+        hits=dict(p['profiles'][-1]['pcs']);targets=[]
+        modules=[]
+        for item in p['module_captures']:
+            m=item['module'];data=checked(Path(item['file']['path']),item['file']['sha256']).read_bytes()
+            if len(data)!=m['size'] or m['address']&3 or any(old['name']==m['name'] for old in modules):
+                raise ValueError('Incomplete, unaligned or duplicate game module capture')
+            modules.append(m);addresses=set()
+            for pc in hits:
+                if m['address']<=pc and pc+4<=m['address']+m['size']:
+                    addresses.add(pc)
+                    if pc+8<=m['address']+m['size']:addresses.add(pc+4)
+            spans=[]
+            for pc in sorted(addresses):
+                if spans and pc==spans[-1][0]+spans[-1][1] and spans[-1][1]<1024:spans[-1][1]+=4
+                else:spans.append([pc,4])
+            for pc,size in spans:
+                if pc+size+4<=m['address']+m['size']:size+=4
+                offset=pc-m['address'];count=sum(hits.get(a,0) for a in range(pc,pc+size,4))
+                targets.append(dict(address=pc,size=size,name='reached_block_'+format(pc,'08x'),
+                    module=m['name'],module_info=m,instructions=count,entry_hits=hits.get(pc,0),
+                    instruction_share=count/p['profiles'][-1]['instructions'],origin='reached_pc_block',
+                    words=list(struct.unpack('<'+'I'*(size//4),data[offset:offset+size]))))
+        if not targets or len(targets)>32768:raise ValueError('Empty or excessive game AOT batch')
+        return max(modules,key=lambda m:m['size']),targets
     if p.get('schema')!='psprecomp.xmb-route-profile.v1' or p.get('status')!='captured': raise ValueError('Require original reached profile')
     module=next(m for m in p['snapshots'][-1]['modules']['modules'] if m['name']=='scePaf_Module')
     memories=[base64.b64decode(m['base64'],validate=True) for m in d['messages']

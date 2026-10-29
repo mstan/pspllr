@@ -16,9 +16,12 @@ PSPRecomp now has two deliberately separate delivery tracks:
 2. **Native product delivery** is a staged genuine VSH and native AOT/HLE route.
    It begins with a donor baseline and shared implemented NID services.
    Subsystem qualification supports both VSH and a game pilot; neither consumer
-   is a prerequisite for qualifying the other. The pilot is *Chains of Olympus*. The owner
-   supplied `E:\Downloads\God of War - Chains of Olympus (USA).zip`; its
-   identity is frozen as UCUS98653 revision 1.00. The private image remains
+   is a prerequisite for qualifying the other. The current pilot is *Mega Man
+   Maverick Hunter X*, supplied as `E:\Downloads\Mega Man - Maverick Hunter X
+   (USA).iso` on October28: inspected ULUS10068 v1.01, SHA256
+   `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`. *Chains of
+   Olympus* UCUS98653 revision1.00 is parked with its checkpoint preserved.
+   The private images remain
    outside version control. This strategy records a route; it does not claim that the
    VSH, game or native services have passed their product gates.
 
@@ -388,6 +391,34 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
+**Latest owner pivot (October28): continue delivery with Maverick Hunter X as
+the game pilot.** `beads-7n7.1` owns the game and `beads-7n7.1.1` owns input,
+shared-foundation bring-up and batched AOT. Preserve GoW's working GPU build,
+route evidence, private saves and nine parked worktree files; do not continue
+GoW gameplay or renderer experiments. Keep the functioning XMB and leave its
+owner session undisturbed. First verify the newly supplied ISO (the older thin
+repository CSO was invalid), boot it on the maintained accelerated foundation,
+capture loaded/reached game code in batches, and adapt the existing guarded
+static-native generator. An interpreted baseline is an intermediate checkpoint,
+not native completion. Prioritize a working native/HLE title and opening-stage
+preview, then validate movement, jump/fire/charge, enemy interaction, natural
+progression, pause and native save/fresh-process reload where reached. Retain
+the two fresh five-minute active-route target for the selected game. Final LLE
+comparison remains deferred under the latest ordering above. Older GoW task
+rows and evidence remain historical; do not close or relabel their failures.
+
+**Owner stop/handoff (October28): stop after the current build and commit.**
+The 30,300-site MMX batch reaches title, difficulty and the opening highway;
+whole startup/menu coverage is99.25984%, while the expanded startup/stage route
+is61.30315%. These percentages describe different routes. The new68,265-site
+headless batch builds successfully but has not run. The desktop/owner preview
+still uses the first batch; it is prepared and checked, not opened. Next session
+first validates the expanded batch with the retained stage route, then builds
+and refreshes the desktop preview if it passes. No further playtests after this
+stop. [Results](docs/MMX_NATIVE_BRINGUP_RESULTS.md) and
+[resume context](docs/handoffs/MMX-NATIVE-HANDOFF-20261028.md) preserve commands,
+artifacts, deferred scope and the nine unchanged parked files.
+
 **Current owner continuation (October 28): execute the revised eight-package
 burndown below, serially, with XMB as the first visible handoff.** This order
 supersedes the older next-action ordering in the historical checkpoints below.
@@ -397,12 +428,12 @@ or delegate without the applicable separate owner authorization.
 
 | Order | Delivery package | Result / current position |
 |---|---|---|
-| 1 | Preserve checkpoint and current costs | Pushed baseline `484af6e`; preserve the five pending GoW GE prototype files and four unrelated parked SysMem/ThreadMan files. Reuse existing observations and take short matched measurements with diagnostics off. `beads-tud.30.16` owns performance alongside contract work and relates to campaign `beads-2wy8.1`. |
+| 1 | Preserve checkpoint and current costs | Pre-MMX pushed baseline `7046dda`; preserve the five pending GoW GE prototype files and four unrelated parked SysMem/ThreadMan files. Reuse existing observations and take short matched measurements with diagnostics off when performance work resumes. `beads-tud.30.16` owns performance and relates to campaign `beads-2wy8.1`. |
 | 2 | Accelerated native XMB | **Candidate built/measured:** indexed static-native CPU plus build-selected D3D11; two matched pairs reduce diagnostic process CPU by65.1%/66.3%. Generated native CPU source is unchanged. Four live captured screens show utility entry/return and Game/Video navigation. Preserve software and finish the exercised outer contract; no renderer/product promotion. |
 | 3 | Early XMB human preview | **Launched at the owner's request October28:** separate windowed/audio profile, shortcut and local six-item checklist. Process launch verified; owner observations, actual desktop pacing/input/audio remain unverified. Preparation validates the full recipe once; launches rehash frozen artifacts (fresh check0.53s). Leave the owner's session undisturbed. [Candidate results](docs/NATIVE_XMB_FRAME_RESULTS.md). |
-| 4 | Accelerated native GoW | **GPU-default preview prepared:** two frontend objects select the existing GPU renderer, normal VSync and clean title. Fresh4502-callback opening/Attica prefix matches prior frame/time/geometry rows and the actual PNG. Private normal-window/audio profile records human input/frame/process costs; not opened. The0x800 offline depth prototype still disagrees with its counterpart and is not adopted. [Results](docs/GOW_NATIVE_PREVIEW_RESULTS.md); continue reached contracts alongside actual gameplay/audio observations. |
+| 4 | Accelerated native game pilot: MMX | **Bounded bring-up:** verified ULUS10068 v1.01; 30,300-site native CPU batch plus D3D11/native HLE reaches title, difficulty and opening highway. Expanded startup/stage route61.30% native; 68,265-site replacement builds but is unexecuted at the owner stop. First-batch normal-window/audio preview prepared, not opened. [MMX results](docs/MMX_NATIVE_BRINGUP_RESULTS.md). GoW remains parked. |
 | 5 | Reached expensive/broken execution paths | Where actual costs or failures justify it, consolidate connected scheduling, synchronization, I/O, media and audio into larger native operations. Prefer substantial donor reuse; skip speculative replacements. |
-| 6 | Defined GoW gameplay slice | Two fresh five-minute active routes: movement, attacks, enemy defeat, natural progression, pause and death/checkpoint return; native save/fresh-process reload where reached. Check the real opening, audio and A/V. Record human observations and remaining coverage. |
+| 6 | Defined MMX gameplay slice | Two fresh five-minute active routes: movement, jumping, firing/charge, enemy interaction/defeat, natural opening-stage progression, pause and death/retry; native save/fresh-process reload where reached. Check actual audio/A-V and original cadence. Record human observations and remaining coverage. Prior GoW acceptance remains uncompleted and parked. |
 | 7 | Scoped XMB completion | Three fresh interactive final-candidate runs, reached provider/error behavior and selected persistence. Qualify coherent 1000/later-model memory before selecting a later-model default; preserve other model gaps. Reuse completed finite sweeps. |
 | 8 | Reviewed delivery | Measured per-consumer costs, human observations, portable/licensed build materials, pushed commits and one current deliverable per product. Preserve combined-boundary inputs/required outputs and existing runnable references. Final LLE counterparts/comparisons remain required but deferred under the latest owner ordering above; current previews/integration need not wait. Close only validated scope. |
 
