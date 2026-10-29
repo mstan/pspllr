@@ -1,5 +1,46 @@
 # MMX native pilot: stopping handoff
 
+## Current serial A3 synthesis counterpart item
+
+Movie `beads-tud.30.17.3` is deferred/unresolved after fresh
+`terra_validate_a3_movie` PASS-failure-disposition (362 pin checks/eight routes,
+zero-native CPU control, black/title images,472 gap-free MPEG dispatch rows and
+exact rejected experiment provenance). No success PR/default promotion. Original
+36-second counterpart has430 shared video-codec calls. The same validator directs
+ONE next A3 `sceSasCore` synthesis counterpart viability slice; `.17.4` is claimed.
+Inspect retained profiles/owned `sc_sascore.prx` and ME/decoder dependencies in the
+same domain before any selector or small muted/reserved control. If unavailable,
+record the precise blocker and obtain a fresh validator disposition before moving.
+Preserve ATRAC/window builds, WIP/GoW/XMB/saves and unopened owner window13. No
+CPU conversion/gameplay expansion/visible launch/merge. Shared cache remains
+private rejected experiment08 until a chosen frozen overlay is explicitly applied.
+
+## Prior serial A3 movie-group item
+
+ATRAC [PR4](https://github.com/mstan/psprecomp/pull/4) passes fresh validation and
+exact remote head `402e8c44`/base `462fab9`/all10blob verification. Root reproduces
+the validator's six added compiled controls. `.17.2` is closed only for that
+bounded group; whole-game LLE/final agreement/performance/interaction stays open.
+The same validator directs one coherent `sceMpeg`/`scePsmf`/`scePsmfPlayer`
+native-default/original-library group; claimed `beads-tud.30.17.3`. First establish
+viability on the existing muted/reserved36-second startup/movie prefix. No next
+slice without its fresh validator and PR/disposition. Shared cache remains
+ATRAC original18 until another overlay is explicitly applied. No visible launch,
+CPU coverage work or gameplay expansion. Preserve window13 and all owner data.
+
+Movie viability now fails: native group28 yields24video decodes/black output;
+the0-native-instruction foundation control and MPEG-only diagnostic reproduce it.
+Original MPEG/PSMF reach the title; PSMFPlayer is absent/unreached. Post-start
+logs identify MPEG1.03 packet-validation/ringbuffer failure. Private batch-check
+experiment08 builds/runs/current-build state roundtrip but still fails and is
+rejected. No framework movie selector/default change, no success PR. Fresh
+validation-only failure disposition is required before moving on.
+[Evidence](../PSPLLR_MOVIE_GROUP_VIABILITY_RESULTS.md). Shared cache is now
+`pspllr-overlay-movie-experiment-08`; retain its immutable helper/provenance,
+reapply a chosen frozen overlay before further building, never reset owner work.
+
+Prior checkpoint-time sections follow.
+
 ## Current serial A3 service-group item
 
 A1 window implementation/preparation passed its fresh validator at `462fab9`;

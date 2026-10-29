@@ -469,38 +469,66 @@ verified all10 published blobs. Root independently reproduced added controls.
 `beads-tud.30.17.1` closes only that scope. No window has been opened; actual
 window/input/audio/performance observations remain Unverified and A1 stays partial.
 
-**Current item A3 service-group startup selection (`beads-tud.30.17.2`):** the
-validator directs ONE reached dependency group with explicit native-HLE default,
-fixed/reported selection and fail-closed unavailable/incompatible choices.
-Prefer the adopted module-loader/opt-out machinery where it supplies a runnable
-original-code counterpart. Preserve one memory/kernel/UID/scheduler domain.
-A selector alone is not runnable LLE. If no counterpart can run, document its
-exact blocker in Beads and obtain a fresh validator disposition before advancing.
+**A3 ATRAC group passed:** [PR4](https://github.com/mstan/psprecomp/pull/4),
+head `402e8c44`, base `462fab9`; fresh validator independently reproduces66host
+methods/20release admission probes/four frozen-build audits and six extra compiled
+controls, which root reproduces. All10remote blobs verified; open/unmerged.
+`beads-tud.30.17.2` closes only this fixed native-default/original-library group.
+Native19/original18 run the same six-capture prefix with complete PCM/exit0 and
+same-build state roundtrips; original rejects native's snapshot and continues.
+Original shares native kernel/codec; whole-game/hardware LLE and final agreement
+remain open. [Boundary/evidence](docs/PSPLLR_SERVICE_SELECTION_RESULTS.md).
+
+**A3 coherent movie group deferred/unresolved (`beads-tud.30.17.3`):** the validator
+directs ONE `sceMpeg`/`scePsmf`/`scePsmfPlayer` dependency group, native HLE
+default with a runnable original-library counterpart in the same domain. First
+establish viability with the existing muted/reserved36-second startup/movie
+prefix, retained builds and owned inputs. Then implement fixed/reported
+selection and reject unavailable/incompatible choices. Preserve ATRAC's input,
+profile and snapshot safeguards. Shared lower layers remain explicit; a selector
+alone is not runnable LLE. If unavailable, document the precise blocker in Beads
+and obtain fresh validator disposition before advancing. Existing `.30.10`
+movie timing/tail/performance acceptance remains separate; GoW stays parked.
 Root implements/verifies only this slice, then spawns a fresh validation-only
-agent before its PR and next instruction. No A5/gameplay/coverage work in parallel,
-visible launch or merge. Final LLE comparison remains required and deferred.
-The selected group is the reached ATRAC streaming frontend: capture07 records
-2,829 decode calls, first115 by36guest seconds. The donor loader offers an
-original `libatrac3plus.prx` route over the same native kernel/audiocodec.
-The muted/reserved36-second viability prefix passes. Owned native19 and
-original-library18 now build/run that same prefix with fixed/reported selection,
-six images, complete PCM and exit0; both perform a disposable same-build
-state roundtrip, and original18 rejects native19's state and continues.
-Native records115 ATRAC decodes; original records1,125 modulePCs/38,311 guest
-instructions,429 shared codec decodes and no native ATRAC calls. 66host methods
-and20actual binary admission probes pass. Earlier17's same-build state failure
-is repaired using the adopted section's real Version accessor; failed receipts
-remain. Root preservation/policy audits pass. Fresh validator and stacked PR are the
-remaining steps in this bounded item. [Boundary/evidence](docs/PSPLLR_SERVICE_SELECTION_RESULTS.md).
-This is an original-library counterpart with shared lower layers, not a whole
-hardware LLE floor; no further CPU conversion or gameplay exploration.
-CPU residual conversion remains stopped by owner request.
+agent before its PR and next instruction. No A5/gameplay/coverage work, visible
+launch or merge. Final LLE comparison remains required and deferred; CPU residual
+conversion remains stopped by owner request.
+
+Current movie viability does **not** pass: native group28 on retained02 produces
+only24 video decodes and black18/28/36 captures; the no-game-AOT foundation
+control reproduces the failure. An explicitly unshipped MPEG-only diagnostic
+with original PSMF does too. Original MPEG/PSMF libraries reach the title.
+Post-start logs identify MPEG1.03 packet-validation rejection and ringbuffer
+stagnation. One contained private experiment08 validates the entire callback
+batch with the same demuxer instead of interpreting every2048-byte cut as an
+independent validity result. It builds/runs with a snapshot roundtrip but still
+fails24decodes/black28/36, and is rejected. No selector/default is changed.
+Fresh `terra_validate_a3_movie` passes the failure disposition:362 pin checks,
+eight raw routes, original title versus native black images, zero-native CPU
+control,472 gap-free MPEG dispatch rows and exact private experiment provenance.
+Beads records this native-MPEG prerequisite as deferred/unresolved; no success
+PR or default promotion. Invalid-input rejection remains required. [Failure evidence](docs/PSPLLR_MOVIE_GROUP_VIABILITY_RESULTS.md).
+Earlier14-second
+diagnostics ended before MPEG startup and are not movie-boundary evidence.
+
+**Current item A3 synthesis counterpart viability (`beads-tud.30.17.4`):** the
+movie validator directs ONE next slice: inspect retained `sceSasCore` profiles
+and owned `sc_sascore.prx`; establish its ME/decoder dependencies and whether an
+original counterpart can run in the existing single memory/kernel/UID/scheduler
+domain before implementing fixed native-default/original selection. Start with
+source admission and retained evidence; only then use the smallest muted,
+capacity-reserved existing-prefix control if viable. No counterfeit opt-out
+through native synthesis, silent fallback or second kernel. If unavailable,
+record the exact blocker in Beads and obtain a fresh validation-only disposition.
+No next item before that validator's instruction; successful implementation
+requires its PR and exact remote verification. Preserve ATRAC/window safeguards,
+GoW/XMB/WIP/saves; no CPU conversion, gameplay expansion, visible launch or merge.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
 | A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial.** Headless entry/PR2 and window implementation/preparation/PR3 passed fresh validation and exact remote blob verification. Host13 builds `PSPLLR.exe`, passes57methods/31admission probes and prepares an isolated normal-window/audio session. Never opened; every actual interactive observation remains Unverified. Same adopted domain, no donor application navigation or second kernel. Broader interactive qualification remains open. [Window boundary](docs/PSPLLR_WINDOW_HOST_RESULTS.md). |
 | A2 | AOT CPU with accepted explicit residual (`beads-tud.30.16`) | **Accepted for the bounded MMX route.** 68,550 sites; route07 executes1,257,780,310 /1,259,798,896 instructions natively (99.839769%), leaving2,018,586 interpreted (0.160231%). Owner accepts above99.5% and directs moving on. Normal selection is `aot-with-residual`; actual validated07 binary is development `capture`. JIT/IR are disabled. Keep residual reporting, guarded code admission and optional fail-closed `aot-only`; no more VRAM/runtime-page coverage conversion now. Other routes/games remain unqualified. |
-| A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Partial.** One ATRAC streaming group is implemented with native default and a runnable original-library build over shared native kernel/codec; root functional checks pass, fresh review/PR pending. Other reached groups and whole-game opt-out remain open. Reject unavailable/mixed incompatible selections before execution; no silent fallback, second allocator/kernel or live switching. The original-library group alone does not close the runnable whole-game LLE floor. |
+| A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Partial.** ATRAC group/PR4 passed fresh validation and exact remote blob verification. Movie-group native viability fails24decodes/black output in AOT and reference controls; first repair rejected; fresh failure disposition passes, explicitly deferred/unresolved. Original MPEG/PSMF counterpart works; PSMFPlayer not reached. Other groups and whole-game opt-out remain open. Reject unavailable/incompatible choices; no silent fallback, second kernel or live switching. No whole-game LLE floor is claimed. |
 | A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Partial fixtures, product floor open.** Keep existing bounded original-firmware references runnable; identify unimplemented combined counterparts and their uncertainties. Strict own-runtime boot is still pre-kernel, not a game-capable reference. Preserve input/output/error/ownership/completion witnesses during changes. Final LLE/native agreement is required but deferred; no exhaustive micro-comparison campaign during bring-up. |
 | A5 | Full catalog optimization burndown (`beads-tud.30.16`, campaign `beads-2wy8.1`) | **In progress.** A2's bounded coverage target is accepted. After owned entry/selection, select demonstrated run-loop/whole-job/diagnostic costs6–10/18, coupled rendering3/5/11–14/20, scheduling/services15–17/19/21–24 and measured presentation4/33. CPU residual conversion is deferred by owner request. Record package-specific per-consumer matched neutral/positive measurements, raw samples and regressions. Cover every row below; unmeasured speculation and deferral are not completed optimizations. Keep GoW-specific work parked. |
 | A6 | Functional qualification after native/optimization work (`beads-7n7.1.2`, `.30.15`) | **Deferred by owner priority.** New Game remains available for bounded validation. Later finish two fresh five-minute active MMX routes, broader mechanics/progression, native progress-save/fresh-process reload, audio/A-V and actual interactive performance. XMB deeper provider/model/persistence gaps remain explicit. Preserve owner sessions and native saves. |

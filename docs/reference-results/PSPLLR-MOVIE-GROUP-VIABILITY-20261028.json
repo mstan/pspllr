@@ -1,0 +1,351 @@
+{
+  "schema": "pspllr.movie-group-viability.v1",
+  "date": "2026-10-28",
+  "plan_file": "PLAN.md",
+  "supporting_evidence_only": true,
+  "issue": "beads-tud.30.17.3",
+  "source_base": "402e8c44f045f77ad8068eb804f20801a0c751d2",
+  "functional_status": "failed-not-promoted",
+  "group": [
+    "sceMpeg",
+    "scePsmf",
+    "scePsmfPlayer"
+  ],
+  "selector_implemented": false,
+  "product_default_changed": false,
+  "success_pr": null,
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-probe-01\\receipt.json",
+      "sha256": "2355ba3d227301f110c75134d8bf204c7cfe72b6bc267bba3c01f2ab0358c674",
+      "bytes": 8136361
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-probe-01\\runner.py",
+      "sha256": "cbf9910a6fc184fdfd8a639101d1043e145a51302404b3e1747168f2200c996c",
+      "bytes": 28584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-probe-01\\console.txt",
+      "sha256": "fba05f6931e82499544ea71004358a273ee8ba2e9ef889dadb71eaf1c23cdbd8",
+      "bytes": 818
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-reference-probe-02\\receipt.json",
+      "sha256": "018bed2de194a939c5664b12c94b2b93f9f9819921333a89ae3dcc2d3c45cfc8",
+      "bytes": 8140137
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-reference-probe-02\\runner.py",
+      "sha256": "cbf9910a6fc184fdfd8a639101d1043e145a51302404b3e1747168f2200c996c",
+      "bytes": 28584
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-reference-probe-02\\console.txt",
+      "sha256": "4be227340223ec9fd51deee225c403a884cce1e444eb3702f75a4e03976e0eb9",
+      "bytes": 836
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-diagnostic-03\\receipt.json",
+      "sha256": "2c723a1eb737099952d3c50e29cc9e40ccb0f7d789cf05671a2360f835f155e9",
+      "bytes": 7677256
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-diagnostic-03\\runner.py",
+      "sha256": "d1bb151e480feea780bf9f69991dbcb97458d827fa10c575ca7ec923fbd89a9b",
+      "bytes": 28914
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-diagnostic-03\\console.txt",
+      "sha256": "c94b1c9f519fd15e268c65084184c1a2e8b77e2f43b7737101e5f4d28f3689fd",
+      "bytes": 64970
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-mpeg-diagnostic-04\\receipt.json",
+      "sha256": "4f0b35317c148bb9e608651b5c3fd912ce10bb64574777c98847319b8cc24426",
+      "bytes": 8356924
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-mpeg-diagnostic-04\\runner.py",
+      "sha256": "d72f11790ee720ff51d75a16c6857097d0b4d7e5228c4522e967a5ea6b2b2520",
+      "bytes": 28628
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-mpeg-diagnostic-04\\console.txt",
+      "sha256": "e06add9deb5777d861fcef6cad58626d1595fab3e0ba8c4e84097dbfba242d5f",
+      "bytes": 836
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-service-diagnostic-05\\receipt.json",
+      "sha256": "807db6f1ed0f47fe08ec9fda2ff4e9420a2c7fe41908b7abd6f702697f1d3b18",
+      "bytes": 9142307
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-service-diagnostic-05\\runner.py",
+      "sha256": "485edc1d52fb89af0e637341b0575666670fb75447522f4300bc8b5285ef4fe9",
+      "bytes": 30196
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-service-diagnostic-05\\console.txt",
+      "sha256": "75b372c173995152f4c9c0069d28e22e81b6c6dab5fbf647b6b6864feb7a02ae",
+      "bytes": 853
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-service-diagnostic-06\\receipt.json",
+      "sha256": "6a48d096252b89931adc868000772de9d9f89f1d33415b73473f4953e75c3ec5",
+      "bytes": 11696520
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-service-diagnostic-06\\runner.py",
+      "sha256": "485edc1d52fb89af0e637341b0575666670fb75447522f4300bc8b5285ef4fe9",
+      "bytes": 30196
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-service-diagnostic-06\\console.txt",
+      "sha256": "c9b37bdb2a7292d48122b6c6ea090a9608dbe5b071c44682a85265eb9e560c3c",
+      "bytes": 855
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-log-diagnostic-07\\receipt.json",
+      "sha256": "7b4cc1eb181de7ba8619fa4c052f42234d8adf206babc007e9a1498d1f159aeb",
+      "bytes": 8783691
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-log-diagnostic-07\\runner.py",
+      "sha256": "d1bb151e480feea780bf9f69991dbcb97458d827fa10c575ca7ec923fbd89a9b",
+      "bytes": 28914
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-log-diagnostic-07\\console.txt",
+      "sha256": "25917824e6ef13aa620e9e505be755b00bc77ade9466307176607633d95c5293",
+      "bytes": 133062
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-experiment-08\\receipt.json",
+      "sha256": "1c6051b5420c97ae78e92a730ad3447881aa11f38616f6fdbebc1a77f6aa6966",
+      "bytes": 8143766
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-experiment-08\\runner.py",
+      "sha256": "e6f9e450f08bacb62df603d4a0b093028879e324279277b28a8c22f2eb967990",
+      "bytes": 30335
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-experiment-08\\console.txt",
+      "sha256": "ef4aa3f0f001432d8b81993a98ef104863f41c78e5903ebc99b25834c62e35a0",
+      "bytes": 806
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-probe-01\\screen-28.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-native-probe-01\\screen-36.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-reference-probe-02\\screen-28.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-reference-probe-02\\screen-36.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-mpeg-diagnostic-04\\screen-28.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-mpeg-diagnostic-04\\screen-36.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-experiment-08\\screen-28.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-movie-experiment-08\\screen-36.0.png",
+      "sha256": "9b1cbeb4a16050550df48e587c8a3f6f0049c447cf8442bd83bca5ba1a35dbaf",
+      "bytes": 1274
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\movie-input-inventory-01.json",
+      "sha256": "a6a6f35ba6769e410db58509e42dcd2982e0f727bba6125f6258f3561bb014f6",
+      "bytes": 1963
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-movie-experiment-08\\receipt.json",
+      "sha256": "699e0f250a82781041f3369d49600f20635f2c6f904683ee19ec4ad355adeb9b",
+      "bytes": 66164
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-movie-experiment-08\\receipt.json",
+      "sha256": "cb724278a5ad82ad316067c1658e98c4d7bf0b2312d736217a8475ad54be9157",
+      "bytes": 24755
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepare-movie-experiment-08.py",
+      "sha256": "896287f8ba7f4682cfef0fc08ee64b128ea311113560ad27d87bba307522d693",
+      "bytes": 3150
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\movie-experiment-08-generator\\pspllr_services.py",
+      "sha256": "f7bf6d7b761e95569236d99b6abe10b9de3f3185c2da58375a237605166c21ab",
+      "bytes": 9547
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\receipt.json",
+      "sha256": "e7cfe90bb0148a7af735a83fc193b54f69823be7c32720f2f595ac27bb510cbe",
+      "bytes": 9486484
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\screen-28.0.png",
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072",
+      "bytes": 112194
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a3-atrac-01\\disposition.json",
+      "sha256": "e5385dc5ce1e95adf298c33bc010cba933871d9ffa927874c1ecfbdd77c1fcbf",
+      "bytes": 1971
+    },
+    {
+      "path": "G:/Temp/Codex/psprecomp/mmx-native-20261028/validator-a3-movie-01/validation.json",
+      "sha256": "9e544e814a92ab13a218b88d1784631c9c91417057556036cc702084cd60d79f",
+      "bytes": 5931
+    },
+    {
+      "path": "G:/Temp/Codex/psprecomp/mmx-native-20261028/validator-a3-movie-01/disposition.json",
+      "sha256": "878613324a775eb226bf5d6cf7ce2f06162ab477ca16cfa058a7bd0427c95310",
+      "bytes": 2917
+    }
+  ],
+  "samples": [
+    {
+      "name": "route-movie-native-probe-01",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 36.0,
+      "video_decodes": 24,
+      "functional": "failed-black-output",
+      "profiling_native_instructions": 105047369,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-reference-probe-02",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 36.0,
+      "video_decodes": 24,
+      "functional": "failed-black-output",
+      "profiling_native_instructions": 0,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-native-diagnostic-03",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 14.0,
+      "video_decodes": 0,
+      "functional": "stops-before-MPEG; not movie-boundary evidence",
+      "profiling_native_instructions": 52478399,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-mpeg-diagnostic-04",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 36.0,
+      "video_decodes": 24,
+      "functional": "failed-black-output",
+      "profiling_native_instructions": 105051969,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-service-diagnostic-05",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 14.0,
+      "video_decodes": 0,
+      "functional": "stops-before-MPEG; not movie-boundary evidence",
+      "profiling_native_instructions": 52478399,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-service-diagnostic-06",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 36.0,
+      "video_decodes": 24,
+      "functional": "failed-black-output",
+      "profiling_native_instructions": 105047369,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-log-diagnostic-07",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 36.0,
+      "video_decodes": 24,
+      "functional": "failed-black-output",
+      "profiling_native_instructions": 105047369,
+      "not_performance_sample": true
+    },
+    {
+      "name": "route-movie-experiment-08",
+      "capture_status": "captured",
+      "exit_code": 0,
+      "last_guest_second": 36.0,
+      "video_decodes": 24,
+      "functional": "failed-black-output",
+      "profiling_native_instructions": 105203823,
+      "not_performance_sample": true
+    }
+  ],
+  "original_counterpart": {
+    "route": "route-services-19-native",
+    "mpeg_module_pcs": 4293,
+    "mpeg_guest_instructions": 78837608,
+    "psmf_module_pcs": 1101,
+    "psmf_guest_instructions": 4572,
+    "shared_videocodec_decodes": 430,
+    "title_reached": true,
+    "shared_native_kernel_and_codecs": true,
+    "psmfplayer_reached": false
+  },
+  "unresolved_prerequisite": "Working native MPEG consumer boundary; current1.03 path stops decoding and remains black. Complete causal repair not established.",
+  "experiment08": {
+    "change": "same demuxer on complete callback batch instead of each2048cut",
+    "build": true,
+    "current_build_state_roundtrip": true,
+    "video_decodes": 24,
+    "black28_and36": true,
+    "decision": "rejected"
+  },
+  "preservation": {
+    "parked_files": 9,
+    "atrac_source_pins": 5,
+    "atrac_private_pins": 29,
+    "prior_frozen_builds_rehashed": 3,
+    "canonical_gates_unchanged": true,
+    "owner_window_unopened": true,
+    "framework_runtime_sources_unchanged": true
+  },
+  "runtime_or_performance_or_lle_or_av_qualified": false,
+  "no_visible_or_device_launch": true,
+  "next_action": "Validator directs ONE A3 sceSasCore counterpart viability slice (beads-tud.30.17.4); movie .17.3 remains deferred/unresolved with no success PR/default promotion.",
+  "validation_disposition": {
+    "status": "PASS-failure-disposition",
+    "native_movie_functionality": "FAILED-unresolved",
+    "issue_status": "deferred",
+    "validator": "terra_validate_a3_movie",
+    "game_launched_by_validator": false,
+    "success_pr": false
+  }
+}
