@@ -8,8 +8,8 @@ job generator/default/tests are retired from public tools; their exact versions
 and all frozen builds/raw results remain in a private archival context. No
 successPR or native/default promotion. Catalog11 remains **Open**. Fresh
 independent validation of the failure disposition remains before advancing.
-Root517 source/output/preservation checks and the archived82-method replay pass;
-283 artifact pins and unchanged stubs/purity gates are retained.
+Root519 source/output/preservation checks and the archived82-method replay pass;
+285 artifact pins and unchanged stubs/purity gates are retained.
 
 Retained native38 attribution identifies reached vertex decoding, alongside
 substantial driver waiting; stacks are selectors, not exclusive CPU shares.
@@ -59,8 +59,8 @@ cost. No speedup, neutral adoption, interactive FPS or other-game result is
 claimed. No further hint/layout/microtuning is attempted; reassess broader
 boundaries as the serial queue proceeds.
 
-Three pairs match all14 PNGs and full32MiB RAM. A3/B3 differs only at6s and in
-RAM; baseline A3/A4 and A1/A2 also differ at6s/in RAM. This variation remains
+Three pairs match all14 PNGs and full32MiB RAM. A3/B3 differs only at14s and in
+RAM; baseline A3/A4 and A1/A2 also differ at14s/in RAM. This variation remains
 undiagnosed. All eight complete111.030567s PCM files and all14 guest checkpoints
 match. Residual dispatches vary by three while AOT/source selection stays exact;
 these are not instruction counts or a new CPU coverage percentage. The accepted
@@ -93,5 +93,17 @@ still remains.
 The [machine-readable receipt](reference-results/PSPLLR-GE-DECODE-JOB-20261029.json)
 retains source/helper/input/binary identities, both private witnesses, all eight
 raw matched samples/settings/reservations, exact archive/retirement proof and
-517-check audit. Whole RAM comparisons are retained32MiB digests; raw RAM bytes
+519-check audit. Whole RAM comparisons are retained32MiB digests; raw RAM bytes
 are not saved by this measurement runner.
+
+Fresh review found the original6s label was a positional error: the capture list
+is lexicographic. Filename-keyed v3 compares `screen-14.0.png` explicitly for the
+three varied production comparisons and private39/41; `screen-6.0.png` matches.
+Original v2 and notes remain retained, superseded by this correction. No new game
+run or change to the cost rejection is involved. Root v3 passes519 checks/285pins;
+fresh final disposition is pending.
+
+Fresh review adds71 focused controls, including malformed counters and capture
+identity. Root reproduces all71 with byte-identical output:590 checks including
+corrected root v3. The rejection is recorded DEFERRED/unresolved, with final
+corrected-head review pending; catalog11 remains Open and no success PR is filed.

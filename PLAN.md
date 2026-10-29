@@ -825,12 +825,14 @@ actual jobs/15.409M vertices. All35 baseline files remain exact. Eight matched
 existing110s production runs (one confirmation) show candidate CPU+0.94/+4.42/
 +16.25/+3.12% and host+1.83/+3.38/+25.51/+8.62%. Reject this package: component
 cost/count improvements do not establish per-game neutral-or-positive built
-cost. Threepairs all14PNG/fullRAM exact; A3B3 only6s/RAMvaries, as baselines do.
+cost. Threepairs all14PNG/fullRAM exact; A3B3 only14s/RAMvaries, as baselines do.
 All8PCM/14guestpoints exact. Native job tool/default/tests archived/retired from
 public; decoder/observer source changes reversed and all35 sourcecachefiles exact37.
 SOURCE37/COMPILED41diagnostic, use frozen37. Catalog11Open, no successPR/adoption/
-speedup. Root517 checks/283pins and exact archived82-method replay pass;
-unchanged stubs/purity pass. Fresh failure validator is the remaining gate before
+speedup. Root519 checks/285pins and exact archived82-method replay pass;
+unchanged stubs/purity pass. Fresh71 added controls reproduce byte-identically
+(root590 total); screenshot label corrected to filename-keyed14s. `.16.9` is
+DEFERRED/unresolved, not closed; final corrected-head disposition remains before
 ONE next instruction. [Evidence](docs/PSPLLR_GE_DECODE_JOB_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |

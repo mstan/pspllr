@@ -26,11 +26,11 @@ ONE next instruction. PLAN is sole queue; no advancement ahead of that gate.
 GE39 witness completes21keys/0drops:251384 decodejobs/16193098 vertices,
 206.3045ms nestedhostwall; two four-step formats dominate. Native40 candidate
 builds/82methods/1080actual-control cases with recording steps pass. Private41
-proves136688actualjobs/15409174vertices, wholePCMexact39/13of14PNG(6svaries).
+proves136688actualjobs/15409174vertices, wholePCMexact39/13of14PNG(14svaries).
 One same-binary confirmation follows initial slower pair costs. ALL8 production
 A/B/B/A samples now complete: CPU+0.94/+4.42/+16.25/+3.12%, host+1.83/+3.38/
 +25.51/+8.62%. PackageREJECTED; no neutral/native/default promotion or successPR.
-Threepairs all14PNG/fullRAM exact; A3B3 only6s/RAMdiff, as baselineA3A4/A1A2 also.
+Threepairs all14PNG/fullRAM exact; A3B3 only14s/RAMdiff, as baselineA3A4/A1A2 also.
 All8whole111.030567sPCM/all14guestpoints exact. Variation cause undiagnosed.
 Archive all4 implemented tool/tests plus full frozen helper context in
 rejected-ge-decode-40-tools; public tracked defaults restored and new helpers
@@ -39,11 +39,13 @@ source cache files exact37 and original decoder restored. SOURCE37/COMPILED41
 DIAGNOSTIC, explicit frozen37 productbaseline. No desktop40/41, window13unopened.
 Initial metadata/null guard, parser and retirement import-path harness failures
 retained with corrections; no extra reruns for those. Root82 originally passes, and same-budget archival replay82 also passes without
-skips after initial capacity refusal/no launch. Root517-check/283-pin audit and
+skips after initial capacity refusal/no launch. Root519-check/285-pin audit and
 unchanged stubs/purity gates pass. Initial audit legacy-argv assumption corrected
 to actual owned --session manifest, original failure retained; no product finding.
-Fresh validator still required before ONE next item. .16.9 stays
-in_progress pending that disposition; catalog11Open/fullcounts1/20/12/4.
+Fresh71 controls reproduce byte-identically at root (519+71=590). Filename-keyed
+14s correction fixes the only finding; prior6s statements superseded. `.16.9` is
+DEFERRED/unresolved, not closed; final corrected-head disposition still required
+before ONE next item. Catalog11Open/fullcounts1/20/12/4.
 [Failure evidence](../PSPLLR_GE_DECODE_JOB_RESULTS.md). No hint/layout retry.
 
 The frozen native37 production baseline has all35 sources unchanged; frozen30

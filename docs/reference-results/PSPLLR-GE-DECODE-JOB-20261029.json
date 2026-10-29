@@ -5,7 +5,7 @@
   "campaign": "beads-2wy8.1",
   "catalog_row": 11,
   "catalog_state": "Open",
-  "check_count": 517,
+  "check_count": 519,
   "samples": [
     {
       "label": "a1",
@@ -70,7 +70,8 @@
       "candidate": "b1",
       "cpu_delta_percent": 0.9369676320272635,
       "host_delta_percent": 1.8264143266976784,
-      "png_difference_indices": [],
+      "png_difference_filenames": [],
+      "png_difference_guest_seconds": [],
       "full_ram_digest_equal": true,
       "pcm_and_all_guest_checkpoints_equal": true
     },
@@ -79,7 +80,8 @@
       "candidate": "b2",
       "cpu_delta_percent": 4.421768707482987,
       "host_delta_percent": 3.384736660756582,
-      "png_difference_indices": [],
+      "png_difference_filenames": [],
+      "png_difference_guest_seconds": [],
       "full_ram_digest_equal": true,
       "pcm_and_all_guest_checkpoints_equal": true
     },
@@ -88,8 +90,11 @@
       "candidate": "b3",
       "cpu_delta_percent": 16.25320786997433,
       "host_delta_percent": 25.50751588383453,
-      "png_difference_indices": [
-        1
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "png_difference_guest_seconds": [
+        14.0
       ],
       "full_ram_digest_equal": false,
       "pcm_and_all_guest_checkpoints_equal": true
@@ -99,10 +104,38 @@
       "candidate": "b4",
       "cpu_delta_percent": 3.1173092698933536,
       "host_delta_percent": 8.620356037174703,
-      "png_difference_indices": [],
+      "png_difference_filenames": [],
+      "png_difference_guest_seconds": [],
       "full_ram_digest_equal": true,
       "pcm_and_all_guest_checkpoints_equal": true
     }
+  ],
+  "baseline_variation": [
+    {
+      "baseline": "a1",
+      "other_baseline": "a2",
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "png_difference_guest_seconds": [
+        14.0
+      ],
+      "full_ram_digest_equal": false
+    },
+    {
+      "baseline": "a3",
+      "other_baseline": "a4",
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "png_difference_guest_seconds": [
+        14.0
+      ],
+      "full_ram_digest_equal": false
+    }
+  ],
+  "private_witness_png_difference_filenames": [
+    "screen-14.0.png"
   ],
   "reached_fixed_jobs": [
     {
@@ -129,7 +162,7 @@
     }
   ],
   "decision": "Reject native40 fixed-step package; keep native37. No per-game neutral-or-positive built cost established. No success PR/default promotion.",
-  "limitations": "Nested private job timings and activity-triggered stacks are selectors, not CPU shares/speedup. One6s/RAM difference also exists across baselines; undiagnosed. Step doubles are control-flow evidence, not real math/GPU/LLE qualification. RAM comparisons use full32MiB observed digests, not retained raw RAM bytes.",
+  "limitations": "Nested private job timings and activity-triggered stacks are selectors, not CPU shares/speedup. One14s/RAM difference also exists across baselines; undiagnosed. Step doubles are control-flow evidence, not real math/GPU/LLE qualification. RAM comparisons use full32MiB observed digests, not retained raw RAM bytes.",
   "final_lle_comparison": "required-deferred",
   "catalog_counts": {
     "historical_bounded_complete": 1,
@@ -434,14 +467,14 @@
       "sha256": "fb759038858743659b9283459e1b297bff7ab7e915c8a4200bbde9323bc0c3fe"
     },
     {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\DrawEngineCommon.cpp",
+      "bytes": 51457,
+      "sha256": "855f9abe54d94baabfe24f68b3d796defd7d96f5a7be7e00667cf0125386f5fd"
+    },
+    {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\PspllrGeDecodeProfile.h",
       "bytes": 2269,
       "sha256": "44bee2c744afa4787eea598fff47e11682f3436a2c879206dd75456de529c632"
-    },
-    {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\D3D11\\DrawEngineD3D11.cpp",
-      "bytes": 20738,
-      "sha256": "0b277d67231c665b5fdc940f4c9ef0542b130fe24a51843b6d94e14741dd6e2d"
     },
     {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\VertexDecoderCommon.cpp",
@@ -449,9 +482,9 @@
       "sha256": "5636f7878e95ff68e6f3e5e3a962a0b8dba5aa4ad01c78fc4ff932c7ebe0be33"
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\Common\\DrawEngineCommon.cpp",
-      "bytes": 51457,
-      "sha256": "855f9abe54d94baabfe24f68b3d796defd7d96f5a7be7e00667cf0125386f5fd"
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-39\\sources\\GPU\\D3D11\\DrawEngineD3D11.cpp",
+      "bytes": 20738,
+      "sha256": "0b277d67231c665b5fdc940f4c9ef0542b130fe24a51843b6d94e14741dd6e2d"
     },
     {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-39-source-pins.json",
@@ -489,14 +522,14 @@
       "sha256": "8175be02e978193386092b17246a6cfc3b3adc02ad6c5b1828c1c363fd446e00"
     },
     {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\DrawEngineCommon.cpp",
+      "bytes": 51457,
+      "sha256": "855f9abe54d94baabfe24f68b3d796defd7d96f5a7be7e00667cf0125386f5fd"
+    },
+    {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\PspllrGeDecodeProfile.h",
       "bytes": 2269,
       "sha256": "44bee2c744afa4787eea598fff47e11682f3436a2c879206dd75456de529c632"
-    },
-    {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\D3D11\\DrawEngineD3D11.cpp",
-      "bytes": 20738,
-      "sha256": "0b277d67231c665b5fdc940f4c9ef0542b130fe24a51843b6d94e14741dd6e2d"
     },
     {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\VertexDecoderCommon.cpp",
@@ -504,9 +537,9 @@
       "sha256": "7282a5820c6db6cdbff0978ab5b06d5259c62233274bf9ee2ccbfbcce2b7356f"
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\Common\\DrawEngineCommon.cpp",
-      "bytes": 51457,
-      "sha256": "855f9abe54d94baabfe24f68b3d796defd7d96f5a7be7e00667cf0125386f5fd"
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-ge-decode-attribution-41\\sources\\GPU\\D3D11\\DrawEngineD3D11.cpp",
+      "bytes": 20738,
+      "sha256": "0b277d67231c665b5fdc940f4c9ef0542b130fe24a51843b6d94e14741dd6e2d"
     },
     {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\ge-decode-attribution-41-source-pins.json",
@@ -1469,6 +1502,16 @@
       "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
     },
     {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-39\\receipt.json",
+      "bytes": 623843,
+      "sha256": "1d566021a6b9b630b2bd3a3f565eacacce244a6c3abfdd387b74f519b7a42728"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-ge-decode-attribution-41\\receipt.json",
+      "bytes": 616998,
+      "sha256": "902f4cf4b869b8ceed9d121418a90cf05611e24af6dcd3be02508e001bfc8da1"
+    },
+    {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-ge-decode-40.txt",
       "bytes": 13922,
       "sha256": "6dfaeb62a5280594909f819b25b07d9b76cf6272e0bce49174fa8057d441e7c9"
@@ -1549,18 +1592,18 @@
       "sha256": "f5bf7a41566d3b8ffdc802e00d9328d3a2e19ef92b2281d8ea3e5375f6461fd7"
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v2.py",
-      "bytes": 16512,
-      "sha256": "af821b67644b6c2b28f1ee365e28a0da8557e827521723e64be38194700bb60d"
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v3.py",
+      "bytes": 17883,
+      "sha256": "776d180d6b3bee99d0546371bc16806500846ac8a2f416d41767f07c5088c86f"
     }
   ],
-  "root_audit": {
-    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v2.json",
-    "bytes": 108712,
-    "sha256": "94252d3fc69df4cf2db45b210ac2eebd949698548ad8f8e078d1c410f06607bf"
-  },
   "host_methods": 82,
   "host_methods_scope": "Exact rejected candidate tool context replayed from private archive, no skips; public code/defaults restored37",
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v3.json",
+    "bytes": 110115,
+    "sha256": "8b5d9c7d91f51464633283cd9c060090c11357959d614233f22ff4505680754b"
+  },
   "additional_provenance": [
     {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-audit-ge-decode-rejection-40-v2.json",
@@ -1596,6 +1639,38 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-source-policy-ge-decode-rejection-40.json",
       "bytes": 1775,
       "sha256": "f878a4753a6235df602c887a59f1b0a5f3083764c7717b133f52d2d10f48a2d6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-ge-decode-rejection-40-v2.json",
+      "bytes": 108712,
+      "sha256": "94252d3fc69df4cf2db45b210ac2eebd949698548ad8f8e078d1c410f06607bf"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-audit-ge-decode-rejection-40-v3.json",
+      "bytes": 480,
+      "sha256": "78cdcbc01ddb692838d2d85f90fa6189dbd17890718e8ef2f6e8e13f3aa7088e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-ge-decode-rejection-40-v3.json",
+      "bytes": 1840,
+      "sha256": "e0506b757bec65f244024ba30a5a6367a062b84c2b7542378382b4ea13ca36f8"
     }
-  ]
+  ],
+  "corrected_finding": "Fresh validator found lexicographic screenshot ordering was mislabeled6s. Filename-keyed comparisons establish ONLY screen-14.0.png differs for A3/B3,A1/A2,A3/A4 and private39/41; screen-6.0.png exact. Originalv2 retained; no raw/game rerun or cost/disposition change.",
+  "fresh_review": {
+    "status": "initial-review-passed-finding-corrected-final-head-check-pending",
+    "added_checks": 71,
+    "root_reproduced_total": 590,
+    "output_byte_identical": true,
+    "root_reproduction": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-ge-decode-controls-01\\root-reproduction.json",
+      "bytes": 1437,
+      "sha256": "a4a65c0e4ebf5bdf9bd7065a35e9c45d4cd285a0045328a34011eff5799e4064"
+    },
+    "validator_output": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-ge-decode-01\\independent-controls.json",
+      "bytes": 17119,
+      "sha256": "f971e5ae39f76b3d264e8770132d769b10ae0f433b784079a9efede9b784fef7"
+    }
+  }
 }
