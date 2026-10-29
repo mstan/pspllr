@@ -1,0 +1,1339 @@
+{
+  "schema": "pspllr.math-job-cost.v1",
+  "status": "root-deferral-audit-passed-fresh-review-pending",
+  "issue": "beads-tud.30.16.8",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 10,
+  "check_count": 196,
+  "retained_jobs": [
+    {
+      "entry": "0x8926644",
+      "extent": 36,
+      "arithmetic_site": "0x8926658",
+      "retained_execution_count": 720149,
+      "cumulative_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        17374,
+        149187,
+        290212,
+        439474,
+        720149
+      ],
+      "name_is_inferred": true,
+      "inputs_are_not_recorded": true
+    },
+    {
+      "entry": "0x89266d4",
+      "extent": 60,
+      "arithmetic_site": "0x89266f4",
+      "retained_execution_count": 383511,
+      "cumulative_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        8391,
+        70426,
+        161416,
+        256208,
+        383511
+      ],
+      "name_is_inferred": true,
+      "inputs_are_not_recorded": true
+    }
+  ],
+  "attribution": {
+    "total_stacks": 828,
+    "math_stacks": [
+      {
+        "at": 8.4839085,
+        "tid": 98756,
+        "leaf": "vfpu_dot_finish",
+        "stack": [
+          "vfpu_dot_finish",
+          "vfpu_dot",
+          "MIPSInt::Int_Vtfm",
+          "NativeXmbAot::Group1111",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 8.5463332,
+        "tid": 98756,
+        "leaf": "vfpu_dot_finish",
+        "stack": [
+          "vfpu_dot_finish",
+          "vfpu_dot",
+          "MIPSInt::Int_Vmmul",
+          "NativeXmbAot::Group1112",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 10.006136,
+        "tid": 98756,
+        "leaf": "vfpu_dot_finish",
+        "stack": [
+          "vfpu_dot_finish",
+          "vfpu_dot",
+          "MIPSInt::Int_Vmmul",
+          "NativeXmbAot::Group1112",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 11.7703117,
+        "tid": 98756,
+        "leaf": "ReadMatrix",
+        "stack": [
+          "ReadMatrix",
+          "MIPSInt::Int_Vtfm",
+          "NativeXmbAot::Group1111",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 14.1478001,
+        "tid": 98756,
+        "leaf": "MIPSInt::Int_Vtfm",
+        "stack": [
+          "MIPSInt::Int_Vtfm",
+          "NativeXmbAot::Group1111",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 14.2553022,
+        "tid": 98756,
+        "leaf": "MIPSInt::Int_Vtfm",
+        "stack": [
+          "MIPSInt::Int_Vtfm",
+          "NativeXmbAot::Group1111",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 14.9128232,
+        "tid": 98756,
+        "leaf": "vfpu_dot_finish",
+        "stack": [
+          "vfpu_dot_finish",
+          "vfpu_dot",
+          "MIPSInt::Int_Vmmul",
+          "NativeXmbAot::Group1112",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      },
+      {
+        "at": 19.9464552,
+        "tid": 98756,
+        "leaf": "vfpu_dot",
+        "stack": [
+          "vfpu_dot",
+          "MIPSInt::Int_Vmmul",
+          "NativeXmbAot::Group1112",
+          "NativeXmbAot::Run",
+          "RunUntilDowncountZeroFast",
+          "MIPSInterpret_RunUntil",
+          "Core_RunLoopUntil",
+          "RunAutoTest",
+          "RunTests",
+          "std::_Func_impl_no_alloc<<lambda_f2abf2f7d0da6e8f2de8167f75a8862c>,bool,GraphicsContext *>::_Do_call",
+          "RunGraphicsLoop",
+          "MainThreadFunc",
+          "PspllrAdoptedHostMain",
+          "PspllrEntry::Main",
+          "main",
+          "__scrt_common_main_seh",
+          "BaseThreadInitThunk",
+          "RtlUserThreadStart"
+        ]
+      }
+    ],
+    "leaf_counts": [
+      [
+        "NativeXmbAot::Before",
+        142
+      ],
+      [
+        "NativeXmbAot::Advance",
+        90
+      ],
+      [
+        "NtWaitForSingleObject",
+        84
+      ],
+      [
+        "NativeXmbProfile::Instruction",
+        72
+      ],
+      [
+        "ZwWaitForAlertByThreadId",
+        51
+      ],
+      [
+        "NativeXmbAot::Run",
+        31
+      ],
+      [
+        "StepIRBlock",
+        27
+      ],
+      [
+        "RunUntilDowncountZeroFast",
+        20
+      ],
+      [
+        "NativeXmbAot::Group1134",
+        18
+      ],
+      [
+        "NativeXmbAot::Group1584",
+        15
+      ],
+      [
+        "GetIRBlockEnd",
+        13
+      ],
+      [
+        "NativeXmbAot::Data",
+        9
+      ],
+      [
+        "longest_match",
+        8
+      ],
+      [
+        "MIPSGetInstruction",
+        7
+      ],
+      [
+        "NativeXmbAot::Group1298",
+        7
+      ],
+      [
+        "get_cabac_noinline",
+        6
+      ],
+      [
+        "NativeXmbAot::Group1752",
+        6
+      ],
+      [
+        "NtGdiDdDDICreateAllocation",
+        5
+      ],
+      [
+        "Memory::AddressSpace::IsValid4AlignedAddress",
+        5
+      ],
+      [
+        "NativeXmbAot::Group1493",
+        5
+      ],
+      [
+        "NativeXmbAot::Group1407",
+        5
+      ],
+      [
+        "NtWriteFile",
+        4
+      ],
+      [
+        "ZwReleaseSemaphore",
+        4
+      ],
+      [
+        "NativeXmbAot::Group966",
+        4
+      ],
+      [
+        "Memory::AddressSpace::IsValidAddress",
+        4
+      ],
+      [
+        "vfpu_dot_finish",
+        4
+      ],
+      [
+        "MIPSInt::Int_SVQ",
+        4
+      ],
+      [
+        "WriteVector",
+        4
+      ],
+      [
+        "NativeXmbAot::Group1405",
+        4
+      ],
+      [
+        "MpegCscRangeSws",
+        3
+      ],
+      [
+        "GPUCommonHW::FastRunLoop",
+        3
+      ],
+      [
+        "NativeXmbAot::Group1120",
+        3
+      ],
+      [
+        "NativeXmbAot::Group1505",
+        3
+      ],
+      [
+        "SetDependencyInfo",
+        3
+      ],
+      [
+        "NativeXmbAot::Group683",
+        3
+      ],
+      [
+        "NativeXmbAot::Group1406",
+        3
+      ],
+      [
+        "NativeXmbAot::Group1508",
+        3
+      ],
+      [
+        "NativeXmbAot::Group956",
+        3
+      ],
+      [
+        "NativeXmbAot::Group1371",
+        3
+      ],
+      [
+        "NativeXmbAot::Group1133",
+        2
+      ],
+      [
+        "NtGdiDdDDIGetDeviceState",
+        2
+      ],
+      [
+        "ceilf",
+        2
+      ],
+      [
+        "NtAlertThreadByThreadIdEx",
+        2
+      ],
+      [
+        "RunSoftwareTransform",
+        2
+      ],
+      [
+        "yuv2rgb_c_32",
+        2
+      ],
+      [
+        "decode_cabac_residual_nondc_internal",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1783",
+        2
+      ],
+      [
+        "memcpy",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1330",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1646",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1530",
+        2
+      ],
+      [
+        "NativeXmbAot::Group678",
+        2
+      ],
+      [
+        "NativeXmbAot::Group9",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1326",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1370",
+        2
+      ],
+      [
+        "MIPSInt::Int_Vtfm",
+        2
+      ],
+      [
+        "NativeXmbAot::Group715",
+        2
+      ],
+      [
+        "NativeXmbAot::Group1504",
+        2
+      ],
+      [
+        "DeIndexTexture4<unsigned int>",
+        1
+      ],
+      [
+        "ZwSetEvent",
+        1
+      ],
+      [
+        "__IsInInterrupt",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1540",
+        1
+      ],
+      [
+        "PPGeDrawCurrentText",
+        1
+      ],
+      [
+        "__KernelIsDispatchEnabled",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1039",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1101",
+        1
+      ],
+      [
+        "NativeXmbAot::Group812",
+        1
+      ],
+      [
+        "time_now_d",
+        1
+      ],
+      [
+        "WriteTiledYCbCr",
+        1
+      ],
+      [
+        "__KernelChangeReadyState",
+        1
+      ],
+      [
+        "NativeXmbAot::Group779",
+        1
+      ],
+      [
+        "hleDoLog<1,1,int>",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1707",
+        1
+      ],
+      [
+        "decode_cabac_mb_mvd",
+        1
+      ],
+      [
+        "hleLeave",
+        1
+      ],
+      [
+        "RtlSleepConditionVariableSRW",
+        1
+      ],
+      [
+        "__TriggerInterrupt",
+        1
+      ],
+      [
+        "RtlQueryPerformanceCounter",
+        1
+      ],
+      [
+        "NativeXmbAot::W16",
+        1
+      ],
+      [
+        "SleepConditionVariableSRW",
+        1
+      ],
+      [
+        "NativeXmbAot::Group333",
+        1
+      ],
+      [
+        "NVDEV_Thunk",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1799",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1715",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1805",
+        1
+      ],
+      [
+        "NativeXmbAot::Group960",
+        1
+      ],
+      [
+        "Draw::DataFormatSizeInBytes",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1754",
+        1
+      ],
+      [
+        "ff_h264_decode_mb_cabac",
+        1
+      ],
+      [
+        "ReplayApplyCtrl",
+        1
+      ],
+      [
+        "d3dcompiler_47.dll+125655",
+        1
+      ],
+      [
+        "DeIndexTexture<unsigned char,unsigned int>",
+        1
+      ],
+      [
+        "D3DReflect",
+        1
+      ],
+      [
+        "select_filter",
+        1
+      ],
+      [
+        "NVAPI_DirectMethods",
+        1
+      ],
+      [
+        "NativeXmbAot::Group177",
+        1
+      ],
+      [
+        "NativeXmbAot::Group701",
+        1
+      ],
+      [
+        "CallSyscallWithPC",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1381",
+        1
+      ],
+      [
+        "ZwDelayExecution",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1329",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1651",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1291",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1506",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1346",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1419",
+        1
+      ],
+      [
+        "__KernelSwitchContext",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1045",
+        1
+      ],
+      [
+        "NativeXmbAot::Group240",
+        1
+      ],
+      [
+        "NativeXmbAot::Group682",
+        1
+      ],
+      [
+        "ReadMatrix",
+        1
+      ],
+      [
+        "hleFinishSyscall",
+        1
+      ],
+      [
+        "GPUCommonHW::Execute_TexFlush",
+        1
+      ],
+      [
+        "ShaderManagerD3D11::GetShaders",
+        1
+      ],
+      [
+        "ff_atrac_iqmf",
+        1
+      ],
+      [
+        "mtx_do_lock",
+        1
+      ],
+      [
+        "ApplyPrefixST",
+        1
+      ],
+      [
+        "NotifyMemInfoPC",
+        1
+      ],
+      [
+        "ReadDelaySlot",
+        1
+      ],
+      [
+        "GPUCommon::Execute_WorldMtxNum",
+        1
+      ],
+      [
+        "SasInstance::EstimateMixUs",
+        1
+      ],
+      [
+        "__KernelLoadContext",
+        1
+      ],
+      [
+        "NativeXmbAot::Group418",
+        1
+      ],
+      [
+        "NativeXmbAot::Group986",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1486",
+        1
+      ],
+      [
+        "VertexDecoder::DecodeVerts",
+        1
+      ],
+      [
+        "NativeXmbAot::Group7",
+        1
+      ],
+      [
+        "NativeXmbAot::Group720",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1349",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1348",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1655",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1466",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1470",
+        1
+      ],
+      [
+        "ReadVector",
+        1
+      ],
+      [
+        "GeIntrHandler::run",
+        1
+      ],
+      [
+        "NativeXmbAot::Group129",
+        1
+      ],
+      [
+        "MIPSInt::Int_SV",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1536",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1179",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1353",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1498",
+        1
+      ],
+      [
+        "NativeXmbAot::Group971",
+        1
+      ],
+      [
+        "RtlAllocateHeap",
+        1
+      ],
+      [
+        "ComputedPipelineState::Convert",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1116",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1422",
+        1
+      ],
+      [
+        "NativeXmbAot::Group681",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1507",
+        1
+      ],
+      [
+        "LightUpdateUniforms",
+        1
+      ],
+      [
+        "NativeXmbAot::Group821",
+        1
+      ],
+      [
+        "NativeXmbAot::Group354",
+        1
+      ],
+      [
+        "NativeXmbAot::Group672",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1028",
+        1
+      ],
+      [
+        "WrapI_V<&sceKernelCpuSuspendIntr>",
+        1
+      ],
+      [
+        "DrawEngineCommon::DecodeVerts",
+        1
+      ],
+      [
+        "DrawEngineCommon::DecodeInds",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1421",
+        1
+      ],
+      [
+        "GPUCommonHW::Execute_Prim",
+        1
+      ],
+      [
+        "vfpu_dot",
+        1
+      ],
+      [
+        "NativeXmbAot::Group1",
+        1
+      ]
+    ],
+    "suspension_seconds": 0.8784212,
+    "limitation": "Activity-triggered/suspended stacks are selectors, not exclusive CPU shares, A/B performance or a speedup."
+  },
+  "decision": "Defer whole-math replacement: current x64 already uses SSE2 dots; available multi-dot combined fast path is ARM64-only. No material compatible replacement is established. No product candidate/default change or proven regression/win.",
+  "unresolved": "Whole-job boundaries/cost on other math/scenes/hosts; future compatible batched x64 kernel or guarded whole-routine replacement must preserve aliases, rounding/prefixes, memory/errors, scheduling/callback/continuation and demonstrate per-game cost.",
+  "catalog_counts": {
+    "historical_bounded_complete": 1,
+    "partial": 20,
+    "open": 12,
+    "parked": 4
+  },
+  "final_lle_comparison": "required-deferred",
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\receipt.json",
+      "bytes": 25794,
+      "sha256": "5c08499d38659aa793032acd7680798dc208c362054c2a3fbd0351f45876c3ec"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\headless\\Headless.cpp",
+      "bytes": 86583,
+      "sha256": "28f376cf412e7d5a301717db08576bcd3278e70db6a42b500c68d9b616384ccc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\CmdLine.cpp",
+      "bytes": 34835,
+      "sha256": "ef381be83621033ce5947bebd1f5d2d8df1d2620d9e6946bae82dc954306aff2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceKernelModule.cpp",
+      "bytes": 160175,
+      "sha256": "49a5c051a048991d88d38b04e3c2ae099173a9e1e3fbd3c5ff5cfce978ff778b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceChkreg.cpp",
+      "bytes": 1311,
+      "sha256": "0963c2731b200277f78db424434ccf378ade6f1bb41941e39f91692a7ed775fe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceVshBridge.cpp",
+      "bytes": 2531,
+      "sha256": "a99fa397d564eb0f9c0abf6a9be4f2affaa962909e1ddc953fe4519be3c83a9f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\MIPS.cpp",
+      "bytes": 16679,
+      "sha256": "0177c2840d07c7f314cd1986b1bc2bb5098546caf793d34860365845704b0d8e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\LICENSE.TXT",
+      "bytes": 19740,
+      "sha256": "ff265754cbb2e0d3b674f90a79ef5bbaa1f7f1075aec9f5e241524520e5049fa"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\MIPSTables.cpp",
+      "bytes": 69496,
+      "sha256": "ad282f87387cdec5399b8b49d65f699f3f558c573bdb62dd62d35a63180a830b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\Interpreter.cpp",
+      "bytes": 40556,
+      "sha256": "6ef5cbe144f9e2f9cf2f9a999df254c29334c648f7097470f287ca372f2e70df"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\HLE.cpp",
+      "bytes": 55246,
+      "sha256": "a4be2ab450aa6fcefc829f27a7178c3debca0c9e07ea5ec6cbf4cda803731660"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\Debugger\\WebSocket\\CPUCoreSubscriber.cpp",
+      "bytes": 30885,
+      "sha256": "3b9082b932e90ccfa8b61b8cf1ca79ad0250bb051d9f6b0e107db1d5de129620"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\UI\\NativeApp.cpp",
+      "bytes": 72638,
+      "sha256": "17f3cb97c67e1ea1b4aff87c1bc746bbe71cc24fc18a12b01888247711fcac1e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Windows\\main.cpp",
+      "bytes": 46488,
+      "sha256": "7fb8c013c5639d9b92c93e4f95c2ebc14b450ad3c433828c19d4c182a432f3d7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbProfile.h",
+      "bytes": 2533,
+      "sha256": "2ef68ffd467f0cc9730b7bef5c5add2b653026f7d7b2be6116d29b96668b1d98"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbAot.inl",
+      "bytes": 41934377,
+      "sha256": "7106d8c592a486521dab508357f8d8067d9eedb6160e52922ae792f635bff87a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\Screenshot.cpp",
+      "bytes": 17719,
+      "sha256": "33c186e21408b4741930194c20b30acb1454a27614433a2d1844cf2d64e7ae62"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbLive.h",
+      "bytes": 6813,
+      "sha256": "c3c4dc5c5da4fe3365260e877109f5eb96434651c7bd78350d16be338a125982"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceReg.cpp",
+      "bytes": 77857,
+      "sha256": "ede8f2848519243506fac613eff8cc403b5f37a1ad88acc02f11bce4fe91cf5f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\NativeRegistryIntegerImage.h",
+      "bytes": 14254,
+      "sha256": "ee8a7f847a64f894ae93f572fbc62ead990fab251dc9da2dcc08309ba6476f7b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceKernelHeap.cpp",
+      "bytes": 13634,
+      "sha256": "22a16ecb063c17f6c63cb5fb7ed74d83a79426a59002005c3294cad286beaa10"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\sceKernelMemory.cpp",
+      "bytes": 75657,
+      "sha256": "fa8df40b26aa33f4cac7b2a9572570f0bbcdf6e2b1241c81c8c11ac910164349"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbContent.h",
+      "bytes": 4817,
+      "sha256": "2a8a205834a5d49063e0f3302e8d89f5c4e7464325c0edf98be8c3e89a41312b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MIPS\\NativeXmbFrame.h",
+      "bytes": 609,
+      "sha256": "04f74ca91163e7c0ad56a700ec1c6a7fc8d06e8c85285a99cb8d99443ba6c9bc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\PspllrServices.h",
+      "bytes": 1075,
+      "sha256": "ccaa0765e4bd9472b064c8161885691ab13d20efe95828dfdac3a087ef53a13c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\headless\\WindowsHeadlessHost.cpp",
+      "bytes": 1927,
+      "sha256": "519f62e3410e6008be273958991d12278cc125330facc169e080d1525404b7a5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\headless\\Headless.vcxproj",
+      "bytes": 27073,
+      "sha256": "25f887bd01011e23c84e6cdb5e1946952505c8ad7174ac58dfa503368f097e6c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Windows\\WASAPIContext.cpp",
+      "bytes": 30724,
+      "sha256": "a80f5f2d7b863908a0b5996a186e078d39ea018c724d94bc77210a629e4b1c67"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Windows\\GPU\\D3D11Context.cpp",
+      "bytes": 10317,
+      "sha256": "d454a5f6fb9332027130fb63693533abcdb332413d6d914bd20871d2082b5182"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Common\\Crypto\\sha256.h",
+      "bytes": 1247,
+      "sha256": "b56996a99c0e204fed2ecf515d552687e92fa717a9d41ed9992b55ee53b38eb7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Common\\Crypto\\sha256.cpp",
+      "bytes": 9070,
+      "sha256": "5978a51cdf51701d650d34a31c73808f3d56d8a36954b18b0a85668f36703832"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\SaveState.cpp",
+      "bytes": 54447,
+      "sha256": "cd5f78ab56d305994ee4de56fd1f035febf955a800d74d6e36acd75c17b90dd8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\HLE\\PspllrReferences.h",
+      "bytes": 519,
+      "sha256": "e8ad8e73c58a54522197cf7def1f92c1a7ed496a4677aaace3a14248fd4f33ab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\GPU\\Common\\FramebufferManagerCommon.cpp",
+      "bytes": 176213,
+      "sha256": "77178f0299e7b2d1c3e15cf6cdc26d49c438df3236d00e2b8d67d13181775e50"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\MemMap.h",
+      "bytes": 31208,
+      "sha256": "12a4fdec3e3c7dbb2161644eb20b0b81439a9f137c98ad84aafe6fdaa8cdbbb0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\sources\\Core\\Util\\PPGeDraw.cpp",
+      "bytes": 46317,
+      "sha256": "30287ac3ae0e960be6c0eb0360d0c6ff02c7fbd06060bf465954cc8e5ca2ba6b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-memory-37-native\\installation\\PSPLLR.exe",
+      "bytes": 35852800,
+      "sha256": "1ac16d86c30b6b096f11d6f2e281d2cbf0b7adf6f05bf6e2cf9e46a7e5aa401d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-memory-37-native\\receipt.json",
+      "bytes": 67814,
+      "sha256": "9c70051df396b821c05e4a407a933e0eb9454973fcb43f7e740ee7c73e33a3ae"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\receipt.json",
+      "bytes": 9486484,
+      "sha256": "e7cfe90bb0148a7af735a83fc193b54f69823be7c32720f2f595ac27bb510cbe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-capture-07\\receipt.json",
+      "bytes": 34904904,
+      "sha256": "9b6757261a1f4bdf706269c646991a8db14f8717cddbebc6b1d993b909ca487e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-capture-07\\module-0-08804000.bin",
+      "bytes": 2300416,
+      "sha256": "079813d9b433c971e8c0b2c62554597784565e7027efbea253543ccca42334ad"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-capture-07\\module-1-08a39700.bin",
+      "bytes": 38656,
+      "sha256": "0dbcd388384082dac83f5e453fd4548ea7be38f60bba480afbeb769828c81ac7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-pspllr-capture-07\\module-2-08a42e00.bin",
+      "bytes": 9472,
+      "sha256": "0d5c098882af59717e4574c4906a967362d360c81cae0ea53b78f750a8cbf7e6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\receipt.json",
+      "bytes": 612451,
+      "sha256": "e27217432fe4bd73a90ca9b594cae9b3e92eda64dc35dc8a8bdc3babbf9b8918"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-route-math-job-cost-38.json",
+      "bytes": 1328,
+      "sha256": "52413aef1d723f9aa03e923f5f419079014b4510af6089506b307e7617781354"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-math-job-cost-38.json",
+      "bytes": 2641,
+      "sha256": "e10678c5c0667ca2d190ca4e28647db37448a96eba0dbb239a0b0bede779b324"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-110.0.png",
+      "bytes": 127956,
+      "sha256": "a4184b52a3410838a3b9ab05d1333bc0e25fe183c33e55c289d811012d11335d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-14.0.png",
+      "bytes": 114658,
+      "sha256": "aa248b69958ca6f20796a55730573836b6e102ef824b912826e986554906b68c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-18.0.png",
+      "bytes": 261710,
+      "sha256": "20fdd14614f978228cd5fec75b7db2555895eccfacdf3c223121a1d06bfe7f3a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-2.0.png",
+      "bytes": 47847,
+      "sha256": "9f382e3df7bcc8ea038ad77c18406858a06fbe7f2e09c580357a08518f670203"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-28.0.png",
+      "bytes": 112194,
+      "sha256": "912ac2690f8306ef36b8bdf5c947897fe3758078541418a2598dd27ab25d4072"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-36.0.png",
+      "bytes": 74050,
+      "sha256": "0c7dc93615e762b14a0fce64d145fd920032d0990b4a541386bb2b486ee3bf86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-40.0.png",
+      "bytes": 146111,
+      "sha256": "d1334ab0c0a1559e8856a1cce42a95900c0270ee27a4556bebfaab53792e2f04"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-44.0.png",
+      "bytes": 88004,
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-50.0.png",
+      "bytes": 160057,
+      "sha256": "0cd39aa953fc88a25b71623c8ea520c9274a5ca0a3dda8ccb61476d4095c699e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-6.0.png",
+      "bytes": 121460,
+      "sha256": "c30699cee904f1838d5dfb065d44b39727ecbb2108907b54c165e84c9d72b1f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-60.0.png",
+      "bytes": 124795,
+      "sha256": "b552aa7d2b168fcc5c25f3d3553937136cc1284e4b5dbdca741429d6db283be4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-70.0.png",
+      "bytes": 128115,
+      "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-80.0.png",
+      "bytes": 163511,
+      "sha256": "2c8da3dd43f5904d43f2fa01322a4d7b4c3eee1597a84113ae84ebbdc55d04a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\screen-90.0.png",
+      "bytes": 189174,
+      "sha256": "77d82601a0916f6c392885935431124028bb346f8e5a232b92c510e89ffc12f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\audio.wav",
+      "bytes": 19585836,
+      "sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-cost-27\\sampler.exe",
+      "bytes": 1322496,
+      "sha256": "79caf7cd049c08743c3e4f36ecf5da0d76eea7e5140276ea2af5f4d1413420d6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\math-job-cost-38\\symbols\\PPSSPPHeadless.pdb",
+      "bytes": 154079232,
+      "sha256": "d9ee2de2f3e722c46e88f7a923341a661dc84d14f15c4bfadd014354a71956ed"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\host-samples.json",
+      "bytes": 362669,
+      "sha256": "087ffab803deee9eea6e3cd1aa34be284196ab45950850c58813c7c5fdf324af"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\Core\\MIPS\\InterpreterVFPU.cpp",
+      "bytes": 71812,
+      "sha256": "0bb42743027700606f7953fe8226857a4ce24da02f04bceaf89a8043f00eeb2f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\Core\\MIPS\\MIPSVFPUUtils.cpp",
+      "bytes": 94769,
+      "sha256": "7f7e3c5e06d53da228181fcb9a22f737aef97c35d8862439185d1d2f213a884e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\Core\\MIPS\\MIPSVFPUUtils.h",
+      "bytes": 11515,
+      "sha256": "f94f22c9e07c56a7e13064a507c49f5b857fc32ca0f3623fee5a967fc58ecb45"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\Core\\MIPS\\MIPSTables.cpp",
+      "bytes": 69496,
+      "sha256": "ad282f87387cdec5399b8b49d65f699f3f558c573bdb62dd62d35a63180a830b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\GPU\\GPUCommonHW.cpp",
+      "bytes": 68263,
+      "sha256": "375379cd9306399f7da63a7551459581573177cde59a45e0d441a0efed7c5a60"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\GPU\\Math3D.h",
+      "bytes": 45915,
+      "sha256": "5803b798b629109fcfb133942d8b1a6d5e109d0ce824c0ddd562a3240a9b2107"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout\\Core\\HLE\\ReplaceTables.cpp",
+      "bytes": 96801,
+      "sha256": "14b2ca11afac051c4dd805aecb6d060091d93bb6557cb2fd6ab0dac121c48ada"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\checkpoint.json",
+      "bytes": 2806,
+      "sha256": "f5bf7a41566d3b8ffdc802e00d9328d3a2e19ef92b2281d8ea3e5375f6461fd7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-math-job-cost-38.py",
+      "bytes": 12882,
+      "sha256": "eefe4a1fb9857a5ed2e4484c236939e00c640ab17231277987cf31457b4fcf29"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\game-math-job-cost-38.py",
+      "bytes": 30127,
+      "sha256": "eeac9b5fe96a6bf3fae16997d08587ac304673845725bee8393d5d8c696cec51"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\math-job-cost-38\\preparation.json",
+      "bytes": 690,
+      "sha256": "18e909343371d95fea4de517aaedf1fe51963d5baa32978d84ec8106fd6424df"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\BEAD-A5-MATH-CLAIM.json",
+      "bytes": 3101,
+      "sha256": "e12df87b00b562174575de3794732c64ca2af0736fece1828ee5048f8199df8a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-memory-guard-37.json",
+      "bytes": 156,
+      "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+    }
+  ],
+  "settings_and_reservation": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\fixture.ini",
+      "bytes": 182,
+      "sha256": "6bf281d42995928de9577a154f03e4367009d05896f0e7df7a240c62000b450a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-math-job-cost-38\\entry-report.json",
+      "bytes": 4046,
+      "sha256": "6070b46d154d434f0fdec86ff3c9f0b7044d4de8a29134a0a5746428152e072c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-audit-math-job-cost-38.json",
+      "bytes": 462,
+      "sha256": "08bb4e52c98601f243796536ef946e360efd5d6509dadedea8558a2d22370f6c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-math-job-cost-38-retry01.json",
+      "bytes": 1844,
+      "sha256": "982e8faccf04ef2cf4afef54c53346164c48430cf30398eb0c035f52fd3f514f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-math-job-cost-38.json",
+      "bytes": 1098,
+      "sha256": "202afd789d71f65d02c17e5fbdd691a49b6d4b919f947a1f7b49538259364156"
+    }
+  ],
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-math-job-cost-38.json",
+    "bytes": 50622,
+    "sha256": "fc3128774b7500dbd0505c9705ca92148d4e6922001ee4d7664d34d2e27cb7b8"
+  },
+  "host_methods": "Reuse unchanged native37 79-method pass; no product code or defaults changed in math38",
+  "cost_classification": "No A/B package implemented/measured. Reached-job attribution only, no speedup or regression claim."
+}

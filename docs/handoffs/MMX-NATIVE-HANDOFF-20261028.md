@@ -22,6 +22,16 @@ callbacks/continuation and current honest selections in one adopted domain.
 Root works only this item, then fresh validator and PR-or-Beads-disposition;
 no next item without that validator's ONE instruction. PLAN is the sole queue.
 
+Root38 reaches the existing110s route with exact original input/capture times,
+muted/reserved and no instruction profiler.828 current activity-triggered stacks,
+zero collector failures; eight actual transform/matrix stacks. Retained07 counts
+720149/383511 select these jobs; they are not cost percentages. Source assessment
+finds x64 alreadySSE2 dot, combined multi-dot fast path ARM64-only; Windows reuse
+still four dots/copies. No compatible useful replacement established. Propose
+precise further whole-math deferral, not row completion or proof no opportunity.
+196 root checks/77 pins pass; fresh validator still required before moving.
+[Evidence](../PSPLLR_MATH_JOB_COST_RESULTS.md). No new product sources/defaults/build.
+
 Native37 candidate is frozen35 sources: baseline34 plus unchanged MemMap.h,
 with only original mainRAM guard predicate specialized; every other address/ME
 fallback and live instruction-word check retained. All33 other sources exact.

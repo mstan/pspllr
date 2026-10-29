@@ -774,14 +774,27 @@ lifetime/errors, mutable state, callbacks/continuation and guest-visible time
 in one authoritative domain. Current fixed native/original selection and honest
 unsupported rejection stay unchanged; final LLE comparison remains required
 and deferred. Native37 is the current candidate/baseline, frozen30 historical.
-If viable, use matched built muted/reserved existing MMX36-second prefixes on
-one host/configuration with exact sources/binaries/settings/raw variation and
+Retained startup36s has no VFPU arithmetic; existing NewGame110s reaches
+720,149 transforms/383,511 matrix-helper calls. Reuse that unchanged route once
+for the smallest current native37 cost witness, muted/reserved and without
+instruction profiling or new gameplay. If viable, use matched built existing
+workloads on one host/configuration with exact sources/binaries/settings/raw variation and
 per-game neutral-or-positive acceptance. Root works only this item, then a
 fresh validation-only Terra agent and PR-or-Beads-disposition before its ONE
 next instruction. No residual/VRAM/runtime-page coverage, hint retry, unrelated
 audio/I/O/events/uploads, matrix, gameplay/visible/desktop/device/audio-endpoint/
 hardware/strict-boot/GoW work or merge. Preserve9WIP, native saves/settings,
 owner sessions, genuine XMB, GoW, required builds/evidence and unopened window13.
+
+Root38 attribution completes on unchanged native37 using the existing110s input.
+828 activity-triggered stacks, no collector failures; eight enter actual transform/
+matrix routines. Reuse assessment finds original x64 SSE2 dots, while combined
+multi-dot fast path is ARM64-only and Windows still uses four dot calls/copies.
+No compatible useful replacement is established; propose precise deferral, no
+product candidate/default/successPR or cost win.196 root checks/77 pins pass;
+fresh validation remains before next item. Catalog10 stays Open, full ledger
+1 historical bounded completion/20Partial/12Open/4Parked. Shared35-source cache/
+compiled native37 unchanged; window13 unopened. [Evidence](docs/PSPLLR_MATH_JOB_COST_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
