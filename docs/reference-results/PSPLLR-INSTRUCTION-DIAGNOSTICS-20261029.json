@@ -1,6 +1,6 @@
 {
   "schema": "pspllr.instruction-diagnostic-cost.v1",
-  "status": "root-candidate-ready-fresh-review-pending",
+  "status": "fresh-initial-review-passed-pr-remote-gate-pending",
   "issue": "beads-tud.30.16.10",
   "campaign": "beads-2wy8.1",
   "catalog_row": 18,
@@ -1148,5 +1148,23 @@
       "bytes": 2970,
       "sha256": "5c79bf1aa491319a1fc67f958eb7307c9c4158ec13808b2f0ad5f7c5768a564d"
     }
-  ]
+  ],
+  "fresh_initial_review": {
+    "status": "passed",
+    "root_checks": 285,
+    "added_checks": 26,
+    "root_reproduced": 311,
+    "host_methods": 83,
+    "extra_actual_profiler_cases": 144,
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-diagnostic-calls-01\\initial-disposition.json",
+      "bytes": 5896,
+      "sha256": "9a7429a341c5085111dd7fdf3a9ccd6ad645294944f045c94ae772bdb50f6d57"
+    },
+    "root_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-diagnostic-calls-controls-01\\root-reproduction.json",
+      "bytes": 1629,
+      "sha256": "e13e91598de95db0abe2e0febfd719468696033f2bd406f2c63f94379f333004"
+    }
+  }
 }

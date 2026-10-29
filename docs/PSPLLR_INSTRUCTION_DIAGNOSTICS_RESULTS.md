@@ -5,7 +5,7 @@ Native42 removes the disabled profiler/observer callback from the AOT hot path.
 Both matched MMX pairs use less prefix CPU: **26.70% and12.14% lower**; host
 elapsed with observations is27.48% and10.56% lower. Baseline variation is visible,
 so these are bounded route results, not universal percentages or interactive FPS.
-Root checks pass; fresh independent review and an exact remote PR gate remain.
+Root and fresh initial review pass; the exact remote PR gate remains.
 
 New owned builds select `guarded-instruction-diagnostics-v1`. At every existing
 instruction, call the unchanged profiler only when profiling or observation is
@@ -83,3 +83,11 @@ exactly ONE next instruction.
 The [machine-readable receipt](reference-results/PSPLLR-INSTRUCTION-DIAGNOSTICS-20261029.json)
 pins the sources, helpers, binaries, raw samples/settings/reservations, tests,
 original failures and root audit.
+
+Fresh initial review passes at4bf413a:285 reproduced checks plus26 controls,
+83 host methods,144 added actual-profiler cases. Root independently reproduces
+all26 with byte-identical fixture/result/stdout. Legacy descriptor admission,
+edge-map capacity/drop counters, wrapping totals and PC bounds pass. A preparer
+AST parenthesis error was caught/corrected before controls launched; original
+retained, no product finding. Only the bounded PR remote gate remains before a
+final same-validator disposition/ONE next item.

@@ -29,7 +29,9 @@ No built cost/adoption/PR claim yet. First two6GiB build reservations refused RA
 headroom with zerojobslaunched; rawoutputs retained. Samebudget retry02 starts
 healthy MSVC compilation; no budget/lock/owner changes. SOURCE42/build42running,
 previousCOMPILED41diagnostic; explicit frozen37baseline until build succeeds.
-Root remains on this item; freshvalidator/PR gate outstanding.
+Root remains on this item; fresh initial review311checks/83methods passes.
+All26 added controls/144actualprofilercases reproduce with exactfixture/result/
+stdout. The same validator must verify the root-filed stacked PR before ONE next.
 
 Candidate42 build succeeds0warnings/0errors in271.437s;35sources with only68550
 call/count boundaries changed, executable+5.08%. Four matched existing110s MMX
@@ -40,7 +42,7 @@ fivepoints; all reportedus/PC/event/stepping/paused/clockHz exact at originalzer
 ustolerance. Only14sPNG/fullRAM vary across pairs and baselines; causes unqualified,
 not harmless/repaired. Original strict audit and CRLFharness failures retained;
 corrected root285 checks/83methods and unchanged stubs/purity pass. Source/compiled
-cache42, explicit frozen37baseline. Fresh validator/PR gate pending; catalog18
+cache42, explicit frozen37baseline. Fresh initialPASS311/rootreproduction; PR remote gate pending; catalog18
 Partial/fullcounts1/20/12/4, finalLLErequired/deferred and othergates open.
 [Evidence](../PSPLLR_INSTRUCTION_DIAGNOSTICS_RESULTS.md).
 
