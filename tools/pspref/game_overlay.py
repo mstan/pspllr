@@ -112,7 +112,7 @@ def main():
                    cpu_policy=args.cpu_policy, static_vfpu=True, presentation='PSPLLR',
                    native_hle='inherited-donor-fixed', hle_opt_out_available=False,
                    lle_floor='bounded-fixtures-only', static_syscalls=True,
-                   data_guard_observations=args.cpu_policy == 'capture')
+                   data_guard_observations=args.cpu_policy == 'capture') if args.aot_profile else None
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)
     out.mkdir(parents=True)
     shutil.copyfile(__file__, out / 'generator.py')
@@ -127,11 +127,12 @@ def main():
         base=pin(args.base), generator=pin(out / 'generator.py'),
         injected_wrong_return=False, injected_wrong_store=False,
         headless_utility_atlas=True, files=[pin(out / name) for name in files])
-    receipt['runtime'] = runtime
-    receipt['runtime_generators'] = []
-    for name in runtime_helpers(runtime):
-        shutil.copyfile(Path(__file__).with_name(name), out / name)
-        receipt['runtime_generators'].append(pin(out / name))
+    if runtime is not None:
+        receipt['runtime'] = runtime
+        receipt['runtime_generators'] = []
+        for name in runtime_helpers(runtime):
+            shutil.copyfile(Path(__file__).with_name(name), out / name)
+            receipt['runtime_generators'].append(pin(out / name))
     if args.aot_profile:
         from xmb_aot import donor
         receipt.update(aot_profile=pin(args.aot_profile), compiler_donor=str(args.compiler_donor.resolve()),

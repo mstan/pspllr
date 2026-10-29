@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check CLI compatibility and explicit policy selection without a donor build."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import game_overlay
+
+
+class OverlayCliTests(unittest.TestCase):
+    def invoke(self, aot):
+        with tempfile.TemporaryDirectory(prefix='pspllr-overlay-cli-') as tmp:
+            root = Path(tmp)/'source'
+            root.mkdir()
+            base = Path(tmp)/'base.json'
+            base.write_text('{}', encoding='utf-8')
+            output = Path(tmp)/'overlay'
+            args = ['game_overlay.py', '--source-root', str(root), '--base', str(base),
+                    '--output', str(output)]
+            summary = None
+            if aot:
+                profile = Path(tmp)/'profile.json'
+                profile.write_text('{}', encoding='utf-8')
+                args += ['--aot-profile', str(profile), '--compiler-donor', str(root)]
+                summary = dict(functions=1, compiled_instructions=1, unsupported=[])
+            # Exercise real parsing, selection, file/receipt publication and helper
+            # freezing. Rendering is the external donor boundary, explicitly mocked.
+            with patch.object(sys, 'argv', args), contextlib.redirect_stdout(io.StringIO()), \
+                    patch.object(game_overlay, 'render', return_value=({'test.cpp': b'// fixture\n'}, summary)) as render, \
+                    patch('xmb_aot.donor', return_value=(None, None, [])):
+                game_overlay.main()
+            receipt = json.loads((output/'receipt.json').read_bytes())
+            runtime = render.call_args.args[-1]
+            helpers = [Path(row['path']).name for row in receipt.get('runtime_generators', [])]
+            self.assertEqual((root/'test.cpp').read_bytes(), b'// fixture\n')
+            return receipt, runtime, helpers
+
+    def test_base_only_preserves_legacy_overlay(self):
+        receipt, runtime, helpers = self.invoke(False)
+        self.assertIsNone(runtime)
+        self.assertNotIn('runtime', receipt)
+        self.assertNotIn('runtime_generators', receipt)
+        self.assertEqual(helpers, [])
+
+    def test_aot_defaults_to_explicit_accepted_residual(self):
+        receipt, runtime, helpers = self.invoke(True)
+        self.assertEqual(runtime['cpu_policy'], 'aot-with-residual')
+        self.assertEqual(receipt['runtime'], runtime)
+        self.assertFalse(runtime['data_guard_observations'])
+        self.assertCountEqual(helpers, ['game_native_cpu.py', 'game_native_syscall.py', 'game_runtime_policy.py'])
+
+
+if __name__ == '__main__':
+    unittest.main()

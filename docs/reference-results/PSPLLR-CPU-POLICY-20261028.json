@@ -124,10 +124,11 @@
     "parked_gow": 4
   },
   "tests": {
-    "methods": 33,
+    "methods": 35,
     "skipped": 0,
     "result": "passed",
-    "compiled_spies_are_lle_agreement": false
+    "compiled_spies_are_lle_agreement": false,
+    "legacy_overlay_cli_original_rejection": true
   },
   "retained_builds_verified": [
     "aot-headless-02",
@@ -225,14 +226,24 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-pspllr-aot-only-06.json",
       "sha256": "409383509ca215698f5d0d58883c4f4fcd12108cd768da32f81a91b1a6f3ae45",
       "bytes": 1003
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-09.txt",
+      "sha256": "4161bebe24969db21fd7b7878dee532ee3a8cd24c73035b325931c40d7866bf5",
+      "bytes": 5804
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-09.json",
+      "sha256": "fb174a02c058a249a6ef94b8c37df8581873bc241e83a92c9d418ebe2c88c8be",
+      "bytes": 1778
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\overlay-cli-original-rejection-09.txt",
+      "sha256": "86875ef5d98ca5e0fdfa316ec35acd823cc02b223bb12b5ab553ca2fc2f69643",
+      "bytes": 1069
     }
   ],
   "current_source_pins": [
-    {
-      "relative": "tools/pspref/game_overlay.py",
-      "sha256": "374424ac02a9dbfd4e3033bcb207c62042dfc1dceec2c513eaad820354f41dd8",
-      "bytes": 7431
-    },
     {
       "relative": "tools/pspref/game_native_cpu.py",
       "sha256": "c49fba1508759684b28be2aad45db1ff80220197ba393cc6dd8a6e0caf9ebd71",
@@ -282,6 +293,16 @@
       "relative": "tools/pspref/xmb_build.py",
       "sha256": "1935b9f503c53805cb6057cbd12d0875071a5f66f73ba3b8557e81234b258771",
       "bytes": 22004
+    },
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "sha256": "0a4aeb6979e3702de84f6ab107a5707f83a7dde9d0ad8cfdc3f163b2c4f7651c",
+      "bytes": 7509
+    },
+    {
+      "relative": "tools/pspref/game_overlay_test.py",
+      "sha256": "fbb55d9d110a2681077c4dd8095497998eb53997e7d4ac467291c72fed25b986",
+      "bytes": 2682
     }
   ]
 }

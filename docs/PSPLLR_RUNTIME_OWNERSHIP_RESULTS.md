@@ -43,13 +43,19 @@ the existing debugger also exposes `pspllr.cpu.policy`. The runner verifies
 owner/mode/count identity, rejects hidden interpretation in AOT-only mode and
 retains actual rejection/exit evidence. Missing or corrupt reports cannot pass.
 
-Root reproduced33 focused host methods, including compiled actual transformed
+Root reproduced35 focused host methods, including compiled actual transformed
 loop/stepping/backend control flow, linked policy symbols, terminal reports with
 and without an output path, and a removed-fast-gate rejection fault. The syscall
 spy checks the hash-verified donor continuation against emitted code for ordinary
 and delayed calls, reschedules, errors and callbacks; six control-flow faults
 are rejected. Memory/timing/service spies are declared mocks. These tests are
 integration evidence, not independent original-firmware LLE agreement.
+
+Independent review caught a legacy CLI regression: supplying only a base build
+must still produce a utility overlay without AOT policy. That path is restored;
+two CLI checks cover base-only and normal AOT selection. The base-only check
+also rejects the original regressed commit. No donor source cache is changed
+by these isolated CLI tests.
 
 Root also regenerates and verifies retained headless02, desktop02, strict06 and
 capture07 source/dependency/executable identities. Frozen policy helpers are
