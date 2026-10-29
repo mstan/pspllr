@@ -146,6 +146,7 @@
     "Full playthrough, unrelated kernel/ISA perfection, runtime switching and old-save-state compatibility are not prerequisites."
   ],
   "active_owner_restrictions": [
+    "Latest October28 direction supersedes older priority prose: MMX active, GoW parked; PSPLLR owns runtime/presentation with licensed donor reuse allowed. Accepted route07 CPU99.839769% with explicit0.160231% interpretation; stop coverage conversion. Work one PLAN item at a time, fresh validation-only subagent, PR on pass or Beads failure record, validator directs next. No merge, unsolicited visible launch, desktop control or hardware probe. Final LLE comparison required and deferred.",
     "October28 owner resumed native CPU/HLE handoff: GoW implementation and bounded muted/headless validation plus XMB burndown; work serially, preserve parked work, owner profiles and saves. No visible launch or PSP hardware without separate authorization.",
     "Work without PSP hardware for now, per owner reply on October23."
   ],
@@ -295,12 +296,27 @@
     "active_pilot": "Mega Man Maverick Hunter X",
     "compiled_sites": 68265,
     "unchanged_stage_native_percent": 98.40649939355043,
-    "desktop_preview": "prepared_file_checked_unopened",
+    "desktop_preview": "opened_at_explicit_owner_request; inherited_donor_frontend_and_PSP_XMB_caption; presentation_failure_retained",
     "mechanics": "jump_charge_scroll_death_retry_pause_return_plus_grounded_enemy_defeat_and_first_road_break_observed",
     "five_minute_active_routes_passed": 0,
     "performance_qualified": false,
     "final_lle_comparison": "required_deferred_unqualified",
     "gow": "parked_preserved",
     "progress_save_reload": "unverified_opening_completion_required"
+  },
+  "pspllr_cpu_policy_checkpoint": {
+    "receipt": "PSPLLR-CPU-POLICY-20261028.json",
+    "issue": "beads-ryld",
+    "native_percent": 99.83976918804984,
+    "owner_accepted_bounded_cpu_coverage": true,
+    "residual_interpretation_explicit": true,
+    "stop_cpu_coverage_conversion": true,
+    "donor_application_still_present": true,
+    "runtime_ownership_complete": false,
+    "hle_opt_out_available": false,
+    "final_lle_comparison": "required-deferred-unqualified",
+    "normal_source_policy": "aot-with-residual",
+    "validated_game_policy": "capture",
+    "current_item": "R0 checkpoint validation and PR; then validator directs A1"
   }
 }

@@ -11,11 +11,13 @@ from __future__ import annotations
 import argparse
 import ctypes
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 
 from xmb_foundation import REVISION, SOURCE_PINS, checked, pin, write
@@ -51,7 +53,7 @@ def git(root: Path, *args: str) -> str:
 def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     schema=json.loads(path.read_bytes()).get('schema')
     if schema=='psprecomp.game-overlay.v1':
-        from game_overlay import render,tracked_changes
+        from game_overlay import render,tracked_changes,runtime_helpers
         overlay=json.loads(path.read_bytes())
         checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
         if (overlay.get('injected_wrong_return') is not False or
@@ -60,7 +62,32 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
             raise ValueError('Unexpected game overlay selection')
         profile=checked(Path(overlay['aot_profile']['path']),overlay['aot_profile']['sha256']) if overlay.get('aot_profile') else None
         compiler=Path(overlay['compiler_donor']) if profile else None
-        files,summary=render(root,checked(Path(overlay['base']['path']),overlay['base']['sha256']),profile,compiler)
+        if overlay.get('runtime') is not None:
+            helpers=overlay.get('runtime_generators',[])
+            required=runtime_helpers(overlay['runtime'])
+            if {Path(row['path']).name for row in helpers}!=set(required) or len(helpers)!=len(required):
+                raise ValueError('Missing PSPLLR policy/compiler provenance')
+            saved_helpers={name:sys.modules.get(Path(name).stem) for name in required}
+            for row in helpers:
+                if Path(row['path']).resolve()!=(path.parent/Path(row['path']).name).resolve():
+                    raise ValueError('PSPLLR helper is outside its retained overlay')
+                checked(Path(row['path']),row['sha256'])
+            try:
+                # Regenerate with the actual retained helper versions rather
+                # than requiring mutable worktree generators to stay frozen.
+                for row in helpers:
+                    name=Path(row['path']).stem
+                    spec=importlib.util.spec_from_file_location(name,row['path'])
+                    module=importlib.util.module_from_spec(spec)
+                    sys.modules[name]=module;spec.loader.exec_module(module)
+                files,summary=render(root,checked(Path(overlay['base']['path']),overlay['base']['sha256']),profile,compiler,overlay['runtime'])
+            finally:
+                for name,module in saved_helpers.items():
+                    stem=Path(name).stem
+                    if module is None:sys.modules.pop(stem,None)
+                    else:sys.modules[stem]=module
+        else:
+            files,summary=render(root,checked(Path(overlay['base']['path']),overlay['base']['sha256']),profile,compiler)
         if profile:
             from xmb_aot import donor
             if summary!=overlay['summary'] or donor(compiler)[2]!=overlay['compiler_sources']:
@@ -256,7 +283,7 @@ def run(args) -> dict:
     receipt = {'schema': 'psprecomp.xmb-source-build.v1',
                'source_root': str(root), **provenance, 'frontend': frontend, 'command': command,
                'builder': pin(out / 'builder.py'), 'msbuild': pin(args.msbuild),
-               'host_affinity': '0xF', 'compiler_workers': 2, 'msbuild_workers': 1,
+               'host_affinity': hex(args.affinity_mask), 'compiler_workers': 2, 'msbuild_workers': 1,
                'compiler_host':compiler_host,
                'audio_or_firmware_launched': False}
     write(out / 'launch.json', receipt)
@@ -267,7 +294,7 @@ def run(args) -> dict:
         with subprocess.Popen(command, cwd=root, env=env, stdout=stream, stderr=stream,
                               creationflags=subprocess.CREATE_NO_WINDOW |
                               subprocess.BELOW_NORMAL_PRIORITY_CLASS) as child:
-            if not affinity(int(child._handle), 15):
+            if not affinity(int(child._handle), args.affinity_mask):
                 child.kill(); child.wait(); raise ctypes.WinError()
             code = child.wait()
     receipt.update(exit_code=code, wall_seconds=time.monotonic() - started,
@@ -301,6 +328,8 @@ def main() -> int:
     parser.add_argument('--overlay', type=Path, help='Exact emitted native-leaf overlay receipt')
     parser.add_argument('--frontend', choices=['headless', 'desktop'], default='headless')
     parser.add_argument('--compiler-host',choices=['x64','default'],default='x64',help='Use the 64-bit MSVC host for large static firmware batches')
+    parser.add_argument('--affinity-mask',type=lambda value:int(value,0),choices=(3,15),default=15,
+                        help='Bound the build process tree to two or four local logical CPUs')
     args = parser.parse_args()
     try:
         receipt = run(args)

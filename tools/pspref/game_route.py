@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import base64
 import ctypes
+import hashlib
 import json
 import math
 import os
@@ -95,6 +96,27 @@ def audio_capture(path):
                 audible_quality_or_av_qualified=False)
 
 
+def terminal_policy(path, runtime):
+    value = json.loads(path.read_bytes())
+    if (not isinstance(value, dict) or value.get('schema') != 'pspllr.cpu-terminal.v1' or value.get('owner') != 'PSPLLR' or
+            value.get('cpuPolicy') != runtime['cpu_policy'] or
+            type(value.get('interpreterDispatches')) is not int or value['interpreterDispatches'] < 0 or
+            type(value.get('aotCoverageRejected')) is not bool or
+            type(value.get('cpuBackendRejected')) is not bool or
+            type(value.get('aotRejectedPC')) is not int or not 0 <= value['aotRejectedPC'] <= 0xffffffff or
+            (not value['aotCoverageRejected'] and value['aotRejectedPC'] != 0) or
+            (runtime['cpu_policy'] == 'aot-only' and value['interpreterDispatches'] != 0)):
+        raise ValueError('PSPLLR terminal policy identity/counts differ from selected execution')
+    return value
+
+
+def code_page_selection(pages):
+    if (len(pages) > 8 or len(set(pages)) != len(pages) or
+            any(page & 4095 or not 0x08000000 <= page <= 0x09fff000 for page in pages)):
+        raise ValueError('Use at most eight distinct aligned main-RAM code pages')
+    return pages
+
+
 def reach_checkpoint(request, stopped, target_us):
     stops = []
     # CoreTiming rebases integer microseconds during a long deadline. Its
@@ -151,6 +173,7 @@ def retained_build(path, frontend='headless'):
 
 def run(args):
     build = retained_build(args.build)
+    runtime = json.loads(Path(build['overlay']['path']).read_bytes()).get('runtime')
     source = json.loads(args.input.read_bytes())
     if source.get('schema') != 'psprecomp.game-input.v1' or source.get('status') != 'inspected':
         raise ValueError('Require inspected game ISO')
@@ -158,6 +181,9 @@ def run(args):
     if source['image']['bytes'] != image.stat().st_size:
         raise ValueError('ISO size changed')
     checkpoints = route_limits(args.checkpoints, args.wall_seconds)
+    code_pages = code_page_selection(args.capture_code_page)
+    if code_pages and not args.profile:
+        raise ValueError('Runtime code-page capture requires profiling reached PCs')
     input_states = input_schedule(args.press, checkpoints[-1]) if args.debug_input else {}
     observation_times = {round(t * 1000000) for t in checkpoints}
     out = args.output.resolve()
@@ -169,13 +195,15 @@ def run(args):
     out.mkdir(parents=True)
     env = os.environ.copy()
     for key in list(env):
-        if key.startswith(('PSPRECOMP_', 'RT_', 'PSPWEB_')) or key in ('SDL_AUDIODRIVER', 'SDL_AUDIO_DRIVER'):
+        if key.startswith(('PSPLLR_', 'PSPRECOMP_', 'RT_', 'PSPWEB_')) or key in ('SDL_AUDIODRIVER', 'SDL_AUDIO_DRIVER'):
             env.pop(key)
     for key, name in [('TEMP', 'tmp'), ('TMP', 'tmp'), ('APPDATA', 'appdata'),
                       ('LOCALAPPDATA', 'localappdata'), ('XDG_CACHE_HOME', 'cache')]:
         (out / name).mkdir(exist_ok=True)
         env[key] = str(out / name)
     env['SDL_AUDIODRIVER'] = 'dummy'
+    if runtime:
+        env['PSPLLR_CPU_REPORT'] = str(out / 'cpu-terminal.json')
     config = out / 'fixture.ini'
     config.write_text('[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\n'
                       'MultiSampleLevel=0\nAnisotropyLevel=0\nVertexDecoderJit=False\n'
@@ -204,8 +232,12 @@ def run(args):
                   product_or_performance_or_lle_qualified=False,
                   input_script=args.press, checkpoint_reporting_tolerance_us=0,
                   checkpoint_stops=[])
+    record['runtime_selection'] = runtime
+    record['runtime_code_captures'] = []
+    record['requested_code_pages'] = code_pages
     record['limits'] = dict(last_guest_checkpoint=checkpoints[-1], wall_seconds=args.wall_seconds)
     record['audio_capture_requested'] = args.dump_audio
+    record['host_affinity_mask'] = args.affinity_mask
     record['input_transport'] = 'debugger' if args.debug_input else 'headless_script'
     record['input_changes'] = []
 
@@ -214,6 +246,7 @@ def run(args):
 
     save()
     ws = None
+    request = None
     started = time.monotonic()
     with (out / 'console.txt').open('wb') as console:
         # The retained frontend discovers bundled shaders/fonts from its cwd.
@@ -223,7 +256,7 @@ def run(args):
         try:
             affinity = ctypes.windll.kernel32.SetProcessAffinityMask
             affinity.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
-            if not affinity(int(child._handle), 15):
+            if not affinity(int(child._handle), args.affinity_mask):
                 raise ctypes.WinError()
             record['pid'] = child.pid
             save()
@@ -279,6 +312,8 @@ def run(args):
                 if child.poll() is not None or time.monotonic() >= ready_deadline:
                     raise RuntimeError('Game did not reach its paused CPU entry')
                 time.sleep(.1)
+            if runtime:
+                record['cpu_policy_initial'] = request('pspllr.cpu.policy')
             record['frame_service'] = request('native.xmb.frame.profile')
             if args.profile:
                 request('native.xmb.profile.start')
@@ -314,17 +349,51 @@ def run(args):
                         path.write_bytes(raw)
                         record['module_captures'].append(dict(module=module, file=identity(path), observation_us=status['us']))
                         seen.add(key)
+                    for page in code_pages:
+                        reached = [pc for pc, count in profile['pcs'] if page <= pc < page + 4096 and count]
+                        if not reached:
+                            continue
+                        raw = base64.b64decode(request('memory.read', address=page, size=4096)['base64'], validate=True)
+                        if len(raw) != 4096:
+                            raise ValueError('Incomplete runtime code page')
+                        digest = hashlib.sha256(raw).hexdigest()
+                        if any(row['page'] == page and row['file']['sha256'] == digest for row in record['runtime_code_captures']):
+                            continue
+                        if len(record['runtime_code_captures']) >= 128:
+                            raise ValueError('Runtime code-page variant capture limit exceeded')
+                        path = out / ('runtime-code-' + format(page, '08x') + '-' + str(len(record['runtime_code_captures'])) + '.bin')
+                        path.write_bytes(raw)
+                        record['runtime_code_captures'].append(dict(page=page, file=identity(path),
+                            observation_us=status['us'], reached_pcs=reached,
+                            words_are_paused_memory_observations=True))
                 save()
             record['functions'] = request('hle.func.list')['functions'] if args.profile else []
+            if runtime:
+                record['cpu_policy_terminal'] = request('pspllr.cpu.policy')
             request('cpu.resume')
             child.wait(timeout=40)
             record['status'] = 'captured'
         except Exception as error:
             record['status'] = 'failed'
             record['error'] = type(error).__name__ + ': ' + str(error)
+            if runtime and ws is not None and request is not None and child.poll() is None:
+                try:
+                    record['cpu_policy_terminal'] = request('pspllr.cpu.policy')
+                except Exception as status_error:
+                    record['cpu_policy_terminal_error'] = str(status_error)
         finally:
             if ws is not None:
                 ws.close()
+            if runtime and child.poll() is None and record['status'] == 'failed':
+                # Runtime errors can close the socket before normal headless
+                # teardown writes its terminal report. Keep a bounded grace
+                # within the existing wall limit before terminating our child.
+                grace = min(5, max(0, args.wall_seconds - (time.monotonic() - started)))
+                record['terminal_exit_grace_seconds'] = grace
+                try:
+                    child.wait(timeout=grace)
+                except subprocess.TimeoutExpired:
+                    record['terminal_exit_grace_expired'] = True
             if child.poll() is None:
                 child.terminate()
                 child.wait(timeout=10)
@@ -333,6 +402,21 @@ def run(args):
             record['cpu'] = cpu_times(child)
             record['wall_seconds_including_observer'] = time.monotonic() - started
     record['images'] = [identity(p) for p in sorted(out.glob('screen-*.png'))]
+    if runtime:
+        terminal_path = out / 'cpu-terminal.json'
+        if terminal_path.exists():
+            try:
+                record['cpu_policy_process_terminal'] = terminal_policy(terminal_path, runtime)
+                record['cpu_policy_process_terminal_file'] = identity(terminal_path)
+                if record['cpu_policy_process_terminal']['aotCoverageRejected']:
+                    record.update(status='failed', error='PSPLLR AOT coverage rejected at ' +
+                        hex(record['cpu_policy_process_terminal']['aotRejectedPC']))
+                elif record['cpu_policy_process_terminal']['cpuBackendRejected']:
+                    record.update(status='failed', error='PSPLLR rejected altered CPU backend')
+            except (OSError, ValueError) as error:
+                record.update(status='failed', cpu_policy_report_error=str(error))
+        elif record['status'] == 'captured':
+            record.update(status='failed', error='Missing requested PSPLLR terminal policy report')
     if record['exit_code'] != 0 and record['status'] == 'captured':
         record['status'] = 'failed'
     if record['status'] == 'captured' and len(record['images']) != len(checkpoints):
@@ -360,6 +444,10 @@ def main():
     parser.add_argument('--dump-audio', action='store_true', help='Capture mixed PCM without speaker output')
     parser.add_argument('--debug-input', action='store_true',
                         help='Replay pulses through the debugger without a competing headless input script')
+    parser.add_argument('--affinity-mask', type=lambda value: int(value, 0), choices=(3, 15), default=15,
+                        help='Bound the diagnostic child to two or four local logical CPUs')
+    parser.add_argument('--capture-code-page', type=lambda value: int(value, 0), action='append', default=[],
+                        help='Retain a bounded reached main-RAM page absent from the module inventory')
     args = parser.parse_args()
     result = run(args)
     print(json.dumps({k: result[k] for k in ('status', 'game', 'exit_code', 'wall_seconds_including_observer')}, indent=2))

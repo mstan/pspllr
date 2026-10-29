@@ -5,6 +5,14 @@ October28,2026; `beads-7n7.1` / `beads-7n7.1.1`.
 [new-session handoff](handoffs/MMX-NATIVE-HANDOFF-20261028.md) are preserved below.
 [Structured receipt](reference-results/MMX-NATIVE-BRINGUP-20261028.json).
 
+**Latest accepted CPU checkpoint:** the68,550-site candidate reaches the same
+startup/New Game/highway inputs in `route-pspllr-capture-07` at99.839769% native
+CPU execution (1,257,780,310 /1,259,798,896), with0.160231% interpreted and JIT
+disabled. The owner accepts above99.5% here; CPU coverage work stops. This is
+still the adopted donor runtime, not standalone ownership, performance or final
+LLE qualification. [Policy and evidence](PSPLLR_RUNTIME_OWNERSHIP_RESULTS.md)
+retain exact scope and the new serial validator/PR workflow in PLAN.
+
 The resumed session validates the 68,265-site candidate on the unchanged stage
 input in fresh `route-native-03`: **98.40650% native CPU instructions**
 (1,239,723,990 / 1,259,798,893), zero native code misses, no dropped records and
@@ -13,10 +21,18 @@ completed screen differs only in its real timestamp. The privately reserved,
 muted run exits normally. This is functional CPU-coverage evidence, not a
 performance comparison or final LLE agreement.
 
-`aot-desktop-02` now builds. The current `owner-preview-02` profile and shortcut
-are prepared and file-checked, windowed with normal audio, **never opened**.
-Preview01, its saves and all Unverified observations remain untouched. No owner
-session, visible window or hardware probe was controlled.
+`aot-desktop-02` builds. `owner-preview-02` was initially prepared/file-checked,
+then opened at the owner's explicit request, windowed with normal audio. The
+owner reported "This performs really well" and permitted New Game validation.
+Its inherited "PSP XMB" caption and donor application presentation were wrong
+for the intended product. The executable is a modified PPSSPP frontend/core
+with static AOT dispatch, inherited kernel/HLE and D3D11, not the standalone
+runtime. Future ownership/presentation is PSPLLR; substantial licensed reuse is
+permitted. [PLAN](../PLAN.md#next-execution) adds explicit CPU policy, coherent native-HLE
+opt-out and runnable LLE-floor gates, and prioritizes the full optimization
+ledger over further gameplay exploration. No further visible launch is implied.
+Preview01/02 saves and individual observations are preserved. Qualitative praise
+does not qualify measured performance, audio/A-V or remaining mechanics.
 
 A separate unprofiled `route-native-05` reaches 120 guest seconds. Reviewed
 images show jumping, charging effects, further scrolling, a death and resumed

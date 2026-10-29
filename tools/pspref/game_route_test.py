@@ -9,12 +9,39 @@ from unittest.mock import Mock, patch
 import wave
 
 from game_input import identity
-from game_route import audio_capture, input_schedule, reach_checkpoint, retained_build, route_limits, wait_for_stop
+from game_route import audio_capture, code_page_selection, input_schedule, reach_checkpoint, retained_build, route_limits, terminal_policy, wait_for_stop
 from xmb_aot import selection
 from xmb_foundation import REVISION
 
 
 class GameRouteTests(unittest.TestCase):
+    def test_runtime_code_page_capture_is_bounded_to_exact_main_ram_pages(self):
+        self.assertEqual(code_page_selection([0x08000000, 0x08027000, 0x083fd000]),
+                         [0x08000000, 0x08027000, 0x083fd000])
+        for pages in ([0x04000000], [0x08000001], [0x0a000000], [0x08000000] * 2,
+                      list(range(0x08000000, 0x08009000, 4096))):
+            with self.subTest(pages=pages), self.assertRaises(ValueError):
+                code_page_selection(pages)
+
+    def test_terminal_report_retains_rejection_and_rejects_hidden_interpretation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'terminal.json'
+            value = dict(schema='pspllr.cpu-terminal.v1', owner='PSPLLR', cpuPolicy='aot-only',
+                         interpreterDispatches=0, aotCoverageRejected=True,
+                         cpuBackendRejected=False, aotRejectedPC=0x08800004)
+            path.write_text(json.dumps(value), encoding='utf-8')
+            self.assertEqual(terminal_policy(path, dict(cpu_policy='aot-only')), value)
+            for key, changed in (('cpuPolicy', 'capture'), ('interpreterDispatches', 1),
+                                 ('interpreterDispatches', True), ('aotCoverageRejected', 'true'),
+                                 ('aotRejectedPC', 0x100000000), ('owner', 'PPSSPP')):
+                with self.subTest(key=key, changed=changed), self.assertRaises(ValueError):
+                    path.write_text(json.dumps(dict(value, **{key: changed})), encoding='utf-8')
+                    terminal_policy(path, dict(cpu_policy='aot-only'))
+            value.update(cpuPolicy='capture', interpreterDispatches=12,
+                         aotCoverageRejected=False, aotRejectedPC=0)
+            path.write_text(json.dumps(value), encoding='utf-8')
+            self.assertEqual(terminal_policy(path, dict(cpu_policy='capture')), value)
+
     def test_debugger_input_retains_overlapping_holds_and_releases_all_buttons(self):
         states = input_schedule('1:0x20:2,2:0x20:2,2:0x8000:0.2', 5)
         self.assertTrue(states[3000000]['right'])

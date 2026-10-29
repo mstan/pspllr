@@ -1,4 +1,4 @@
-# PSPRecomp: authoritative execution plan
+# PSPLLR: authoritative execution plan
 
 Updated 2026-10-28. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
@@ -7,7 +7,55 @@ priorities.
 
 ## Strategy and demonstrated position
 
-PSPRecomp now has two deliberately separate delivery tracks:
+**Current owner architecture and priority (October 28, after the MMX preview):**
+PSPLLR owns the product, execution policy, runtime domain and presentation.
+The existing repository/tool names remain compatibility identifiers. PPSSPP is
+an explicitly attributed source donor and reference, including eligible kernel,
+renderer, audio and platform implementations. Substantial adoption is allowed;
+renaming its application is not evidence of an owned runtime.
+
+The preview was a modified PPSSPP application with our static CPU batch in its
+dispatcher. Its memory, kernel/scheduler, HLE, renderer and frontend substantially
+remain donor implementations. The standalone runtime has **not** run MMX or
+produced its own genuine XMB frame. Preserve the actual AOT/tooling progress,
+but do not count guest CPU coverage as runtime replacement or architectural
+completion. The owner's report, "This performs really well," is a qualitative
+preview observation, not a matched performance qualification.
+
+**Subsequent owner acceptance (October28): stop CPU-coverage work here.** The
+owner accepts coverage above99.5% for this pilot. Route07 runs99.839769% natively
+(1,257,780,310 /1,259,798,896), leaving0.160231% interpreted. Keep that residual
+explicit; do not pursue VRAM or runtime-page CPU conversion now. The normal CPU
+policy is named `aot-with-residual`; `aot-only` remains an optional diagnostic
+that rejects interpretation. JIT/IR backends remain disabled. This acceptance
+is scoped to the validated MMX route, not every scene/game or runtime ownership.
+It supersedes the earlier zero-interpretation target for this pilot.
+
+The remaining production contract is native HLE enabled by default, and an
+explicit opt-out to runnable LLE
+counterparts. Select coherent dependency groups at build/startup, then keep the
+selection fixed while running. Unsupported selections fail clearly. Each run
+has one authoritative memory, UID/object, kernel and scheduling domain; do not
+bolt a second kernel onto a donor runtime. Adopt or replace donor components
+through that owned domain, retaining their licenses and provenance.
+
+The runnable LLE correctness floor remains required. Existing bounded original
+firmware fixtures are real but do not provide a whole-game HLE opt-out. Strict
+firmware execution still stops before kernel boot. Preserve these limitations
+and build the missing counterparts at useful combined boundaries. Final
+LLE/native comparison remains deferred during implementation as previously
+authorized; that deferral does not remove the floor or permit a false pass.
+
+**Execution priority:** finish the ownership/HLE/LLE work and work down the full
+37-row optimization catalog before further gameplay exploration. New Game is
+an authorized bounded validation workload. Parked GoW work remains parked;
+deferred or inapplicable items must have an explicit reason and cannot count as
+completed optimizations. No unsolicited visible launches. Future product
+launchers, captions and owner-facing diagnostics identify PSPLLR; donor credit
+stays in notices, About and provenance. Preserve genuine firmware/game content.
+The queue and full status ledger are under **Next execution** below.
+
+PSPLLR retains two separately selected development tracks:
 
 1. **Strict firmware research** keeps the interpreter-first LLE runtime, the real
    recompiled 6.61 firmware, guest-owned kernel state and the canonical
@@ -27,7 +75,7 @@ PSPRecomp now has two deliberately separate delivery tracks:
 
 The tracks share caller-visible Allegrex and service contracts, asset identity,
 observability and validation tools, but they do not switch between HLE and LLE
-while running. Route selection is compile/link-time; separate built
+while running. Route selection is build/startup-time; separate built
 executables may be launched. The native product route may implement a real NID
 dispatcher and explicit services at declared boundaries; it must not fabricate
 success or silently fall back when the strict service is unsupported. Strict
@@ -391,87 +439,141 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
-**Latest owner pivot (October28): continue delivery with Maverick Hunter X as
-the game pilot.** `beads-7n7.1` owns the game and `beads-7n7.1.1` owns input,
-shared-foundation bring-up and batched AOT. Preserve GoW's working GPU build,
-route evidence, private saves and nine parked worktree files; do not continue
-GoW gameplay or renderer experiments. Keep the functioning XMB and leave its
-owner session undisturbed. First verify the newly supplied ISO (the older thin
-repository CSO was invalid), boot it on the maintained accelerated foundation,
-capture loaded/reached game code in batches, and adapt the existing guarded
-static-native generator. An interpreted baseline is an intermediate checkpoint,
-not native completion. Prioritize a working native/HLE title and opening-stage
-preview, then validate movement, jump/fire/charge, enemy interaction, natural
-progression, pause and native save/fresh-process reload where reached. Retain
-the two fresh five-minute active-route target for the selected game. Final LLE
-comparison remains deferred under the latest ordering above. Older GoW task
-rows and evidence remain historical; do not close or relabel their failures.
+**Current owner resume: PSPLLR ownership and optimization first.**
+This queue supersedes the earlier eight-package order and all older next-action
+prose below. Work serially, one bounded item at a time. For each item, the
+coordinator implements and verifies it, then spawns a fresh validation-only
+subagent. On a pass, file a PR and return its exact head/diff to that validator;
+the validator must instruct the coordinator to move to the next PLAN item.
+On failure, fix and revalidate within the item or document the failure and
+remaining gap in Beads. Do not advance without the validator's disposition.
+PRs may stack against the preceding reviewed head; filing does not authorize
+merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
+launch, desktop control or hardware probe.
 
-**Resumed MMX checkpoint (October28): expanded AOT validated.** The unchanged
-`job-native-02` stage input now completes on headless02 in fresh `route-native-03`:
-1,239,723,990 of 1,259,798,893 instructions are native (**98.40650%**), with zero
-native code misses and complete recorded counters. Thirteen non-save-dialog
-images match the first batch exactly; the remaining Save completed image differs
-in its real timestamp. Desktop02 builds and `owner-preview-02` is prepared and
-file-checked, windowed with normal audio, **not opened**. Preview01 and its
-saves/observations remain preserved. A further muted 120-guest-second route
-shows jumping, charge effects, scrolling, death/retry and pause/return, with
-121.024 seconds of mixed stereo PCM. Audible quality, A/V and performance remain
-unqualified; 21,967 full-scale PCM samples are retained for follow-up rather
-than assumed harmless. The runner now supports bounded longer routes and audio
-capture. An early guest-time reporting failure remains recorded; its deadline
-retry requires actually reaching the target and rejects other stop reasons.
-[Expansion results](docs/reference-results/MMX-NATIVE-EXPANSION-20261028.json)
-retain the input/build/route identities. Continue broader mechanics/progression,
-two fresh five-minute active routes, native progress-save/fresh-process reload
-and original-cadence/audio validation. Final LLE comparison remains deferred.
-The subsequent debugger-input routes07/08 now run successfully after the initial
-capacity rejections. Route08 confirms grounded shots, enemy hit effects, its
-explosion at80.25/80.5s and sustained absence through88s with X held in position.
-Route09 repeats that prefix and naturally jumps/lands across the first road
-break; no cheats, memory edits or result flags are used. The input mode is
-functionally demonstrated. Root reproduced18 focused host tests after the two
-authorized independent reviews. Next extend this controlled prefix through the
-hovering enemies/next road break and opening-stage completion, then native
-progress-slot save/reload. The manual requires completing the opening first;
-existing system-data auto-save is a separate observation.
+**Current item R0:** freeze the ownership/burndown correction, static VFPU and
+syscall bindings, explicit CPU policy and accepted route07 evidence. This is a
+bounded checkpoint, not completion of A1/A3/A4 or a measured performance win.
+Validate and file its PR first, then the next item is A1's owned entry and
+component/domain adoption. CPU residual conversion is stopped by owner request.
 
-**Historical owner stop/handoff (October28): stop after the current build and commit.**
-The 30,300-site MMX batch reaches title, difficulty and the opening highway;
-whole startup/menu coverage is99.25984%, while the expanded startup/stage route
-is61.30315%. These percentages describe different routes. The new68,265-site
-headless batch builds successfully but has not run. The desktop/owner preview
-still uses the first batch; it is prepared and checked, not opened. Next session
-first validates the expanded batch with the retained stage route, then builds
-and refreshes the desktop preview if it passes. No further playtests after this
-stop. [Results](docs/MMX_NATIVE_BRINGUP_RESULTS.md) and
-[resume context](docs/handoffs/MMX-NATIVE-HANDOFF-20261028.md) preserve commands,
-artifacts, deferred scope and the nine unchanged parked files.
-
-**Current owner continuation (October 28): execute the revised eight-package
-burndown below, serially, with XMB as the first visible handoff.** This order
-supersedes the older next-action ordering in the historical checkpoints below.
-The previous pause has been lifted for implementation and bounded muted/private
-validation. Do not open owner-facing windows, control the desktop, use hardware
-or delegate without the applicable separate owner authorization.
-
-| Order | Delivery package | Result / current position |
+| Order | Package / owner | Current position and exit condition |
 |---|---|---|
-| 1 | Preserve checkpoint and current costs | Pre-MMX pushed baseline `7046dda`; preserve the five pending GoW GE prototype files and four unrelated parked SysMem/ThreadMan files. Reuse existing observations and take short matched measurements with diagnostics off when performance work resumes. `beads-tud.30.16` owns performance and relates to campaign `beads-2wy8.1`. |
-| 2 | Accelerated native XMB | **Candidate built/measured:** indexed static-native CPU plus build-selected D3D11; two matched pairs reduce diagnostic process CPU by65.1%/66.3%. Generated native CPU source is unchanged. Four live captured screens show utility entry/return and Game/Video navigation. Preserve software and finish the exercised outer contract; no renderer/product promotion. |
-| 3 | Early XMB human preview | **Launched at the owner's request October28:** separate windowed/audio profile, shortcut and local six-item checklist. Process launch verified; owner observations, actual desktop pacing/input/audio remain unverified. Preparation validates the full recipe once; launches rehash frozen artifacts (fresh check0.53s). Leave the owner's session undisturbed. [Candidate results](docs/NATIVE_XMB_FRAME_RESULTS.md). |
-| 4 | Accelerated native game pilot: MMX | **Expanded batch validated:** verified ULUS10068 v1.01; 68,265-site AOT plus D3D11/native HLE completes the unchanged startup/difficulty/highway route at98.40650% native. Desktop02 builds; current normal-window/audio preview02 prepared/file-checked, not opened. Jump/charge effects, death/retry and pause/return observed in the longer functional route; broader acceptance remains below. [MMX results](docs/MMX_NATIVE_BRINGUP_RESULTS.md). GoW remains parked. |
-| 5 | Reached expensive/broken execution paths | Where actual costs or failures justify it, consolidate connected scheduling, synchronization, I/O, media and audio into larger native operations. Prefer substantial donor reuse; skip speculative replacements. |
-| 6 | Defined MMX gameplay slice (`beads-7n7.1.2`) | One grounded enemy defeat and first road-break crossing observed. Continue two fresh five-minute active routes: movement, jumping, firing/charge, enemy interaction/defeat, natural opening-stage progression, pause and death/retry; native save/fresh-process reload after opening completion. Check actual audio/A-V and original cadence. Record human observations and remaining coverage. Prior GoW acceptance remains uncompleted and parked. |
-| 7 | Scoped XMB completion | Three fresh interactive final-candidate runs, reached provider/error behavior and selected persistence. Qualify coherent 1000/later-model memory before selecting a later-model default; preserve other model gaps. Reuse completed finite sweeps. |
-| 8 | Reviewed delivery | Measured per-consumer costs, human observations, portable/licensed build materials, pushed commits and one current deliverable per product. Preserve combined-boundary inputs/required outputs and existing runnable references. Final LLE counterparts/comparisons remain required but deferred under the latest owner ordering above; current previews/integration need not wait. Close only validated scope. |
+| A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Open.** Adopt useful donor components into PSPLLR's selected execution domain, with an explicit component/ABI/dependency inventory and one memory/kernel/UID/scheduler authority. PSPLLR owns entry, configuration, CPU/service policy and reporting. Remove donor application navigation from future product handoffs; PSPLLR caption alone cannot pass this package. Preserve notices and exact source identities. |
+| A2 | AOT CPU with accepted explicit residual (`beads-tud.30.16`) | **Accepted for the bounded MMX route.** 68,550 sites; route07 executes1,257,780,310 /1,259,798,896 instructions natively (99.839769%), leaving2,018,586 interpreted (0.160231%). Owner accepts above99.5% and directs moving on. Normal selection is `aot-with-residual`; actual validated07 binary is development `capture`. JIT/IR are disabled. Keep residual reporting, guarded code admission and optional fail-closed `aot-only`; no more VRAM/runtime-page coverage conversion now. Other routes/games remain unqualified. |
+| A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Open.** Replace implicit donor-wide HLE admission with explicit selected combined operations and their dependency groups. Native is default; build/startup opt-out chooses runnable LLE counterparts. Reject unavailable/mixed incompatible selections before execution; no silent fallback, second allocator/kernel or live switching. The current donor app's always-on HLE and standalone interpreter bridge do not pass this. |
+| A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Partial fixtures, product floor open.** Keep existing bounded original-firmware references runnable; identify unimplemented combined counterparts and their uncertainties. Strict own-runtime boot is still pre-kernel, not a game-capable reference. Preserve input/output/error/ownership/completion witnesses during changes. Final LLE/native agreement is required but deferred; no exhaustive micro-comparison campaign during bring-up. |
+| A5 | Full catalog optimization burndown (`beads-tud.30.16`, campaign `beads-2wy8.1`) | **In progress.** A2's bounded coverage target is accepted. After owned entry/selection, select demonstrated run-loop/whole-job/diagnostic costs6–10/18, coupled rendering3/5/11–14/20, scheduling/services15–17/19/21–24 and measured presentation4/33. CPU residual conversion is deferred by owner request. Record package-specific per-consumer matched neutral/positive measurements, raw samples and regressions. Cover every row below; unmeasured speculation and deferral are not completed optimizations. Keep GoW-specific work parked. |
+| A6 | Functional qualification after native/optimization work (`beads-7n7.1.2`, `.30.15`) | **Deferred by owner priority.** New Game remains available for bounded validation. Later finish two fresh five-minute active MMX routes, broader mechanics/progression, native progress-save/fresh-process reload, audio/A-V and actual interactive performance. XMB deeper provider/model/persistence gaps remain explicit. Preserve owner sessions and native saves. |
+| A7 | Reviewed PSPLLR delivery (catalog34–37) | **Open.** Verify portable configuration, licensed source/build materials, pushed implementation, exact product/runtime identity and one current deliverable per product. No donor application presented as a finished PSPLLR runtime. Final comparison/adoption gaps remain gates; an early functional candidate cannot close them. |
 
-Packages share evidence but neither consumer's complete acceptance blocks useful
-work on the other. Keep work in progress to one useful implementation slice.
-The 37 opportunities in the handoff are conditional leads, not additional gates.
-Keep full cold boot, accepted residual CPU coverage, speculative backends and
-unrelated hardware completeness off this delivery path. Historical checkpoints
-retain their original failed/unverified scope; this strategy does not pass them.
+### Burndown chart and full catalog ledger
+
+The original37 rows mix optimization candidates, contracts, functional coverage
+and delivery. Counts below describe the **original bounded row scope**, not
+37 speedups or percentage of the desired runtime finished. A2's MMX route
+coverage is explicitly accepted; A1/A3/A4/A5 remain incomplete. That scoped
+acceptance does not complete a whole optimization row or establish runtime
+ownership, whole-game coverage, performance or LLE agreement.
+
+| Original catalog state | Rows | Count |
+|---|---|---:|
+| Bounded implementation complete, historical GoW scope | 1 | 1 |
+| Partial implementation/evidence, acceptance still open | 3,4,6,7,8,18–24,31–36 | 18 |
+| Open candidate or functional/delivery gap | 5,9–17,28–30,37 | 14 |
+| Parked GoW scope, unfinished | 2,25–27 | 4 |
+| Total | 1–37 | 37 |
+
+Only row1's texture-color correction is a completed bounded implementation; it
+is not selected in MMX D3D11, and its measured cost is neutral/inconclusive.
+Indexed dispatch and accelerated XMB rendering are substantial partial gains,
+not row-wide/product completion. Historical counts cannot be used to claim
+PSPLLR is nearly finished. The supporting [catalog source](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md#full-opportunity-list)
+retains the original descriptions; this ledger alone sets current order/status.
+
+| # | Opportunity | State / next completion evidence |
+|---|---|---|
+| 1 | Texture-color correction | **Done bounded / historical GoW.** `696d9e4`, byte-operation reference and old-formula rejection retained; neutral/inconclusive cost. Not an MMX or whole-renderer pass. |
+| 2 | GoW GPU renderer | **Parked.** Running Vulkan candidate and large measured GE cost reduction; RGB/ownership/completion failures remain. Preserve builds/evidence/portable software and saves. |
+| 3 | Accelerated XMB rendering | **Partial.** D3D11 candidate lowers matched diagnostic CPU65.1%/66.3%; finish adopted combined GE boundary and interactive qualification under PSPLLR. |
+| 4 | Interactive performance | **Partial evidence, acceptance open.** Owner MMX qualitative praise, headless costs and image observations exist. Measure final fresh-content cadence/tails, input, startup, CPU/GPU/I/O and audio/A-V; no formal performance pass. |
+| 5 | Progress versus presentation | **Open.** Content/repeat attribution exists; no eliminated redundant present/conversion package. Preserve meaningful captures and guest timing. |
+| 6 | Native run-loop cost | **Partial.** XMB attribution shows main loop dominates, housekeeping small. Select substantial host-cost work from measurements; accepted MMX residual is not an active conversion task. |
+| 7 | Static CPU regions | **Partial optimization, coverage accepted.** MMX68,550 sites/99.839769% route07 meets the owner's above99.5% threshold. Leave0.160231% interpretation explicit. Larger regions/handoff reduction require measured benefit and preservation of mutable code, interrupts, delays and callbacks; no coverage chase now. |
+| 8 | Linking / target resolution | **Partial.** Indexed XMB route roughly45s to14s wall and58–59s to27–28s CPU. Extend only where measured material; preserve code validation/invalidation and the explicit accepted residual policy. |
+| 9 | RAM/code-write paths | **Open optimization; residual conversion deferred.** Remove a demonstrated material host cost only when selected from measurements, preserving MMIO, aliases, alignment, code writes and cache effects. Do not resume VRAM/runtime-page CPU coverage work. |
+| 10 | Whole mathematical jobs | **Open.** Static per-op VFPU emission is CPU coverage, not completion of whole matrix/skinning/transform HLE jobs. Attribute useful combined jobs before replacement. |
+| 11 | GE batching/decoded reuse | **Open.** Preserve live command effects, content/generation/state identity and continuation. |
+| 12 | Geometry/resource reuse | **Open.** Complete dependency/lifetime invalidation plus measured benefit. |
+| 13 | Duplicate raster/readback | **Open.** One authoritative image with correct feedback, CPU access and capture behavior. |
+| 14 | Transfer/conversion batches | **Open.** Correct overlaps/partial writes/visibility and measured host-work reduction. |
+| 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
+| 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
+| 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |
+| 18 | Diagnostic overhead | **Partial.** Explicit bounded histories/profile modes and frozen receipts exist. Production defaults must disable expensive recording/hashes and quantify remaining cost. |
+| 19 | Synchronization | **Partial.** Bounded uncontended comparisons exist; reached wait/wake/timeout/cancel/callback/exit/destruction still open. |
+| 20 | GE ownership/completion | **Partial.** Packet/transfer/texture cases exist, some fail. Combined boundary must cover aliases, CPU/MPEG/GPU writes, RTT/readback and queue/callback lifetime. |
+| 21 | Media/audio lifecycle | **Partial.** Bounded fixtures and real captures exist; natural tails, buffers, completion/cancel/errors and A/V remain. |
+| 22 | Memory/object lifetime | **Partial.** Original/adopted SysMem35-call pairs and Fat suffix checks pass. Other reached families, stale handles, exhaustion and destruction remain. |
+| 23 | File/device contracts | **Partial.** Existing bounded evidence does not qualify all adopted services. Match actual reached I/O and async boundary outputs eventually. |
+| 24 | Providers / CPU boundaries | **Partial.** Bounded Registry/RTC/Power/controller/module evidence; no blanket adopted runtime qualification. Add explicit native/LLE selection with A3/A4. |
+| 25 | GoW progression | **Parked unfinished.** Historical mechanics retained; two five-minute routes remain. No new GoW runs. |
+| 26 | GoW pause/failure/saves | **Parked unfinished.** Historical pause/death returns retained; native save/reload remains. Protect all owner saves. |
+| 27 | GoW media experience | **Parked unfinished.** Movie tail/natural transition/audio/A-V unresolved. |
+| 28 | XMB Camera | **Open.** Reference-backed absent-device/error behavior; no unsolicited hardware work. |
+| 29 | XMB browser/guides | **Open.** Four no-entry cases; local launch/error/cancel distinguished from retired external services. |
+| 30 | XMB networking/cancel | **Open.** Observed8002013A paths/provider behavior; no promise of retired service restoration. |
+| 31 | Deeper XMB/persistence | **Partial.** Three finite sweeps and bounded integer setting restart pass; deeper operations/types remain. Defer exploration behind A1–A5. |
+| 32 | Hardware models | **Partial.** Bounded Fat/Slim identity and Fat allocator evidence; coherent Slim memory/default and later-model gaps remain. |
+| 33 | Debug surface | **Partial.** Existing health/screenshots/input/history and18 host methods support captures. Retain failures; qualify production reliability/overhead under owned runtime. |
+| 34 | Donor reuse | **Partial.** Compiler/PPSSPP renderer/kernel reuse is real. Adopt into PSPLLR explicitly, record boundaries/licenses; no speculative backend shopping or GoW restart. |
+| 35 | Reproducibility | **Partial.** Frozen CPU/source/build/input receipts and matched prefixes exist. Extend selected PSPLLR policy/dependency identity and runnable references. |
+| 36 | Portable/licensed delivery | **Partial.** Source notices/pins and portable paths exist. Audit actual selected combined closure; prepare one current verified product archive. |
+| 37 | Owner handoff | **Open.** Desktop02 launched at explicit owner request, but exposed a donor app. Future PSPLLR presentation follows technical qualification; no unsolicited visible launch. |
+
+### Preserved MMX evidence and limitations
+
+Current `pspllr-headless-07-capture` statically binds reached VFPU and syscall
+operations and reaches the unchanged startup/New Game/highway checkpoints to
+110guest seconds, with99.839769% native CPU instructions and no code misses or
+CPU-profile drops. Its bounded address observer drops8 attempts, explicitly
+separate from the complete instruction profile. Eleven of14 PNG files match
+route03 exactly; all three differing pairs were visually reviewed. This is
+functional coverage evidence, not a performance or final LLE pass. The normal
+`aot-with-residual` selection is source/unit-tested; no normal-policy game run
+or new desktop07 is claimed. [Checkpoint](docs/PSPLLR_RUNTIME_OWNERSHIP_RESULTS.md).
+
+Checkpoint `b18b39a` is pushed after the original `c5549dc`. Headless02 actually
+ran: unchanged stage input in fresh route03 executes1,239,723,990 of
+1,259,798,893 guest CPU instructions natively (98.40650%), zero code misses and
+no dropped/saturated/outside-RAM profile records. Thirteen images match batch01;
+the remaining save timestamp differs. This is a modified donor runtime result,
+not standalone PSPLLR/MMX completion or a98% runtime replacement claim.
+
+Desktop02 launched at the owner's explicit request, normal window/audio, from
+private preview02. It inherited the incorrect "PSP XMB" caption and donor
+frontend. Record that presentation failure; do not silently rewrite its launch
+history or rename its frozen binaries. Owner: "This performs really well" and
+New Game is safe for validation. Audio/A-V, saves, broad mechanics, two fresh
+five-minute routes, interactive measurements and final LLE agreement remain
+unqualified. Preserve preview01/02 saves and individual observations.
+
+Routes05/07–11 provide bounded jump/charge/fire, one enemy defeat, scrolling,
+road-gap crossings, death/retry and pause/return observations. Route11 stops
+movement on collapsing road and falls; it is a macro/hazard observation, not
+evidence of a native CPU bug. No opening completion or progress-slot save is
+established. Later routes are unprofiled;98.40650% applies only to route03.
+Stop extending that gameplay route until the current optimization priority is
+satisfied. System-data autosave is not a progress-save qualification.
+
+Preserve the nine WIP files listed in the [MMX handoff](docs/handoffs/MMX-NATIVE-HANDOFF-20261028.md),
+GoW builds/evidence/saves, genuine working XMB and owner sessions. Shared cache
+now has `pspllr-overlay-07-capture` applied; inspect the selected receipt before any new
+build. Keep source/receipt validation, pool reservations, muted output and fresh
+private run/save directories. SERVER's two pre-CPU crashes remain unresolved;
+no automatic retries, force-locks or unrelated process termination.
+
+## Historical execution checkpoints (superseded ordering)
 
 **Owner resumed goal (October 28): execute the saved native CPU/HLE handoff.**
 The [native CPU/HLE handoff](docs/handoffs/NATIVE-HLE-BURNDOWN-20261027.md)

@@ -216,6 +216,14 @@ saves, owned assets or useful active evidence.
 
 ## Full opportunity list
 
+**October28 superseding direction:** [PLAN's current ledger](../../PLAN.md#burndown-chart-and-full-catalog-ledger)
+owns execution, row statuses and the added PSPLLR ownership/AOT-only/native-HLE
+opt-out/runnable-LLE-floor packages. The MMX preview is a modified donor app,
+not standalone owned-runtime delivery. Work the optimization catalog before
+further gameplay exploration; keep GoW-specific rows parked and unfinished.
+Older accepted-residual and GoW-next-action prose is historical. Substantial
+licensed donor reuse is permitted; preserve actual behavior and attribution.
+
 "Measured" identifies an existing cost/result. "Candidate" identifies a
 hypothesis requiring attribution. Completion is defined by behavior and the
 relevant performance gate, not source counts or successful compilation.

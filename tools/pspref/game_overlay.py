@@ -19,8 +19,19 @@ def tracked_changes(root, files):
         files[name].replace(b'\r\n', b'\n')]
 
 
-def render(root, base_path, aot_profile=None, compiler_donor=None):
+def runtime_helpers(runtime):
+    names = ['game_native_cpu.py', 'game_runtime_policy.py']
+    if runtime.get('static_syscalls'):
+        names.append('game_native_syscall.py')
+    if runtime.get('data_guard_observations'):
+        names.append('game_native_observe.py')
+    return names
+
+
+def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None):
     from xmb_build import git
+    if runtime is not None and not isinstance(runtime, dict):
+        raise ValueError('Require explicit PSPLLR runtime selection')
     base = json.loads(base_path.read_bytes())
     if base.get('schema') == 'psprecomp.xmb-source-build.v1':
         from game_route import retained_build
@@ -36,14 +47,45 @@ def render(root, base_path, aot_profile=None, compiler_donor=None):
     if aot_profile is not None:
         if compiler_donor is None:
             raise ValueError('Game AOT requires its pinned compiler donor')
+        import xmb_aot
         from xmb_aot import HEADER, render as cpu_render
         from xmb_live_overlay import index_dispatch
-        cpu, summary = cpu_render(root, aot_profile, aot_profile, compiler_donor,
-            limit=1, scope='whole', module_capture=aot_profile, reached_blocks=True)
+        scalar = xmb_aot.extended_expression
+        try:
+            if runtime:
+                from game_native_cpu import expression
+                if runtime.get('static_syscalls'):
+                    from game_native_syscall import expression as syscall_expression
+                xmb_aot.extended_expression = lambda i, e: (syscall_expression(i)
+                    if runtime.get('static_syscalls') and i.op == 'syscall' else expression(i, e, scalar))
+            cpu, summary = cpu_render(root, aot_profile, aot_profile, compiler_donor,
+                limit=1, scope='whole', module_capture=aot_profile, reached_blocks=True)
+        finally:
+            xmb_aot.extended_expression = scalar
         cpu[HEADER], index = index_dispatch(cpu[HEADER])
+        if runtime and runtime.get('static_syscalls'):
+            from game_native_syscall import HEADER_INCLUDES
+            cpu[HEADER] = HEADER_INCLUDES.encode() + cpu[HEADER]
         summary['dispatch_index'] = index
         for name in (HEADER, 'Core/MIPS/MIPSTables.cpp', 'Core/MIPS/NativeXmbProfile.h'):
             files[name] = cpu[name]
+    if runtime is not None:
+        from game_runtime_policy import POLICIES, apply_cpu_policy, apply_presentation, apply_headless_report
+        expected = dict(schema='pspllr.runtime-selection.v1',
+                owner='PSPLLR', cpu_policy=runtime.get('cpu_policy'), static_vfpu=True,
+                presentation='PSPLLR', native_hle='inherited-donor-fixed',
+                hle_opt_out_available=False, lle_floor='bounded-fixtures-only')
+        if 'static_syscalls' in runtime:
+            expected['static_syscalls'] = True
+        if 'data_guard_observations' in runtime:
+            expected['data_guard_observations'] = runtime.get('cpu_policy') == 'capture'
+        if (not aot_profile or runtime != expected or
+                runtime['cpu_policy'] not in POLICIES):
+            raise ValueError('Unsupported PSPLLR runtime selection')
+        files = apply_headless_report(apply_presentation(apply_cpu_policy(files, runtime['cpu_policy'])))
+        if runtime.get('data_guard_observations'):
+            from game_native_observe import apply
+            files = apply(files)
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -58,12 +100,20 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--aot-profile', type=Path)
     parser.add_argument('--compiler-donor', type=Path)
+    from game_runtime_policy import POLICIES
+    parser.add_argument('--cpu-policy', choices=POLICIES, default='aot-with-residual',
+                        help='Explicit measured residual policy; aot-only rejects every fallback; capture/reference are development modes')
     args = parser.parse_args()
     out = args.output.resolve()
     root = args.source_root.resolve(strict=True)
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
-    files, summary = render(root, args.base, args.aot_profile, args.compiler_donor)
+    runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
+                   cpu_policy=args.cpu_policy, static_vfpu=True, presentation='PSPLLR',
+                   native_hle='inherited-donor-fixed', hle_opt_out_available=False,
+                   lle_floor='bounded-fixtures-only', static_syscalls=True,
+                   data_guard_observations=args.cpu_policy == 'capture')
+    files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)
     out.mkdir(parents=True)
     shutil.copyfile(__file__, out / 'generator.py')
     for name, data in files.items():
@@ -77,6 +127,11 @@ def main():
         base=pin(args.base), generator=pin(out / 'generator.py'),
         injected_wrong_return=False, injected_wrong_store=False,
         headless_utility_atlas=True, files=[pin(out / name) for name in files])
+    receipt['runtime'] = runtime
+    receipt['runtime_generators'] = []
+    for name in runtime_helpers(runtime):
+        shutil.copyfile(Path(__file__).with_name(name), out / name)
+        receipt['runtime_generators'].append(pin(out / name))
     if args.aot_profile:
         from xmb_aot import donor
         receipt.update(aot_profile=pin(args.aot_profile), compiler_donor=str(args.compiler_donor.resolve()),

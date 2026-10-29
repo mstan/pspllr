@@ -38,14 +38,29 @@ kernel state. Guest syscalls enter the architected exception machinery and the
 guest dispatcher. PRX relocation, import binding, thread creation, and module
 lifecycle are guest operations over real guest memory.
 
-The native product route is a separate compile/link-time target. It may stage a
+Owner clarification, 2026-10-28, after the MMX donor preview: PSPLLR owns the
+product, execution policy and presentation. Borrowing substantial licensed
+kernel/renderer/audio/platform code is permitted; a renamed donor application
+is not owned-runtime completion. The owner subsequently accepts the current
+MMX route99.839769% native /0.160231% interpreted and directs work past CPU
+coverage. AOT with an explicitly measured/recorded residual is permitted for
+that scope; JIT remains disabled and strict AOT-only remains a diagnostic.
+Native HLE is enabled by default and can be explicitly
+opted out to runnable LLE counterparts at build/startup; selection remains fixed
+for the run. Combined dependency groups share one authoritative memory,
+UID/kernel and scheduler domain. Missing counterparts must be reported, not
+silently replaced. The existing standalone floor remains pre-kernel; bounded
+original-firmware fixtures do not imply game-capable HLE opt-out. Final LLE
+agreement stays required and deferred during the current native bring-up.
+
+The native product route is a separate build/startup-selected target. It may stage a
 genuine VSH-facing surface and implement a real NID dispatcher with explicit,
 versioned native AOT/HLE services for a selected pilot. Each service must
 preserve caller-observable guest ownership, pointer validity, allocation
 lifetime, memory ordering/ranges and asset identity. It may not fabricate
 success, silently fall back when the strict service is unsupported, or switch
 between HLE and LLE while a title is running. A separately built executable may
-be launched normally; there is no runtime route selector.
+be launched normally; there is no live implementation switching.
 
 The default clean-room strict handoff may synthesize only documented pre-kernel
 state from the user's own inputs. It must converge with the full boot path at

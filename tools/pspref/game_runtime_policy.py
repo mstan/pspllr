@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""PSPLLR build-selected CPU policy for the adopted native execution domain.
+
+This owns selection and fail-closed behavior, not a second CPU or kernel. The
+donor's original interpreter remains available in explicit development captures
+and reference builds. The owner also accepts a measured residual on the MMX
+pilot; aot-with-residual names that policy explicitly. It is not all-native.
+"""
+from xmb_native_leaf import replace_once
+
+POLICIES = ('aot-with-residual', 'aot-only', 'capture', 'reference')
+
+
+def apply_cpu_policy(files, policy):
+    if policy not in POLICIES:
+        raise ValueError('Unknown PSPLLR CPU policy')
+    files = dict(files)
+    name = 'Core/MIPS/NativeXmbAot.inl'
+    text = files[name].decode()
+    # A reference build must never execute a generated native group. Keep the
+    # linked code for reproducible source identities, but select before Run.
+    if policy == 'reference':
+        text = replace_once(text,
+            'static Result Run(MIPSState *mips,IRBlockState &block,bool checks) {',
+            'static Result Run(MIPSState *mips,IRBlockState &block,bool checks) {\n'
+            'return {}; // Explicit build-selected CPU reference.\n')
+    files[name] = text.encode()
+    name = 'Core/MIPS/MIPSTables.cpp'
+    text = files[name].decode()
+    allow = 'false' if policy == 'aot-only' else 'true'
+    text = replace_once(text, '#include "Core/MIPS/NativeXmbAot.inl"',
+        '#include "Core/MIPS/NativeXmbAot.inl"\n'
+        'namespace PspllrCpuPolicy {\n'
+        f'extern const char *const name = "{policy}";\n'
+        'u64 interpreterDispatches = 0;\n'
+        'u32 rejectedPC = 0; bool rejected = false, backendRejected = false;\n'
+        'void RejectBackend(MIPSState *mips) {\n'
+        '    backendRejected=true; coreState=CORE_RUNTIME_ERROR;\n'
+        '}\n'
+        'bool PermitInterpretation(MIPSState *mips) {\n'
+        f'    if ({allow}) return true;\n'
+        '    rejectedPC=mips->pc; rejected=true;\n'
+        '    ERROR_LOG(Log::CPU,"PSPLLR: AOT coverage required at %08x; interpretation disabled",mips->pc);\n'
+        '    coreState=CORE_RUNTIME_ERROR; return false;\n'
+        '}\n}\n')
+    # Preserve invalid-fetch and checked-loop breakpoint priority. The policy
+    # runs immediately before either loop records/dispatches a guest instruction.
+    hook = ('\t\t\tconst bool wasInDelaySlot = mips->inDelaySlot;\n'
+            '\t\t\tNativeXmbProfile::Instruction(mips, pc, op.encoding);')
+    if text.count(hook) != 2:
+        raise ValueError('Expected both checked and fast CPU admission points')
+    text = text.replace(hook,
+        '\t\t\tif (!PspllrCpuPolicy::PermitInterpretation(mips)) return;\n' + hook)
+    text = replace_once(text, 'const int cycles = ExecInstruction(mips, op);',
+        'const int cycles = ExecInstruction(mips, op);\n'
+        '\t\t\tif (cycles >= 0) ++PspllrCpuPolicy::interpreterDispatches;')
+    # MIPSInterpret is also used outside the run loops (debug stepping and
+    # replacement continuations). Guard before decoding, then count at the
+    # actual semantic dispatch shared with the checked run loop.
+    text = replace_once(text,
+        'static inline void InterpretInstruction(MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) {',
+        'static inline void InterpretInstruction(MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) {\n'
+        '\tif (!PspllrCpuPolicy::PermitInterpretation(mips)) return;')
+    text = replace_once(text, '\t\tinstr->interpret(mips, op);',
+        '\t\t++PspllrCpuPolicy::interpreterDispatches;\n\t\tinstr->interpret(mips, op);')
+    text = replace_once(text, 'void MIPSInterpret(MIPSState *mips, MIPSOpcode op) {',
+        'void MIPSInterpret(MIPSState *mips, MIPSOpcode op) {\n'
+        '\tif (!PspllrCpuPolicy::PermitInterpretation(mips)) return;')
+    files[name] = text.encode()
+    name = 'Core/MIPS/Interpreter.cpp'
+    text = files[name].decode()
+    text = replace_once(text, 'int MIPS_InterpretSingleStep(MIPSState *mips) {',
+        'namespace PspllrCpuPolicy { bool PermitInterpretation(MIPSState *); }\n'
+        'int MIPS_InterpretSingleStep(MIPSState *mips) {\n'
+        '\tif (!PspllrCpuPolicy::PermitInterpretation(mips)) return 0;')
+    files[name] = text.encode()
+    name = 'Core/MIPS/MIPS.cpp'
+    text = files[name].decode()
+    # The donor enum still calls our dispatcher INTERPRETER. Fix its driver at
+    # construction/update; config files/debug UI cannot select a JIT around it.
+    text = replace_once(text, 'void MIPSState::Init() {',
+        'namespace PspllrCpuPolicy { void RejectBackend(MIPSState *); }\n'
+        'void MIPSState::Init() {\n'
+        '\tPSP_CoreParameter().cpuCore = CPUCore::INTERPRETER; // PSPLLR owns CPU selection.\n')
+    text = replace_once(text, 'void MIPSState::UpdateCore(CPUCore desired) {',
+        'void MIPSState::UpdateCore(CPUCore desired) {\n'
+        '\tdesired = CPUCore::INTERPRETER; // Build-selected PSPLLR CPU policy.\n')
+    text = replace_once(text, 'int MIPSState::RunLoopUntil(u64 globalTicks) {',
+        'int MIPSState::RunLoopUntil(u64 globalTicks) {\n'
+        '\tif (PSP_CoreParameter().cpuCore != CPUCore::INTERPRETER) {\n'
+        '\t\tERROR_LOG(Log::CPU,"PSPLLR: non-AOT dispatcher selection rejected");\n'
+        '\t\tPspllrCpuPolicy::RejectBackend(this); return 1;\n\t}\n')
+    files[name] = text.encode()
+    name = 'Core/Debugger/WebSocket/CPUCoreSubscriber.cpp'
+    text = files[name].decode()
+    text = replace_once(text,
+        'namespace NativeXmbAot { extern u64 instructions, unsupportedData, codeMisses; }',
+        'namespace NativeXmbAot { extern u64 instructions, unsupportedData, codeMisses; }\n'
+        'namespace PspllrCpuPolicy { extern const char *const name; extern u64 interpreterDispatches; '
+        'extern u32 rejectedPC; extern bool rejected, backendRejected; }')
+    text = replace_once(text,
+        'j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);',
+        'j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);\n'
+        '        j.writeString("cpuPolicy",PspllrCpuPolicy::name);\n'
+        '        j.writeFloat("interpreterDispatches",(double)PspllrCpuPolicy::interpreterDispatches);\n'
+        '        j.writeBool("aotCoverageRejected",PspllrCpuPolicy::rejected);\n'
+        '        j.writeBool("cpuBackendRejected",PspllrCpuPolicy::backendRejected);\n'
+        '        j.writeUint("aotRejectedPC",PspllrCpuPolicy::rejectedPC);')
+    # Profile reads require stepping. This bounded status remains readable
+    # after an AOT runtime error as well, through the existing CPU-thread queue.
+    text = replace_once(text, 'static void NativeXmbProfileStart(DebuggerRequest &req) {',
+        'static void PspllrCpuPolicyRead(DebuggerRequest &req) {\n'
+        '    Core_RunOnCPUThread([&] {\n'
+        '        auto &j=req.Respond();\n'
+        '        j.writeString("owner","PSPLLR");\n'
+        '        j.writeString("cpuPolicy",PspllrCpuPolicy::name);\n'
+        '        j.writeFloat("interpreterDispatches",(double)PspllrCpuPolicy::interpreterDispatches);\n'
+        '        j.writeBool("aotCoverageRejected",PspllrCpuPolicy::rejected);\n'
+        '        j.writeBool("cpuBackendRejected",PspllrCpuPolicy::backendRejected);\n'
+        '        j.writeUint("aotRejectedPC",PspllrCpuPolicy::rejectedPC);\n'
+        '        j.writeString("coreState",CoreStateToString(coreState));\n'
+        '    });\n}\n'
+        'static void NativeXmbProfileStart(DebuggerRequest &req) {')
+    text = replace_once(text, '\tmap["native.xmb.profile.read"] = &NativeXmbProfileRead;',
+        '\tmap["pspllr.cpu.policy"] = &PspllrCpuPolicyRead;\n'
+        '\tmap["native.xmb.profile.read"] = &NativeXmbProfileRead;')
+    files[name] = text.encode()
+    return files
+
+
+def apply_presentation(files):
+    """Product caption only; donor UI removal and runtime adoption are separate."""
+    files = dict(files)
+    name = 'Windows/main.cpp'
+    text = files[name].decode()
+    text = replace_once(text, 'MainWindow::SetWindowTitle(L"PSP XMB");',
+        'std::wstring productTitle=L"PSPLLR";\n'
+        '\t\tif (!param1.empty()) productTitle.append(L" - ").append(ConvertUTF8ToWString(param1));\n'
+        '\t\tMainWindow::SetWindowTitle(productTitle.c_str());')
+    files[name] = text.encode()
+    return files
+
+
+def apply_headless_report(files):
+    """Retain policy outcome even when a runtime error closes the debug socket."""
+    files = dict(files)
+    name = 'headless/Headless.cpp'
+    text = files[name].decode()
+    text = replace_once(text, '#include "Core/MIPS/NativeXmbLive.h"',
+        '#include "Core/MIPS/NativeXmbLive.h"\n'
+        'namespace PspllrCpuPolicy { extern const char *const name; extern u64 interpreterDispatches; '
+        'extern u32 rejectedPC; extern bool rejected, backendRejected; }\n'
+        'static bool PspllrWriteCpuReport() {\n'
+        '    const char *path=std::getenv("PSPLLR_CPU_REPORT");\n'
+        '    if (!path || !*path) return !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;\n'
+        '    FILE *out=File::OpenCFile(Path(path),"wb");\n'
+        '    if (!out) return false;\n'
+        '    const int result=std::fprintf(out, '
+        '"{\\"schema\\":\\"pspllr.cpu-terminal.v1\\",\\"owner\\":\\"PSPLLR\\",'
+        '\\"cpuPolicy\\":\\"%s\\",\\"interpreterDispatches\\":%llu,'
+        '\\"aotCoverageRejected\\":%s,\\"cpuBackendRejected\\":%s,\\"aotRejectedPC\\":%u}\\n",\n'
+        '        PspllrCpuPolicy::name,(unsigned long long)PspllrCpuPolicy::interpreterDispatches,\n'
+        '        PspllrCpuPolicy::rejected ? "true" : "false",PspllrCpuPolicy::backendRejected ? "true" : "false",PspllrCpuPolicy::rejectedPC);\n'
+        '    const bool closed=std::fclose(out)==0; return result>0 && closed && !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;\n'
+        '}\n')
+    text = replace_once(text, '\tg_threadManager.Teardown();\n\n\treturn retval;',
+        '\tg_threadManager.Teardown();\n\n'
+        '\tif (!PspllrWriteCpuReport()) retval=1;\n'
+        '\treturn retval;')
+    files[name] = text.encode()
+    return files

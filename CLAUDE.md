@@ -1,4 +1,4 @@
-# PSPrecomp repository constitution
+# PSPLLR repository constitution
 
 `PRINCIPLES.md` is the architectural authority and `DEBUG.md` is the
 investigation contract. [PLAN.md](PLAN.md) is the sole active execution plan and burndown. This file
@@ -7,11 +7,17 @@ those documents.
 
 ## Project identity
 
-PSPrecomp statically recompiles PSP Allegrex software to C. The strict research
+PSPLLR owns the product/runtime; `psprecomp` remains a repository/tool identifier.
+The framework statically recompiles PSP Allegrex software to C. The strict research
 route runs the real recompiled PSP 6.61 firmware on a PSP-1000 machine model;
 the LLE firmware is its operating system. A separate native product route may
 stage a genuine VSH surface and explicit AOT/HLE service contracts for a chosen
-pilot. The routes are selected at compile/link time and never switch live. A
+pilot. The routes are selected at build/startup and never switch live. Production
+guest CPU execution is AOT with explicitly recorded owner-accepted residual
+interpretation where qualified (current MMX route99.839769%). Do not select a
+JIT or hide fallback; strict AOT-only remains a diagnostic. Native HLE
+is default, with explicit coherent opt-out to runnable LLE counterparts; current
+missing counterparts remain unqualified. A
 real NID dispatcher and implemented NID HLE services are valid product
 components; fabricated success or a hidden fallback to host behavior is not.
 
@@ -36,9 +42,10 @@ A change is invalid if it:
 - free-runs either CPU past a cross-CPU visibility boundary;
 - uses `printf`, ad hoc log files, pause/step, or arm-then-capture probes for
   runtime diagnosis;
-- links PPSSPP, JPCSP, or another GPL oracle into shipping targets; a compliant
-  LGPL dependency is allowed only after license audit and preservation of its
-  applicable notices, source, relinking and replacement obligations;
+- imports a donor implementation without its compatible component license,
+  notices, pinned provenance and applicable source/build obligations, or links
+  host HLE into strict firmware execution; GPL donor reuse in the explicit
+  native product is permitted by the owner and PRINCIPLES.md;
 - commits firmware, game content, keys, post-decryption snapshots, or derived
   native artifacts;
 - claims visible state without first capturing and inspecting a screenshot

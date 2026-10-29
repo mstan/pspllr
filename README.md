@@ -1,11 +1,30 @@
-# PSPrecomp
+# PSPLLR
 
-PSPrecomp is a game-agnostic PSP static recompilation framework. Its strict
+PSPLLR is the product/runtime owner; `psprecomp` remains the repository and
+toolchain identifier. This is a game-agnostic PSP static recompilation framework. Its strict
 research executable runs real PSP-1000 / 6.61 firmware; its native product
 route pairs recompiled guest code with implemented caller services. Thin game
 repositories live beside this core.
 
 **[PLAN.md](PLAN.md) is the sole authoritative execution plan and burndown.**
+
+The current MMX preview is a modified PPSSPP donor application with generated
+static CPU code. Its measured startup/highway route runs98.40650% of guest CPU
+instructions natively; that is not98% of the runtime replaced. Its frontend,
+kernel/HLE and renderer substantially remain donor implementations. The own
+standalone runtime has not run MMX or produced a genuine XMB frame.
+
+The target is PSPLLR-owned execution and presentation: AOT CPU with an explicitly
+accounted residual, native HLE enabled by default with explicit coherent
+LLE opt-out, and a runnable LLE correctness floor. Substantial licensed donor
+reuse is welcome. These ownership/selection gates remain open. PLAN records
+the full37-row optimization burndown, which takes priority over further gameplay
+exploration. New Game is the current bounded validation workload.
+
+The owner accepts the measured99.839769% native /0.160231% interpreted MMX route
+and has stopped further CPU-coverage work. The normal policy is explicitly
+`aot-with-residual`; strict `aot-only` remains a diagnostic. No JIT is selected.
+This is not whole-game coverage or completed runtime ownership.
 
 ## Current routes and status
 
@@ -33,10 +52,10 @@ absent. Passing the component suite does not claim a bootable PSP.
 Two routes develop as separate compile/link configurations. Strict work
 advances the real kernel boot command at its first unsupported operation and
 keeps guest exceptions, unsupported errors and memory ownership visible.
-Product work stages a genuine native VSH surface, then explicit native AOT/HLE
-service contracts. The first product pilot is *Chains of Olympus*. The owner-supplied
-image is locally at `E:\Downloads\God of War - Chains of Olympus (USA).zip` and
-is being validated with its manifest; it remains outside version control. The old VSH/PAF host-service harness remains
+Product work adopts useful donor components under explicit native AOT/HLE
+contracts. The active pilot is *Mega Man Maverick Hunter X* ULUS10068 v1.01;
+*Chains of Olympus* is parked with its builds, evidence and saves preserved.
+Owned game/firmware inputs remain private. The old VSH/PAF host-service harness remains
 exploratory dependency research and is not the product implementation.
 The native VSH route is not a full firmware boot and does not close strict
 firmware gates on its own.
@@ -44,10 +63,11 @@ firmware gates on its own.
 Native product services may be implemented NID dispatcher services. They must
 preserve caller-observable guest pointer, allocation, memory-ordering and
 memory-range contracts, and must not fabricate success or silently fall back to
-strictly unsupported behavior. Route selection is compile/link-time; separate
-built executables may be launched without live switching. GPL emulator code
-remains developer-only; compliant LGPL dependencies require a license audit and
-their applicable relinking/replacement obligations.
+strictly unsupported behavior. Route selection is build/startup-time and fixed
+for the run. Licensed emulator implementations, including GPL components, may
+be adopted with their applicable notices, source/build and other obligations;
+their use is not evidence of independent LLE correctness. Strict targets retain
+their separate guest-executed firmware contract.
 
 `PLAN.md`, `PRINCIPLES.md`, `CLAUDE.md`, and `DEBUG.md` define the architecture and
 investigation rules. Live issues use the central Beads database. The previous
