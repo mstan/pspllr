@@ -27,7 +27,7 @@ headless/desktop selections and retained builds remain available.
 | Keyboard | Foreground window messages: arrows=dpad; X/Z/A/S=cross/square/circle/triangle; Q/W=L/R; Enter=Start; right Shift=Select; I/J/K/L=analog |
 | Controller | Optional XInput slot0, standard face/shoulder/dpad/Start/Back mapping and left-stick dead zone; poll only when the owned window is foreground; actual device ownership remains Unverified |
 | Focus/exit | Release owned buttons and neutralize analog on focus loss/disconnect; close requests stop the same core, then join audio and destroy the owned window |
-| Audio | Unchanged adopted PPSSPP/Dolphin `StereoResampler` and PPSSPP `WASAPIContext`; normal default endpoint/volume, no donor UI/background music; backend joins before resampler release |
+| Audio | Unchanged adopted PPSSPP/Dolphin `StereoResampler`; PPSSPP `WASAPIContext` with an explicit null-enumerator startup guard; normal default endpoint/volume, no donor UI/background music; backend joins before resampler release |
 | Failure | Reject unsupported backend/service/input selections before lifecycle; D3D11 initialization errors return a PSPLLR error without a donor fallback dialog/restart; audio initialization failure is explicit |
 | Domain | Existing CPU/memory/kernel/UID/scheduler remains the sole guest authority; the window/audio queue is host presentation infrastructure |
 
@@ -47,7 +47,7 @@ enable JIT, alter the declared HLE module group, leave this handoff muted or
 start an unsolicited audio dump. This remains inherited donor-default service
 policy; coherent HLE/LLE counterparts are A3/A4, still open.
 
-Root56 focused host methods pass with no skips. New compiled checks use the
+Root57 focused host methods pass with no skips. New compiled checks use the
 actual emitted entry and pinned gason parser with an explicit lifecycle spy;
 actual input/event functions with synthetic messages/pad state; actual
 per-frame GPU copy/present code with ordered spies; actual audio forwarding,
@@ -56,14 +56,23 @@ policy/error blocks. No window, endpoint or controller device is opened by
 these tests. They establish host boundary behavior, not actual presentation,
 audibility, input isolation in a running game, cadence or LLE agreement.
 
+Fresh review rejected initial12/head `4b22016` for A1-W1. The adopted audio
+constructor can return with a null endpoint enumerator after COM creation
+fails; its initializer then dereferences it. A device-free control executes
+the actual pinned constructor/full initializer with failed COM creation and
+catches `0xc0000005`. Root reproduced the fault. The repair explicitly returns
+an error before any endpoint access for both default and named requests. This
+WASAPI failure guard is an adaptation, not an unchanged donor component or an
+actual audio-device qualification. Root57 methods and31 admission probes pass on rebuilt13; the same validator must recheck the repair before PR.
+
 The real built executable passes31 admission-only probes, including its owned
 description, donor CLI rejection, unavailable LLE, malformed/batch/NUL input,
 output/input aliases and interactive script/backend conflicts. All reject
 before core/GPU/audio startup, preserving isolated dummy image/config/session
-bytes. The reserved native build takes77.219seconds; this is a build cost,
-not runtime performance. No gameplay route or visible launch is added.
+bytes. The reserved native build takes40.640seconds; this is a build cost,
+not runtime performance. The constructor/initializer failure regression also covers both default and named endpoint requests. No gameplay route or visible launch is added.
 
-The retained `prepared-window-12` bundle contains a typed unbounded session,
+The retained `prepared-window-13` bundle contains a typed unbounded session,
 fresh empty memstick/NAND and isolated app/temp/cache directories, a
 capacity-reserved launch script, controls and per-check Unverified observations.
 It points to the owned ISO without modifying/copying it. Its launch script is

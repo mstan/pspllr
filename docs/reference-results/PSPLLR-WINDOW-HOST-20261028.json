@@ -32,169 +32,219 @@
     {
       "relative": "tools/pspref/pspllr_window.py",
       "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_window.py",
-      "sha256": "d2ed760626274b1d21102f23a4226731d22338a6de44e275bbb7b17949d4c9db",
-      "bytes": 17666
+      "sha256": "70e50fcf947d420acc187d1e05b4472055b96dd498ca0091c97f3ba94671e193",
+      "bytes": 18137
     },
     {
       "relative": "tools/pspref/pspllr_window_test.py",
       "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_window_test.py",
-      "sha256": "9595a184b7601bd3c5f2be73385fda3282b824f4fa46189b0946c640f27cba32",
-      "bytes": 14622
+      "sha256": "87200088ceff2972dbaad636cec7a1b03b6a4c9110c6647eb9d0772b2320fb8d",
+      "bytes": 18082
     }
   ],
   "private_pins": [
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\receipt.json",
-      "sha256": "a5d800bf7ba6c32ac41a3900a46e08bce05ba8588532a55f4b5a90d1a2c31ec6",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a1-window-01\\validation.json",
+      "sha256": "d62324dac498f783dc0372df07396fc8612fee677f008b72e505969347c45957",
+      "bytes": 1207
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-audio-failure-12\\audio-failure.txt",
+      "sha256": "c014fad03656a74c72edc41a86bd2c9eb3f78371498294ce6ecfbae866c2c6b4",
+      "bytes": 54
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-audio-failure-12\\pool-original-control.json",
+      "sha256": "3fc89b158959eed70e0e53823ccae7165c4c80f9ab85abf3991dcbe52c6be26c",
+      "bytes": 1799
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-13-window\\receipt.json",
+      "sha256": "f2256ec388ac165276ece33d75518821b93622e16f70fe0cf50fbce83d7c92f0",
       "bytes": 66259
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\generator.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-13-window\\generator.py",
       "sha256": "e355d878931ed3f7eb1ee9bef50708485d6901a646eb8731554034a139d5a2a3",
       "bytes": 8999
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\pspllr_window.py",
-      "sha256": "d2ed760626274b1d21102f23a4226731d22338a6de44e275bbb7b17949d4c9db",
-      "bytes": 17666
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-13-window\\pspllr_window.py",
+      "sha256": "70e50fcf947d420acc187d1e05b4472055b96dd498ca0091c97f3ba94671e193",
+      "bytes": 18137
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\pspllr_entry.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-13-window\\pspllr_entry.py",
       "sha256": "594636d0d56a739c0749947e433efee47ac160dd30e34993b3b4838fe7ae6f52",
       "bytes": 12443
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\receipt.json",
-      "sha256": "cd951081da97f469ee5496da50a0e24e4de617d921ccc18e06bac98ea090fc38",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-13\\receipt.json",
+      "sha256": "f1572764b06380cc3c20713752469ca137649f2bfac9addfde7bf6b852857a84",
       "bytes": 25130
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\builder.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-13\\builder.py",
       "sha256": "3a1af859881348797568e421d5a9687b7f6a3d98735e9ddffe2bb3ad4cd6baf8",
       "bytes": 22766
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\installation\\PSPLLR.exe",
-      "sha256": "3307d04ac7d807f4ec76be4b836d140fa9a178d186910b1da67ed3a8c2cfafa8",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-13\\installation\\PSPLLR.exe",
+      "sha256": "4a514a43102044dccf27a7501e1c7375be7b6962620ddac0e33c3bfd71186897",
       "bytes": 35871232
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\build.log",
-      "sha256": "eed5f2107c172abb90deba00b6483050f4b1c63f32950b12e8e47cff9a9af20e",
-      "bytes": 47940
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-13\\build.log",
+      "sha256": "d82efa885f063597d817bc217bb79c1a5be9c17ba37d3598799284381001c2d1",
+      "bytes": 23213
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\console",
-      "sha256": "e0dd67f07e7d5e77da48afb3a487bbb85e95324120911cd6e078b4c3769c1ac5",
-      "bytes": 2356
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-13\\console",
+      "sha256": "67d22b821275f80967f1dd991a4c0427a89349116d29b2ffded2df88193f0964",
+      "bytes": 1816
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-overlay-12-window.json",
-      "sha256": "e6296000dd2e4230c14b6e169325945759c217594c0212cafe880f11bcc36112",
-      "bytes": 2310
-    },
-    {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-build-12-window.json",
-      "sha256": "153cd10c6f4860fb99fa9a07d4d2e2576d79f96891c71eb057a496a1d9d163a1",
-      "bytes": 2084
-    },
-    {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-window-15.py",
-      "sha256": "49595882b13996ec159cfbe3e5a69a6c810565708f32b70ac7fa7336b848626d",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-window-16.py",
+      "sha256": "7a95ef8bbf0362b1d2653d2b7acafc4c851055ebb7da7678d6a07007c6a675a2",
       "bytes": 1106
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-host-tests-window-15.ps1",
-      "sha256": "18ab8b54de7247c242a51fe64a1f6dec015979e862f3894953867be47183225f",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-host-tests-window-16.ps1",
+      "sha256": "04366f35cef60d322d4acd2885c0585ed57de5d7011a1e396babb37ef1ac8640",
       "bytes": 548
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-window-15.txt",
-      "sha256": "4d4cc362b6216c6da3fafbc76aa887181e80dc203b481ae84fa75680fbc809ce",
-      "bytes": 9270
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-window-16.txt",
+      "sha256": "bbf889fdd259683b37f0e42e7e6c11fca7c9e44e2cb024127fbf95ac8c8e0571",
+      "bytes": 9460
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-window-15.json",
-      "sha256": "aa5d382a6edbcbd32fd2889234e749fa5b85583763ba348b9197361476b2e30b",
-      "bytes": 1779
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-window-16-retry3.json",
+      "sha256": "d6912a1b20c7e27f949ee38cb16b995f2c278e6d23f9abd09bca70ed7d1444af",
+      "bytes": 1784
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probe-window-12.py",
-      "sha256": "af39d1926b97ca6980e5ab645ffd4765f848714c210ce9056a81b7010f0b52da",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probe-window-13.py",
+      "sha256": "cb35ff023be5d360ad2ea81bc6b27520dbac6979d0015cf7fd320121bc2d671a",
       "bytes": 4443
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\window-probes-12\\receipt.json",
-      "sha256": "4f87b29b8930d40598ecc6178b5d7d8d43be406a94871ebf1d809f4469a6a383",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\window-probes-13\\receipt.json",
+      "sha256": "1430a771ec1cd944895c531b03afccf82676899830887e9ab4ed2977af2f43b8",
       "bytes": 12873
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-probe-window-12.json",
-      "sha256": "7b5ce5c59edf5f5c830c5459c9b09550315b922ecf2ec90c148a98cefc55fb7c",
-      "bytes": 1689
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-prepare-window-13.py",
+      "sha256": "c928c75dfd08eb036317ac9a5cca4e6719bb253b4443c6f34d73df7697c767ec",
+      "bytes": 5792
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-prepare-window-12.py",
-      "sha256": "6faf9adc9cd8b887d2451794a3aa7ff4d090d065a0f8ac90680d6812354de739",
-      "bytes": 5712
-    },
-    {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-window-12.json",
-      "sha256": "01017008eff4989a6761be0683f8a5ff81103878e7403b6b025dd4ad05bda007",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-window-13.json",
+      "sha256": "15b4167d712460d7491bd23596700a3ad25610a097433a0aee91015c19e4ac8a",
       "bytes": 1127
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-window-12.json",
-      "sha256": "b868bf98abf73a3e1d5b45578b158774242739df3dad8d09cc337fac4b342c27",
-      "bytes": 1689
-    },
-    {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\receipt.json",
-      "sha256": "94b4e87eb0c6f1f4743b9adfea3e26cc1e3e28f3e51be2455bca6dd4f6722c97",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13\\receipt.json",
+      "sha256": "5512966202ca08ab8751413166007b458027041ec07ddae1643bdbb14d18c923",
       "bytes": 2375
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\session.ini",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-finish-window-13-retry.json",
+      "sha256": "a50508490d5b38937316019ddd872ec12843aad3dfddf0e0f23c24860ed4e8cf",
+      "bytes": 1676
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\finish-window-13.py",
+      "sha256": "cafed3e643776f9b1d7843332aa2065f330e0be1474d8e1878148aeaae0e0b38",
+      "bytes": 1299
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\finish-window-13-receipt.json",
+      "sha256": "40806e7d20b493bd42154c926e825ef88aafec192694a0a6307277dba81aaa5f",
+      "bytes": 486
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-pspllr-overlay-13-window-serial.stdout",
+      "sha256": "d5a90a87a9b7d795dd153ad76c219d2623f7ff344b84d0aa78d40804cc452a74",
+      "bytes": 127
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-pspllr-build-13-window-serial.stdout",
+      "sha256": "70e25a9004ecfc71859e63a04c11b4cf95aeec402236aa9ce660380d37279725",
+      "bytes": 53
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-probe-window-13-serial.stdout",
+      "sha256": "8b8681e5ad8db38ce27e7a3e74cb9efcbb9dcc87d71bb8826b6777db52dbd0ef",
+      "bytes": 422
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-finish-window-13-b.json",
+      "sha256": "b37ea4ffd62403d1cebf3054a57db10d9ef5b99e4ebd0596c7ae66ac6ee331ae",
+      "bytes": 1680
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\finish-window-13-b.py",
+      "sha256": "860ba026bccea3d82628c06d61653f51c4334beaba3d033ca6b67b8ca537268a",
+      "bytes": 1242
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\finish-window-13-b-receipt.json",
+      "sha256": "22b913e0bd2ef4091980e4cc32779bb584eec3d2700312abd99cde4c5cd47287",
+      "bytes": 366
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-probe-window-13-phase-b.stdout",
+      "sha256": "8442951d831da5b6be8a11add35eda98084a41a9641d4eb99ab12c2dd67f11a8",
+      "bytes": 324
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-audit-window-13-phase-b.stdout",
+      "sha256": "d3f55294e3b203d71ed25a7a3b2c328f6bd2c7a885d10e9c3cc9c93b66c279e6",
+      "bytes": 155
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13\\session.ini",
       "sha256": "44e0c7c3637fa4f8de0d5382459c57ebb098f4a0a9e1e14473028f2788c09949",
       "bytes": 158
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\session.json",
-      "sha256": "9f5088c0fd6a91354485b5923b7d2c2a89ba8925fda7dcf13c7abd8cbee6ffb8",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13\\session.json",
+      "sha256": "66138cdad7da3846f694987d601d5fd83cd35246820eca4e3835c9566977a73e",
       "bytes": 753
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\launch.json",
-      "sha256": "42cae0c4f8a34ba7109563b38a026ccaead6ecd450f490831a51ffdab7929cfe",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13\\launch.json",
+      "sha256": "e4aa4a0a5a0d0a116bc9fabb706ca5eb1c3e56ce64a40f89d68d46e707899ba9",
       "bytes": 714
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\Open-PSPLLR.ps1",
-      "sha256": "2bf4511b362a27e545a96a3bbfc9f0591796141aba9d06a2248908960e32a5ad",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13\\Open-PSPLLR.ps1",
+      "sha256": "f5ee69fe518a5e3a111a6ea8eb2b6022ef63b4135dfb9a2b9d9b6d5ff00d0b51",
       "bytes": 682
     },
     {
-      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\README.txt",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13\\README.txt",
       "sha256": "94c3415ab5d8a5338db50530c094ba7f12204fff63acb4b927d62df1116952ba",
       "bytes": 820
     }
   ],
   "build": {
-    "candidate": "pspllr-window-12",
+    "candidate": "pspllr-window-13",
     "exit_code": 0,
-    "wall_seconds": 77.219,
+    "wall_seconds": 40.64000000001397,
     "window_game_audio_device_started": false
   },
   "tests": {
-    "host_methods": 56,
-    "passed": 56,
+    "host_methods": 57,
+    "passed": 57,
     "skipped": 0,
     "native_admission_probes": 31,
     "host_devices_opened": false,
     "spies": "adopted lifecycle, GPU draw/copy, resampler; input/event functions receive synthetic state/messages"
   },
   "preparation": {
-    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12",
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-13",
     "status": "prepared-never-opened",
     "normal_window": true,
     "normal_audio": true,
@@ -226,6 +276,7 @@
     "pr": null
   },
   "retained_failures": [
+    "A1-W1 originalwindow12 null audio enumerator crash reproduced; guarded13 awaiting revalidation",
     "private wrapper referenced absent pwsh7; corrected to retained installed shell",
     "BOM private job JSON rejected before job; corrected BOM-free",
     "initial55-suite setup had ambiguous source anchors, narrowed definitions; raw logs retained",

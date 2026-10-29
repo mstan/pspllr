@@ -11,6 +11,57 @@ from game_runtime_policy_test import DEFAULT_CXX, definition
 from pspllr_window import API, INPUT, WINDOW, apply, session_cpp
 from xmb_build import executable_name
 
+AUDIO_FAILURE_SPIES = r'''
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <wrl/client.h>
+#include <mutex>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <cstdio>
+using Microsoft::WRL::ComPtr;
+#define INFO_LOG(...) ((void)0)
+#define WARN_LOG(...) ((void)0)
+#define _dbg_assert_(...) ((void)0)
+struct AudioDeviceDesc { std::string name,uniqueId; };
+enum class LatencyMode { Safe };
+bool GetDeviceDesc(IMMDevice *,AudioDeviceDesc *) { return false; }
+std::wstring ConvertUTF8ToWString(std::string_view) { return {}; }
+HRESULT SpyCoCreateInstance(REFCLSID,LPUNKNOWN,DWORD,REFIID,void **out) {
+    *out=nullptr; return REGDB_E_CLASSNOTREG;
+}
+#define CoCreateInstance SpyCoCreateInstance
+struct Notification : IMMNotificationClient {
+    explicit Notification(void *) {}
+    ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID,void **) override { return E_NOINTERFACE; }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow,ERole,LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR,DWORD) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR,const PROPERTYKEY) override { return S_OK; }
+};
+class WASAPIContext {
+public:
+    WASAPIContext();
+    bool InitOutputDevice(std::string_view,LatencyMode,bool *);
+    void Stop() {}
+    void Start() {}
+    void SetErrorString(const char *text,HRESULT) { error=text; }
+    bool TryInitAudioClient3(IMMDevice *,LatencyMode) { return false; }
+    bool TryInitAudioClient(IMMDevice *,LatencyMode) { return false; }
+    ComPtr<IMMDeviceEnumerator> enumerator_;
+    Notification notificationClient_;
+    std::mutex deviceLock_;
+    std::string curDeviceId_,curDeviceName_,error;
+    std::unique_ptr<float[]> tempBuf_;
+    HANDLE audioEvent_{};
+    bool audioClient_=false,audioClient3_=false;
+    LatencyMode latencyMode_=LatencyMode::Safe;
+};
+'''
 
 class WindowSelectionTests(unittest.TestCase):
     def test_window_identity_cannot_enter_headless_automation(self):
@@ -153,6 +204,25 @@ assert(closing && !input.focused); return 0;
             'assert(!g_Config.iDisableHLE && !g_Config.iForceEnableHLE && g_Config.iCpuCore==3);\n'
             'assert(g_Config.bEnableSound && !g_Config.bDumpAudio);\n'
             'assert(g_Config.iGameVolume==100 && g_Config.iReverbVolume==100); return 0; }\n')
+        audio = files['Windows/WASAPIContext.cpp'].decode()
+        cls.compile('audio-failure', AUDIO_FAILURE_SPIES+
+            definition(audio, 'WASAPIContext::WASAPIContext()')+'\n'+
+            definition(audio, 'bool WASAPIContext::InitOutputDevice(')+r'''
+DWORD Probe(WASAPIContext *context,const char *id) {
+    __try {
+        bool reverted=true;
+        const bool success=context->InitOutputDevice(id,LatencyMode::Safe,&reverted);
+        return success || reverted ? 71 : 0;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+}
+int main() {
+    WASAPIContext context;
+    const DWORD first=Probe(&context,""),second=Probe(&context,"specific-endpoint");
+    std::printf("nullEnumerator=%d; defaultFailure=0x%08lx; namedFailure=0x%08lx; error=%s\n",
+        !context.enumerator_,first,second,context.error.c_str());
+    return !context.enumerator_ && !first && !second && context.error.find("PSPLLR")!=std::string::npos ? 0 : 1;
+}
+''')
 
     @classmethod
     def compile(cls, name, text, extra=()):
@@ -248,6 +318,11 @@ assert(closing && !input.focused); return 0;
     def test_post_ini_policy_restores_normal_audio_and_fixed_execution_selection(self):
         result = self.run_binary('config')
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_actual_wasapi_constructor_failure_rejects_before_endpoint_access(self):
+        result = self.run_binary('audio-failure')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        self.assertIn('nullEnumerator=1; defaultFailure=0x00000000; namedFailure=0x00000000', result.stdout)
 
 
 if __name__ == '__main__':

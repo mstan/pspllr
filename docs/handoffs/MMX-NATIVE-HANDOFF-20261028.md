@@ -8,14 +8,16 @@ verification, head `edd90bf`/base `09a7426`:
 that bounded slice. Its validator directed ONE next A1 native window host;
 `beads-tud.30.17.1` is claimed, with no A3/A5/gameplay work in parallel.
 
-The current shared cache is `pspllr-overlay-12-window`; the new
-`pspllr-window-12/installation/PSPLLR.exe` builds,56host methods and31 actual
-admission-only probes pass. `prepared-window-12` is prepared and never opened.
+The current shared cache is `pspllr-overlay-13-window`; the new
+`pspllr-window-13/installation/PSPLLR.exe` builds,57host methods and31 actual
+admission-only probes pass. `prepared-window-13` is prepared and never opened.
 No game/window/audio endpoint/controller device has run through this host.
 All actual interactive observations remain Unverified; headless09 is not its
 gameplay witness. Root checks precede a fresh validation-only subagent, then a
 stacked PR only after its pass and next-item instruction after PR verification.
 No merge or visible launch is authorized. [Window evidence](../PSPLLR_WINDOW_HOST_RESULTS.md).
+
+Initial12/head4b22016 was rejected for a null audio-enumerator crash after failed COM construction. Root reproduced it without devices and added an explicit initializer guard plus actual-constructor/full-initializer regression;13 repairs this boundary, awaiting the same validator. No PR yet.
 
 ## Prior serial A1 entry checkpoint
 

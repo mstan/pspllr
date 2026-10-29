@@ -106,7 +106,7 @@ struct Input {
 WINDOW = r'''
 // SPDX-License-Identifier: GPL-3.0-only
 // PSPLLR owns this host. PPSSPP/Dolphin StereoResampler and PPSSPP WASAPIContext
-// are adopted unchanged, retaining their original file notices and provenance.
+// are adopted with retained notices; WASAPI has an explicit startup-failure guard.
 #include "ppsspp_config.h"
 #include "headless/WindowsHeadlessHost.h"
 #include "headless/PspllrWindow.h"
@@ -330,8 +330,8 @@ def apply(files, root):
     files['headless/PspllrWindowInput.h'] = INPUT.encode()
     original = git(root, 'show', 'HEAD:headless/WindowsHeadlessHost.cpp')
     files['headless/WindowsHeadlessHost.cpp'] = (original[:original.index('#include')] + WINDOW).encode()
-    # Freeze the newly selected audio/input source boundary as well as generated
-    # code; these remain unchanged donor implementations, not owned rewrites.
+    # Freeze the selected audio/input source boundary. These retain donor
+    # identity; the audio startup guard below is an explicit adaptation.
     import subprocess
     from xmb_build import GIT
     for source in ('Windows/WASAPIContext.cpp', 'Windows/WASAPIContext.h',
@@ -356,4 +356,13 @@ def apply(files, root):
         '\t\tif (errorMessage) *errorMessage = "PSPLLR: selected D3D11 initialization failed";\n'
         '\t\treturn false;\n\t}\n') + graphics[end:]
     files['Windows/GPU/D3D11Context.cpp'] = graphics.encode()
+    audio_name = 'Windows/WASAPIContext.cpp'
+    audio = files[audio_name].decode()
+    audio = replace_once(audio, '\t*revertedToDefault = false;',
+        '\t*revertedToDefault = false;\n'
+        '\t// Construction can fail before an endpoint enumerator exists.\n'
+        '\tif (!enumerator_) {\n'
+        '\t\tSetErrorString("PSPLLR: Windows audio device enumeration unavailable", E_UNEXPECTED);\n'
+        '\t\treturn false;\n\t}\n')
+    files[audio_name] = audio.encode()
     return files
