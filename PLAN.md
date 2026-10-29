@@ -656,8 +656,8 @@ ownership, whole-game coverage, performance or LLE agreement.
 | Original catalog state | Rows | Count |
 |---|---|---:|
 | Bounded implementation complete, historical GoW scope | 1 | 1 |
-| Partial implementation/evidence, acceptance still open | 3,4,6,7,8,18–24,31–36 | 18 |
-| Open candidate or functional/delivery gap | 5,9–17,28–30,37 | 14 |
+| Partial implementation/evidence, acceptance still open | 3,4,6,7,8,14,18–24,31–36 | 19 |
+| Open candidate or functional/delivery gap | 5,9–13,15–17,28–30,37 | 13 |
 | Parked GoW scope, unfinished | 2,25–27 | 4 |
 | Total | 1–37 | 37 |
 
