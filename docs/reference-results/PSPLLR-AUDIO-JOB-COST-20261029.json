@@ -233,5 +233,24 @@
       "bytes": 1721,
       "sha256": "b04ee0e33e6576a44262dbf5b520c628f6ac3021198c7dcb1cb8de26b9741c20"
     }
-  ]
+  ],
+  "fresh_review": {
+    "status": "PASS-precise-deferral",
+    "reviewed_head": "80a50e3370baebb25d9dae47806ea10fba00f4fa",
+    "checks": 365,
+    "artifacts": 73,
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-audio-01\\disposition.json",
+      "sha256": "e0f50f7cbae1c4e097ec9f5852f0c18e0da65476ae4084fe84b8ee7414cdb22a"
+    },
+    "root_reproduced_checks": 365,
+    "root_validation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-audio-controls-01\\validation.json",
+      "sha256": "b6e3ec600511dc09ef034b15e8dd2a5584bcb35075979636d684ad8c1e0a7250"
+    },
+    "beads_status": "deferred",
+    "catalog16": "Open",
+    "success_pr": false,
+    "next_single_item": "A5 catalog17 file/media I/O reached-job cost; beads-tud.30.16.5"
+  }
 }

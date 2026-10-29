@@ -2,7 +2,8 @@
 
 `beads-tud.30.16.4`, campaign `beads-2wy8.1`, catalog16. Root passes153 source,
 raw-output and preservation checks. This slice proposes a precise deferral;
-fresh validation-only disposition is required before advancing. No audio
+fresh validation passes365 checks and73 pinned artifacts. Root independently
+reproduces all365; `.30.16.4` is deferred/unresolved. No audio
 optimization candidate, default change or success PR is produced. Native30
 remains the explicit frozen production baseline. Catalog16 stays **Open**.
 
@@ -91,4 +92,5 @@ The catalog remains1 bounded historical completion,19 partial,13 open and4
 parked GoW rows. The [machine-readable receipt](reference-results/PSPLLR-AUDIO-JOB-COST-20261029.json)
 retains source/binary/input/runner/reservation identities, raw measurements,
 observer limits and the remaining publication/timing work. PLAN is the sole
-queue; no next item before the fresh validator's disposition.
+queue. The same validator directs ONE catalog17 file/media I/O reached-job cost
+item after this root reproduction and precise Beads deferral.

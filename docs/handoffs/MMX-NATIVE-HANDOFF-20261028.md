@@ -1,6 +1,39 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 native audio job item
+## Current serial A5 file/media I/O job item
+
+Audio `.30.16.4` is deferred/unresolved after fresh validation passes365checks/
+73pinned artifacts and root independently reproduces all365 under reservation.
+No candidate/default/successPR; catalog16Open, no speedup/audio/LLE gate closes.
+Disposition `validator-a5-audio-01/disposition.json`, SHA256
+`e0f50f7cbae1c4e097ec9f5852f0c18e0da65476ae4084fe84b8ee7414cdb22a`.
+Same validator directs ONE A5catalog17 file/media I/O reached-job cost item.
+Root looked up campaign/owning issues, claimed `beads-tud.30.16.5`, and related
+campaign `beads-2wy8.1`. PLAN remains sole queue. Start retained profiles/inputs;
+smallest missing boundary witness before coherent candidate or precise deferral.
+Preserve bytes/position/EOF/errors/cancel/completion/guesttime/ownership and one
+domain. Native30 frozen baseline; cache SOURCE30/COMPILED34diagnostic. Use exact
+frozen receipts. PR7 head0e61f275/base6f84592 OPEN/UNMERGED; remote strategyb18.
+No next item until fresh validator/PR-or-disposition and ONE next instruction.
+No audio toggle, coverage/hint/upload tuning, gameplay/visible/device/endpoint/
+hardware/strictboot/GoW excursion or merge. Preserve9WIP/native saves/owner/
+genuineXMB/prior builds/window13unopened. Fullcatalog1historicalboundedcomplete/
+19partial/13open/4parkedGoW. FinalLLErequired/deferred. Central latest milestone
+sync pending; prior attempts found anotherhelper, no forcedlocks.
+
+Latest catalog17 root witness35:1,130rows/zero drops,363worker reads/11,131,768
+bytes/15.6085ms nestedhostwall,369existingbulk reads/5.8119ms.107root source/output/
+preservation checks pass. FullPCM/six guestcheckpointsexactto30;14s/RAM vary.
+No optimizationcandidate/default; propose precise further-read-batching deferral
+because existingISO/localloader already reads aligned ranges in bulk and no
+material redundant read work demonstrated. Completionwait/coldstorage/EOF/error/
+cancel/open paths and other scenes unqualified; catalog17Open. Fresh disposition
+required before next. Cache SOURCE30 restored, COMPILED35diagnostic; frozen30
+only production baseline. [Evidence](../PSPLLR_IO_JOB_COST_RESULTS.md).
+Latest normal centralpush failed104.1sec with remoteSSHconnectionreset; updates
+remain localdurable, no force/kill/lock changes. Retry prescribedhelper later.
+
+## Prior serial A5 native audio job item
 
 PR7 https://github.com/mstan/psprecomp/pull/7 is independently verified OPEN/
 UNMERGED: exacthead0e61f275/base6f84592/all10remote blobs byte-exact,59remote

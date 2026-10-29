@@ -637,7 +637,7 @@ head0e61f275/base6f84592/all10remote blobs is verified open/unmerged (59checks).
 Only the bounded child closes; catalog14 remains Partial. Validator directs ONE
 catalog16 native audio job item. [Evidence](docs/PSPLLR_TRANSFER_UPLOAD_RESULTS.md).
 
-**Current item A5 catalog16 native audio jobs (`beads-tud.30.16.4`):** claimed
+**Prior item A5 catalog16 native audio jobs (`beads-tud.30.16.4`):** claimed
 under `.30.16`, related to campaign `beads-2wy8.1` after owning-issue lookup.
 Reuse retained SAS/ATRAC/codec profiles and complete PCM; obtain only the smallest
 missing reached-job cost/branch/input witness. Choose one material coherent
@@ -665,8 +665,35 @@ sample values recounted without an audio/gain/quality claim. No optimization
 candidate/default change: simple inline execution can move output publication
 and state seen by the post-enqueue timing estimate; no coherent replacement is
 established. Propose precise deferral, not row completion or successPR. Fresh
-validator disposition remains before next item. Cache source30 restored exactly,
-compiled cache34diagnostic. [Evidence](docs/PSPLLR_AUDIO_JOB_COST_RESULTS.md).
+validation passes365checks/73pinned artifacts; root independently reproduces all365.
+`.16.4` is deferred/unresolved; catalog16 stays Open, no success PR. Validator directs
+ONE catalog17 file/media I/O cost item. Cache source30 restored exactly, compiled
+cache34diagnostic. [Evidence](docs/PSPLLR_AUDIO_JOB_COST_RESULTS.md).
+
+**Current item A5 catalog17 file/media I/O jobs (`beads-tud.30.16.5`):** claimed
+under `.30.16`, related to campaign `beads-2wy8.1` after owning-issue lookup.
+Reuse retained native19/native30 profiles and actual file/media input evidence;
+obtain only the smallest missing reached-job cost/bytes/position/EOF/error/
+cancel/completion/guest-time witness. Choose one demonstrated material coherent
+buffered/batched job or precise deferral. Preserve data/ranges/returns/errors,
+positions, ownership/lifetime, asynchronous ordering and one runtime authority.
+Native30 frozen production is baseline; cache SOURCE30/COMPILED34diagnostic.
+Use exact receipts, no cached executable. Final LLE comparison required/deferred;
+unsupported original requests still reject honestly. Root implements/verifies
+one item, then fresh validator and PR-or-Beads-disposition before its ONE next
+instruction. No audio thread toggle, coverage/hint/upload tuning, matrix,
+gameplay expansion, unsolicited visible/desktop/device/audio-endpoint/hardware/
+strict-boot/GoW work or merge. Preserve9WIP/saves/owner/genuineXMB/builds/window13.
+
+Root private35 witness completes1,130rows/0drops:363worker reads return11,131,768
+bytes,15.6085ms nestedhostwall; ISO5.7431ms inside worker.369raw bulk reads
+(1–1,120sectors) cost5.8119ms; aligned ranges already one ReadBlocks/ReadAt.
+107root checks pass; fullPCM/six guest checkpoints exact to30,14s/RAM vary.
+No product candidate/default: propose precise further-read-batching deferral,
+not row completion or a claim all I/O is cheap. Cold storage, completion waits,
+errors/EOF/cancel/open and other scenes remain unqualified. Fresh disposition
+before next item; cache source30 restored/compiled35diagnostic.
+[Evidence](docs/PSPLLR_IO_JOB_COST_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|

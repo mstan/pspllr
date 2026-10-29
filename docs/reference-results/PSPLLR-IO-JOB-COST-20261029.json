@@ -1,0 +1,220 @@
+{
+  "schema": "pspllr.io-job-cost.v1",
+  "status": "root-proposes-precise-read-batching-deferral-fresh-review-required",
+  "issue": "beads-tud.30.16.5",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 17,
+  "diagnostic_only": true,
+  "optimization_candidate_built": false,
+  "product_source_default_changes": false,
+  "check_count": 107,
+  "production_baseline": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-transfers-30-native\\installation\\PSPLLR.exe",
+    "sha256": "5c65e1f384082554733cc3ef9742b0da32cbf2d046970467cd082b5a008d68e0",
+    "bytes": 35852800
+  },
+  "service_selector": [
+    {
+      "slot": 28693,
+      "nid": 2309658886,
+      "name": "sceIoOpenAsync",
+      "calls": 7,
+      "inclusiveHostNs": 161300
+    },
+    {
+      "slot": 28688,
+      "nid": 669722552,
+      "name": "sceIoLseek",
+      "calls": 8,
+      "inclusiveHostNs": 22100
+    },
+    {
+      "slot": 28692,
+      "nid": 278876348,
+      "name": "sceIoOpen",
+      "calls": 10,
+      "inclusiveHostNs": 69300
+    },
+    {
+      "slot": 28709,
+      "nid": 322371585,
+      "name": "__IoAsyncFinish",
+      "calls": 42,
+      "inclusiveHostNs": 461900
+    },
+    {
+      "slot": 28691,
+      "nid": 1907465847,
+      "name": "sceIoLseekAsync",
+      "calls": 7,
+      "inclusiveHostNs": 4100
+    },
+    {
+      "slot": 28677,
+      "nid": 2900969192,
+      "name": "sceIoGetstat",
+      "calls": 1,
+      "inclusiveHostNs": 14600
+    },
+    {
+      "slot": 28696,
+      "nid": 1784909187,
+      "name": "sceIoRead",
+      "calls": 342,
+      "inclusiveHostNs": 5190500
+    },
+    {
+      "slot": 28684,
+      "nid": 2165066691,
+      "name": "sceIoClose",
+      "calls": 10,
+      "inclusiveHostNs": 271900
+    },
+    {
+      "slot": 28695,
+      "nid": 844229206,
+      "name": "sceIoPollAsync",
+      "calls": 84,
+      "inclusiveHostNs": 114700
+    },
+    {
+      "slot": 28697,
+      "nid": 2696259522,
+      "name": "sceIoReadAsync",
+      "calls": 21,
+      "inclusiveHostNs": 33200
+    },
+    {
+      "slot": 28685,
+      "nid": 4284039350,
+      "name": "sceIoCloseAsync",
+      "calls": 7,
+      "inclusiveHostNs": 13900
+    }
+  ],
+  "service_selector_total_ns": 6357500,
+  "scopes": {
+    "1": {
+      "calls": 363,
+      "host_ns": 15608500,
+      "result_sum": 11131768,
+      "threads": [
+        11800842703074624153
+      ]
+    },
+    "2": {
+      "calls": 373,
+      "host_ns": 6139000,
+      "result_sum": 13484580,
+      "threads": [
+        130064553925150143,
+        3539967590090031735,
+        11800842703074624153
+      ]
+    },
+    "3": {
+      "calls": 25,
+      "host_ns": 75100,
+      "result_sum": 25,
+      "threads": [
+        130064553925150143,
+        3539967590090031735,
+        11800842703074624153
+      ]
+    },
+    "4": {
+      "calls": 369,
+      "host_ns": 5811900,
+      "result_sum": 369,
+      "threads": [
+        130064553925150143,
+        3539967590090031735,
+        11800842703074624153
+      ]
+    },
+    "worker_iso": {
+      "calls": 363,
+      "host_ns": 5743100,
+      "bytes": 11131768
+    },
+    "raw_bulk": {
+      "calls": 369,
+      "bytes": 13475840,
+      "min_sectors": 1,
+      "max_sectors": 1120
+    }
+  },
+  "functional": {
+    "pcm_exact": true,
+    "guest_checkpoints_exact": true,
+    "differing_images": [
+      "screen-14.0.png"
+    ],
+    "ram_equal": false,
+    "audio_seconds": 37.021315192743764
+  },
+  "observer_rows": 1130,
+  "observer_dropped": 0,
+  "scope": "Whole process normal completion, including startup and continuation after36s; no new guest clocks read by observer",
+  "timing_limits": "Nested host steady wall includes instrumentation/preemption and child storage; not exclusive CPU, production A/B, speedup, hardware timing or LLE agreement",
+  "final_lle_comparison": "required-deferred",
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\io-attribution-35-source-pins.json",
+      "bytes": 12822,
+      "sha256": "cd3d33822d20595f03d824d0e755039089f1c11645bcc835f34fbaa97ac43940"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-io-attribution-35\\receipt.json",
+      "bytes": 68347,
+      "sha256": "17336608b39180249274c68721a0ce24864178a4a21e06cb58c8ad2b286795b6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-io-attribution-35\\receipt.json",
+      "bytes": 27631,
+      "sha256": "1c344d911fc1aecacf90370a088edbc60fb75b2206674c600f34c23a4f3b5e25"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-io-attribution-35\\receipt.json",
+      "bytes": 267031,
+      "sha256": "5133ba908bed62d139668cfa30c47c8df329e5a9ce9c985ea1aa87d4cfb8f37c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-io-attribution-35\\console.txt",
+      "bytes": 230493,
+      "sha256": "b7a60b3dbad63e3006d1f8dd9efa94ae39dcd0f0e460a3a6083f3a3f68003777"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-private-io-attribution-35.json",
+      "bytes": 981,
+      "sha256": "8b4d8785d8a025c36b8d0d738843d69ff8966f119ec2c7a69880457721193c83"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-overlay-io-attribution-35.json",
+      "bytes": 2308,
+      "sha256": "97704acfd8f19f9002f37baef7a5a139bfcc4c15a7e432b014ba942eec1e558e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-io-attribution-35.json",
+      "bytes": 2105,
+      "sha256": "a0f08abeeb5c25559c19ed9e7abf75cc8669135edb3580cf4bb8a66bad350648"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-io-attribution-35.json",
+      "bytes": 2658,
+      "sha256": "6c9c4568d8caf03e7620049ccf6f6ced4f0e3355c5ffb21014768cec0f31936f"
+    }
+  ],
+  "decision": "Defer extra read batching for this reached prefix: existing ISO aligned middle sectors already use bulk ReadBlocks/one local ReadAt; raw bulk read5.8119ms and fullworker15.6085ms nestedhostwall do not demonstrate a material redundant read package. Completion waits/coldstorage/error/cancel/open costs and other scenes remain unqualified; not proof allIOcheap or nofutureopportunity. No optimization candidate/default/successPR.",
+  "catalog17": "Open; no completed optimization; precise child deferral pending fresh disposition",
+  "boundary_obligations": [
+    "data and valid ranges",
+    "positions and byte/unit return counts",
+    "EOF/short/error behavior",
+    "cancel/completion/callback/wait ordering",
+    "memory/code invalidation and visibility",
+    "ownership/lifetime",
+    "meaningful guesttime and one authority"
+  ],
+  "unreached": "No zero/EOF/short/error read reached; cancellation/completion-wait/open/path/cold-storage/decode not measured by these scopes."
+}
