@@ -882,7 +882,7 @@ Partial/fullcounts1/20/12/4, finalLLErequired/deferred and othergates open.
 [Evidence](docs/PSPLLR_INSTRUCTION_DIAGNOSTICS_RESULTS.md).
 
 
-**Current item A5 catalog12 geometry/resource reuse (`beads-tud.30.16.11`):**
+**Prior A5 catalog12 geometry/resource reuse (`beads-tud.30.16.11`), deferred:**
 claimed under `.30.16` after campaign/normal owning-issue lookup, related to
 `beads-2wy8.1`. Prior callback finalPASS407checks/83methods and exactPR9remote
 head73f48b30/base5d6/all14blobs OPEN/UNMERGED directs this ONE item. Frozen
@@ -915,8 +915,29 @@ Root90methods/archival90noskips/sourcepolicyPASS. Only4graphicsfileschanged,
 public2trackedrestored/2newremoved. All35SOURCE42 byteexact,3newdonorfiles exact
 pinnedHEADgitblobs(originalcheckoutlineendingbytesnotretained). COMPILED45diagnostic;
 useexplicitfrozen42. `.16.11` DEFERRED/unresolved NOTclosed; catalog12Open/counts
-unchanged1/20/12/4, no successPR. Root742checks/433pins PASS; FRESHfailuregate stillheldbeforenextitem.
+unchanged1/20/12/4, no successPR. Root742/433pins plus fresh269+25=1036recordedchecks/90methods FINALPASS; rootALL29artifacts exact. No successPR. Samevalidator directs catalog13 below.
 [Current boundary/evidence](docs/PSPLLR_PIXEL_RESOURCE_REUSE_RESULTS.md).
+
+**Current item A5 catalog13 duplicate raster/readback (`beads-tud.30.16.12`):** claimed
+under `.30.16` and related to `beads-2wy8.1` after campaign/parent/title lookup.
+Fresh resourcefailure validator final6a58df35/rootALL269+25 controls reproduces
+and directs this ONE item. Start reviewed frozen native42/currentrestored sources,
+retained27/38attribution and43/45selectors. COMPILED45diagnostic: explicitfrozen42.
+Assess existingdonor authoritative-image/reuse before localfixes; smallestmissing
+reached combined cost/content/ownership witness, then ONE coherent materialization
+package or precise unresolveddeferral. Preserve content/state/generation/dependency
+identity, CPU/MPEG/GPU writes/visibility/aliases, CPUframebufferaccess, feedback/
+readback/captures, lifetime/ownership/errors/completion/callbackorder/guestclock/
+continuation in onedomain. Existing36s/exact110s onlywhenuseful, matchedmutedreserved
+raw pergame costs. Rootserialchecks then FRESHvalidator; successstackedPR9/SAME
+remoteallblobgate or precise Beadsfailure/rootALLaddedcontrols, thenONE next.
+Do not reopen/tune rejected44/resource/uploads or unrelated decoder/hints/audio/
+I/O/events; no gameplay/matrix/coverage/strictboot/GoW/visible/desktop/device/
+hardware/merge. Preserve9WIP/native saves/settings/owner/genuineXMB/GoW/builds/
+evidence/unopened13. Catalog13Open/fullcounts1historical20Partial12Open4Parked;
+wholefloor/opt-outs/A6/deliveryopen, finalLLErequired/deferred. Baseline14s/RAM/
+PCM/rawtickvariation undiagnosed, no harmless/repaired claim.
+
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -965,7 +986,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 9 | RAM/code-write paths | **Partial bounded candidate.** Native37 specializes the exact original mainRAM instruction-address predicate, retaining the original fallback and every live-word check.79methods/200root checks and four matched MMX pairs pass; cost neutral/inconclusive, no speedup or reproducible regression. Fresh224checks/79methods and exact PR8 remote16blob gate pass; OPEN/UNMERGED. Other RAM/write/MMIO/alias/cache paths stay unqualified; no residual/VRAM/runtime-page coverage conversion. |
 | 10 | Whole mathematical jobs | **Open.** Static per-op VFPU emission is CPU coverage, not completion of whole matrix/skinning/transform HLE jobs. Attribute useful combined jobs before replacement. |
 | 11 | GE batching/decoded reuse | **Open.** Preserve live command effects, content/generation/state identity and continuation. |
-| 12 | Geometry/resource reuse | **Open.** Complete dependency/lifetime invalidation plus measured benefit. |
+| 12 | Geometry/resource reuse | **Open/deferred.** Candidate44 reduces pixel-texture creations581to1, but CPU confirmation+15.22/+4.99% fails runtime gate. Rejected; source42 restored, fresh1036checks/90methods and root reproduction validate failure. No success PR or completed optimization. |
 | 13 | Duplicate raster/readback | **Open.** One authoritative image with correct feedback, CPU access and capture behavior. |
 | 14 | Transfer/conversion batches | **Partial.** Native30 removes reached matching-RGBA D3D11 staging work;75methods/273fresh/root checks and two matched MMX pairs pass. Process cost neutral/inconclusive. PR7 exact head/base/all10blobs verified open/unmerged. Other transfer/conversion jobs, overlaps/partial writes/visibility and consumers remain unqualified. |
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |

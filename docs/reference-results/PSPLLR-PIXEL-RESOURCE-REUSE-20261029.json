@@ -148,7 +148,7 @@
     "parked": 4
   },
   "limitations": "Resource creation reduced581to1, no reliable neutral-positive MMX CPU. GPU VRAM/driver copies not measured. RAM is digest only;14s/RAM variation preexisting/undiagnosed. PCM/report checks not wholeLLE/audioAV/interactive/gameplay/delivery acceptance. API/Draw/converter/hash doubles explicit. Other games/backends not runtime-qualified.",
-  "status": "rejected-not-promoted-deferred-unresolved-fresh-review-pending",
+  "status": "rejected-not-promoted-deferred-unresolved-final-reviewed",
   "root_audit": {
     "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\resource-retirement-audit-44-v2.json",
     "bytes": 186639,
@@ -294,5 +294,40 @@
     "bytes": 376,
     "sha256": "667c8ad4242ac5553023eac8efaa203083449b2198eebaa1044ae0a9fbbd474b"
   },
-  "fresh_validation": null
+  "fresh_validation": {
+    "status": "FINAL_PASS_FAILURE_DISPOSITION",
+    "disposition": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-resources-01\\disposition.json",
+      "bytes": 23451,
+      "sha256": "6a58df35797f7293b151d9cdeafaba7553c39ccc94f697e744c69433522b295a"
+    },
+    "initial_assessment": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-resources-01\\initial-assessment.json",
+      "bytes": 4288,
+      "sha256": "f856caf758e62ab7e3f177d9523435f8b2ab8c0bcf639789891cee8568bf49b4"
+    },
+    "root_reproduction": {
+      "bytes": 19301,
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-resources-controls-01\\root-reproduction.json",
+      "sha256": "25447a82ba28d2a666c594b5f3445aa4655bd28977b1bba32b73ba5a708d204b"
+    },
+    "final_root_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-resources-controls-01\\final-receipt.json",
+      "bytes": 668,
+      "sha256": "30c7b97417aa9c5efa4fa3908188ac89e3bb23076c1bf04892f77625d9d92e54"
+    },
+    "validation": {
+      "added_main_checks": 269,
+      "added_preservation_checks": 25,
+      "byte_identical_artifacts": 29,
+      "cache_assertions": 39,
+      "host_methods": 90,
+      "raw_observer_negative_controls": 9,
+      "root_audit_checks": 742,
+      "root_audit_pins": 433,
+      "semantic_mutants_rejected": 5
+    },
+    "recorded_total_checks": 1036,
+    "next_catalog_row": 13
+  }
 }

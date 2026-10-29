@@ -117,7 +117,7 @@ The issue is **deferred/unresolved**, not closed. Catalog12 stays Open and the
 37-row ledger remains1 historical bounded completion /20 Partial /12 Open /
 4 Parked. Source-format/hash-only identity risks and frame-counter/driver-cost
 uncertainties remain recorded; the rejected prototype does not repair the
-production cache. Fresh validation of this failure disposition is pending.
+production cache. Fresh validation supports this failure disposition; no objective product finding remains.
 
 Final LLE/native comparison remains
 required and deferred; whole-game opt-outs, broad mechanics/progression, progress
@@ -136,3 +136,13 @@ audit assumed nonexistent pool stdout sidecars; its script, failure and replay
 folder remain retained. V2 reads the actual structured pool JSON, route console
 and raw samples. No game/test rerun was needed for that harness correction.
 [Machine-readable evidence](reference-results/PSPLLR-PIXEL-RESOURCE-REUSE-20261029.json).
+
+The same fresh validator issues FINAL PASS for this failure disposition after
+742 root checks plus269 independent main controls and25 preservation controls
+(1,036 recorded checks;90 host methods). Root reproduces every added control,
+39 cache assertions, five semantic mutants and nine observer-tamper controls.
+All29 compared source/result/stdout/stderr artifacts are byte-identical. The
+original ambiguous validation-selector failure also reproduces; the corrected
+script differs only in that selector. The final disposition and immutable root
+proof are pinned in the machine-readable result. The same validator directs ONE
+next PLAN catalog13 duplicate raster/readback item; it does not complete catalog12.

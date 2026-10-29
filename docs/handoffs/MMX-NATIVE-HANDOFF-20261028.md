@@ -1,6 +1,26 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 geometry/resource reuse item
+## Current serial A5 duplicate raster/readback item
+
+Resource `.16.11` failuredisposition FINALPASS6a58df35797f7293b151d9cdeafaba7553c39ccc94f697e744c69433522b295a.
+Root reproducesALL269+25 addedcontrols/39cacheassertions/fivemutants/nineobserver
+controls/90methods;ALL29artifacts byteexact, originalharnessfailure reproduced.
+Root742+269+25=1036recordedchecks. Candidate44REJECTED/notpromoted/catalog12OPEN/
+deferred-unresolvedNOTclosed/noPR. Samevalidator directs ONE catalog13duplicate
+raster/readback. Claimed beads-tud.30.16.12/campaignrelated afterlookup; no duplicate owner.
+PLANsolequeue. Reviewed frozen42 baseline/all35SOURCE42exact+3pinneddonorblobs,
+COMPILED45diagnostic/useexplicitfrozen42. Start retained27/38attribution/43/45
+selectors and existingdonorreuse; smallestmissing combinedcost/content/ownership
+witness, thenONE coherent authoritative-image package orprecisedeferral. Preserve
+visibility/aliases/feedback/readback/captures/lifetime/order/guesttime/continuation.
+Rootserialchecks thenFRESHvalidator/PR-or-Beads/SAMEgate/rootrepro/ONE next.
+No rejected44retuning/unrelatedoptimizations/gameplay/coverage/matrix/visible/
+desktop/device/hardware/strictboot/GoW/merge. Preserve9WIP/saves/settings/owner/
+genuineXMB/GoW/builds/evidence/unopened13; fullcounts1/20/12/4, finalLLErequired/
+deferred, wholefloor/optouts/A6/deliveryopen. Centralpush100.3sexit0 syncedproposal;
+fresh/root/final/claimnotes localdurable fornormalnextsync, noforcedlocks.
+
+## Prior serial A5 geometry/resource reuse item
 
 Callback `.16.10` bounded implementation/review/PR scope closes after fresh407
 checks/83methods, rootreproducedALL26semantic+96remotecontrols exact. PR9 exact
@@ -35,7 +55,7 @@ Root90/archival90methodsnoskips/sourcepolicyPASS. Fullhelper/testcontext archive
 2trackedpublicfilesrestored/2newremoved. All35SOURCE42byteexact;3newdonorfiles
 exactpinnedHEADgitblobs(originalcheckoutlineendingbytesnotretained),COMPILED45
 diagnostic/useexplicitfrozen42. `.16.11`DEFERRED/unresolvedNOTclosed/catalog12OPEN/
-counts1/20/12/4/no successPR. Root742checks/433pins PASS; FRESHfailuregate heldbeforeanynextitem.
+counts1/20/12/4/no successPR. Root742 plus fresh269+25=1036recordedchecks/90methods FINALPASS; rootALL29artifacts exact. Final6a58df35 directs current catalog13 above, no successPR.
 [Resource boundary](../PSPLLR_PIXEL_RESOURCE_REUSE_RESULTS.md).
 
 ## Prior serial A5 diagnostic no-op call-boundary item
