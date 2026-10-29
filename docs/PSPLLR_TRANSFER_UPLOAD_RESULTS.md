@@ -1,0 +1,103 @@
+# PSPLLR: reached MMX transfer uploads
+
+`beads-tud.30.16.3`, campaign `beads-2wy8.1`, catalog14. Root validation passes;
+fresh independent validation and PR verification are still required. This is a
+bounded upload implementation, with **neutral/inconclusive** measured process
+cost. It does not complete the transfer catalog row or establish a speedup.
+
+The earlier native19 profile selected `sceDmacMemcpy`:424 calls and376.7113ms
+inclusive. A private native26-derived timing build29 resolves that lead: all424
+requests copy557,056 bytes from RAM into one of two VRAM framebuffer addresses.
+Their summed host time is244.1655ms, including236.2243ms inside framebuffer
+uploads and6.3283ms copying the guest bytes. These are nested steady-clock host
+times, including driver work, waiting, preemption and instrumentation. Do not add
+nested scopes or compare29 with19 as a performance result. No readback or blit
+path is reached by these transfers. A separate private31 witness confirms the
+actual candidate path:424 qualifying transfers,348 direct uploads and76 existing
+content-cache hits. All424 request/return/PC/guest-clock/deadline fields match29.
+This confirms reached work removal; its instrumented timings are not included
+in the matched performance samples. All424 request/clock/deadline/result rows are
+retained without drops;36 compiled actual-DMAC controls confirm the observer's
+equivalence against the original source with mocked lower boundaries.
+
+Native30 changes only `MakePixelTexture` in the adopted framebuffer manager.
+When D3D11 receives matching RGBA8888 bytes with a usable row pitch, it uploads
+the visible rectangle using the existing `UpdateTextureRegions` interface.
+The adopted D3D11 backend implements that interface through `UpdateSubresource`.
+This removes the temporary staging-texture allocation, mapping, intermediate
+pixel copy and resource copy from this matching upload path. New textures are
+initialized by that upload before their first draw. Existing retired textures
+receive the same full rectangle. Content hashing, exact-content cache hits,
+the existing three-frame retirement check, rendering and upload statistics stay
+intact. Other backends, formats and unsupported geometry retain the original
+conversion callback. No platform-specific headers, assembly or new host API
+dependency enter the common source.
+
+All33 native26 frozen source files remain identical, including the full AOT
+translation unit, guards, CPU policy and kernel/service lifecycle. Only the
+framebuffer source is added to the generated closure. Actual DMAC copying,
+range/error handling, aliases and overlap behavior, video propagation, memory
+tags, CPU/GPU invalidation, ownership, ordering and guest completion/deadlines
+remain unchanged. This change does not move more guest instructions from the
+interpreter. The executable grows512 bytes, from35,852,288 to35,852,800.
+
+Four fresh muted, capacity-reserved MMX startup/movie/title prefixes run in
+A/B/B/A order on one host, with identical D3D11 settings, input, affinity3 and
+the same frozen measurement runner. There is no instruction profiler, stack
+sampler or private transfer observer in these cost runs.
+
+| Sample | Package | Process CPU seconds | Host seconds with observer | Peak resident MiB | Boot-ready seconds |
+|---|---|---:|---:|---:|---:|
+| A1 | native26 | 3.593750 | 3.875 | 462.301 | 0.640 |
+| B1 | native30 | 3.656250 | 4.062 | 463.227 | 0.657 |
+| B2 | native30 | 3.546875 | 4.015 | 432.293 | 0.547 |
+| A2 | native26 | 4.046875 | 4.422 | 432.734 | 0.531 |
+
+CPU changes are+1.74%/-12.36%; host changes are+4.83%/-9.20%, with baseline
+variation. Treat these samples as neutral/inconclusive, with neither a proven
+speedup nor a reproducible regression. The owner accepts per-consumer neutral
+results. The implementation eliminates the selected staging route, while the
+current data do not establish an end-to-end runtime gain. No additional matrix
+or repeated gameplay campaign is used to chase a favorable number.
+
+The measured interval runs from paused CPU entry to the last paused checkpoint
+and includes debugger observations. Memory is queried before the RAM observer,
+outside the CPU interval. Boot-ready includes debugger connection. These are
+not interactive frame-time, isolated startup-latency or audio/A-V measurements.
+Headroom only admits the workload; it does not establish a win.
+
+Each pair matches all six PNGs, the entire32MiB RAM hash and complete PCM.
+Across baselines, the14-second animation and full RAM vary; this variation is
+retained, not diagnosed or described as determinism. All four runs exit0 with
+completed owned-entry/CPU reports, identical guest time/ticks/PC/clock at all
+six checkpoints, and1,647,022 residual dispatches at exit. No new coverage
+percentage is inferred. The previously accepted99.839769% remains scoped to
+route07.
+
+All75 host test methods pass. The new actual-function controls compare old/new
+pixel bytes, padded row pitches, content-cache hits, texture retirement/reuse,
+size changes, creation failure, five source formats and six backend choices.
+They exercise462 combined requests against a recording Draw API and reject an
+actual wrong-row-pitch mutation. Hash/conversion and driver implementations are
+explicit test doubles; these controls qualify the changed job's selection and
+byte/ordering behavior, not those lower layers or hardware/LLE agreement.
+
+Root regenerates the frozen builds, rehashes raw outputs and all nine parked
+WIP files, and preserves the prior original-library and window builds, owner
+saves/sessions, genuine XMB and parked GoW. Window13 remains unopened and
+Unverified. Private profiling sources are restored only after exact hash checks;
+their frozen sources, binaries and rows remain outside the repository. Current
+production sources contain no transfer observer. Retained temporary artifacts
+and later cleanup needs are listed in the private storage ledger.
+
+Catalog14 becomes **Partial**, with other transfers/conversions and consumer
+qualification still open. The whole catalog is1 bounded historical completion,
+19 partial,13 open and4 parked GoW rows. The runnable whole-game LLE floor,
+coherent opt-outs, final required/deferred comparison, owned interaction,
+broader gameplay, native progress-save/reload and delivery remain open.
+
+The [machine-readable receipt](reference-results/PSPLLR-TRANSFER-UPLOADS-20261029.json)
+retains package/source/binary/input/runner identities, raw sample and reservation
+pins, attribution limits and preservation checks. No merge is authorized. The
+fresh validator must pass this item, verify its exact published PR and direct
+one next PLAN item before work advances.

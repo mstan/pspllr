@@ -35,6 +35,8 @@ def runtime_helpers(runtime):
         names.append('pspllr_references.py')
     if 'production_diagnostics' in runtime:
         names.append('pspllr_diagnostics.py')
+    if 'transfer_uploads' in runtime:
+        names.append('pspllr_transfers.py')
     return names
 
 
@@ -109,6 +111,11 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             if not runtime.get('owned_entry') or runtime['production_diagnostics'] != POLICY:
                 raise ValueError('Production diagnostics require the owned product entry')
             expected['production_diagnostics'] = POLICY
+        if 'transfer_uploads' in runtime:
+            from pspllr_transfers import POLICY
+            if not runtime.get('owned_entry') or runtime['transfer_uploads'] != POLICY:
+                raise ValueError('Transfer uploads require the owned product entry')
+            expected['transfer_uploads'] = POLICY
         if (not aot_profile or runtime != expected or
                 runtime['cpu_policy'] not in POLICIES):
             raise ValueError('Unsupported PSPLLR runtime selection')
@@ -135,6 +142,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
         if 'production_diagnostics' in runtime:
             from pspllr_diagnostics import apply
             files = apply(files)
+        if 'transfer_uploads' in runtime:
+            from pspllr_transfers import apply
+            files = apply(files, root)
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -180,6 +190,8 @@ def main():
         runtime['atrac_streaming_backend'] = args.atrac_backend or 'native'
         runtime['reference_inventory'] = selection(runtime['atrac_streaming_backend'])
         runtime['production_diagnostics'] = POLICY
+        from pspllr_transfers import POLICY as TRANSFER_POLICY
+        runtime['transfer_uploads'] = TRANSFER_POLICY
     if args.owned_window:
         runtime['owned_window'] = 'pspllr-win32-session-v1'
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)

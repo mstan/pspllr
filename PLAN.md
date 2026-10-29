@@ -570,7 +570,7 @@ checks. [PR6](https://github.com/mstan/psprecomp/pull/6) exact head6f84592/base4
 all7remote blobs is verified open/unmerged. Only this bounded issue closes;
 catalog18 stays Partial. [Evidence](docs/PSPLLR_PRODUCTION_DIAGNOSTICS_RESULTS.md).
 
-**Current item A5 catalog6 native run-loop cost (`beads-tud.30.16.2`):** the same
+**Prior item A5 catalog6 native run-loop cost (`beads-tud.30.16.2`):** the same
 validator directs ONE next item. Campaign `beads-2wy8.1` is related; this concrete
 child is claimed under `.30.16`. Reuse main-loop-dominates/housekeeping<0.01s
 evidence, then obtain the smallest useful current native26 MMX host-cost
@@ -595,9 +595,44 @@ grows46.22% and resident memory about8MiB. **Reject the hint package**, retain
 native26 and reassess broader architectural/job boundaries. No speedup or proven
 reproducible regression is claimed. Production generator/test changes are
 retired, the exact rejected cache AOT source restored to26, and frozen experiment/
-PDB/raw costs retained. Root regeneration/preservation audits pass. Fresh failure
-validation disposition is pending; no success PR or next item yet.
-[Evidence](docs/PSPLLR_NATIVE_BOUNDARY_COST_RESULTS.md).
+PDB/raw costs retained. Root regeneration/preservation audits pass. Fresh failure disposition passes
+380checks/94artifacts and a rebuilt owned fixture; root reproduces371audit+
+9fixture checks. `.16.2` is deferred/unresolved accepted-optimization scope,
+catalog6 stays Partial, no success PR. The same validator directs ONE catalog14
+DMAC transfer/bulk-copy job item. [Evidence](docs/PSPLLR_NATIVE_BOUNDARY_COST_RESULTS.md).
+
+**Current item A5 catalog14 reached DMAC transfer jobs (`beads-tud.30.16.3`):**
+claimed under `.30.16` and related to campaign `beads-2wy8.1`. Retained native19
+profile selects `sceDmacMemcpy`:424calls/376.7113ms inclusive, largest recorded
+service cost in that bounded prefix. This is not production-exclusive cost or
+a proven optimization. Inspect the actual coherent transfer boundary and reuse
+references/inputs; obtain only the smallest missing witness/attribution before
+choosing one useful combined transfer/conversion change or precise deferral.
+Preserve copying/errors/overlap/aliases, CPU/code/GPU invalidation and visibility,
+completion/ordering/guest time, lifetime and one runtime authority. Keep final
+LLE comparison required/deferred and retain boundary inputs/outputs. If viable,
+measure matched built muted/reserved MMX existing prefix with exact identities/
+settings/telemetry/raw variation; no matrix or repeated gameplay campaign.
+Root works only this item, then fresh validator/PR-or-failure-disposition and
+next-single-item instruction. No hint tuning, CPU conversion, visible/device/
+hardware/strict-boot/GoW/gameplay excursion or merge. Preserve9WIP/saves/owner/
+XMB/builds/window13. Native26 is the current frozen production baseline.
+
+Root native30 implements matching D3D11 RGBA uploads through the existing region
+API, preserving hashes/cache retirement/conversion fallbacks and all guest DMAC
+behavior. All33 baseline files including AOT/lifecycle remain exact; one added
+framebuffer source changes only MakePixelTexture. Private29 attribution resolves
+424calls mostly to framebuffer uploads; private31 confirms348 direct uploads/
+76cache hits with all424 request/return/guest-clock/deadline rows matching29.
+Both observers remain private and exact checked cache sources are restored to30;
+compiled cache31 is diagnostic, so use explicit frozen production30 receipts.
+75host methods/36actual-DMAC observer cases and96root evidence checks pass.
+Four muted reserved A/B/B/A36-second prefixes complete: each pair matches all6
+images/full32MiB RAM/PCM/guest checkpoints. CPU+1.74%/-12.36%, host+4.83%/-9.20%
+are neutral/inconclusive; no speedup or reproducible regression. This bounded
+candidate removes reached staging operations but does not close catalog14 or
+LLE/interaction/delivery. Fresh validator then PR verification remain before any
+next item. [Evidence](docs/PSPLLR_TRANSFER_UPLOAD_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -648,7 +683,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 11 | GE batching/decoded reuse | **Open.** Preserve live command effects, content/generation/state identity and continuation. |
 | 12 | Geometry/resource reuse | **Open.** Complete dependency/lifetime invalidation plus measured benefit. |
 | 13 | Duplicate raster/readback | **Open.** One authoritative image with correct feedback, CPU access and capture behavior. |
-| 14 | Transfer/conversion batches | **Open.** Correct overlaps/partial writes/visibility and measured host-work reduction. |
+| 14 | Transfer/conversion batches | **Partial candidate.** Native30 removes reached matching-RGBA D3D11 staging work;75methods/96root checks and two matched MMX pairs pass functional checks. Process cost neutral/inconclusive; fresh review/PR pending. Other transfer/conversion jobs, overlaps/partial writes/visibility and consumers remain unqualified. |
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
 | 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |

@@ -1,6 +1,42 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 native run-loop cost item
+## Current serial A5 DMAC transfer job item
+
+Fresh `terra_validate_a5_runloop` passes failure disposition atd6d3d00 with
+380checks/94artifacts and rebuilt owned sampler fixture; root reproduces all
+371audit+9fixture checks under a separate reservation. `.30.16.2` deferred,
+rejected28 not adopted, no successPR, catalog6Partial. Same validator directs ONE
+A5catalog14 reached DMAC transfer/bulk-copy job cost. Claimed `.30.16.3` under
+`.30.16`, related to campaign `beads-2wy8.1`; PLAN remains sole queue.
+
+Native30 candidate is built and root-verified. Private29 attribution finds424
+DMAC transfers dominated by framebuffer uploads, not byte copying. The product
+uses existing D3D11 region uploads for matching RGBA and keeps conversion/backend
+fallbacks, hashes/cache retirement, all guest-memory/error/ownership/completion/
+deadline behavior and the same68,550-site AOT. All33 baseline files remain exact;
+only MakePixelTexture changes in one added framebuffer source. Private31 confirms
+348direct uploads/76cache hits, with424 request/return/PC/guest-clock/deadline rows
+exact to29. Neither diagnostic build is a production/performance sample.
+
+75host methods,36actual-DMAC observer cases and96root artifact checks pass. Four
+muted reserved A/B/B/A36-second prefixes finish; both pairs match all6images,
+full32MiB RAM and PCM. CPU+1.74%/-12.36%, wall+4.83%/-9.20% are neutral/inconclusive;
+no speedup or reproducible regression. Across baselines14sec/RAM varies as before.
+[Evidence](../PSPLLR_TRANSFER_UPLOAD_RESULTS.md). Catalog14Partial candidate;
+full catalog1bounded historical complete/19partial/13open/4parked, not completion.
+Fresh validation-only review and exact PR verification remain before next item.
+
+Shared cache SOURCES are production30 after exact private29/31 restorations;
+compiled cache31 still has probes. Use frozen pspllr-headless-transfers-30-native
+receipt for production candidate,26 for baseline. No desktop30 exists; window13
+remains unopened/Unverified. Preserve24/25/26/13/rejected28/diagnostics29+31,
+WIP9/owner/native saves/GoW/genuine XMB. Private storage ledger tracks retained
+sources/rows/builds and later cleanup. No hint tuning, coverage conversion,
+gameplay/visible/device/hardware/strict-boot excursion, matrix or merge. Final
+LLE required/deferred. Central push completed104.1sec; newest DMAC result notes
+still need the next ordinary sync, without forcing a helper or locks.
+
+## Prior serial A5 native run-loop cost item
 
 Catalog18 bounded default/PR6 passes fresh validation and exact remote head
 6f84592/base445995a/all7blobs, open/unmerged. Root reproduces191 added checks and
