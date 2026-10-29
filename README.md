@@ -32,6 +32,11 @@ New Game validation input without exposing donor application navigation; an
 interactive owned frontend and HLE/LLE selection remain open.
 [Entry boundary and evidence](docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md).
 
+A separate native PSPLLR window host now builds over that same adopted domain,
+with owned presentation/input/audio paths and no donor application navigation.
+It is prepared and never opened; actual interactive behavior and performance
+remain Unverified. [Window host evidence](docs/PSPLLR_WINDOW_HOST_RESULTS.md).
+
 ## Current routes and status
 
 The strict research route is built with

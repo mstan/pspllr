@@ -1,0 +1,234 @@
+{
+  "schema": "pspllr.window-host-checkpoint.v1",
+  "date": "2026-10-28",
+  "plan_file": "PLAN.md",
+  "supporting_inventory_only": true,
+  "issue": "beads-tud.30.17.1",
+  "source_base": "edd90bf873b39b7ae3e0eeb83ee14467bd7acb42",
+  "owner": "PSPLLR",
+  "entry": "pspllr-session-v1",
+  "host": "pspllr-win32-session-v1",
+  "domain": "adopted-single-domain-v1",
+  "frontend": "windowed",
+  "cpu_policy": "aot-with-residual",
+  "compiled_sites": 68550,
+  "hle_default": "native-adopted",
+  "hle_opt_out_available": false,
+  "final_lle_comparison": "required-deferred-unqualified",
+  "runtime_or_performance_qualified": false,
+  "source_pins": [
+    {
+      "relative": "tools/pspref/game_overlay.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_overlay.py",
+      "sha256": "e355d878931ed3f7eb1ee9bef50708485d6901a646eb8731554034a139d5a2a3",
+      "bytes": 8999
+    },
+    {
+      "relative": "tools/pspref/xmb_build.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_build.py",
+      "sha256": "3a1af859881348797568e421d5a9687b7f6a3d98735e9ddffe2bb3ad4cd6baf8",
+      "bytes": 22766
+    },
+    {
+      "relative": "tools/pspref/pspllr_window.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_window.py",
+      "sha256": "d2ed760626274b1d21102f23a4226731d22338a6de44e275bbb7b17949d4c9db",
+      "bytes": 17666
+    },
+    {
+      "relative": "tools/pspref/pspllr_window_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\pspllr_window_test.py",
+      "sha256": "9595a184b7601bd3c5f2be73385fda3282b824f4fa46189b0946c640f27cba32",
+      "bytes": 14622
+    }
+  ],
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\receipt.json",
+      "sha256": "a5d800bf7ba6c32ac41a3900a46e08bce05ba8588532a55f4b5a90d1a2c31ec6",
+      "bytes": 66259
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\generator.py",
+      "sha256": "e355d878931ed3f7eb1ee9bef50708485d6901a646eb8731554034a139d5a2a3",
+      "bytes": 8999
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\pspllr_window.py",
+      "sha256": "d2ed760626274b1d21102f23a4226731d22338a6de44e275bbb7b17949d4c9db",
+      "bytes": 17666
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-12-window\\pspllr_entry.py",
+      "sha256": "594636d0d56a739c0749947e433efee47ac160dd30e34993b3b4838fe7ae6f52",
+      "bytes": 12443
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\receipt.json",
+      "sha256": "cd951081da97f469ee5496da50a0e24e4de617d921ccc18e06bac98ea090fc38",
+      "bytes": 25130
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\builder.py",
+      "sha256": "3a1af859881348797568e421d5a9687b7f6a3d98735e9ddffe2bb3ad4cd6baf8",
+      "bytes": 22766
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\installation\\PSPLLR.exe",
+      "sha256": "3307d04ac7d807f4ec76be4b836d140fa9a178d186910b1da67ed3a8c2cfafa8",
+      "bytes": 35871232
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\build.log",
+      "sha256": "eed5f2107c172abb90deba00b6483050f4b1c63f32950b12e8e47cff9a9af20e",
+      "bytes": 47940
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-window-12\\console",
+      "sha256": "e0dd67f07e7d5e77da48afb3a487bbb85e95324120911cd6e078b4c3769c1ac5",
+      "bytes": 2356
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-overlay-12-window.json",
+      "sha256": "e6296000dd2e4230c14b6e169325945759c217594c0212cafe880f11bcc36112",
+      "bytes": 2310
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-pspllr-build-12-window.json",
+      "sha256": "153cd10c6f4860fb99fa9a07d4d2e2576d79f96891c71eb057a496a1d9d163a1",
+      "bytes": 2084
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-window-15.py",
+      "sha256": "49595882b13996ec159cfbe3e5a69a6c810565708f32b70ac7fa7336b848626d",
+      "bytes": 1106
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\run-host-tests-window-15.ps1",
+      "sha256": "18ab8b54de7247c242a51fe64a1f6dec015979e862f3894953867be47183225f",
+      "bytes": 548
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-window-15.txt",
+      "sha256": "4d4cc362b6216c6da3fafbc76aa887181e80dc203b481ae84fa75680fbc809ce",
+      "bytes": 9270
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-host-tests-window-15.json",
+      "sha256": "aa5d382a6edbcbd32fd2889234e749fa5b85583763ba348b9197361476b2e30b",
+      "bytes": 1779
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\probe-window-12.py",
+      "sha256": "af39d1926b97ca6980e5ab645ffd4765f848714c210ce9056a81b7010f0b52da",
+      "bytes": 4443
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\window-probes-12\\receipt.json",
+      "sha256": "4f87b29b8930d40598ecc6178b5d7d8d43be406a94871ebf1d809f4469a6a383",
+      "bytes": 12873
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-probe-window-12.json",
+      "sha256": "7b5ce5c59edf5f5c830c5459c9b09550315b922ecf2ec90c148a98cefc55fb7c",
+      "bytes": 1689
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-prepare-window-12.py",
+      "sha256": "6faf9adc9cd8b887d2451794a3aa7ff4d090d065a0f8ac90680d6812354de739",
+      "bytes": 5712
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-window-12.json",
+      "sha256": "01017008eff4989a6761be0683f8a5ff81103878e7403b6b025dd4ad05bda007",
+      "bytes": 1127
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-window-12.json",
+      "sha256": "b868bf98abf73a3e1d5b45578b158774242739df3dad8d09cc337fac4b342c27",
+      "bytes": 1689
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\receipt.json",
+      "sha256": "94b4e87eb0c6f1f4743b9adfea3e26cc1e3e28f3e51be2455bca6dd4f6722c97",
+      "bytes": 2375
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\session.ini",
+      "sha256": "44e0c7c3637fa4f8de0d5382459c57ebb098f4a0a9e1e14473028f2788c09949",
+      "bytes": 158
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\session.json",
+      "sha256": "9f5088c0fd6a91354485b5923b7d2c2a89ba8925fda7dcf13c7abd8cbee6ffb8",
+      "bytes": 753
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\launch.json",
+      "sha256": "42cae0c4f8a34ba7109563b38a026ccaead6ecd450f490831a51ffdab7929cfe",
+      "bytes": 714
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\Open-PSPLLR.ps1",
+      "sha256": "2bf4511b362a27e545a96a3bbfc9f0591796141aba9d06a2248908960e32a5ad",
+      "bytes": 682
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12\\README.txt",
+      "sha256": "94c3415ab5d8a5338db50530c094ba7f12204fff63acb4b927d62df1116952ba",
+      "bytes": 820
+    }
+  ],
+  "build": {
+    "candidate": "pspllr-window-12",
+    "exit_code": 0,
+    "wall_seconds": 77.219,
+    "window_game_audio_device_started": false
+  },
+  "tests": {
+    "host_methods": 56,
+    "passed": 56,
+    "skipped": 0,
+    "native_admission_probes": 31,
+    "host_devices_opened": false,
+    "spies": "adopted lifecycle, GPU draw/copy, resampler; input/event functions receive synthetic state/messages"
+  },
+  "preparation": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\prepared-window-12",
+    "status": "prepared-never-opened",
+    "normal_window": true,
+    "normal_audio": true,
+    "isolated_profile": true,
+    "all_interactive_observations": "Unverified",
+    "game_run": false
+  },
+  "preserved": {
+    "parked_wip": 9,
+    "canonical_gates_unchanged": true,
+    "legacy_entry10_frozen_verified": true,
+    "owner_profiles_and_native_saves_untouched": true,
+    "gow_and_xmb_untouched": true
+  },
+  "acceptance": {
+    "accepted_cpu_route": "capture07 only",
+    "native_percent": 99.83976918804984,
+    "interpreted_percent": 0.16023081195016,
+    "cpu_conversion_stopped": true,
+    "new_game_run": false,
+    "actual_window": false,
+    "actual_input": false,
+    "actual_audio": false,
+    "performance": false,
+    "lle_comparison": false
+  },
+  "review": {
+    "status": "root-verified-awaiting-fresh-validator",
+    "pr": null
+  },
+  "retained_failures": [
+    "private wrapper referenced absent pwsh7; corrected to retained installed shell",
+    "BOM private job JSON rejected before job; corrected BOM-free",
+    "initial55-suite setup had ambiguous source anchors, narrowed definitions; raw logs retained",
+    "build11 capacity rejected with0jobs; unchanged costs succeeded for12 after headroom recovered"
+  ]
+}

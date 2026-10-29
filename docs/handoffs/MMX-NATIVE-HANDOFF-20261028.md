@@ -1,6 +1,23 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A1 checkpoint
+## Current serial A1 window-host checkpoint
+
+The headless A1 entry passed fresh validation and exact PR2 remote file
+verification, head `edd90bf`/base `09a7426`:
+[PR2](https://github.com/mstan/psprecomp/pull/2). `beads-qqtl` is closed only for
+that bounded slice. Its validator directed ONE next A1 native window host;
+`beads-tud.30.17.1` is claimed, with no A3/A5/gameplay work in parallel.
+
+The current shared cache is `pspllr-overlay-12-window`; the new
+`pspllr-window-12/installation/PSPLLR.exe` builds,56host methods and31 actual
+admission-only probes pass. `prepared-window-12` is prepared and never opened.
+No game/window/audio endpoint/controller device has run through this host.
+All actual interactive observations remain Unverified; headless09 is not its
+gameplay witness. Root checks precede a fresh validation-only subagent, then a
+stacked PR only after its pass and next-item instruction after PR verification.
+No merge or visible launch is authorized. [Window evidence](../PSPLLR_WINDOW_HOST_RESULTS.md).
+
+## Prior serial A1 entry checkpoint
 
 R0 passed fresh validation and PR verification:
 [PR1](https://github.com/mstan/psprecomp/pull/1), head09a7426/baseb18b39a.

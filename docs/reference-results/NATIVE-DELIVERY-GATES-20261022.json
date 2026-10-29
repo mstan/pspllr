@@ -337,5 +337,19 @@
     "latest_entry_game_run": false,
     "lifecycle_game_witness": "pspllr-headless-09-entry",
     "input_alias_preservation": "all declared file outputs preflighted; pending validator"
+  },
+  "pspllr_window_host": {
+    "status": "built-prepared-never-opened-awaiting-validator",
+    "issue": "beads-tud.30.17.1",
+    "evidence": "PSPLLR-WINDOW-HOST-20261028.json",
+    "host": "pspllr-win32-session-v1",
+    "candidate": "pspllr-window-12",
+    "host_methods": 56,
+    "native_admission_probes": 31,
+    "interactive_observations": "Unverified",
+    "game_run": false,
+    "normal_window": true,
+    "normal_audio": true,
+    "architecture_performance_lle_gates_unchanged": true
   }
 }

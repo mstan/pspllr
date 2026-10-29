@@ -51,6 +51,12 @@ def git(root: Path, *args: str) -> str:
 
 
 def executable_name(frontend, overlay):
+    if overlay and overlay.get('runtime', {}).get('owned_window'):
+        if frontend != 'windowed':
+            raise ValueError('PSPLLR window host requires explicit windowed frontend')
+        return 'PSPLLR.exe'
+    if frontend == 'windowed':
+        raise ValueError('Windowed frontend requires the owned PSPLLR adapter')
     if overlay and overlay.get('runtime', {}).get('owned_entry'):
         if frontend != 'headless':
             raise ValueError('PSPLLR session entry currently supports the headless host only')
@@ -282,7 +288,7 @@ def run(args) -> dict:
                GIT='"' + str(GIT) + '"',
                VCPKG_ROOT='C:/Program Files/Microsoft Visual Studio/2022/Community/VC/vcpkg')
     frontend = getattr(args, 'frontend', 'headless')
-    target = 'PPSSPPHeadless' if frontend == 'headless' else 'PPSSPPWindows'
+    target = 'PPSSPPWindows' if frontend == 'desktop' else 'PPSSPPHeadless'
     command = [str(args.msbuild.resolve(strict=True)), str(root / 'Windows/PPSSPP.sln'),
                '/t:' + target, '/m:1', '/p:Configuration=Release', '/p:Platform=x64',
                '/p:PlatformToolset=v143', '/p:VCToolsVersion=14.41.34120', '/nologo',
@@ -314,7 +320,7 @@ def run(args) -> dict:
         install.mkdir()
         overlay = json.loads(args.overlay.read_bytes()) if args.overlay else None
         exe = install / executable_name(frontend, overlay)
-        built = root / 'Windows/x64/Release/PPSSPPHeadless.exe' if frontend == 'headless' else root / exe.name
+        built = root / exe.name if frontend == 'desktop' else root / 'Windows/x64/Release/PPSSPPHeadless.exe'
         shutil.copyfile(built, exe)
         shutil.copytree(root / 'assets', install / 'assets')
         selected={str(Path(r['path']).relative_to(root)).replace('\\','/'):r['sha256']
@@ -336,7 +342,7 @@ def main() -> int:
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--msbuild', type=Path, default=MSBUILD)
     parser.add_argument('--overlay', type=Path, help='Exact emitted native-leaf overlay receipt')
-    parser.add_argument('--frontend', choices=['headless', 'desktop'], default='headless')
+    parser.add_argument('--frontend', choices=['headless', 'desktop', 'windowed'], default='headless')
     parser.add_argument('--compiler-host',choices=['x64','default'],default='x64',help='Use the 64-bit MSVC host for large static firmware batches')
     parser.add_argument('--affinity-mask',type=lambda value:int(value,0),choices=(3,15),default=15,
                         help='Bound the build process tree to two or four local logical CPUs')

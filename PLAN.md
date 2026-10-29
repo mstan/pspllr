@@ -456,17 +456,23 @@ base `b18b39a`. Fresh validator reproduced35methods, original rejection probes,
 four retained builds, raw evidence and all9 parked hashes, then verified all22
 PR file blobs and instructed A1. No merge is authorized.
 
-**Current item A1 entry slice (`beads-qqtl`):** implement and validate the native
-PSPLLR session entry/configuration/admission/reporting over an explicit adopted
-component/domain closure. Keep one memory/kernel/UID/scheduler authority and no
-donor application navigation. This bounded headless entry does not complete an
-interactive frontend, A3/A4 or measured performance. Finish its checks, then
-spawn a fresh validator before its stacked PR and next-item instruction.
+**A1 entry passed:** [PR2](https://github.com/mstan/psprecomp/pull/2), exact
+head `edd90bf`, base `09a7426`. Its fresh validator reproduced45methods and26
+native admission probes, then verified all11 published file blobs and directed
+the next bounded A1 slice. `beads-qqtl` closes only the headless entry scope.
+
+**Current item A1 interactive host (`beads-tud.30.17.1`):** implement the native
+PSPLLR session/window adapter over the same adopted domain, with no donor
+application navigation, normal window/audio defaults and real input/audio paths.
+Build and prepare only; no visible launch. Actual window/input/audio observations
+remain Unverified. Keep one memory/kernel/UID/scheduler authority. Root verifies,
+then spawns a fresh validation-only agent before a stacked PR and next instruction.
+Do not start A3/A5/gameplay concurrently. No merge is authorized.
 CPU residual conversion remains stopped by owner request.
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
-| A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial, entry slice awaiting review.** `beads-qqtl` implements native PSPLLR session admission/configuration/CPU-service policy/reporting over one explicitly adopted domain. Final10 passes45host methods/26native admission probes, including input/output alias preservation; it has no game run. Retained09 executes the unchanged unprofiled New Game route,14 captures/exit0; its adopted host function source is unchanged in10. No donor application navigation is exposed. Interactive owned frontend/presentation and broader qualification remain open. Preserve notices/source identities. [Adoption boundary](docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md). |
+| A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial.** Headless entry `beads-qqtl` passed independent validation/PR2 verification. Current window host `beads-tud.30.17.1` builds `PSPLLR.exe`, passes56host methods/31native admission probes and prepares an isolated normal-window/audio session. Never opened; every actual interactive observation remains Unverified. Same adopted domain, no donor application navigation or second kernel. Fresh validator/stacked PR pending. [Window boundary](docs/PSPLLR_WINDOW_HOST_RESULTS.md). |
 | A2 | AOT CPU with accepted explicit residual (`beads-tud.30.16`) | **Accepted for the bounded MMX route.** 68,550 sites; route07 executes1,257,780,310 /1,259,798,896 instructions natively (99.839769%), leaving2,018,586 interpreted (0.160231%). Owner accepts above99.5% and directs moving on. Normal selection is `aot-with-residual`; actual validated07 binary is development `capture`. JIT/IR are disabled. Keep residual reporting, guarded code admission and optional fail-closed `aot-only`; no more VRAM/runtime-page coverage conversion now. Other routes/games remain unqualified. |
 | A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Open.** Replace implicit donor-wide HLE admission with explicit selected combined operations and their dependency groups. Native is default; build/startup opt-out chooses runnable LLE counterparts. Reject unavailable/mixed incompatible selections before execution; no silent fallback, second allocator/kernel or live switching. The current donor app's always-on HLE and standalone interpreter bridge do not pass this. |
 | A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Partial fixtures, product floor open.** Keep existing bounded original-firmware references runnable; identify unimplemented combined counterparts and their uncertainties. Strict own-runtime boot is still pre-kernel, not a game-capable reference. Preserve input/output/error/ownership/completion witnesses during changes. Final LLE/native agreement is required but deferred; no exhaustive micro-comparison campaign during bring-up. |
