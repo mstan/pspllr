@@ -474,6 +474,22 @@ instruction. Never push strategy. Shared compiled47 is rejected; explicitly
 select frozen42. Preserve the nine parked WIP, saves, settings, owner/XMB/GoW
 sessions, builds/evidence and unopened window13. All broader gates remain open.
 
+Current catalog5 result: private49 builds72.547s/exit0 and completes the exact
+existing110s muted route.6,635 turnovers cost57.3064ms inclusive host wall;
+zero D3D11 presents, one final output preparation/copy, zero RAM display draws.
+Nested counters are not additive CPU shares or GPU timing. No material redundant
+whole-frame presentation job is demonstrated; `.16.13` is deferred/unresolved,
+catalog5 Open, no candidate/default/success PR. Interactive and other-consumer
+costs/legal content-generation reuse remain open.39 frozen sources preserve33
+of35 baseline files and all68,550 AOT sites; all observer edits reverse exactly.
+Actual-header cross-TU fixture/eight parser negatives and root228 checks/181 pins
+pass. Initial AST preparation failure/capacity refusals retained. All35 SOURCE42
+and three added donor original bytes restored/private header removed; COMPILED49
+diagnostic/use explicit frozen42. All14 raw guest statuses including ticks and
+whole PCM match known42; only14s PNG/RAM variation remains undiagnosed. Fresh
+failure-disposition review/root ALL added controls/SAME validator ONE next gate
+is held before any advancement. [Evidence](docs/PSPLLR_FRAME_OUTPUT_COST_RESULTS.md).
+
 **R0 passed:** [PR1](https://github.com/mstan/psprecomp/pull/1), head `09a7426`,
 base `b18b39a`. Fresh validator reproduced35methods, original rejection probes,
 four retained builds, raw evidence and all9 parked hashes, then verified all22
@@ -1044,7 +1060,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 2 | GoW GPU renderer | **Parked.** Running Vulkan candidate and large measured GE cost reduction; RGB/ownership/completion failures remain. Preserve builds/evidence/portable software and saves. |
 | 3 | Accelerated XMB rendering | **Partial.** D3D11 candidate lowers matched diagnostic CPU65.1%/66.3%; finish adopted combined GE boundary and interactive qualification under PSPLLR. |
 | 4 | Interactive performance | **Partial evidence, acceptance open.** Owner MMX qualitative praise, headless costs and image observations exist. Measure final fresh-content cadence/tails, input, startup, CPU/GPU/I/O and audio/A-V; no formal performance pass. |
-| 5 | Progress versus presentation | **Open.** Content/repeat attribution exists; no eliminated redundant present/conversion package. Preserve meaningful captures and guest timing. |
+| 5 | Progress versus presentation | **Open/deferred.** Private49 measures zero D3D11 presents, one final output copy and57.3064ms nested host frame turnover on the unchanged MMX route. No material redundant presentation job demonstrated or package adopted. Source42 restored; root228-check audit passes, fresh failure review pending. Interactive/other-consumer costs and legal content/generation reuse remain open. |
 | 6 | Native run-loop cost | **Partial.** XMB attribution shows main loop dominates, housekeeping small. Select substantial host-cost work from measurements; accepted MMX residual is not an active conversion task. |
 | 7 | Static CPU regions | **Partial optimization, coverage accepted.** MMX68,550 sites/99.839769% route07 meets the owner's above99.5% threshold. Leave0.160231% interpretation explicit. Larger regions/handoff reduction require measured benefit and preservation of mutable code, interrupts, delays and callbacks; no coverage chase now. |
 | 8 | Linking / target resolution | **Partial.** Indexed XMB route roughly45s to14s wall and58–59s to27–28s CPU. Extend only where measured material; preserve code validation/invalidation and the explicit accepted residual policy. |

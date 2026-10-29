@@ -1,0 +1,213 @@
+{
+  "schema": "pspllr.frame-output-cost-audit.v1",
+  "status": "precise-deferral-unresolved-fresh-review-pending",
+  "issue": "beads-tud.30.16.13",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 5,
+  "catalog_state": "Open",
+  "check_count": 228,
+  "analysis": {
+    "schema": "pspllr.frame-output-cost-selector.v1",
+    "status": "private-selector-not-optimization",
+    "issue": "beads-tud.30.16.13",
+    "rows": [
+      {
+        "id": 0,
+        "name": "headless-turnover",
+        "calls": 6635,
+        "hostNs": 57306400
+      },
+      {
+        "id": 1,
+        "name": "d3d11-begin-frame",
+        "calls": 6636,
+        "hostNs": 10211300
+      },
+      {
+        "id": 2,
+        "name": "d3d11-end-frame",
+        "calls": 6636,
+        "hostNs": 467200
+      },
+      {
+        "id": 3,
+        "name": "d3d11-present",
+        "calls": 0,
+        "hostNs": 0
+      },
+      {
+        "id": 4,
+        "name": "prepare-display-output",
+        "calls": 1,
+        "hostNs": 18600
+      },
+      {
+        "id": 5,
+        "name": "copy-display-output",
+        "calls": 1,
+        "hostNs": 13500
+      },
+      {
+        "id": 6,
+        "name": "draw-ram-display",
+        "calls": 0,
+        "hostNs": 0
+      },
+      {
+        "id": 7,
+        "name": "d3d11-begin-host-frame",
+        "calls": 6636,
+        "hostNs": 41470400
+      },
+      {
+        "id": 8,
+        "name": "gpu-end-host-frame",
+        "calls": 6636,
+        "hostNs": 1592400
+      }
+    ],
+    "end": {
+      "rows": 9
+    },
+    "costs": {
+      "headless-turnover": {
+        "calls": 6635,
+        "host_ms": 57.3064
+      },
+      "d3d11-begin-frame": {
+        "calls": 6636,
+        "host_ms": 10.2113
+      },
+      "d3d11-end-frame": {
+        "calls": 6636,
+        "host_ms": 0.4672
+      },
+      "d3d11-present": {
+        "calls": 0,
+        "host_ms": 0.0
+      },
+      "prepare-display-output": {
+        "calls": 1,
+        "host_ms": 0.0186
+      },
+      "copy-display-output": {
+        "calls": 1,
+        "host_ms": 0.0135
+      },
+      "draw-ram-display": {
+        "calls": 0,
+        "host_ms": 0.0
+      },
+      "d3d11-begin-host-frame": {
+        "calls": 6636,
+        "host_ms": 41.4704
+      },
+      "gpu-end-host-frame": {
+        "calls": 6636,
+        "host_ms": 1.5924
+      }
+    },
+    "route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-frame-output-cost-49\\receipt.json",
+      "bytes": 618634,
+      "sha256": "04680ce4ebdebf56fd2bc57f7c8d86b2c1091bfcbc384c4a9c5ceda64fcce7be"
+    },
+    "console": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-frame-output-cost-49\\console.txt",
+      "bytes": 2511,
+      "sha256": "68c323d8d5da5a7605969b1a52f3b6f43fe8132e555870725948b2393b6840f8"
+    },
+    "all14_reported_guest_points_exact": true,
+    "raw_guest_status_matching_baselines": [
+      "a1",
+      "a2",
+      "a3",
+      "a4"
+    ],
+    "tick_differences_to_baseline_a1": [],
+    "canonical_whole_pcm": true,
+    "png_differences": {
+      "a1": [
+        "screen-14.0.png"
+      ],
+      "a2": [
+        "screen-14.0.png"
+      ],
+      "a3": [
+        "screen-14.0.png"
+      ],
+      "a4": [
+        "screen-14.0.png"
+      ]
+    },
+    "ram_digest_matches": [],
+    "limits": "Nested hostwall includes waiting, preemption and observer costs. No exclusive CPUshare, speedup, GPU timing or image/content/generation equality. Actual image/guest differences retained; no LLE/gameplay/audioAV/interactive/product gate closes."
+  },
+  "retained38_selectors": {
+    "Flush": 35,
+    "BeginFrame": 1,
+    "BeginHostFrame": 1,
+    "Present": 0,
+    "CopyDisplay": 0
+  },
+  "parser_negatives": [
+    "missing-row",
+    "duplicate-id",
+    "wrong-name",
+    "negative-calls",
+    "boolean-time",
+    "zero-calls-with-time",
+    "missing-end",
+    "duplicate-end"
+  ],
+  "candidate": false,
+  "success_pr": null,
+  "optimization_completed": false,
+  "final_lle_comparison": "required-deferred",
+  "source_cache": "35frozen42 sources and3added donor original bytes restored",
+  "compiled_cache": "private49-diagnostic",
+  "decision": "No material redundant whole-frame presentation/conversion job demonstrated on existing D3D11 headless route; defer unresolved. Interactive and other-consumer frame/output costs and legal combined generation/content reuse remain open.",
+  "limits": "No product change or A/B/speedup. Nested hostwall not CPUshare/GPUtime. Required captures/clock/state untouched;14s/RAM variation unresolved. No LLE/gameplay/audioAV/interactive/product gates closed.",
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\frame-output-cost-49-audit.json",
+    "bytes": 69754,
+    "sha256": "1d8a5f4432ef927bcefddf0a5695bc96b6688519008c70ff8e66e3da2bc91bf0"
+  },
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-frame-output-cost-49\\receipt.json",
+    "bytes": 28278,
+    "sha256": "db0d2915b40aeb4634a96a76727df750007f4dd02791a80c6c1adcb498088b27"
+  },
+  "diagnostic_executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-frame-output-cost-49\\installation\\PSPLLR.exe",
+    "sha256": "a09f6e54f3c99864ade5fb6abebf6e87243262a05d27d150396699cde750258b",
+    "bytes": 37674496
+  },
+  "source_proof": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\frame-output-cost-49-source-proof.json",
+    "bytes": 411,
+    "sha256": "b185b5ef280e4f05774bdeef1c2739668344947734fafdb7436eb5d8486cb57d"
+  },
+  "restoration": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-frame-output-cost-49.json",
+    "bytes": 835,
+    "sha256": "b2cc640d0736e813dcba4447e4326fd18172a7bb40417b89424302ceb9f5b007"
+  },
+  "source_spec": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\frame-output-cost-49-source-pins.json",
+    "bytes": 22899,
+    "sha256": "f390cf087e4c29a0f58a49fd081324115dabe8fe82f6c3347daacffc183eafcc"
+  },
+  "fixture": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\frame-output-cost-49-fixture\\result.json",
+    "bytes": 1883,
+    "sha256": "b1a8ae2a580aa253b4ae75dc7d910ffd7c5777e6784668dc89c4bc291f0bc632"
+  },
+  "fresh_validation": null,
+  "catalog_counts": {
+    "historical_bounded_complete": 1,
+    "partial": 20,
+    "open": 12,
+    "parked": 4
+  }
+}

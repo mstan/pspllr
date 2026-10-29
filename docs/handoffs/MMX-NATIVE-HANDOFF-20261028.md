@@ -33,6 +33,23 @@ owner/XMB/GoW sessions/builds/evidence and unopened window13. Counts remain
 opt-outs, A6/delivery and required deferred LLE comparison remain open. Normal
 central push completed107.3s/exit0 before the fresh-review milestone.
 
+Private49 frame/output selector builds72.547s/exit0 and completes unchanged
+110s muted reserved route.6,635 turnovers/57.3064ms nested wall, zero D3D11
+presents, one final output preparation/copy and zero RAM display draws. No
+material redundant whole-frame job demonstrated; `.16.13` DEFERRED/unresolved,
+catalog5 Open, no product candidate/default/success PR. Interactive/other-consumer
+costs and legal content-generation reuse remain open.39 sources preserve33 of35
+reviewed42 files/all68,550 AOT sites; full observer reversal exact. Actual-header
+cross-TU fixture/eight parser negatives/root228 checks181 pins pass. Initial AST
+preparation failure/capacity refusals retained. All35 SOURCE42 and three added
+donor original bytes restored/private header removed. COMPILED49 diagnostic,
+always explicit frozen42 for product.14 guest statuses/ticks/wholePCM known42
+exact, only14s PNG/RAM variation unresolved. Fresh validation/root ALL added
+controls/SAME reviewer final disposition and ONE next instruction remain before
+advancement. [Frame/output evidence](../PSPLLR_FRAME_OUTPUT_COST_RESULTS.md).
+Latest normal central push111.5s/exit0 synced catalog13 final review and catalog5
+claim; subsequent private49 notes will need normal sync. No forced locks.
+
 ## Prior serial A5 duplicate raster/readback item
 
 Resource `.16.11` failuredisposition FINALPASS6a58df35797f7293b151d9cdeafaba7553c39ccc94f697e744c69433522b295a.
