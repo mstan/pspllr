@@ -5,14 +5,107 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
+import wave
 
 from game_input import identity
-from game_route import retained_build
+from game_route import audio_capture, input_schedule, reach_checkpoint, retained_build, route_limits, wait_for_stop
 from xmb_aot import selection
 from xmb_foundation import REVISION
 
 
 class GameRouteTests(unittest.TestCase):
+    def test_debugger_input_retains_overlapping_holds_and_releases_all_buttons(self):
+        states = input_schedule('1:0x20:2,2:0x20:2,2:0x8000:0.2', 5)
+        self.assertTrue(states[3000000]['right'])
+        self.assertTrue(states[2000000]['square'])
+        self.assertFalse(states[2200000]['square'])
+        self.assertFalse(any(states[4000000].values()))
+        self.assertEqual(input_schedule('', 5), {})
+        for script in ('0:0x20:1', '1:0x20:0', '1:0x20:-1', '1:0x20:6',
+                       'nan:0x20:1', '1:0x20:inf', '1:0x4:1', '1:0x0:1',
+                       '1:0x20:0.00000001', '0.0000001:0x20:1'):
+            with self.subTest(script=script), self.assertRaises(ValueError):
+                input_schedule(script, 5)
+
+    def test_deadline_requires_actual_time_and_never_bypasses_other_stops(self):
+        calls = []
+        def request(event, **args):
+            calls.append((event, args))
+        observations = iter([({'us': 43999998}, {'reason': 'cpu.runUntilTime'}),
+                             ({'us': 44000000}, {'reason': 'cpu.runUntilTime'})])
+        status, stops = reach_checkpoint(request, lambda: next(observations), 44000000)
+        self.assertEqual(status['us'], 44000000)
+        self.assertEqual(len(stops), 2)
+        self.assertEqual(calls, [('cpu.runUntilTime', {'us': 44000000})] * 2)
+        for reason in ('breakpoint', 'exception', None):
+            for observed_us in (43999998, 44000000, 44000001):
+                with self.subTest(reason=reason, observed_us=observed_us):
+                    calls.clear()
+                    with self.assertRaises(ValueError):
+                        reach_checkpoint(request, lambda: ({'us': observed_us}, {'reason': reason}), 44000000)
+                    self.assertEqual(len(calls), 1)
+        calls.clear()
+        with self.assertRaises(ValueError):
+            reach_checkpoint(request, lambda: ({'us': 43999998}, {'reason': 'cpu.runUntilTime'}), 44000000)
+        self.assertEqual(len(calls), 4)
+
+    def test_checkpoint_observer_uses_remaining_wall_budget_and_detects_exit(self):
+        event = {'event': 'cpu.stepping', 'reason': 'cpu.runUntilTime'}
+        status = {'stepping': True, 'us': 370000000}
+        receive = Mock(side_effect=[TimeoutError(), event])
+        request = Mock(return_value=status)
+        poll = Mock(return_value=None)
+        with patch('game_route.time.monotonic', side_effect=[0, 80]):
+            self.assertEqual(wait_for_stop(receive, request, poll, TimeoutError, 600),
+                             (status, event))
+        self.assertEqual(receive.call_count, 2)
+        poll.assert_called_once_with()
+        request.assert_called_once_with('cpu.status')
+
+        receive = Mock(side_effect=TimeoutError)
+        poll = Mock(return_value=1)
+        with patch('game_route.time.monotonic', return_value=80):
+            with self.assertRaisesRegex(RuntimeError, 'process ended'):
+                wait_for_stop(receive, request, poll, TimeoutError, 600)
+        receive.assert_called_once_with()
+
+        receive = Mock()
+        with patch('game_route.time.monotonic', return_value=600):
+            with self.assertRaisesRegex(TimeoutError, 'Game checkpoint'):
+                wait_for_stop(receive, request, poll, TimeoutError, 600)
+        receive.assert_not_called()
+
+    def test_long_routes_are_bounded_and_invalid_deadlines_reject(self):
+        self.assertEqual(route_limits('2,70,370', 600), [2, 70, 370])
+        for checkpoints in ('0,70', '2,2', '70,2', '2,661', 'nan', 'inf', '-inf', '',
+                            '0.0000001', '2,2.0000001'):
+            with self.subTest(checkpoints=checkpoints), self.assertRaises(ValueError):
+                route_limits(checkpoints, 600)
+        for wall in (0, 29, 1801):
+            with self.subTest(wall=wall), self.assertRaises(ValueError):
+                route_limits('2,70,370', wall)
+
+    def test_audio_requires_complete_nonempty_stereo_pcm(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'audio.wav'
+            for channels, samples in ((2, b'\0\0\0\0' * 100), (1, b'\0\0' * 100), (2, b'')):
+                with wave.open(str(path), 'wb') as target:
+                    target.setnchannels(channels)
+                    target.setsampwidth(2)
+                    target.setframerate(44100)
+                    target.writeframes(samples)
+                if channels == 2 and samples:
+                    self.assertEqual(audio_capture(path)['frames'], 100)
+                    complete = path.read_bytes()
+                    for removed in (1, 4):
+                        path.write_bytes(complete[:-removed])
+                        with self.subTest(removed=removed), self.assertRaises(ValueError):
+                            audio_capture(path)
+                else:
+                    with self.assertRaises(ValueError):
+                        audio_capture(path)
+
     def test_retained_build_rejects_changed_executable_and_missing_sources(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
@@ -36,6 +129,36 @@ class GameRouteTests(unittest.TestCase):
             build['frozen_sources'] = []
             path.write_text(json.dumps(build))
             with self.assertRaises(ValueError):
+                retained_build(path)
+
+    def test_retained_build_checks_frozen_sources_and_tools_without_live_source(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            source = root / 'source.cpp'
+            frozen = root / 'frozen.cpp'
+            source.write_bytes(b'original source')
+            frozen.write_bytes(source.read_bytes())
+            for leaf in ('program.exe', 'builder.py', 'overlay.json'):
+                (root / leaf).write_text('fixture ' + leaf)
+            build = dict(schema='psprecomp.xmb-source-build.v1', exit_code=0, revision=REVISION,
+                         frontend='headless', source_root=str(root), injected_wrong_return=False,
+                         injected_wrong_store=False, selected_source_pins=[identity(source)],
+                         extra_sources=[], frozen_sources=[dict(relative='source.cpp', file=identity(frozen))],
+                         executable=identity(root / 'program.exe'), builder=identity(root / 'builder.py'),
+                         overlay=identity(root / 'overlay.json'))
+            path = root / 'build.json'
+            path.write_text(json.dumps(build))
+            source.unlink()
+            self.assertEqual(retained_build(path)['exit_code'], 0)
+            for artifact in (frozen, root / 'builder.py', root / 'overlay.json'):
+                original = artifact.read_bytes()
+                artifact.write_bytes(b'changed')
+                with self.subTest(artifact=artifact.name), self.assertRaises(ValueError):
+                    retained_build(path)
+                artifact.write_bytes(original)
+            build['frozen_sources'][0]['file']['sha256'] = '0' * 64
+            path.write_text(json.dumps(build))
+            with self.assertRaisesRegex(ValueError, 'metadata differs'):
                 retained_build(path)
 
     def profile(self, root):

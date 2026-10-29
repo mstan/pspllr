@@ -11,6 +11,7 @@ import argparse
 import base64
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -18,11 +19,112 @@ import socket
 import subprocess
 import sys
 import time
+import wave
 
 from game_input import identity
 from xmb_foundation import REVISION, checked, cpu_times
 from xmb_leaf_observe import WHEEL_SHA
 from xmb_route_profile import validate_profile
+
+BUTTONS = {0x1: 'select', 0x8: 'start', 0x10: 'up', 0x20: 'right',
+           0x40: 'down', 0x80: 'left', 0x100: 'ltrigger', 0x200: 'rtrigger',
+           0x1000: 'triangle', 0x2000: 'circle', 0x4000: 'cross', 0x8000: 'square'}
+
+
+def input_schedule(script, last_checkpoint):
+    """Turn bounded pulse inputs into complete debugger button states."""
+    edges = {}
+    pulses = script.split(',') if script else []
+    if len(pulses) > 2048:
+        raise ValueError('At most 2048 debugger input pulses')
+    for pulse in pulses:
+        start_text, mask_text, duration_text = pulse.split(':')
+        start, duration = float(start_text), float(duration_text)
+        mask = int(mask_text, 0)
+        if (not math.isfinite(start) or not math.isfinite(duration) or
+                start <= 0 or duration <= 0 or start + duration > last_checkpoint or
+                mask <= 0 or mask & ~sum(BUTTONS)):
+            raise ValueError('Debugger inputs require known buttons and bounded positive times')
+        first, last = round(start * 1000000), round((start + duration) * 1000000)
+        if first <= 0 or first == last:
+            raise ValueError('Input edges require positive guest microseconds and a nonempty pulse')
+        for at, delta in ((first, 1), (last, -1)):
+            for bit in BUTTONS:
+                if mask & bit:
+                    edges.setdefault(at, []).append((bit, delta))
+    counts = dict.fromkeys(BUTTONS, 0)
+    states = {}
+    for at, changes in sorted(edges.items()):
+        for bit, delta in changes:
+            counts[bit] += delta
+        states[at] = {name: counts[bit] > 0 for bit, name in BUTTONS.items()}
+    return states
+
+
+def route_limits(checkpoint_text, wall_seconds):
+    """Bound longer active routes while rejecting invalid or unbounded jobs."""
+    checkpoints = [float(v) for v in checkpoint_text.split(',')]
+    if (not checkpoints or not all(math.isfinite(v) for v in checkpoints) or
+            checkpoints != sorted(set(checkpoints)) or
+            not 0 < checkpoints[0] <= checkpoints[-1] <= 660):
+        raise ValueError('Use increasing checkpoints within 660 guest seconds')
+    if (round(checkpoints[0] * 1000000) <= 0 or
+            len({round(t * 1000000) for t in checkpoints}) != len(checkpoints)):
+        raise ValueError('Checkpoints require distinct positive guest microseconds')
+    if not 30 <= wall_seconds <= 1800:
+        raise ValueError('Use a wall limit between 30 and 1800 seconds')
+    return checkpoints
+
+
+def audio_capture(path):
+    with wave.open(str(path), 'rb') as source:
+        frames = source.getnframes()
+        rate = source.getframerate()
+        channels = source.getnchannels()
+        width = source.getsampwidth()
+        if not frames or (rate, channels, width) != (44100, 2, 2):
+            raise ValueError('Require nonempty 44.1 kHz stereo PCM16 capture')
+        remaining = frames * channels * width
+        while remaining:
+            block = source.readframes(min(65536, remaining // (channels * width)))
+            if not block:
+                raise ValueError('Truncated audio capture')
+            remaining -= len(block)
+    return dict(file=identity(path), frames=frames, rate=rate, channels=channels,
+                sample_bytes=width, seconds=frames / rate,
+                audible_quality_or_av_qualified=False)
+
+
+def reach_checkpoint(request, stopped, target_us):
+    stops = []
+    # CoreTiming rebases integer microseconds during a long deadline. Its
+    # tick deadline can therefore fire just before the reported target. Request
+    # the remainder; never accept an early observation or bypass another stop.
+    for _ in range(4):
+        request('cpu.runUntilTime', us=target_us)
+        status, event = stopped()
+        stops.append(dict(target_us=target_us, status=status, stop=event))
+        if event.get('reason') != 'cpu.runUntilTime':
+            raise ValueError('Unexpected CPU stop before checkpoint: ' + str(event))
+        if status['us'] >= target_us:
+            return status, stops
+    raise ValueError('Guest-time deadline remained early after four requests')
+
+
+def wait_for_stop(receive, request, poll, timeout_error, deadline):
+    """Observe a CPU stop within the run's remaining wall budget."""
+    while time.monotonic() < deadline:
+        try:
+            event = receive()
+        except timeout_error:
+            if poll() is not None:
+                raise RuntimeError('Game process ended before requested checkpoint')
+            continue
+        if event.get('event') == 'cpu.stepping':
+            status = request('cpu.status')
+            if status['stepping']:
+                return status, event
+    raise TimeoutError('Game checkpoint')
 
 
 def retained_build(path, frontend='headless'):
@@ -55,9 +157,9 @@ def run(args):
     image = checked(Path(source['image']['path']), source['image']['sha256'])
     if source['image']['bytes'] != image.stat().st_size:
         raise ValueError('ISO size changed')
-    checkpoints = [float(v) for v in args.checkpoints.split(',')]
-    if not checkpoints or checkpoints != sorted(set(checkpoints)) or not 0 < checkpoints[0] <= checkpoints[-1] <= 120:
-        raise ValueError('Use increasing checkpoints within 120 guest seconds')
+    checkpoints = route_limits(args.checkpoints, args.wall_seconds)
+    input_states = input_schedule(args.press, checkpoints[-1]) if args.debug_input else {}
+    observation_times = {round(t * 1000000) for t in checkpoints}
     out = args.output.resolve()
     if out.exists() or out in image.parents:
         raise ValueError('Use a fresh private route directory')
@@ -85,10 +187,12 @@ def run(args):
     command = [str(exe), str(image), '--cpu=interpreter', '--graphics=d3d11',
                '--appendconfig=' + str(config), '--memstick=' + str(out / 'memstick'),
                '--nand=' + str(out / 'nand'), '--debugger=' + str(port),
-               '--timeout-wall=180', '--timeout-emulated=' + str(checkpoints[-1] + 1),
+               '--timeout-wall=' + str(args.wall_seconds), '--timeout-emulated=' + str(checkpoints[-1] + 1),
                '--screenshot-at=' + ','.join(str(t) + ':' + str(out / ('screen-' + str(t) + '.png')) for t in checkpoints)]
-    if args.press:
+    if args.press and not args.debug_input:
         command.append('--press=' + args.press)
+    if args.dump_audio:
+        command.append('--dump-audio=' + str(out / 'audio.wav'))
     # Freeze the executed harness before later iterations change the worktree.
     # The ISO, generated native code and screenshots remain private artifacts.
     shutil.copyfile(__file__, out / 'runner.py')
@@ -98,7 +202,12 @@ def run(args):
                   module_captures=[], messages=[], final_lle_comparison='deferred',
                   runner=identity(out / 'runner.py'), wall_started=time.time(), profiling=args.profile,
                   product_or_performance_or_lle_qualified=False,
-                  input_script=args.press, checkpoint_reporting_tolerance_us=1)
+                  input_script=args.press, checkpoint_reporting_tolerance_us=0,
+                  checkpoint_stops=[])
+    record['limits'] = dict(last_guest_checkpoint=checkpoints[-1], wall_seconds=args.wall_seconds)
+    record['audio_capture_requested'] = args.dump_audio
+    record['input_transport'] = 'debugger' if args.debug_input else 'headless_script'
+    record['input_changes'] = []
 
     def save():
         (out / 'receipt.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
@@ -151,19 +260,9 @@ def run(args):
                 raise TimeoutError(event)
 
             def stopped():
-                deadline = time.monotonic() + 70
-                while time.monotonic() < deadline:
-                    try:
-                        value = receive()
-                    except websocket.WebSocketTimeoutException:
-                        if child.poll() is not None:
-                            raise RuntimeError('Game process ended before requested checkpoint')
-                        continue
-                    if value.get('event') == 'cpu.stepping':
-                        status = request('cpu.status')
-                        if status['stepping']:
-                            return status
-                raise TimeoutError('Game checkpoint')
+                return wait_for_stop(receive, request, child.poll,
+                                     websocket.WebSocketTimeoutException,
+                                     started + args.wall_seconds)
 
             request('client.config.set', acknowledgeDeferred=True)
             # The server can accept debugger clients before PSP boot finishes.
@@ -184,14 +283,15 @@ def run(args):
             if args.profile:
                 request('native.xmb.profile.start')
             seen = set()
-            for seconds in checkpoints:
-                request('cpu.runUntilTime', us=int(seconds * 1000000))
-                status = stopped()
-                # Deadline ticks and the status API round to microseconds through
-                # different conversions. Preserve the observed value; allow one
-                # reporting microsecond, not an execution/timing exemption.
-                if status['us'] < seconds * 1000000 - 1:
-                    raise ValueError('Early guest-time checkpoint')
+            for target_us in sorted(observation_times | set(input_states)):
+                status, stops = reach_checkpoint(request, stopped, target_us)
+                record['checkpoint_stops'].extend(stops)
+                if target_us in input_states:
+                    request('input.buttons.send', buttons=input_states[target_us])
+                    record['input_changes'].append(dict(requested_us=target_us,
+                        observed_us=status['us'], buttons=input_states[target_us]))
+                if target_us not in observation_times:
+                    continue
                 modules = request('hle.module.list')
                 record['snapshots'].append(dict(status=status, modules=modules,
                     registers=request('cpu.getAllRegs'), threads=request('hle.thread.list')))
@@ -237,6 +337,13 @@ def run(args):
         record['status'] = 'failed'
     if record['status'] == 'captured' and len(record['images']) != len(checkpoints):
         record.update(status='failed', error='Incomplete scheduled framebuffer captures')
+    if args.dump_audio:
+        try:
+            record['audio'] = audio_capture(out / 'audio.wav')
+        except (OSError, EOFError, wave.Error, ValueError) as error:
+            record['audio_error'] = str(error)
+            if record['status'] == 'captured':
+                record.update(status='failed', error='Invalid requested PCM capture: ' + str(error))
     record['console'] = identity(out / 'console.txt')
     save()
     return record
@@ -249,6 +356,10 @@ def main():
     parser.add_argument('--checkpoints', default='2,6,12,20')
     parser.add_argument('--press', default='')
     parser.add_argument('--profile', action='store_true')
+    parser.add_argument('--wall-seconds', type=int, default=180)
+    parser.add_argument('--dump-audio', action='store_true', help='Capture mixed PCM without speaker output')
+    parser.add_argument('--debug-input', action='store_true',
+                        help='Replay pulses through the debugger without a competing headless input script')
     args = parser.parse_args()
     result = run(args)
     print(json.dumps({k: result[k] for k in ('status', 'game', 'exit_code', 'wall_seconds_including_observer')}, indent=2))

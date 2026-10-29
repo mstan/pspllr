@@ -289,5 +289,18 @@
     "receipt": "XMB-GE-DIFFERENTIAL-20261023.json",
     "status": "experimental_accelerated_backend_with_unresolved_differences",
     "independent_lle_or_native_cpu_or_product_or_performance_gate_advanced": false
+  },
+  "mmx_native_expansion": {
+    "receipt": "MMX-NATIVE-EXPANSION-20261028.json",
+    "active_pilot": "Mega Man Maverick Hunter X",
+    "compiled_sites": 68265,
+    "unchanged_stage_native_percent": 98.40649939355043,
+    "desktop_preview": "prepared_file_checked_unopened",
+    "mechanics": "jump_charge_scroll_death_retry_pause_return_plus_grounded_enemy_defeat_and_first_road_break_observed",
+    "five_minute_active_routes_passed": 0,
+    "performance_qualified": false,
+    "final_lle_comparison": "required_deferred_unqualified",
+    "gow": "parked_preserved",
+    "progress_save_reload": "unverified_opening_completion_required"
   }
 }

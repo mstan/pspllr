@@ -1,5 +1,38 @@
 # MMX native pilot: stopping handoff
 
+## Later resumed checkpoint
+
+The owner resumed from `c5549dc` and authorized up to two additional agents for
+bounded review/research. The original stop below is historical. Read PLAN's
+resumed MMX checkpoint and
+[expansion receipt](../reference-results/MMX-NATIVE-EXPANSION-20261028.json)
+before executing the original resume action again.
+
+- **Headless02 now runs:** unchanged stage input in `route-native-03`,98.40650%
+  native CPU instructions, zero native code misses. Thirteen images match
+  batch01; the Save completed timestamp differs. Desktop02 builds.
+- **Current preview02:** prepared/file-checked, windowed/audio, never opened.
+  Preview01 and its private saves/Unverified notes remain intact.
+- **Mechanics route05:**120guest seconds; jumping/charging effects, scrolling,
+  death/retry and pause/return reviewed.121.024seconds of stereo PCM retained,
+  with21,967full-scale samples. No audible/A-V/performance pass.
+- **Controlled progress:** route07 validates debugger-owned startup/input after
+  initial capacity rejections; route08 shows grounded enemy hits/explosion and
+  sustained absence, and route09 jumps/lands across the first road break.
+  Next extend the09 prefix through the hovering enemies/next break and complete
+  the opening naturally before progress-save/reload. Long job06 never launched;
+  do not repeat the old blind macro merely to accumulate elapsed time.
+- Runner supports660guest-second routes, bounded wall waits, complete PCM and
+  deadline retries requiring the actual target. New opt-in debugger input omits
+  competing headless input and now has runtime evidence. Root reproduced18
+  focused host tests after independent review. Original failure04 is retained.
+- Opening-stage completion is required before native progress-slot saving;
+  current SYSTEM DATA alone does not qualify progress-save/reload. Broader
+  mechanics, two fresh five-minute active routes and deferred LLE remain open.
+- Nine parked WIP files still match the original checkpoint. GoW/XMB sessions
+  remain preserved. Central Beads push completed successfully after105.6s;
+  later milestone updates should use the same helper, without forcing locks.
+
 The owner requested a clean stopping point, reviewed commit and handoff to a
 new session. Work is stopped; no more playtests or visible launches are authorized
 by this checkpoint alone. A new owner continuation/goal resumes the plan.

@@ -1,9 +1,67 @@
 # Maverick Hunter X: native pilot checkpoint
 
 October28,2026; `beads-7n7.1` / `beads-7n7.1.1`.
-[PLAN](../PLAN.md) owns execution; the owner requested a committed stop and
-[new-session handoff](handoffs/MMX-NATIVE-HANDOFF-20261028.md).
+[PLAN](../PLAN.md) owns execution. The original committed stop and
+[new-session handoff](handoffs/MMX-NATIVE-HANDOFF-20261028.md) are preserved below.
 [Structured receipt](reference-results/MMX-NATIVE-BRINGUP-20261028.json).
+
+The resumed session validates the 68,265-site candidate on the unchanged stage
+input in fresh `route-native-03`: **98.40650% native CPU instructions**
+(1,239,723,990 / 1,259,798,893), zero native code misses, no dropped records and
+all fourteen scheduled images. Thirteen images match batch01 exactly; the Save
+completed screen differs only in its real timestamp. The privately reserved,
+muted run exits normally. This is functional CPU-coverage evidence, not a
+performance comparison or final LLE agreement.
+
+`aot-desktop-02` now builds. The current `owner-preview-02` profile and shortcut
+are prepared and file-checked, windowed with normal audio, **never opened**.
+Preview01, its saves and all Unverified observations remain untouched. No owner
+session, visible window or hardware probe was controlled.
+
+A separate unprofiled `route-native-05` reaches 120 guest seconds. Reviewed
+images show jumping, charging effects, further scrolling, a death and resumed
+play, the real pause menu, then gameplay after return. Its mixed PCM capture is
+121.024 seconds, stereo PCM16 at44.1kHz, with8,666,589 nonzero samples and21,967
+full-scale samples. This establishes captured signal, not audible quality,
+underrun freedom or A/V synchronization. That route alone does not establish
+enemy defeat or natural stage completion; later combat evidence is below.
+
+The earlier audio attempt `route-native-04` fails before gameplay because the
+debugger's integer guest-time report is two microseconds short of its announced
+deadline. Retain that failure. The updated runner requests the remaining time
+at most four times, requires the actual reported target and rejects any other
+CPU stop reason. Eighteen root-reproduced host methods cover input inspection,
+retained-build/AOT integrity, bounded long routes, complete PCM,
+deadline/exception rejection and prepared-build identity. Independent review
+also fixes the old70-second observer ceiling: waits now use the remaining
+declared wall budget, retaining process-exit detection.
+[Resumed evidence](reference-results/MMX-NATIVE-EXPANSION-20261028.json) pins the
+new raw artifacts. Two fresh five-minute active routes, broader combat/progression,
+native progress-save/fresh-process reload, audible/A-V QA, interactive performance
+and deferred LLE qualification remain open.
+
+The runner's opt-in `--debug-input` replays button edges through the existing
+debugger and omits the competing headless `--press` input. Overlapping holds,
+release, invalid masks/times and microsecond collisions have host coverage.
+After initial rejected capacity requests, route07 completes its80guest-second
+startup/grounded-fire check with91 recorded input changes and no competing
+headless script. Route08 then holds X grounded facing a visible enemy: hits at
+76.5/78s lead to an explosion at80.25/80.5s and sustained enemy absence through88s
+without scrolling it away. **One enemy defeat is now observed.** Route09 repeats
+the prefix and crosses the first road break: X leaves the edge at83s, is airborne
+over the gap, lands on the far side by84.5s and continues. Native code/HLE,
+cheats and guest result flags are unchanged. This qualifies those observed
+mechanics, not opening completion or whole-game acceptance. The earlier long
+job06 remains unlaunched; preserve all rejected capacity receipts.
+
+Capcom's [original manual, printed15 and17](https://manuals.plus/m/33b07c673ddb1776ba8b3f81de37be2cf4518d133eb38801d78d2a33404062f7.pdf)
+requires opening-stage completion before saving game progress. System auto-save
+is separate, and a later in-stage save reloads at Stage Select. Current private
+fixtures contain `SYSTEM DATA`, not an observed progress-slot save. Complete
+the opening naturally before claiming that save/reload check; keep ordinary
+combat/progression separate from automation or engine failures.
+
+The rest of this document records the original stopping checkpoint.
 
 The supplied ISO is470,515,712bytes, identifies itself as ULUS10068 v1.01, and
 has SHA256 `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`.

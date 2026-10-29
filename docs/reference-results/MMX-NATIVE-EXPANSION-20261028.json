@@ -1,0 +1,598 @@
+{
+  "schema": "psprecomp.mmx-native-expansion.v1",
+  "date": "2026-10-28",
+  "status": "expanded_aot_functional_desktop_prepared",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-7n7.1",
+    "beads-7n7.1.1"
+  ],
+  "campaign": "beads-2wy8.1",
+  "source_checkpoint": "c5549dc668bdb935c6baa0eb0104959c7142af0b",
+  "input": {
+    "path": "E:\\Downloads\\Mega Man - Maverick Hunter X (USA).iso",
+    "bytes": 470515712,
+    "sha256": "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
+  },
+  "candidate": {
+    "package": "captured-game-code-static-aot-batch02",
+    "compiled_sites": 68265,
+    "emission_groups": 1841,
+    "unsupported_selections": 472,
+    "overlay": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\aot-overlay-02\\receipt.json",
+      "sha256": "e70dbfabf444ef31f35c86a72fc8b8667f4f07fedd62916773b300220175ec03",
+      "bytes": 94024
+    },
+    "headless": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\aot-headless-02\\receipt.json",
+      "sha256": "7fe343bb5942a60ee36cb517c30757d5d324becdf7f4f489f6c82271de0bcf19",
+      "bytes": 19039
+    },
+    "desktop": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\aot-desktop-02\\receipt.json",
+      "sha256": "2e143f05c76048d0cc251c6352f752b0ed90d98c5e23f54865bdaf1fd4690ee8",
+      "bytes": 19114
+    }
+  },
+  "unchanged_stage_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-03\\receipt.json",
+      "sha256": "fa4d5c933686f94d84c33e21a7995a963be90add445b6422c00354d316b6736b",
+      "bytes": 34412373
+    },
+    "job": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-native-03.json",
+      "sha256": "830507a3b84f2ff47cec471a357db3fe336d2738693324a000dc6891bcf036cc",
+      "bytes": 1318
+    },
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-03.json",
+      "sha256": "df95cdb623936a79e3148f2f9480070b09d8f60f7869be836cb7d0bfe197fa89",
+      "bytes": 2550
+    },
+    "review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\review-native-03.json",
+      "sha256": "521aa02a4dfc7f2307e54479bac3329994db8bd4aa091d2c6a72735de7d8d85d",
+      "bytes": 4331
+    },
+    "stage_input_changed": false,
+    "instructions": 1259798893,
+    "native_instructions": 1239723990,
+    "native_percent": 98.40649939355043,
+    "native_code_misses": 0,
+    "unsupported_data": 2897907,
+    "exact_images": 13,
+    "images": 14,
+    "remaining_image_difference": "Reviewed Save completed screen differs in actual saved date/time only",
+    "performance_qualified": false
+  },
+  "mechanics_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\receipt.json",
+      "sha256": "e6fc0854107760588d2dcc343bfd991cd7c1bf37c8e72241b6e6a7fb2cb48a82",
+      "bytes": 700432
+    },
+    "job": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-native-05.json",
+      "sha256": "e75ff44404a9472566fd5e467233b9eefc345548512764784b6d6be768275a7e",
+      "bytes": 2151
+    },
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-05.json",
+      "sha256": "c56529e996f57d644e0476945011c8293047a6638fcacb9409e1563f07666164",
+      "bytes": 3645
+    },
+    "runner": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\runner.py",
+      "sha256": "034856fa213584ca612c1d6219bb018a975f5fe166f135bc325e47999bfe4f9d",
+      "bytes": 15973
+    },
+    "last_guest_checkpoint_us": 120000000,
+    "deadline_stops": 17,
+    "checkpoint_count": 14,
+    "early_stops_retried": [
+      {
+        "target_us": 44000000,
+        "status": {
+          "event": "cpu.status",
+          "ticket": 16,
+          "stepping": true,
+          "paused": false,
+          "pc": 134217728,
+          "ticks": 9768000006,
+          "us": 43999998,
+          "clockHz": 222000000
+        },
+        "stop": {
+          "event": "cpu.stepping",
+          "pc": 134217728,
+          "ticks": 9768000006,
+          "reason": "cpu.runUntilTime",
+          "relatedAddress": 134217728
+        }
+      },
+      {
+        "target_us": 80000000,
+        "status": {
+          "event": "cpu.status",
+          "ticket": 38,
+          "stepping": true,
+          "paused": false,
+          "pc": 134217728,
+          "ticks": 17760000460,
+          "us": 79999999,
+          "clockHz": 222000000
+        },
+        "stop": {
+          "event": "cpu.stepping",
+          "pc": 134217728,
+          "ticks": 17760000460,
+          "reason": "cpu.runUntilTime",
+          "relatedAddress": 134217728
+        }
+      },
+      {
+        "target_us": 99000000,
+        "status": {
+          "event": "cpu.status",
+          "ticket": 50,
+          "stepping": true,
+          "paused": false,
+          "pc": 134217728,
+          "ticks": 21978000688,
+          "us": 98999999,
+          "clockHz": 222000000
+        },
+        "stop": {
+          "event": "cpu.stepping",
+          "pc": 134217728,
+          "ticks": 21978000688,
+          "reason": "cpu.runUntilTime",
+          "relatedAddress": 134217728
+        }
+      }
+    ],
+    "observed": [
+      "jumping",
+      "charging_effect",
+      "scrolling",
+      "death_and_resumed_play",
+      "pause_menu_and_return"
+    ],
+    "unverified": [
+      "natural_stage_completion",
+      "progress_save_fresh_process_reload"
+    ],
+    "audio": {
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\audio.wav",
+        "sha256": "fdb071a481c358c978d82bdb1b5696c805ee056fee5bed62492feceb0f14e5ad",
+        "bytes": 21348652
+      },
+      "frames": 5337152,
+      "rate": 44100,
+      "channels": 2,
+      "sample_bytes": 2,
+      "seconds": 121.02385487528345,
+      "audible_quality_or_av_qualified": false
+    },
+    "pcm_analysis": {
+      "source": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\audio.wav",
+      "samples": 10674304,
+      "nonzero_samples": 8666589,
+      "peak": 32768,
+      "fullscale_samples": 21967,
+      "audible_quality_qualified": false,
+      "av_timing_qualified": false
+    },
+    "images": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-71.3.png",
+        "sha256": "70332c095cbf3e67867b11b0c7280df558b7cc4f4d51b3c46ae4fecf380aa362",
+        "bytes": 158331
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-80.0.png",
+        "sha256": "1cbbbcd130b9ac34b1a1b39e0a966267ba193eac35b1c330745ea847f77d5f6f",
+        "bytes": 188632
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-90.0.png",
+        "sha256": "f70cc0a1d8e0cd18b01cbba7ffd980a536a3fe718e922ee25d962087f424eb08",
+        "bytes": 200992
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-100.5.png",
+        "sha256": "3b350e062b15ec91c630880ecbcbde278840a18bf5cd10c2e3e56a89a48599a5",
+        "bytes": 104000
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-103.0.png",
+        "sha256": "3b350e062b15ec91c630880ecbcbde278840a18bf5cd10c2e3e56a89a48599a5",
+        "bytes": 104000
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-110.0.png",
+        "sha256": "0074a7448379d9b99a84f172efa22d73a4d28637a3b336950d7edae383754ce8",
+        "bytes": 172566
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\screen-120.0.png",
+        "sha256": "db83257dbb88a15094536b138c826834b84c71502444a07dc68e9a92abc93e0a",
+        "bytes": 193555
+      }
+    ]
+  },
+  "preview": {
+    "profile": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-preview-02",
+    "prepared": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-preview-02\\prepared.json",
+      "sha256": "f0fd6539638adcccf1a1b5170032d4a3a7ccf6b220446e33be3bb9f0011881aa",
+      "bytes": 2661
+    },
+    "shortcut": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-preview-02\\Mega Man Maverick Hunter X.lnk",
+      "sha256": "4f00384d24855a52c4839ad0bedadac58935c0c2bdd067a77c5920f2fef7776f",
+      "bytes": 1618
+    },
+    "windowed": true,
+    "normal_audio": true,
+    "file_checked": true,
+    "launched": false,
+    "owner_observations": "unverified",
+    "preview01_preserved": true
+  },
+  "rejected_attempts": [
+    {
+      "route": "route-native-04",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-04\\receipt.json",
+        "sha256": "35e605014c9360e39dc47e4fc92d1080c85d0297c66e7763f12b716e1faca742",
+        "bytes": 99264
+      },
+      "reason": "Guest time 43999998us at requested44000000us; runner rejected, terminated only owned child; partial audio not accepted"
+    },
+    {
+      "job": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-native-06.json",
+        "sha256": "a2e96e43e30ded14b341154803b3fc8e8ed224c33003a9a44d467aed3bebd957",
+        "bytes": 20062
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-06.json",
+        "sha256": "4465d98bb50b7128d2ec78b97afbff8411c4cabe219d0200832ee0c566bc4690",
+        "bytes": 1078
+      },
+      "launched": false,
+      "reason": "Measured local CPU headroom/budget rejected; no route06 output created"
+    }
+  ],
+  "qualification": {
+    "native_functionality": "bounded_expanded_startup_highway_route",
+    "runnable_lle_reference": "existing_references_preserved",
+    "paired_lle_result": "required_deferred_unqualified",
+    "product_consumer": "incomplete",
+    "performance": "unqualified",
+    "five_minute_active_routes_passed": 0,
+    "progress_save_reload_qualified": false,
+    "audible_quality_or_av_qualified": false
+  },
+  "preservation": {
+    "parked_wip_count": 9,
+    "parked_wip_checkpoint": "G:\\Temp\\Codex\\psprecomp\\xmb-native-frame-20261028\\checkpoint.json",
+    "gow_preserved": true,
+    "owner_xmb_session_untouched": true
+  },
+  "remaining": [
+    "Broader combat, hovering enemies and natural opening-stage completion",
+    "Two fresh five-minute active routes",
+    "Native progress-save and fresh-process reload",
+    "Audible quality, A/V and normal desktop cadence/input",
+    "Scoped XMB final interactive/provider/model qualification",
+    "Reviewed delivery and release-license materials",
+    "Deferred final LLE agreement"
+  ],
+  "validation": {
+    "root_reproduced_host_methods": 18,
+    "log": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\test-expansion-02.txt",
+      "sha256": "0da47e5aa4f2e82cc18f5d101a43e4ba5ac226cfd8085da7f03f6978b3fcace4",
+      "bytes": 6558
+    },
+    "independent_agent_reviews": 2,
+    "root_independent_diff_review": true,
+    "source_files": [
+      {
+        "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_route.py",
+        "sha256": "392f8d40b350d0428d88cc4b5767384dc859a52b3f4911ff98761b707644020e",
+        "bytes": 18849
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\game_route_test.py",
+        "sha256": "b8be92f2e22b08f05f783b30bf9f2bdeffd8b2b91bc5cdd5617d5efb009d4b22",
+        "bytes": 11447
+      }
+    ],
+    "stubs_policy": "passed",
+    "purity_policy": "passed",
+    "debugger_input_runtime": "routes07_08_09_completed_actual_startup_movement_firing_jump"
+  },
+  "next": {
+    "scope": "Extend route09 through hovering enemies/next road break and opening completion, then native progress-slot save/fresh-process reload",
+    "research": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\MMX_ROUTE_RESEARCH_20261028.md",
+      "sha256": "03e6f1d26570485c499f50c8ba53a6dcb35d5eb4d67b609d68146d051885404f",
+      "bytes": 5228
+    },
+    "owning_issue": "beads-7n7.1.2"
+  },
+  "save_prerequisite": {
+    "source": "https://manuals.plus/m/33b07c673ddb1776ba8b3f81de37be2cf4518d133eb38801d78d2a33404062f7.pdf",
+    "printed_pages": [
+      15,
+      17
+    ],
+    "game_progress_save": "only_after_opening_completion",
+    "auto_save": "system_data_only",
+    "mid_stage_reload": "stage_select",
+    "progress_slot_observed": false
+  },
+  "debugger_input_routes": [
+    {
+      "route": "route-native-07",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\receipt.json",
+        "sha256": "4c26fd9c6e67f088eb8967ff70012740723296226e617d858d5830da7b0b24ca",
+        "bytes": 910378
+      },
+      "job": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-native-07.json",
+        "sha256": "25359374c454701b72ed080c1291f46ca2298bb46a8c6fde0dd803b24bcde6d2",
+        "bytes": 1613
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-07-retry2.json",
+        "sha256": "c342387d7d8dd373150f8380da75e85c0219d68081703476a97af6aebbfd544a",
+        "bytes": 3112
+      },
+      "runner": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\runner.py",
+        "sha256": "392f8d40b350d0428d88cc4b5767384dc859a52b3f4911ff98761b707644020e",
+        "bytes": 18849
+      },
+      "last_guest_us": 80000000,
+      "input_changes": 91,
+      "last_button_state_released": true,
+      "audio": {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\audio.wav",
+          "sha256": "beea41eb017ca5944c94658eec656929a4751e878857a902d7cd09e3a5dfc4cd",
+          "bytes": 14294316
+        },
+        "frames": 3573568,
+        "rate": 44100,
+        "channels": 2,
+        "sample_bytes": 2,
+        "seconds": 81.03328798185942,
+        "audible_quality_or_av_qualified": false
+      },
+      "reviewed_images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\screen-70.0.png",
+          "sha256": "cb08d37040c57b9b31ac215b3e353d7a986546332f8d6a176940911ba900b02d",
+          "bytes": 128115
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\screen-72.5.png",
+          "sha256": "f41baffd9ef5f0f392bfabad9c410ae54e6bd4073d39a44336c83d3533daa410",
+          "bytes": 160486
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\screen-74.0.png",
+          "sha256": "743534c37b97df390b17ef732b0236e19cd86e3bdc48051cb0ab43f12e9e813b",
+          "bytes": 163873
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-07\\screen-80.0.png",
+          "sha256": "86dbf99d2a0a12d90f8117375c1e63c2f02247a157983b925afbfb94a7195a08",
+          "bytes": 158687
+        }
+      ]
+    },
+    {
+      "route": "route-native-08",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\receipt.json",
+        "sha256": "6b40c3a8faded03122f6198b7b20b92493e12ac98d45b7425a2f4d47dbae8a17",
+        "bytes": 1768278
+      },
+      "job": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-native-08.json",
+        "sha256": "0dfbdb566fca045e70b5850279fa7b25c4dd9b1a810644ff084b47af0945ea94",
+        "bytes": 2207
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-08.json",
+        "sha256": "7f7b1a7f715c9954e57751c97f91161e385cea90daa8b8afda2d655a0fb6c660",
+        "bytes": 3705
+      },
+      "runner": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\runner.py",
+        "sha256": "392f8d40b350d0428d88cc4b5767384dc859a52b3f4911ff98761b707644020e",
+        "bytes": 18849
+      },
+      "last_guest_us": 88000000,
+      "input_changes": 145,
+      "last_button_state_released": true,
+      "audio": {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\audio.wav",
+          "sha256": "97f06efcc820cbdd6db2be4146cf850c7972d2f30e9aefb8e8e6f02da6b0be9e",
+          "bytes": 15703852
+        },
+        "frames": 3925952,
+        "rate": 44100,
+        "channels": 2,
+        "sample_bytes": 2,
+        "seconds": 89.02385487528345,
+        "audible_quality_or_av_qualified": false
+      },
+      "reviewed_images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-76.0.png",
+          "sha256": "642e5172c1d848da0760694f139622c7f869618d94485772b301f2bdf7dd0973",
+          "bytes": 170717
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-76.5.png",
+          "sha256": "8d31cb3f12c91cb0045f8ba9ff63964359854d9d5d53a6ea29a4422491603a0e",
+          "bytes": 170018
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-78.0.png",
+          "sha256": "04a24e52052ff3f998252e9a82be8d4d1c43b23bbf692700d636fdfb96ea324b",
+          "bytes": 172556
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-80.25.png",
+          "sha256": "f7cfee25662726e9e90d45fccfed144c0b4cd3f36208764236c76e3d1ee2c2e5",
+          "bytes": 169652
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-80.5.png",
+          "sha256": "5a474f1b838f4a2d00b256c81f516983fec743ad2dc3c2e1756d8250dc514989",
+          "bytes": 168281
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-80.75.png",
+          "sha256": "4be5657ac377bc58e06da3280b6369109791a774ea6ba03db35d1055f31edaa1",
+          "bytes": 166411
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-82.0.png",
+          "sha256": "654a0fb934d18dd3e1b1afd7edd8df1e00af20dfbd2187c2be73b134242f74c0",
+          "bytes": 165705
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-08\\screen-88.0.png",
+          "sha256": "72cde2935b5ac18efcc8cb8638f7ccd60eb694d056501422bd7340d63fe6f924",
+          "bytes": 165594
+        }
+      ]
+    },
+    {
+      "route": "route-native-09",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\receipt.json",
+        "sha256": "c36e52ac2544d3c984ef52ed1777a67d0479e81a7b46809ffa89b613289e29b6",
+        "bytes": 1285453
+      },
+      "job": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\job-native-09.json",
+        "sha256": "dcec4adcacdb6e9c7fee3e05001339d9a060b0fb957eac9f426068a3d62f5d52",
+        "bytes": 2158
+      },
+      "pool": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-09.json",
+        "sha256": "3159a8df31a4fd254d66c888bbcd7687b37d1e9d073bd1863c4139256882d8dd",
+        "bytes": 3647
+      },
+      "runner": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\runner.py",
+        "sha256": "392f8d40b350d0428d88cc4b5767384dc859a52b3f4911ff98761b707644020e",
+        "bytes": 18849
+      },
+      "last_guest_us": 90000000,
+      "input_changes": 149,
+      "last_button_state_released": true,
+      "audio": {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\audio.wav",
+          "sha256": "84e52aaee1ea130b5d0031bde5a95c5a25cf90e33e5b125ecdd1b78a327524f1",
+          "bytes": 16057132
+        },
+        "frames": 4014272,
+        "rate": 44100,
+        "channels": 2,
+        "sample_bytes": 2,
+        "seconds": 91.02657596371883,
+        "audible_quality_or_av_qualified": false
+      },
+      "reviewed_images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-82.5.png",
+          "sha256": "4da51e805aa94a1bea55d8c00912ca672da039b62c8d60dfac483d36e7e7b36b",
+          "bytes": 174012
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-83.0.png",
+          "sha256": "2c43135a6f0b4b4af9ff230a635db1d20dae06ec0b781fab3657af37b8b8f916",
+          "bytes": 185202
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-83.25.png",
+          "sha256": "edf6a8de40458eb09a84a4edcda7665109d6246712bc6c69ce233c32ea052bda",
+          "bytes": 186098
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-83.5.png",
+          "sha256": "a3f332c7334f31280567aa5b42857f1fc7f2906cda154e66113b461d5d95eed0",
+          "bytes": 184826
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-83.75.png",
+          "sha256": "80322e70faf939c427f5e88dd06b7923e12fb7c0732bd75ab8df7528c975dec4",
+          "bytes": 188237
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-84.0.png",
+          "sha256": "ac051807fbbbc96b347e863d43f5114edebb36fbc18846e945ffd64eed7a74ef",
+          "bytes": 186600
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-90.0.png",
+          "sha256": "8de3bb6290d258c255f3ecc3008d952b3e024845b0704af68c86f0574aa0c138",
+          "bytes": 179685
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-09\\screen-84.5.png",
+          "sha256": "0c6d9992bf50d64a40ee1288b312de9afae7789cac58fd3112af8d90eeb92645",
+          "bytes": 182355
+        }
+      ]
+    }
+  ],
+  "grounded_enemy_defeat": {
+    "route": "route-native-08",
+    "hit_guest_seconds": [
+      76.5,
+      78
+    ],
+    "explosion_guest_seconds": [
+      80.25,
+      80.5
+    ],
+    "sustained_absence_through_guest_seconds": 88,
+    "scrolled_offscreen": false,
+    "cheats_or_result_writes": false
+  },
+  "first_road_break": {
+    "route": "route-native-09",
+    "jump_guest_seconds": 83,
+    "landed_by_guest_seconds": 84.5,
+    "cheats_or_result_writes": false
+  },
+  "initial_debugger_capacity_rejections": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-07.json",
+      "sha256": "439eac87f7e2e97af7c04da2d4f70f92a00f4743aa66bb260de3728da58668fa",
+      "bytes": 1090
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-native-07-retry.json",
+      "sha256": "6e032ea2b967a1f5b1e757a8e7c03c0135576b09b42913e3eeb9159709c5c6a6",
+      "bytes": 1097
+    }
+  ]
+}

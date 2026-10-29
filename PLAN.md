@@ -407,7 +407,36 @@ the two fresh five-minute active-route target for the selected game. Final LLE
 comparison remains deferred under the latest ordering above. Older GoW task
 rows and evidence remain historical; do not close or relabel their failures.
 
-**Owner stop/handoff (October28): stop after the current build and commit.**
+**Resumed MMX checkpoint (October28): expanded AOT validated.** The unchanged
+`job-native-02` stage input now completes on headless02 in fresh `route-native-03`:
+1,239,723,990 of 1,259,798,893 instructions are native (**98.40650%**), with zero
+native code misses and complete recorded counters. Thirteen non-save-dialog
+images match the first batch exactly; the remaining Save completed image differs
+in its real timestamp. Desktop02 builds and `owner-preview-02` is prepared and
+file-checked, windowed with normal audio, **not opened**. Preview01 and its
+saves/observations remain preserved. A further muted 120-guest-second route
+shows jumping, charge effects, scrolling, death/retry and pause/return, with
+121.024 seconds of mixed stereo PCM. Audible quality, A/V and performance remain
+unqualified; 21,967 full-scale PCM samples are retained for follow-up rather
+than assumed harmless. The runner now supports bounded longer routes and audio
+capture. An early guest-time reporting failure remains recorded; its deadline
+retry requires actually reaching the target and rejects other stop reasons.
+[Expansion results](docs/reference-results/MMX-NATIVE-EXPANSION-20261028.json)
+retain the input/build/route identities. Continue broader mechanics/progression,
+two fresh five-minute active routes, native progress-save/fresh-process reload
+and original-cadence/audio validation. Final LLE comparison remains deferred.
+The subsequent debugger-input routes07/08 now run successfully after the initial
+capacity rejections. Route08 confirms grounded shots, enemy hit effects, its
+explosion at80.25/80.5s and sustained absence through88s with X held in position.
+Route09 repeats that prefix and naturally jumps/lands across the first road
+break; no cheats, memory edits or result flags are used. The input mode is
+functionally demonstrated. Root reproduced18 focused host tests after the two
+authorized independent reviews. Next extend this controlled prefix through the
+hovering enemies/next road break and opening-stage completion, then native
+progress-slot save/reload. The manual requires completing the opening first;
+existing system-data auto-save is a separate observation.
+
+**Historical owner stop/handoff (October28): stop after the current build and commit.**
 The 30,300-site MMX batch reaches title, difficulty and the opening highway;
 whole startup/menu coverage is99.25984%, while the expanded startup/stage route
 is61.30315%. These percentages describe different routes. The new68,265-site
@@ -431,9 +460,9 @@ or delegate without the applicable separate owner authorization.
 | 1 | Preserve checkpoint and current costs | Pre-MMX pushed baseline `7046dda`; preserve the five pending GoW GE prototype files and four unrelated parked SysMem/ThreadMan files. Reuse existing observations and take short matched measurements with diagnostics off when performance work resumes. `beads-tud.30.16` owns performance and relates to campaign `beads-2wy8.1`. |
 | 2 | Accelerated native XMB | **Candidate built/measured:** indexed static-native CPU plus build-selected D3D11; two matched pairs reduce diagnostic process CPU by65.1%/66.3%. Generated native CPU source is unchanged. Four live captured screens show utility entry/return and Game/Video navigation. Preserve software and finish the exercised outer contract; no renderer/product promotion. |
 | 3 | Early XMB human preview | **Launched at the owner's request October28:** separate windowed/audio profile, shortcut and local six-item checklist. Process launch verified; owner observations, actual desktop pacing/input/audio remain unverified. Preparation validates the full recipe once; launches rehash frozen artifacts (fresh check0.53s). Leave the owner's session undisturbed. [Candidate results](docs/NATIVE_XMB_FRAME_RESULTS.md). |
-| 4 | Accelerated native game pilot: MMX | **Bounded bring-up:** verified ULUS10068 v1.01; 30,300-site native CPU batch plus D3D11/native HLE reaches title, difficulty and opening highway. Expanded startup/stage route61.30% native; 68,265-site replacement builds but is unexecuted at the owner stop. First-batch normal-window/audio preview prepared, not opened. [MMX results](docs/MMX_NATIVE_BRINGUP_RESULTS.md). GoW remains parked. |
+| 4 | Accelerated native game pilot: MMX | **Expanded batch validated:** verified ULUS10068 v1.01; 68,265-site AOT plus D3D11/native HLE completes the unchanged startup/difficulty/highway route at98.40650% native. Desktop02 builds; current normal-window/audio preview02 prepared/file-checked, not opened. Jump/charge effects, death/retry and pause/return observed in the longer functional route; broader acceptance remains below. [MMX results](docs/MMX_NATIVE_BRINGUP_RESULTS.md). GoW remains parked. |
 | 5 | Reached expensive/broken execution paths | Where actual costs or failures justify it, consolidate connected scheduling, synchronization, I/O, media and audio into larger native operations. Prefer substantial donor reuse; skip speculative replacements. |
-| 6 | Defined MMX gameplay slice | Two fresh five-minute active routes: movement, jumping, firing/charge, enemy interaction/defeat, natural opening-stage progression, pause and death/retry; native save/fresh-process reload where reached. Check actual audio/A-V and original cadence. Record human observations and remaining coverage. Prior GoW acceptance remains uncompleted and parked. |
+| 6 | Defined MMX gameplay slice (`beads-7n7.1.2`) | One grounded enemy defeat and first road-break crossing observed. Continue two fresh five-minute active routes: movement, jumping, firing/charge, enemy interaction/defeat, natural opening-stage progression, pause and death/retry; native save/fresh-process reload after opening completion. Check actual audio/A-V and original cadence. Record human observations and remaining coverage. Prior GoW acceptance remains uncompleted and parked. |
 | 7 | Scoped XMB completion | Three fresh interactive final-candidate runs, reached provider/error behavior and selected persistence. Qualify coherent 1000/later-model memory before selecting a later-model default; preserve other model gaps. Reuse completed finite sweeps. |
 | 8 | Reviewed delivery | Measured per-consumer costs, human observations, portable/licensed build materials, pushed commits and one current deliverable per product. Preserve combined-boundary inputs/required outputs and existing runnable references. Final LLE counterparts/comparisons remain required but deferred under the latest owner ordering above; current previews/integration need not wait. Close only validated scope. |
 
