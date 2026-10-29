@@ -601,7 +601,7 @@ PDB/raw costs retained. Root regeneration/preservation audits pass. Fresh failur
 catalog6 stays Partial, no success PR. The same validator directs ONE catalog14
 DMAC transfer/bulk-copy job item. [Evidence](docs/PSPLLR_NATIVE_BOUNDARY_COST_RESULTS.md).
 
-**Current item A5 catalog14 reached DMAC transfer jobs (`beads-tud.30.16.3`):**
+**Completed bounded A5 catalog14 DMAC upload slice (`beads-tud.30.16.3`):**
 claimed under `.30.16` and related to campaign `beads-2wy8.1`. Retained native19
 profile selects `sceDmacMemcpy`:424calls/376.7113ms inclusive, largest recorded
 service cost in that bounded prefix. This is not production-exclusive cost or
@@ -631,8 +631,42 @@ Four muted reserved A/B/B/A36-second prefixes complete: each pair matches all6
 images/full32MiB RAM/PCM/guest checkpoints. CPU+1.74%/-12.36%, host+4.83%/-9.20%
 are neutral/inconclusive; no speedup or reproducible regression. This bounded
 candidate removes reached staging operations but does not close catalog14 or
-LLE/interaction/delivery. Fresh validator then PR verification remain before any
-next item. [Evidence](docs/PSPLLR_TRANSFER_UPLOAD_RESULTS.md).
+LLE/interaction/delivery. Fresh validation passes273checks/75methods/corrected36actual-DMAC cases;
+root reproduces273checks. [PR7](https://github.com/mstan/psprecomp/pull/7) exact
+head0e61f275/base6f84592/all10remote blobs is verified open/unmerged (59checks).
+Only the bounded child closes; catalog14 remains Partial. Validator directs ONE
+catalog16 native audio job item. [Evidence](docs/PSPLLR_TRANSFER_UPLOAD_RESULTS.md).
+
+**Current item A5 catalog16 native audio jobs (`beads-tud.30.16.4`):** claimed
+under `.30.16`, related to campaign `beads-2wy8.1` after owning-issue lookup.
+Reuse retained SAS/ATRAC/codec profiles and complete PCM; obtain only the smallest
+missing reached-job cost/branch/input witness. Choose one material coherent
+synthesis/mix/stream/decode job or precise deferral; already-native lower layers
+and component counts do not close this row. Preserve PCM/sample counts/buffers/
+voice/codec state, errors/ranges, ownership/lifetime, cancel/completion/order/
+guest time and one runtime domain. Native30 frozen production is baseline.
+Unavailable-original rejection and final LLE required/deferred remain explicit;
+retained clipping alone is not a proven bug or permission to change gain.
+If viable, use matched built muted/reserved existing MMX prefix with exact
+identities/settings/raw samples/variation, no matrix or repeated gameplay.
+Root works only this item, then fresh validator/PR-or-Beads-disposition and exact
+next-single-item gate. No coverage/hint/upload tuning, gameplay/visible/device/
+audio-endpoint/hardware/strict-boot/GoW excursion or merge. Preserve9WIP/saves/
+owner/genuineXMB/builds/window13unopened. Cache SOURCE30/COMPILED31diagnostic;
+use explicit frozen receipts.
+
+Root33/34 host-only job witnesses now complete:3,636SAS grains/313codec calls/
+one configuration row, zero drops; whole-process scopes include completion after
+36seconds (37.021315s PCM). Actual mixing5.74/5.65ms, codec24.96/29.87ms;
+34queue10.51ms/drain33.66ms/finish35.03ms nested, not CPU shares or A/B results.
+Both match full PCM/six guest checkpoints to30;14second animation/full RAM vary.
+153root source/output/preservation checks pass;21967retained route05 full-scale
+sample values recounted without an audio/gain/quality claim. No optimization
+candidate/default change: simple inline execution can move output publication
+and state seen by the post-enqueue timing estimate; no coherent replacement is
+established. Propose precise deferral, not row completion or successPR. Fresh
+validator disposition remains before next item. Cache source30 restored exactly,
+compiled cache34diagnostic. [Evidence](docs/PSPLLR_AUDIO_JOB_COST_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -683,7 +717,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 11 | GE batching/decoded reuse | **Open.** Preserve live command effects, content/generation/state identity and continuation. |
 | 12 | Geometry/resource reuse | **Open.** Complete dependency/lifetime invalidation plus measured benefit. |
 | 13 | Duplicate raster/readback | **Open.** One authoritative image with correct feedback, CPU access and capture behavior. |
-| 14 | Transfer/conversion batches | **Partial candidate.** Native30 removes reached matching-RGBA D3D11 staging work;75methods/96root checks and two matched MMX pairs pass functional checks. Process cost neutral/inconclusive; fresh review/PR pending. Other transfer/conversion jobs, overlaps/partial writes/visibility and consumers remain unqualified. |
+| 14 | Transfer/conversion batches | **Partial.** Native30 removes reached matching-RGBA D3D11 staging work;75methods/273fresh/root checks and two matched MMX pairs pass. Process cost neutral/inconclusive. PR7 exact head/base/all10blobs verified open/unmerged. Other transfer/conversion jobs, overlaps/partial writes/visibility and consumers remain unqualified. |
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
 | 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |

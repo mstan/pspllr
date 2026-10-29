@@ -1,6 +1,48 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 DMAC transfer job item
+## Current serial A5 native audio job item
+
+PR7 https://github.com/mstan/psprecomp/pull/7 is independently verified OPEN/
+UNMERGED: exacthead0e61f275/base6f84592/all10remote blobs byte-exact,59remote
+checks, remote strategy stillb18b39a. Fresh273checks/75methods/corrected36DMAC
+cases pass; root independently reproduces273. Table-count and validation-only
+stale mock-error constants are corrected; original harness failures retained.
+No runtime change after measured30. `.30.16.3` closes only bounded implementation/
+review/PR scope; catalog14Partial, costneutral/inconclusive, no speedup.
+
+Same validator directs ONE PLAN A5catalog16 native audio job item; root looks up
+campaign/owning issues and claims `beads-tud.30.16.4`. Reuse retained SAS/ATRAC/
+codec profiles and PCM before smallest missing reached-job witness. Preserve
+sample bytes/counts/buffers/voice/codec state, errors/ownership/lifetime/cancel/
+completion/order/guest time. Native30 frozen production baseline, cache SOURCE30
+but COMPILED31diagnostic; use explicit frozen receipts. No next item until fresh
+validation-only disposition and exact PR gate on success. No upload/hint/coverage
+work, gameplay/visible/device/audio-endpoint/hardware/strict-boot/GoW excursion or
+merge. Final LLE required/deferred, original SAS/movie gaps/rejection unchanged.
+Window13 remains unopened/Unverified; preserve9WIP/saves/owner/genuineXMB/builds.
+Fullcatalog1historicalboundedcomplete/19partial/13open/4GoWparked. Latest central
+push108.3sec succeeded; subsequent PR7close/audio claim notes await next normal
+sync. PLAN sole execution queue; prior checkpoint prose below is historical.
+
+Latest catalog16 root checkpoint: private32 observer compile failed (shadowed
+member),33repair and34queue/wait witness build/run successfully.153source/output/
+preservation checks pass; no product source/default/candidate.3,636SAS grains/
+313codec calls/1config row complete with zero drops across normal completion;
+whole run includes37.021315s PCM, not only last36s checkpoint. Mix5.74/5.65ms,
+codec24.96/29.87ms,34queue10.51/drain33.66/finish35.03ms nested host clocks.
+FullPCM/six guest checkpoints match30;14sec/RAMvariation remains. Proposed
+precise deferral: source publication/post-enqueue timing-estimate behavior needs
+a coherent contract before an inline shortcut. Native bodies already whole jobs;
+no performance or audio/LLE pass.21967original route05 full-scale values recounted,
+no gain change. [Evidence](../PSPLLR_AUDIO_JOB_COST_RESULTS.md). Fresh validator
+still required before advancing; .16.4 remains claimed until disposition.
+Cache SOURCE restored30 after exact private34 delta checks; COMPILED cache34 is
+diagnostic. Use frozen native30. Retain32failure/33/34 raw rows/sources/PCM/builds,
+no owner/audio-device/visible/GoW/gameplay work. Central sync last attempt found
+another helper, deferred without forcing locks. Previous cache31 prose records
+the earlier PR7 checkpoint, not the latest cache.
+
+## Prior serial A5 DMAC transfer job item
 
 Fresh `terra_validate_a5_runloop` passes failure disposition atd6d3d00 with
 380checks/94artifacts and rebuilt owned sampler fixture; root reproduces all

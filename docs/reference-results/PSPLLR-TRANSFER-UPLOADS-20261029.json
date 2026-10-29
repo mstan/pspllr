@@ -201,7 +201,7 @@
     "Other consumers/backends not performance qualified; portable/format behavior has compiled mock controls, not new device runs.",
     "Owner window13 stays unopened/Unverified; no gameplay expansion, audio/A-V, progress saves or overall product gate closed."
   ],
-  "status": "bounded-implementation-root-passed-fresh-review-pending",
+  "status": "bounded-implementation-fresh-review-and-pr-verified",
   "owner": "PSPLLR",
   "package": "direct-d3d11-raw-upload-v1",
   "performance": "neutral-inconclusive-no-speedup-or-proven-reproducible-regression",
@@ -231,7 +231,21 @@
     "parked_gow": 4,
     "total": 37
   },
-  "fresh_validator_and_pr": "pending; no next item or merge",
+  "fresh_validator_and_pr": {
+    "url": "https://github.com/mstan/psprecomp/pull/7",
+    "head": "0e61f2759a8dff0f5ce34360a2835a26c36ddb06",
+    "base": "6f84592790ea738aac5ce0d235d821c0e78e1145",
+    "remote_blobs": 10,
+    "remote_checks": 59,
+    "state": "OPEN",
+    "merged": false,
+    "audit_checks": 273,
+    "root_reproduced_checks": 273,
+    "host_methods": 75,
+    "corrected_actual_dmac_cases": 36,
+    "next_single_item": "A5 catalog16 native audio jobs / beads-tud.30.16.4",
+    "merge_authorized": false
+  },
   "private_pins": [
     {
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-transfers-30-a1\\receipt.json",
@@ -457,6 +471,41 @@
       "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-private-dmac-attribution-31.json",
       "bytes": 639,
       "sha256": "bf11baa514923b4adde8921cec9f47e45eeaae712084ff3449dd24140fb3a271"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\PR-A5-TRANSFERS-RECORD.json",
+      "bytes": 3775,
+      "sha256": "4342c4a59e8dfbbc406a5650d081ddb8bfaadd665c638ee4ae11c48c8f483315"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-transfers-01\\validation.json",
+      "bytes": 11960,
+      "sha256": "82043d5495b120b26455f926517826d73c5d061dcd1745bec5e02972c56a2a94"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-transfers-01\\disposition.json",
+      "bytes": 4310,
+      "sha256": "cac18d27f462f0822f848af8b3788f991b3fe66f97ff1d8ae673396887ddff6f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-transfers-01\\pr-verification.json",
+      "bytes": 7137,
+      "sha256": "bafac43aa40c10ebfe4e636f0e26bcd0f94c7433277aa4c6018f671540ae6aeb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\validator-a5-transfers-01\\corrected-dmac-controls.json",
+      "bytes": 4926,
+      "sha256": "e1afa84d1d871d56ffc9d27f72abacc58685aa3f12cadb1df34c5c6a2f56c93d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-transfers-controls-01\\extra-controls.json",
+      "bytes": 10800,
+      "sha256": "e2f16f4d478d4f2d72e31c9f7f372792894eddea135c24ff25274c6acbd5bb08"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\root-a5-transfers-controls-01\\final-scope.json",
+      "bytes": 3222,
+      "sha256": "692164be9613a2c39dc076f29b784292ae4d0ffd3e88b1ba70210ac6b9f7e99d"
     }
   ],
   "public_api_contract": {

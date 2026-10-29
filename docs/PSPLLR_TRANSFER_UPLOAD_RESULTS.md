@@ -1,7 +1,9 @@
 # PSPLLR: reached MMX transfer uploads
 
-`beads-tud.30.16.3`, campaign `beads-2wy8.1`, catalog14. Root validation passes;
-fresh independent validation and PR verification are still required. This is a
+`beads-tud.30.16.3`, campaign `beads-2wy8.1`, catalog14. Fresh independent
+validation and root reproduction pass273 checks,75 host methods and corrected36
+DMAC cases. [PR7](https://github.com/mstan/psprecomp/pull/7), exact head0e61f275/
+base6f84592/all10remote blobs, is verified open/unmerged with59 remote checks. This is a
 bounded upload implementation, with **neutral/inconclusive** measured process
 cost. It does not complete the transfer catalog row or establish a speedup.
 
@@ -106,5 +108,5 @@ broader gameplay, native progress-save/reload and delivery remain open.
 The [machine-readable receipt](reference-results/PSPLLR-TRANSFER-UPLOADS-20261029.json)
 retains package/source/binary/input/runner identities, raw sample and reservation
 pins, attribution limits and preservation checks. No merge is authorized. The
-fresh validator must pass this item, verify its exact published PR and direct
-one next PLAN item before work advances.
+fresh validator passes this item and directs one next PLAN item: catalog16
+native audio jobs. Only the bounded child closes; wider acceptance remains open.

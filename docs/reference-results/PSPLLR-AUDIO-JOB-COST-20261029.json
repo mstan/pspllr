@@ -1,0 +1,237 @@
+{
+  "schema": "pspllr.native-audio-job-cost.v1",
+  "status": "root-precise-deferral-fresh-validator-pending",
+  "issue": "beads-tud.30.16.4",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 16,
+  "check_count": 153,
+  "diagnostic_only": true,
+  "optimization_candidate_built": false,
+  "product_source_default_changes": false,
+  "production_baseline": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-transfers-30-native\\installation\\PSPLLR.exe",
+    "sha256": "5c65e1f384082554733cc3ef9742b0da32cbf2d046970467cd082b5a008d68e0",
+    "bytes": 35852800
+  },
+  "job_samples": {
+    "33": {
+      "aggregate": [],
+      "sas_total_ns": 5739000,
+      "codec_total_ns": 24955200,
+      "sas_phase_ns": [
+        3347200,
+        2085500,
+        0,
+        367100,
+        0
+      ],
+      "codec_decode_ns": 24680000,
+      "playing_grain_counts": {
+        "0": 3035,
+        "5": 1,
+        "27": 1,
+        "4": 352,
+        "2": 247
+      }
+    },
+    "34": {
+      "aggregate": [
+        {
+          "enqueueNs": 10508500,
+          "enqueueCalls": 3636,
+          "drainNs": 33664400,
+          "drainCalls": 11288,
+          "waitLoops": 2979,
+          "finishNs": 35027400,
+          "finishCalls": 3636
+        }
+      ],
+      "sas_total_ns": 5648100,
+      "codec_total_ns": 29874100,
+      "sas_phase_ns": [
+        3043800,
+        2268200,
+        0,
+        366700,
+        0
+      ],
+      "codec_decode_ns": 29566000,
+      "playing_grain_counts": {
+        "0": 3035,
+        "5": 1,
+        "27": 1,
+        "4": 352,
+        "2": 247
+      }
+    }
+  },
+  "functional": {
+    "33": {
+      "pcm_exact": true,
+      "guest_checkpoints_exact": true,
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "ram_equal": false,
+      "audio_seconds": 37.021315192743764
+    },
+    "34": {
+      "pcm_exact": true,
+      "guest_checkpoints_exact": true,
+      "differing_images": [
+        "screen-14.0.png"
+      ],
+      "ram_equal": false,
+      "audio_seconds": 37.021315192743764
+    }
+  },
+  "route05_pcm": {
+    "frames": 5337152,
+    "seconds": 121.02385487528345,
+    "positive_full_scale": 10662,
+    "negative_full_scale": 11305,
+    "total_sample_values": 10674304,
+    "audible_or_av_qualified": false
+  },
+  "scope": "Same existing36guest-second startup/movie/title checkpoints followed by normal harness completion/exit and complete37second PCM. Job counters/timers cover whole process, including continuation after last checkpoint; do not compare whole-exit3636Mix calls with last-checkpoint3461service calls as disagreement.",
+  "timing_limits": "Nested steady-clock host wall times include observer and preemption, not exclusive CPU.33 omitted queue/drain;34 resolves only that gap. Do not sum nested mix/output/effect or finish/drain. No productionA/B, optimization, speedup or interaction qualification.",
+  "decision": "Defer this optimization slice. Reached synthesis/codec bodies are already whole native jobs and cheap in this bounded route; queue/drain is a small identified opportunity, not eliminated work. Simply forcing existing inline mode moves output publication and can alter voice state observed by the post-enqueue EstimateMixUs calculation; no coherent caller-observable memory/time replacement has been established. Preserve exact output/guest-time/ownership; do not tune samples, gain, callbacks or native CPU residual. This is a limited prioritization/boundary deferral, not proof no audio optimization exists or a completed catalog row.",
+  "source_observation": "sceSas.cpp calls __SasEnqueueMix before delaySasResult; the latter schedules MEScheduleJob(sas->EstimateMixUs()). Mix may change voice playing/envelope state and writes output. No new mismatch/hardware timing claim; source-backed reason a thread toggle alone is not automatically a semantics-preserving replacement.",
+  "unavailable_original": "Existing original SAS/ME closure .30.17.4 remains deferred; original/movie rejection unchanged. This did not block the diagnostic measurement.",
+  "final_lle_comparison": "required-deferred",
+  "catalog16": "Open optimization/qualification scope; child proposed deferred, not a completed optimization; fresh validator disposition required before next item",
+  "preservation": {
+    "owner_window13_unopened": true,
+    "parked_wip": 9,
+    "production30_sources_restored": true,
+    "compiled_cache_private34_use_frozen30": true,
+    "no_visible_or_device_or_GoW_or_gameplay_expansion": true
+  },
+  "private_pins": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-audio-attribution-33\\receipt.json",
+      "bytes": 27696,
+      "sha256": "4097b3a2c31ce08c0c94491ac3d0bc9de179e9d3a513b35d19f594ae9f6aeb10"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-audio-attribution-33\\receipt.json",
+      "bytes": 68465,
+      "sha256": "558a9b94f18688db6590df42b9192edbf2f04ef296b7f65316107b8f1f0ccb41"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audio-attribution-33-source-pins.json",
+      "bytes": 5074,
+      "sha256": "4675036d4ab03cb7ae849fb06aeaf03dc602fb9fd26db11660c181678ee6d841"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-audio-attribution-33.json",
+      "bytes": 2134,
+      "sha256": "cefd449710a2e95d3a6c9843e72fc35e2074b2747c82a030568001f13f2022e4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-audio-attribution-33.json",
+      "bytes": 2674,
+      "sha256": "16ef6be5119f5ca853e845432de349e5e95c368392e7b52ceebdb79fc792138c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-private-audio-attribution-33.json",
+      "bytes": 517,
+      "sha256": "436712c76cad2b46ade86b700fe05a566e033d1490706e896623f63267e6326f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-audio-attribution-33\\receipt.json",
+      "bytes": 267078,
+      "sha256": "3320be045353aa973889cd1ebe636c7e14df343b284d57624ee7f9961aaf70ce"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-audio-attribution-33\\console.txt",
+      "bytes": 973636,
+      "sha256": "f50f494204a704a7d8fbd528c0caa1d98ec24e6dfe6fd0519d95680bb12780b1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-audio-attribution-34\\receipt.json",
+      "bytes": 27695,
+      "sha256": "444ffedc07f4d9a39580e2910dd3db48625516e64622e6e6a25718ffe8a165dc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-overlay-audio-attribution-34\\receipt.json",
+      "bytes": 68465,
+      "sha256": "80bf6e1250a59b966f5e55a1ecf3449c58c0515eb51b853aee0ea93578fe5bb8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audio-attribution-34-source-pins.json",
+      "bytes": 6159,
+      "sha256": "e6b91c9543e10d268fd047e6a7ff4da932a7774fb3dc6ede2154e51676cda349"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-build-audio-attribution-34.json",
+      "bytes": 2140,
+      "sha256": "2fa2cedfcbbc79770b28314d218f8663583060e5cc177bd50e4fe1c19de4ec0c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-route-audio-attribution-34.json",
+      "bytes": 2654,
+      "sha256": "d6eb7676e342496a4346f9660f0d55ea36effc3b502d86eb6d8f909e90a1527f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-private-audio-attribution-34.json",
+      "bytes": 607,
+      "sha256": "6d0020c552016ccd025b7353933ef751102f3708346333a25ffbc02c1766d1cf"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-audio-attribution-34\\receipt.json",
+      "bytes": 267076,
+      "sha256": "c3caec324abb2f3916e09f27bdf7b9eafaa3869b99d101b4e705f68cee7478f1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-audio-attribution-34\\console.txt",
+      "bytes": 973799,
+      "sha256": "c3289a390837d73fef1650656077f07258c94e9106206f1887e3a48209759936"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-transfers-30-native\\receipt.json",
+      "bytes": 25388,
+      "sha256": "ae19520d933b838a6f06a811b7fbebf7fb99bf0c6a7f0ac06b8f5aea218b3b53"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\receipt.json",
+      "bytes": 9486484,
+      "sha256": "e7cfe90bb0148a7af735a83fc193b54f69823be7c32720f2f595ac27bb510cbe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-audio-attribution-32\\receipt.json",
+      "bytes": 14594,
+      "sha256": "db376d96793c697b69b112f60107aa5e1b3e537a0fe6dbd107a609f92b7626a9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\restore-failed-audio-attribution-32.json",
+      "bytes": 618,
+      "sha256": "4b2c4d0b77c1ac60645c40df71f5d7b936da0ba63a843c1b304f8ecdca95db68"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audio-job-rows-33-34.json",
+      "bytes": 4465697,
+      "sha256": "f24262982f126f133c38a58d31e207ddc027475f7fdac0983c92a471ba1ce17d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-audio-job-cost-34.py",
+      "bytes": 12287,
+      "sha256": "f5054d29fe5724ee1d014df97fa0ceb8666fe615414c6c4f73f8ad044bd8ac1a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-native-05\\audio.wav",
+      "bytes": 21348652,
+      "sha256": "fdb071a481c358c978d82bdb1b5696c805ee056fee5bed62492feceb0f14e5ad"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\audit-audio-job-cost-34.json",
+      "bytes": 17884,
+      "sha256": "54bb4605b98092364131e15b9b18bb81a53c2cd6b4ea17c8d6ef0306c75d1a78"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pool-audit-audio-job-cost-34.json",
+      "bytes": 1721,
+      "sha256": "b04ee0e33e6576a44262dbf5b520c628f6ac3021198c7dcb1cb8de26b9741c20"
+    }
+  ]
+}
