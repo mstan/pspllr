@@ -862,7 +862,21 @@ No built cost/adoption/PR claim yet. First two6GiB build reservations refused RA
 headroom with zerojobslaunched; rawoutputs retained. Samebudget retry02 starts
 healthy MSVC compilation; no budget/lock/owner changes. SOURCE42/build42running,
 previousCOMPILED41diagnostic; explicit frozen37baseline until build succeeds.
-Root remains on this item; build/matched cost/freshvalidator/PR gate outstanding.
+Root remains on this item; freshvalidator/PR gate outstanding.
+
+Candidate42 build succeeds0warnings/0errors in271.437s;35sources with only68550
+call/count boundaries changed, executable+5.08%. Four matched existing110s MMX
+samples A/B/B/A: CPU-26.70/-12.14%, host-27.48/-10.56%; report baseline/peakRSS
+variation honestly. Both candidates match canonicalA1 wholePCM and14raw guest
+statuses except hostRPCticket. BaselineA2 PCM differs45286bytes and224rawticks at
+fivepoints; all reportedus/PC/event/stepping/paused/clockHz exact at originalzero
+ustolerance. Only14sPNG/fullRAM vary across pairs and baselines; causes unqualified,
+not harmless/repaired. Original strict audit and CRLFharness failures retained;
+corrected root285 checks/83methods and unchanged stubs/purity pass. Source/compiled
+cache42, explicit frozen37baseline. Fresh validator/PR gate pending; catalog18
+Partial/fullcounts1/20/12/4, finalLLErequired/deferred and othergates open.
+[Evidence](docs/PSPLLR_INSTRUCTION_DIAGNOSTICS_RESULTS.md).
+
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
@@ -917,7 +931,7 @@ retains the original descriptions; this ledger alone sets current order/status.
 | 15 | Event-driven scheduling/devices | **Open.** Consolidate meaningful events, preserving waits/timeouts/callback/interrupt and observable guest-time behavior. |
 | 16 | Native audio jobs | **Open.** Inherited codec/mixer code and captured PCM are not an optimized lifecycle pass; investigate21,967 full-scale route05 samples and actual A/V. |
 | 17 | File/media I/O | **Open.** Select reached buffered/batched jobs from measured costs; preserve bytes, positions, EOF, errors, cancel and completion. |
-| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. PR6 passes fresh validation/remote checks; owned interactive/other-consumer overhead remains. |
+| 18 | Diagnostic overhead | **Partial.** New owned native26 defaults frame history off; one-shot/explicit recording pass. Two MMX matched pairs are neutral/inconclusive, not a speedup. Content/service/instruction recording already off; correctness guards retained. PR6 passes fresh validation/remote checks. Native42 skips disabled instruction callbacks, with285root checks/83methods and paired MMX CPU-26.70/-12.14%; fresh review/PR pending and baseline variation retained. Owned interactive/other-consumer overhead remains. |
 | 19 | Synchronization | **Partial.** Bounded uncontended comparisons exist; reached wait/wake/timeout/cancel/callback/exit/destruction still open. |
 | 20 | GE ownership/completion | **Partial.** Packet/transfer/texture cases exist, some fail. Combined boundary must cover aliases, CPU/MPEG/GPU writes, RTT/readback and queue/callback lifetime. |
 | 21 | Media/audio lifecycle | **Partial.** Bounded fixtures and real captures exist; natural tails, buffers, completion/cancel/errors and A/V remain. |

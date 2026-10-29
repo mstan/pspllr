@@ -77,8 +77,8 @@ receipt. No desktop40/41 exists. Window13 remains unopened/Unverified, and nine
 parked WIP files, owner native saves/settings/sessions, GoW and genuine XMB stay
 preserved. Full ledger:1 historical bounded completion/20Partial/12Open/4Parked.
 No product, whole-game/LLE, gameplay/save, audio-A/V, interactive or delivery gate
-closes. PLAN is the sole queue; fresh validation must dispose this failure before
-directing exactly ONE next item.
+closes. PLAN is the sole queue; fresh validation has disposed this failure and
+directed exactly ONE catalog18 item.
 
 Private artifacts retain initial null-unsafe metadata preparation corrected
 before any build, an empty-console-dictionary parser attempt corrected against
