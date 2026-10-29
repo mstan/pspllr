@@ -9,7 +9,7 @@ ALL14blobs is OPEN/UNMERGED, no merge. Final disposition36db806db44e399a86ff67e1
 Samevalidator directs ONE PLAN A5catalog12geometry/resource reuse. Claimed
 `beads-tud.30.16.11` under `.30.16`, campaignrelated after lookup, no duplicate task.
 
-Frozen reviewed native42 is currentbaseline and source/compiledcache. Native37
+Frozen reviewed native42 is the productbaseline. Native37
 historicalmatchedreference. Start retained38/27costselectors,39/41GE witnesses
 and current42sources; one material coherent resource/geometry package or precise
 deferral. Existingdonorreuse beforelocalfixes; smallestmissingcombinedcost/content/
@@ -24,6 +24,19 @@ finalLLErequired/deferred/wholefloor/optouts/A6/deliveryopen. BaselineA2PCM/tick
 14s/RAMvariation remain undiagnosed, no harmless/repaired claim. Latest88.7s
 centralpush syncedrootproposal; fresh/PR/final/claim notes localdurable fornormal
 nextsync. No forcedlocks. [Callback evidence](../PSPLLR_INSTRUCTION_DIAGNOSTICS_RESULTS.md).
+
+Candidate44 **REJECTED/notpromoted**. Private43 581creates versusprivate45 1create/
+582updates/77hits of660qualifiedrequests,0failures/drops,frame32/cachemax1.
+LogicalRGBA289.36MiBbeforeoverheadbaseline,NOTmeasuredVRAM. Lifecyclealreadyexists;
+counter/drivercopycauseundiagnosed. FourproductionpairsCPU-2.53/+9.81/+15.22/
++4.99%; lattertwoONEsamebinaryconfirmation, faileddependableneutral-positivegate.
+All8wholePCM/rawgueststatuses exactknown42, onlyknown14sPNG/RAMvariationasbaselines.
+Root90/archival90methodsnoskips/sourcepolicyPASS. Fullhelper/testcontext archived;
+2trackedpublicfilesrestored/2newremoved. All35SOURCE42byteexact;3newdonorfiles
+exactpinnedHEADgitblobs(originalcheckoutlineendingbytesnotretained),COMPILED45
+diagnostic/useexplicitfrozen42. `.16.11`DEFERRED/unresolvedNOTclosed/catalog12OPEN/
+counts1/20/12/4/no successPR. Root742checks/433pins PASS; FRESHfailuregate heldbeforeanynextitem.
+[Resource boundary](../PSPLLR_PIXEL_RESOURCE_REUSE_RESULTS.md).
 
 ## Prior serial A5 diagnostic no-op call-boundary item
 

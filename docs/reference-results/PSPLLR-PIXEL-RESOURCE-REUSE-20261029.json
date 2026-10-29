@@ -1,0 +1,298 @@
+{
+  "schema": "pspllr.pixel-resource-retirement.v1",
+  "issue": "beads-tud.30.16.11",
+  "campaign": "beads-2wy8.1",
+  "catalog_row": 12,
+  "catalog_state": "Open",
+  "check_count": 742,
+  "host_methods": 90,
+  "samples": [
+    {
+      "label": "a1",
+      "package": "native42",
+      "prefix_cpu_seconds": 14.796875,
+      "host_seconds": 15.51500000001397,
+      "peak_working_set_bytes": 469667840,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b1",
+      "package": "native44",
+      "prefix_cpu_seconds": 14.421875,
+      "host_seconds": 15.312000000034459,
+      "peak_working_set_bytes": 490401792,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b2",
+      "package": "native44",
+      "prefix_cpu_seconds": 16.265625,
+      "host_seconds": 16.71799999999348,
+      "peak_working_set_bytes": 466739200,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a2",
+      "package": "native42",
+      "prefix_cpu_seconds": 14.8125,
+      "host_seconds": 15.234000000054948,
+      "peak_working_set_bytes": 469700608,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a3",
+      "package": "native42",
+      "prefix_cpu_seconds": 15.609375,
+      "host_seconds": 16.280999999959022,
+      "peak_working_set_bytes": 469311488,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b3",
+      "package": "native44",
+      "prefix_cpu_seconds": 17.984375,
+      "host_seconds": 19.06299999996554,
+      "peak_working_set_bytes": 467099648,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "b4",
+      "package": "native44",
+      "prefix_cpu_seconds": 15.453125,
+      "host_seconds": 15.905999999959022,
+      "peak_working_set_bytes": 467501056,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    },
+    {
+      "label": "a4",
+      "package": "native42",
+      "prefix_cpu_seconds": 14.71875,
+      "host_seconds": 15.76500000001397,
+      "peak_working_set_bytes": 469405696,
+      "pcm_sha256": "fb31038c0c0bb9f2cdf2718bfac75c8d1171b4abaf50db328b1515bd66f35935",
+      "raw_guest_status_matches_prior_native42": true
+    }
+  ],
+  "matched_pairs": [
+    {
+      "baseline": "a1",
+      "candidate": "b1",
+      "cpu_delta_percent": -2.5343189017951406,
+      "host_delta_percent": -1.3084112148200377,
+      "peak_working_set_delta_bytes": 20733952,
+      "png_difference_filenames": [],
+      "full_ram_digest_equal": true,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a2",
+      "candidate": "b2",
+      "cpu_delta_percent": 9.810126582278489,
+      "host_delta_percent": 9.741367992209394,
+      "peak_working_set_delta_bytes": -2961408,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a3",
+      "candidate": "b3",
+      "cpu_delta_percent": 15.215215215215206,
+      "host_delta_percent": 17.087402493787373,
+      "peak_working_set_delta_bytes": -2211840,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    },
+    {
+      "baseline": "a4",
+      "candidate": "b4",
+      "cpu_delta_percent": 4.989384288747356,
+      "host_delta_percent": 0.8943862984137407,
+      "peak_working_set_delta_bytes": -1904640,
+      "png_difference_filenames": [
+        "screen-14.0.png"
+      ],
+      "full_ram_digest_equal": false,
+      "tick_differences": [],
+      "pcm_differing_bytes": 0,
+      "pcm_first_different_byte": null
+    }
+  ],
+  "candidate_promoted": false,
+  "success_pr": null,
+  "compiled_cache": "private45-diagnostic",
+  "source_cache": "35frozen native42 files exact plus3 pinned donor git blobs",
+  "final_lle_comparison": "required-deferred",
+  "catalog_counts": {
+    "historical_bounded_complete": 1,
+    "partial": 20,
+    "open": 12,
+    "parked": 4
+  },
+  "limitations": "Resource creation reduced581to1, no reliable neutral-positive MMX CPU. GPU VRAM/driver copies not measured. RAM is digest only;14s/RAM variation preexisting/undiagnosed. PCM/report checks not wholeLLE/audioAV/interactive/gameplay/delivery acceptance. API/Draw/converter/hash doubles explicit. Other games/backends not runtime-qualified.",
+  "status": "rejected-not-promoted-deferred-unresolved-fresh-review-pending",
+  "root_audit": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\resource-retirement-audit-44-v2.json",
+    "bytes": 186639,
+    "sha256": "5c7430ce5602d9ddae14a885ce9ed2b44527fb89cdb637dfe8244ce1d76b6adc"
+  },
+  "baseline_executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-diagnostic-calls-42-native\\installation\\PSPLLR.exe",
+    "sha256": "48b6bc950b80ba2be2fc528a2202a9db1c609287db947a10d22166ea86a086c3",
+    "bytes": 37672448
+  },
+  "rejected_executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\pspllr-headless-resources-44-native\\installation\\PSPLLR.exe",
+    "sha256": "47e94174beb1f0b343b8ae772045c416a68bcbd895a660839fd4c6d23b3aca04",
+    "bytes": 37674496
+  },
+  "witness_baseline": {
+    "status": "passed-private-resource-selector",
+    "rows": [
+      {
+        "srcFormat": 3,
+        "dstFormat": 4,
+        "width": 480,
+        "height": 272,
+        "stride": 512,
+        "calls": 660,
+        "hostNs": 117706000,
+        "prepareNs": 11132900,
+        "createNs": 96258900,
+        "exactHits": 79,
+        "retiredReuses": 0,
+        "creates": 581,
+        "createFailures": 0,
+        "unsupported": 0,
+        "maxCacheBefore": 580,
+        "firstFrame": 32,
+        "lastFrame": 32,
+        "minReuseAge": 0,
+        "maxReuseAge": 0
+      }
+    ],
+    "end": {
+      "rows": 1,
+      "dropped": 0,
+      "badPath": 0,
+      "badDimensions": 0
+    },
+    "totals": {
+      "calls": 660,
+      "exactHits": 79,
+      "retiredReuses": 0,
+      "creates": 581,
+      "createFailures": 0,
+      "unsupported": 0,
+      "hostNs": 117706000,
+      "prepareNs": 11132900,
+      "createNs": 96258900
+    },
+    "kind": "nested hostwall metadata selector; no product optimization/performance/correctness-floor claim",
+    "route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-geometry-resource-attribution-43\\receipt.json",
+      "sha256": "4a08265fd826890cdbb7c4e6f61fb614b077f42d72ea6a11b5df898ff6e5d70b"
+    },
+    "canonical_pcm": true
+  },
+  "witness_candidate": {
+    "status": "passed-private-resource-selector",
+    "rows": [
+      {
+        "srcFormat": 3,
+        "dstFormat": 4,
+        "width": 480,
+        "height": 272,
+        "stride": 512,
+        "immediateCalls": 660,
+        "orderedCalls": 660,
+        "calls": 660,
+        "hostNs": 26014900,
+        "prepareNs": 10528900,
+        "createNs": 230600,
+        "exactHits": 77,
+        "resourceReuses": 582,
+        "creates": 1,
+        "createFailures": 0,
+        "unsupported": 0,
+        "maxCacheBefore": 1,
+        "firstFrame": 32,
+        "lastFrame": 32,
+        "minReuseAge": 0,
+        "maxReuseAge": 0
+      }
+    ],
+    "end": {
+      "rows": 1,
+      "dropped": 0,
+      "badPath": 0,
+      "badDimensions": 0
+    },
+    "totals": {
+      "calls": 660,
+      "exactHits": 77,
+      "resourceReuses": 582,
+      "creates": 1,
+      "createFailures": 0,
+      "unsupported": 0,
+      "hostNs": 26014900,
+      "prepareNs": 10528900,
+      "createNs": 230600
+    },
+    "kind": "nested hostwall metadata selector; no product optimization/performance/correctness-floor claim",
+    "route": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-resource-witness-45\\receipt.json",
+      "sha256": "b82c6198ebabcd034106ccf972928d09d8e761f73a913a2ed996256346b5d65d"
+    },
+    "canonical_pcm": true
+  },
+  "source_proof": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\resource-source-proof-44.json",
+    "bytes": 1376,
+    "sha256": "92ecf73da5ad241c377431bc6093ccab0dea6a644aa6e904476385bb19628aa3"
+  },
+  "retirement": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\retire-resources-44.json",
+    "bytes": 7703,
+    "sha256": "683741d4c4447c0cb4730fb07dc0e3a83dfe57725367b41c0b81288914a1ac03"
+  },
+  "archival_host_log": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-resources-44-archival.txt",
+    "bytes": 15230,
+    "sha256": "cc1e8335090dac9c967a6a960f7b7d709fbd9a96542df8e65bbaa472dda28c6c"
+  },
+  "host_log": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\host-tests-resources-44.txt",
+    "bytes": 15230,
+    "sha256": "127132e6f277030caf7390aa71fe967c5fd1d8b266ac296bfb83a7d6861a12d6"
+  },
+  "source_policy": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\source-policy-resources-44.json",
+    "bytes": 156,
+    "sha256": "f3a457271bd17c5f1c4de855f4c76473426732e53c72d2bbb55280780475212c"
+  },
+  "audit_harness_failure": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\resource-retirement-initial-audit-failure.json",
+    "bytes": 376,
+    "sha256": "667c8ad4242ac5553023eac8efaa203083449b2198eebaa1044ae0a9fbbd474b"
+  },
+  "fresh_validation": null
+}

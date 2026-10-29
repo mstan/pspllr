@@ -886,7 +886,7 @@ Partial/fullcounts1/20/12/4, finalLLErequired/deferred and othergates open.
 claimed under `.30.16` after campaign/normal owning-issue lookup, related to
 `beads-2wy8.1`. Prior callback finalPASS407checks/83methods and exactPR9remote
 head73f48b30/base5d6/all14blobs OPEN/UNMERGED directs this ONE item. Frozen
-reviewed native42 is current baseline/source/compiled cache;37 historicalmatched
+reviewed native42 is the product baseline;37 historicalmatched
 reference. Start retained38/27 selectors and39/41 GE witnesses plus current42
 sources/costs. Assess existing substantial donor reuse before local fixes; obtain
 only the smallest missing reached combined cost/lifetime/content witness, then
@@ -902,6 +902,21 @@ GoW/visible/desktop/device/hardware work or merge. Preserve9WIP/native saves/
 settings/owner/genuineXMB/builds/evidence/unopened13. Catalog12Open/fullcounts
 1historical/20Partial/12Open/4Parked, wholefloor/opt-outs/A6/deliveryopen and final
 LLErequired/deferred. Baseline14s/RAM/PCM/tickvariation remains undiagnosed.
+
+Candidate44 **REJECTED/notpromoted**. Private43:660requests/79hits/581creates/
+0retiredreuse/frame32;289.36MiBlogicalRGBA beforedriveroverhead,NOTVRAM. Private45
+confirms660qualifiedimmediate/77hits/582updates/1create/cachemax1/0failures/drops.
+Existingframe lifecycle alreadypresent, counter/drivercopycauseundiagnosed. Four
+matchedproductionpairsCPU-2.53/+9.81/+15.22/+4.99%; lattertwoONEsamebinary
+confirmation, no dependableneutral-positivegate. AllocationreductioncannotwaiveCPU.
+All8PCM/rawgueststatuses exactknown42;13/14PNGknown14s/RAMvariation asbaselines.
+Root90methods/archival90noskips/sourcepolicyPASS. Only4graphicsfileschanged,
+34other/AOT68550exact42. Fullhelper/testcontext archivedrejected-resources-44-tools;
+public2trackedrestored/2newremoved. All35SOURCE42 byteexact,3newdonorfiles exact
+pinnedHEADgitblobs(originalcheckoutlineendingbytesnotretained). COMPILED45diagnostic;
+useexplicitfrozen42. `.16.11` DEFERRED/unresolved NOTclosed; catalog12Open/counts
+unchanged1/20/12/4, no successPR. Root742checks/433pins PASS; FRESHfailuregate stillheldbeforenextitem.
+[Current boundary/evidence](docs/PSPLLR_PIXEL_RESOURCE_REUSE_RESULTS.md).
 
 | Order | Package / owner | Current position and exit condition |
 |---|---|---|
