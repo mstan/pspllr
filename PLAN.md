@@ -7,6 +7,21 @@ priorities.
 
 ## Strategy and demonstrated position
 
+**Owner-approved qualification reset (October 29):** hold the optimization
+campaign. Qualify both bounded genuine XMB and Maverick Hunter X routes to the
+current XboxLLR standard, serially: XMB first, then MMX. Maintain buildable,
+runnable LLE counterparts for every required combined replacement boundary;
+native HLE is the intended qualified default with build-selected reference
+opt-outs. Compare caller-visible behavior and run the actual consumer under
+each required reference selection. A fixture or external emulator alone cannot
+replace a missing maintained LLE consumer route. Separate fixed family selections
+suffice; a single all-subsystems-LLE executable is not required. Substantial
+licensed PPSSPP reuse is allowed. The [bounded qualification map](docs/PSPLLR_BOUNDED_QUALIFICATION.md)
+records existing implementations, evidence and gaps; this PLAN alone orders work.
+This reset supersedes the earlier optimization-first ordering and blanket
+comparison deferral for these bounded families. Exhaustive unrelated hardware
+work, instruction-history matching and live switching remain unnecessary.
+
 **Current owner architecture and priority (October 28, after the MMX preview):**
 PSPLLR owns the product, execution policy, runtime domain and presentation.
 The existing repository/tool names remain compatibility identifiers. PPSSPP is
@@ -16,8 +31,10 @@ renaming its application is not evidence of an owned runtime.
 
 The preview was a modified PPSSPP application with our static CPU batch in its
 dispatcher. Its memory, kernel/scheduler, HLE, renderer and frontend substantially
-remain donor implementations. The standalone runtime has **not** run MMX or
-produced its own genuine XMB frame. Preserve the actual AOT/tooling progress,
+remain donor implementations. The subsequent PSPLLR-owned headless entry runs
+the MMX New Game/highway route over that adopted core; it has not produced its
+own genuine XMB frame. The PSPLLR window host remains unopened/unverified.
+Preserve the actual AOT/tooling progress,
 but do not count guest CPU coverage as runtime replacement or architectural
 completion. The owner's report, "This performs really well," is a qualitative
 preview observation, not a matched performance qualification.
@@ -33,22 +50,22 @@ It supersedes the earlier zero-interpretation target for this pilot.
 
 The remaining production contract is native HLE enabled by default, and an
 explicit opt-out to runnable LLE
-counterparts. Select coherent dependency groups at build/startup, then keep the
+counterparts. Select coherent dependency groups at build time, then keep the
 selection fixed while running. Unsupported selections fail clearly. Each run
 has one authoritative memory, UID/object, kernel and scheduling domain; do not
 bolt a second kernel onto a donor runtime. Adopt or replace donor components
 through that owned domain, retaining their licenses and provenance.
 
 The runnable LLE correctness floor remains required. Existing bounded original
-firmware fixtures are real but do not provide a whole-game HLE opt-out. Strict
-firmware execution still stops before kernel boot. Preserve these limitations
-and build the missing counterparts at useful combined boundaries. Final
-LLE/native comparison remains deferred during implementation as previously
-authorized; that deferral does not remove the floor or permit a false pass.
+firmware fixtures are real but do not provide the required maintained reference
+consumer selections. Strict own-runtime firmware execution still stops before
+kernel boot. Preserve these limitations and build missing counterparts at useful
+combined boundaries. Bounded family agreement is now an active closing gate;
+the earlier comparison deferral cannot be used to postpone these counterparts.
 
-**Execution priority:** finish the ownership/HLE/LLE work and work down the full
-37-row optimization catalog before further gameplay exploration. New Game is
-an authorized bounded validation workload. Parked GoW work remains parked;
+**Execution priority:** complete the scope/dependency map, qualify bounded XMB,
+then qualify bounded MMX, then resume the held optimization catalog. New Game is
+an authorized bounded MMX validation workload. Parked GoW work remains parked;
 deferred or inapplicable items must have an explicit reason and cannot count as
 completed optimizations. No unsolicited visible launches. Future product
 launchers, captions and owner-facing diagnostics identify PSPLLR; donor credit
@@ -75,7 +92,7 @@ PSPLLR retains two separately selected development tracks:
 
 The tracks share caller-visible Allegrex and service contracts, asset identity,
 observability and validation tools, but they do not switch between HLE and LLE
-while running. Route selection is build/startup-time; separate built
+while running. Reference implementation selection is build-time; separate built
 executables may be launched. The native product route may implement a real NID
 dispatcher and explicit services at declared boundaries; it must not fabricate
 success or silently fall back when the strict service is unsupported. Strict
@@ -134,8 +151,9 @@ preview. Use human validation early, fix demonstrated failures, and expand
 reference cases around reached uncertainty. Do not make universal renderer
 equivalence or the entire opportunity catalog a bring-up prerequisite.
 
-**Latest owner ordering clarification (October 28): defer LLE correctness
-comparison while advancing native HLE delivery.** Preserve the inputs and
+**Historical owner ordering (October 28), superseded for bounded family
+qualification by the October 29 reset: defer LLE correctness comparison while
+advancing native HLE delivery.** Preserve the inputs and
 required observable outputs of each combined replacement boundary, including
 memory effects, ownership, errors, callbacks/completion and relevant timing.
 Replace whole jobs across subsystem boundaries; do not require comparison of
@@ -439,8 +457,8 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
-**Current owner resume: PSPLLR ownership and optimization first.**
-This queue supersedes the earlier eight-package order and all older next-action
+**Current owner resume (October 29): bounded LLE/HLE qualification first.**
+This queue supersedes optimization-first ordering and all older next-action
 prose below. Work serially, one bounded item at a time. For each item, the
 coordinator implements and verifies it, then spawns a fresh validation-only
 subagent. On a pass, file a PR and return its exact head/diff to that validator;
@@ -451,7 +469,44 @@ PRs may stack against the preceding reviewed head; filing does not authorize
 merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
 launch, desktop control or hardware probe.
 
-**Current serial item: A5 catalog8, Linking / target-resolution whole-job cost
+**Current serial item Q0: scope, dependency and evidence map
+(`beads-tud.30.17.6`).** Apply the XboxLLR standard to both bounded targets,
+retain actual donor/reference identities, distinguish original firmware
+frontends from their shared native dependencies, and record missing maintained
+counterparts without claiming family completion. Update this PLAN/handoff and
+the supporting [map](docs/PSPLLR_BOUNDED_QUALIFICATION.md). Root consistency and
+preservation checks -> fresh validation-only review -> PR on pass -> same
+reviewer's exact remote head/base/all-blob gate -> ONE next instruction.
+
+| Order | Required bounded outcome | Closing condition |
+|---|---|---|
+| Q0 | Scope/dependency/evidence map, current | Both route definitions, concrete native/reference implementations, dependency gaps and family gates reviewed; no runtime qualification claimed |
+| Q1 | Genuine XMB, first consumer | Begin F01 maintained boot/kernel/provider reference closure and its first demonstrated blocker. Then qualify each required combined family through runnable reference, independent bounded checks, actual XMB route and matching native effects/performance. Preserve existing donor XMB; no fabricated identity/provider success |
+| Q2 | MMX, second consumer | After Q1, reuse qualified shared families within their scope; complete MMX-specific dependencies and actual New Game/highway reference/native route checks, preserving the accepted CPU residual |
+| Q3 | Resume optimization | Both bounded foundations qualified; return to held catalog with its unfinished items and evidence intact |
+
+The initial ten-family inventory is provisional until reached dependency
+coverage is established. No family closes by deferral, fixture-only evidence,
+shared-code agreement, missing processing or renamed presentation. Document
+tolerances; preserve memory, errors, ownership, callbacks/completion, ordering
+and relevant guest time at the combined boundary. No universal pixel proof,
+full cold boot, all-LLE executable, real-time LLE or mid-operation handoff is
+an added gate. A blocked family remains open; do not silently skip to MMX or
+optimization. Keep implementation selections fixed by the build, with clear
+unsupported-selection rejection. New unrelated gameplay stays deferred.
+
+**A5 is on owner-directed hold.** Preserve candidate52's four source edits,
+all frozen sources/receipts/fixtures and cache state; it has NOT been built or
+run and has no success PR. Do not retry its build or performance jobs. Shared
+SOURCE52 remains unqualified and COMPILED51 retired; use explicit frozen42/50
+only when relevant. Never reset/stage nine parked WIP, disturb owner sessions,
+launch visible windows, touch GoW saves or push the strategy branch. Original
+catalog counts remain 1 historical bounded complete /20 Partial /12 Open /4
+Parked; this reset completes no optimization or runtime family.
+
+### Preserved pre-reset checkpoints (superseded execution ordering)
+
+**Held prior serial item: A5 catalog8, Linking / target-resolution whole-job cost
 (`beads-tud.30.16.14`).** Catalog6's SAME validator FINALPASS123e4eeb follows
 ROOT reproduction of ALL305 added controls/757 recorded checks and directs this
 ONE item. Normal campaign/parent/global linking and project dispatch/target
@@ -473,7 +528,7 @@ resource tuning, new gameplay/matrix, visible/desktop/device/hardware/strictboot
 GoW work or merge. Root checks -> FRESH validation-only reviewer -> ROOT ALL
 added controls -> success PR on reviewedPR9 with SAME exact remote/head/base/all-
 blob gate or precise Beads deferral -> SAME reviewer ONE next instruction.
-Never push strategy. SOURCE42 exact/COMPILED51 retired; product baseline explicit
+Never push strategy. SOURCE52 candidate/COMPILED51 retired; product baseline explicit
 42 or pinned unchanged-source50. Preserve nineWIP/native saves/settings/owner/
 XMB/GoW/builds/evidence/unopened13. Counts1historical20Partial12Open4Parked and
 whole floor/opt-outs/A6/delivery/required deferred final LLE remain open.
@@ -492,6 +547,34 @@ initial harness failure reproduced. Final123e4eeb/rootf312143e and separate fina
 pin readback pass. [Run-loop result](docs/PSPLLR_STATIC_BOUNDARIES_RESULTS.md).
 Normal central push102.6s/exit0 synced root proposal; later fresh/final/next notes
 need normal sync. No forced locks.
+
+Current catalog8 assessment52: all35 SOURCE42 bytes verified. Existing index
+already covers68,550 sites/1,841 groups using268 pages/578 slots.1,454 same-group
+conditional delay-completed edges are eligible; reached hot groups1134/1584
+contain12 each. Retained50 Run24 leaf samples select work, not CPU share. Donor
+IR exit patching depends on dynamic code generation; keep JIT/IR disabled and
+reuse the direct-link model as portable AOT labels. One candidate helper preserves
+original Advance return, resets only private handoff Result and enters the fresh
+target Before guard. In-memory generation adds1,454 links, no metadata/cache/body/
+coverage change. Four owned helper/test/pipeline files are uncommitted; no overlay,
+build or52 game run.83 existing methods pass; new fixture initially omits a
+native counter declaration and fails compile before its four tests. Original
+fixture/source/env/argv retained; focused correction passes all four tests,
+576 actual-group cases/192 dispatcher calls removed/four rejecting mutants.
+This is functional evidence, not a game performance win. One exact-source/O2
+fixture is prepared but has not run. Overlay and release-fixture CPU reservations
+decline before launch; retry unchanged budgets/fresh receipts naturally.
+Shell quoting preparer error retained/corrected using a file-backed script.
+SOURCE52 candidate/COMPILED51 retired; explicit42/50 baseline. Latest normal central push
+121.9s/exit0 synced final6/current8 claim/commit; this assessment needs later sync.
+
+Later52: overlay capacity retry03 succeeds. Full35-source proof changes only
+AOT; removing1,454 edge blocks restores complete baseline42. Every instruction
+body/Before/Data/Advance/Run, all index/cache bytes and other34 files remain exact.
+Generated stage records final AOT identity separately from pre-policy index hash.
+Exact same actual-group fixture passes/O2 with identical576-case/192-dispatch
+output. No52 build/game yet: initial build reservation declines CPU0launch;
+retry unchanged CPU1/GPU0/RAM6/disk2 budget next. No fresh validator yet.
 
 Catalog5 result: private49 builds72.547s/exit0 and completes the exact
 existing110s muted route.6,635 turnovers cost57.3064ms inclusive host wall;
@@ -1046,8 +1129,8 @@ Catalog13Open/counts1/20/12/4/no successPR; finalLLErequired/deferred/othergates
 | A1 | Owned runtime and presentation (`beads-tud.30.17`) | **Partial.** Headless entry/PR2 and window implementation/preparation/PR3 passed fresh validation and exact remote blob verification. Host13 builds `PSPLLR.exe`, passes57methods/31admission probes and prepares an isolated normal-window/audio session. Never opened; every actual interactive observation remains Unverified. Same adopted domain, no donor application navigation or second kernel. Broader interactive qualification remains open. [Window boundary](docs/PSPLLR_WINDOW_HOST_RESULTS.md). |
 | A2 | AOT CPU with accepted explicit residual (`beads-tud.30.16`) | **Accepted for the bounded MMX route.** 68,550 sites; route07 executes1,257,780,310 /1,259,798,896 instructions natively (99.839769%), leaving2,018,586 interpreted (0.160231%). Owner accepts above99.5% and directs moving on. Normal selection is `aot-with-residual`; actual validated07 binary is development `capture`. JIT/IR are disabled. Keep residual reporting, guarded code admission and optional fail-closed `aot-only`; no more VRAM/runtime-page coverage conversion now. Other routes/games remain unqualified. |
 | A3 | Native HLE default with coherent opt-out (`beads-tud.30.17`, `.14`) | **Partial.** ATRAC group/PR4 passed fresh validation and exact remote blob verification. Movie-group native viability fails24decodes/black output in AOT and reference controls; first repair rejected; fresh failure disposition passes, explicitly deferred/unresolved. Original MPEG/PSMF counterpart works; PSMFPlayer not reached. Original SAS/ME closure is separately deferred after400 independently reproduced checks. Other groups and whole-game opt-out remain open. Reject unavailable/incompatible choices; no silent fallback, second kernel or live switching. No whole-game LLE floor is claimed. |
-| A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Partial fixtures, product floor open.** Keep existing bounded original-firmware references runnable; identify unimplemented combined counterparts and their uncertainties. Strict own-runtime boot is still pre-kernel, not a game-capable reference. Preserve input/output/error/ownership/completion witnesses during changes. Final LLE/native agreement is required but deferred; no exhaustive micro-comparison campaign during bring-up. |
-| A5 | Full catalog optimization burndown (`beads-tud.30.16`, campaign `beads-2wy8.1`) | **In progress.** A2's bounded coverage target is accepted. After owned entry/selection, select demonstrated run-loop/whole-job/diagnostic costs6–10/18, coupled rendering3/5/11–14/20, scheduling/services15–17/19/21–24 and measured presentation4/33. CPU residual conversion is deferred by owner request. Record package-specific per-consumer matched neutral/positive measurements, raw samples and regressions. Cover every row below; unmeasured speculation and deferral are not completed optimizations. Keep GoW-specific work parked. |
+| A4 | Runnable LLE floor and retained comparison (`beads-tud.30`, `beads-fv2s`) | **Active priority, incomplete.** Q0 maps dependencies; Q1 qualifies bounded XMB, then Q2 bounded MMX. Maintain build-selected runnable reference families, independent contract evidence and actual consumer execution. Strict own-runtime boot is still pre-kernel. Bounded family comparisons are active gates; no exhaustive micro-comparison campaign or single all-LLE executable is required. |
+| A5 | Full catalog optimization burndown (`beads-tud.30.16`, campaign `beads-2wy8.1`) | **On owner-directed hold until Q1 and Q2 qualify.** Preserve the unfinished candidate52 without building/running it, accepted bounded A2 coverage and all catalog evidence. Later record package-specific per-consumer matched neutral/positive measurements and raw samples. Deferrals remain unfinished; GoW remains parked. |
 | A6 | Functional qualification after native/optimization work (`beads-7n7.1.2`, `.30.15`) | **Deferred by owner priority.** New Game remains available for bounded validation. Later finish two fresh five-minute active MMX routes, broader mechanics/progression, native progress-save/fresh-process reload, audio/A-V and actual interactive performance. XMB deeper provider/model/persistence gaps remain explicit. Preserve owner sessions and native saves. |
 | A7 | Reviewed PSPLLR delivery (catalog34–37) | **Open.** Verify portable configuration, licensed source/build materials, pushed implementation, exact product/runtime identity and one current deliverable per product. No donor application presented as a finished PSPLLR runtime. Final comparison/adoption gaps remain gates; an early functional candidate cannot close them. |
 

@@ -1,0 +1,326 @@
+{
+  "schema": "pspllr.bounded-qualification-scope.v1",
+  "date": "2026-10-29",
+  "owning_issue": "beads-tud.30.17.6",
+  "execution_authority": "PLAN.md#next-execution",
+  "status": "scope-and-evidence-only",
+  "runtime_qualification_added": false,
+  "optimization": "owner-directed-hold",
+  "base_source_commit": "b51c1d09d0e7078452c1449c385c887f61d31ef4",
+  "donor_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "donor_files_meaning": "Existing implementation locations; not a complete build closure or independent correctness evidence.",
+  "standard_sources": [
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\NORTH-STAR.md",
+      "bytes": 9773,
+      "sha256": "e9fde186ef771df82a4289a0c17cb1f1f6d4e36348913f2eb85fe75351af4b13"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\PRINCIPLES.md",
+      "bytes": 12046,
+      "sha256": "faa31c266fe6c6608e65caffb51ada8673940fb48303963f9884c4b1e9170b56"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\docs\\BLINX-QUALIFICATION-CLOSURE.md",
+      "bytes": 359167,
+      "sha256": "9574d8f17547f2ec288851c2167ade7590d4def334bc94e5a02fff1695b712de"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\pilots\\native-title\\README.md",
+      "bytes": 218918,
+      "sha256": "4e7e09a29347f76eb71d19b7f15f885a7ff50235521afbbab8df07474d9e5c96"
+    },
+    {
+      "path": "F:\\Projects\\recomp-template\\HLE.md",
+      "bytes": 30583,
+      "sha256": "9d862c292b4568ba10a15a7d3e9d33082738e1e330818ce09288c8d602a4de03"
+    }
+  ],
+  "policy": {
+    "maintained_buildable_runnable_reference_required": true,
+    "native_hle_intended_default": true,
+    "implementation_selection": "build-time-fixed",
+    "actual_reference_consumer_execution_required": true,
+    "external_reference_alone_sufficient": false,
+    "fixture_alone_closes_family": false,
+    "all_subsystems_lle_executable_required": false,
+    "live_switching_required": false,
+    "instruction_history_equality_required": false,
+    "exhaustive_hardware_perfection_required": false,
+    "substantial_donor_reuse_allowed": true,
+    "shared_code_is_independent_proof": false,
+    "bounded_comparison_deferral": "superseded; qualification-active",
+    "unrelated_exhaustive_comparison": "out-of-scope"
+  },
+  "targets": [
+    {
+      "id": "XMB",
+      "serial_order": 1,
+      "input": "Owned genuine 6.61 VSH, PSP-1000/model0",
+      "clock_mhz": 222,
+      "resolution": [
+        480,
+        272
+      ],
+      "route": "Game -> empty Saved Data Utility -> Game -> Video/Memory Stick -> Game",
+      "existing_runner": "tools/pspref/xmb_cost_probe.py",
+      "guest_seconds_requested": 24,
+      "guest_seconds_reported_minimum": 23,
+      "captures": 4,
+      "owned_entry_boot_qualified": false,
+      "reference_families_qualified": false,
+      "scope_excludes": [
+        "deeper settings operations",
+        "network/USB transactions",
+        "broad model qualification"
+      ]
+    },
+    {
+      "id": "MMX",
+      "serial_order": 2,
+      "input": "Owned ULUS10068 v1.01",
+      "image_sha256": "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27",
+      "route": "Title -> New Game -> difficulty selection -> opening highway; movement/firing/scrolling",
+      "guest_seconds": 110,
+      "captures": 14,
+      "owned_headless_route_runs": true,
+      "reference_families_qualified": false,
+      "accepted_cpu_route": "route07",
+      "accepted_cpu_native_percent": 99.839769,
+      "accepted_cpu_residual_percent": 0.160231,
+      "scope_excludes": [
+        "broader progression",
+        "two fresh five-minute routes",
+        "progress-save/fresh-process reload",
+        "owner interactive delivery"
+      ]
+    }
+  ],
+  "families": [
+    {
+      "id": "F01",
+      "name": "Boot/module loading/CPU caller boundary",
+      "native_donor_files": [
+        "Core/System.cpp",
+        "Core/HLE/sceKernelModule.cpp"
+      ],
+      "maintained_local_sources": [
+        "tools/pspref/pspllr_entry.py",
+        "runtime/src/runtime/loader_interpreter_session.cpp",
+        "tools/boot/run_boot.py"
+      ],
+      "retained_evidence": [
+        "docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md",
+        "docs/XMB_FOUNDATION_RESULTS.md"
+      ],
+      "gap": "Own strict reference is pre-kernel; external boot uses disclosed substitutions. Maintained original XMB consumer closure and owned entry are missing.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F02",
+      "name": "Memory/UID/object lifetime",
+      "native_donor_files": [
+        "Core/MemMap.cpp",
+        "Core/HLE/sceKernelMemory.cpp",
+        "Core/HLE/sceKernel.cpp"
+      ],
+      "maintained_local_sources": [
+        "tools/pspref/sysmem/SysMemContractReference.java",
+        "tools/pspref/sysmem/run_adopted.py"
+      ],
+      "retained_evidence": [
+        "docs/XMB_ADOPTED_SYSMEM_RESULTS.md",
+        "docs/XMB_SLIM_MODEL_RESULTS.md"
+      ],
+      "gap": "Original bounded partition2 and model fixtures exist; no qualified original-processing consumer selection. Parked reference-driver WIP must remain untouched.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F03",
+      "name": "Scheduling/time/synchronization/callbacks",
+      "native_donor_files": [
+        "Core/CoreTiming.cpp",
+        "Core/HLE/sceKernelThread.cpp",
+        "Core/HLE/sceKernelMutex.cpp",
+        "Core/HLE/sceKernelInterrupt.cpp"
+      ],
+      "maintained_local_sources": [
+        "tools/pspref/threadman/run_adopted_lwmutex.py"
+      ],
+      "retained_evidence": [
+        "docs/XMB_LWMUTEX_CONTRACT_RESULTS.md",
+        "docs/INTERRUPT_DISPATCH_RESULTS.md"
+      ],
+      "gap": "Uncontended original mutex and strict IRQ cases do not qualify general scheduling, waits/timeouts or callback ordering. Maintained coherent original consumer closure missing.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F04",
+      "name": "Files/registry/persistent state",
+      "native_donor_files": [
+        "Core/HLE/sceIo.cpp",
+        "Core/HLE/sceReg.cpp"
+      ],
+      "maintained_local_sources": [],
+      "retained_evidence": [
+        "docs/REGISTRY_ADOPTED_WRITE_RESULTS.md",
+        "docs/REGISTRY_WRITE_REFERENCE_RESULTS.md"
+      ],
+      "gap": "Original bounded writer/reload and adopted UI persistence exist; loader/file/registry reference selections and reached asynchronous/error contracts remain open.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F05",
+      "name": "GE/graphics/display/completion",
+      "native_donor_files": [
+        "Core/HLE/sceGe.cpp",
+        "Core/HLE/sceDisplay.cpp"
+      ],
+      "maintained_local_sources": [],
+      "retained_evidence": [
+        "docs/NATIVE_XMB_FRAME_RESULTS.md",
+        "docs/GE_NATIVE_CONTRACT_RESULTS.md"
+      ],
+      "gap": "Software/D3D11 and bounded packets do not close reached resources, aliases, completion or genuine reference consumer output. Parked GoW mismatches remain unqualified.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F06",
+      "name": "Controller input",
+      "native_donor_files": [
+        "Core/HLE/sceCtrl.cpp"
+      ],
+      "maintained_local_sources": [],
+      "retained_evidence": [
+        "docs/XMB_MENU_INVENTORY_RESULTS.md"
+      ],
+      "gap": "Functional scripted input is not original sampling/status/error/order agreement. Maintained reference selection and actual consumer proof missing.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F07",
+      "name": "Audio output/synthesis/ME",
+      "native_donor_files": [
+        "Core/HLE/sceAudio.cpp",
+        "Core/HLE/sceSas.cpp",
+        "Core/HLE/sceAudiocodec.cpp"
+      ],
+      "maintained_local_sources": [],
+      "retained_evidence": [
+        "docs/PSPLLR_SAS_COUNTERPART_VIABILITY_RESULTS.md",
+        "docs/PSPLLR_AUDIO_JOB_COST_RESULTS.md"
+      ],
+      "gap": "Original SAS closure lacks ME exports; original processing, consumption/completion and timing selections remain missing. Exact reached dependency scope must be established.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F08",
+      "name": "ATRAC frontend/codec",
+      "native_donor_files": [
+        "Core/HLE/sceAtrac.cpp",
+        "Core/HLE/sceAudiocodec.cpp"
+      ],
+      "maintained_local_sources": [
+        "tools/pspref/pspllr_services.py"
+      ],
+      "retained_evidence": [
+        "docs/PSPLLR_SERVICE_SELECTION_RESULTS.md"
+      ],
+      "gap": "Original frontend is build-selectable for bounded MMX prefix but shares native kernel/UID/scheduler/codec. Lower-layer floor and frontend agreement remain unqualified.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F09",
+      "name": "Movie/MPEG/PSMF",
+      "native_donor_files": [
+        "Core/HLE/sceMpeg.cpp",
+        "Core/HLE/scePsmf.cpp",
+        "Core/HLE/sceMpegbase.cpp"
+      ],
+      "maintained_local_sources": [],
+      "retained_evidence": [
+        "docs/PSPLLR_MOVIE_GROUP_VIABILITY_RESULTS.md"
+      ],
+      "gap": "Original MPEG/PSMF prefix works with shared native dependencies; native candidate decoded black, PSMFPlayer unreached and coherent selection absent.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    },
+    {
+      "id": "F10",
+      "name": "System providers/identity",
+      "native_donor_files": [
+        "Core/HLE/sceRtc.cpp",
+        "Core/HLE/scePower.cpp",
+        "Core/HLE/sceVshBridge.cpp",
+        "Core/HLE/sceChkreg.cpp"
+      ],
+      "maintained_local_sources": [],
+      "retained_evidence": [
+        "docs/VSH_PSCODE_SOURCE_AUDIT.md",
+        "docs/RTC_REGISTRATION_RESULTS.md",
+        "docs/POWER_WAKEUP_RESULTS.md"
+      ],
+      "gap": "Thin VSH stops at61001D64. Certificate/provider success and original verification dependencies are unqualified; constant identities/fabricated success are excluded.",
+      "qualified": false,
+      "xmb_qualification": "open",
+      "mmx_qualification": "open",
+      "reach": "establish reached scope before excluding any candidate dependency",
+      "reference_consumer_selection": "not-qualified"
+    }
+  ],
+  "initial_inventory_complete": false,
+  "fully_qualified_families": 0,
+  "family_count_is_runtime_percentage": false,
+  "held_candidate": {
+    "id": 52,
+    "issue": "beads-tud.30.16.14",
+    "built": false,
+    "game_run": false,
+    "source_cache": "candidate52 applied; compiled cache51 retired",
+    "preserve": true,
+    "retry_jobs": false
+  },
+  "closing_conditions": [
+    "supported caller contract and independent evidence, shared dependencies and tolerances explicit",
+    "maintained build-selected runnable reference and native implementation; unsupported choices reject before effects",
+    "focused effects/error/ownership/order/time comparisons with appropriate negative controls",
+    "actual bounded reference consumer execution with real processing and explicit lower-layer selections",
+    "native consumer behavior and measured built performance separately qualify",
+    "fresh independent validation, root reproduction of added controls, PR-or-Beads disposition, same-reviewer remote gate and one next PLAN instruction"
+  ]
+}

@@ -1,6 +1,37 @@
 # MMX native pilot: stopping handoff
 
-## Current serial A5 linking / target-resolution item
+## Current serial bounded qualification reset, October 29
+
+Owner approved the direct XboxLLR standard comparison and new ordering:
+Q0 scope/dependency/evidence map (`beads-tud.30.17.6`), Q1 bounded genuine XMB,
+Q2 bounded MMX New Game/highway, then Q3 resume optimization. Work serially;
+both consumers are mandatory. PLAN is the sole queue. The supporting
+[qualification map](../PSPLLR_BOUNDED_QUALIFICATION.md) records implementations,
+dependency gaps and family gates. Substantial licensed PPSSPP reuse remains
+allowed; maintained build-selected LLE counterparts and actual consumer
+qualification remain required even where HLE works. Separate fixed family
+selections suffice; no single all-LLE executable or exhaustive hardware proof.
+The earlier blanket comparison deferral is superseded for these bounded gates.
+
+Q0 is mapping/documentation only and closes no runtime family. Root checks ->
+fresh validation-only reviewer -> PR on pass -> root reproduction of ALL added
+controls and same-reviewer exact remote head/base/all-blob gate -> ONE next item.
+Q1 begins F01 maintained boot/kernel/provider reference closure and its first
+demonstrated blocker; no fabricated certificate/identity or device success.
+Existing external firmware fixtures support bounded evidence but do not replace
+a maintained PSPLLR LLE consumer selection. Native default and slow reference
+are permitted. Shared memory/UID/kernel/scheduler remains authoritative per run.
+
+Hold all A5 work, including linking52 (`beads-tud.30.16.14`). Preserve its four
+uncommitted helper/pipeline edits, sources, fixtures, receipts and cache state;
+NO52 build/game has run, no success PR, no capacity retry. SOURCE52 is an
+unqualified candidate; COMPILED51 is retired. Frozen42/50 are explicit baselines.
+Preserve all nine parked WIP, genuine donor XMB, GoW evidence/builds/native saves,
+owner settings/session and unopened window13. No unsolicited visible launch,
+desktop control, hardware probe, merge or strategy push. Old optimization
+counts remain1historical20Partial12Open4Parked; no new family/product pass.
+
+## Held prior A5 linking / target-resolution item (historical ordering)
 
 **Current serial item: A5 catalog8, Linking / target-resolution whole-job cost
 (`beads-tud.30.16.14`).** Catalog6's SAME validator FINALPASS123e4eeb follows
@@ -24,7 +55,7 @@ resource tuning, new gameplay/matrix, visible/desktop/device/hardware/strictboot
 GoW work or merge. Root checks -> FRESH validation-only reviewer -> ROOT ALL
 added controls -> success PR on reviewedPR9 with SAME exact remote/head/base/all-
 blob gate or precise Beads deferral -> SAME reviewer ONE next instruction.
-Never push strategy. SOURCE42 exact/COMPILED51 retired; product baseline explicit
+Never push strategy. SOURCE52 candidate/COMPILED51 retired; product baseline explicit
 42 or pinned unchanged-source50. Preserve nineWIP/native saves/settings/owner/
 XMB/GoW/builds/evidence/unopened13. Counts1historical20Partial12Open4Parked and
 whole floor/opt-outs/A6/delivery/required deferred final LLE remain open.
@@ -43,6 +74,32 @@ initial harness failure reproduced. Final123e4eeb/rootf312143e and separate fina
 pin readback pass. [Run-loop result](docs/PSPLLR_STATIC_BOUNDARIES_RESULTS.md).
 Normal central push102.6s/exit0 synced root proposal; later fresh/final/next notes
 need normal sync. No forced locks.
+
+Current52 source assessment verifies all35 source42 files, existing indexed
+68,550sites/1,841groups/268pages/578slots.1,454 same-group conditional edges,
+12each in reached groups1134/1584. Donor dynamic IR exit patching is unsuitable
+for fixed AOT/JIT-disabled policy; portable native labels remove only private
+dispatcher handoff while retaining original Advance decisions, fresh Result/
+Before and all live/code/data/block/ME policy. In-memory helper generation passes
+1,454links; no overlay/build/52run. New pspllr_linking.py/test and game_overlay.py/
+test edits uncommitted. Prepared87 methods/retained actualGroup1134 fixture suite
+83 existing methods pass; initial new fixture misses native codeMisses counter
+declaration and fails compile before four tests. Full failed source/env/argv/
+header/generators retained; focused correction passes4 methods/576 cases,
+192 fixture dispatcher calls removed/four mutants reject. No runtime win claim.
+Exact-source/O2 fixture prepared but notrun. Overlay/release CPU reservations
+decline0launch; unchanged-budget/fresh-receipt retries next. Initial
+shell quoting job-preparation error retained/corrected via file-backed script.
+SOURCE52 candidate/COMPILED51 retired, explicit42/50 baseline. Latest normal central
+push121.9s/exit0 synced final6/next8 claim/commit; assessment notes pending next sync.
+
+Later52 overlay succeeds after CPU capacity refusals0launch. All35-source proof
+passes: only AOT differs, removing1,454 link blocks restores all instruction/
+guard bytes42. Before/Data/Advance/Run/index/cache and other34 files exact.
+Final AOT hash in summary distinguished from pre-runtime-policy index evidence.
+Exact fixture/O2 passes same576cases/192saved dispatches byte-identically.
+No52 build/game: initial build reservation CPU0launch declined, retry unchanged
+CPU1/GPU0/RAM6/disk2 next. No fresh validator spawned yet. ParkedWIP preserved.
 
 ## Prior serial A5 guest progress versus presentation item
 
