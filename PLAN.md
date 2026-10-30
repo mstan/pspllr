@@ -469,19 +469,48 @@ PRs may stack against the preceding reviewed head; filing does not authorize
 merging. Keep builds/runs serial and capacity reserved. No unsolicited visible
 launch, desktop control or hardware probe.
 
-**Current serial item Q0: scope, dependency and evidence map
-(`beads-tud.30.17.6`).** Apply the XboxLLR standard to both bounded targets,
-retain actual donor/reference identities, distinguish original firmware
-frontends from their shared native dependencies, and record missing maintained
-counterparts without claiming family completion. Update this PLAN/handoff and
-the supporting [map](docs/PSPLLR_BOUNDED_QUALIFICATION.md). Root consistency and
-preservation checks -> fresh validation-only review -> PR on pass -> same
-reviewer's exact remote head/base/all-blob gate -> ONE next instruction.
+**Current serial item Q1/F01: maintained genuine-XMB reference boot closure
+(`beads-tud.30.17.7`).** Q0 passed as scope/map only in
+[PR10](https://github.com/mstan/psprecomp/pull/10), exact headbf091242/base73f48b30,
+all14 remote blobs; root reproduced ALL18 documentation/preservation groups and
+the remote receipt byte-for-byte. SAME reviewer final385f6499 directs Q1 only.
+No runtime family closed. Begin the first demonstrated original-processing
+blocker using existing evidence and maintained reference sources. Step9
+`beads-tud.25.11` already owns the KIRK17 null-destination investigation and
+retains unvalidated checkpoint69e9d47 outside this branch; reuse that work and
+preserve its owner. The canonical reboot input was missing at the October20
+checkpoint: establish input readiness before a build/replay, using existing
+hash-bound owned assets without fabricating a replacement input. Keep the thin
+VSH certificate/provider gap explicit. No new hardware probe or broad boot
+matrix is authorized. Each concrete implementation gets the existing fresh
+review/root reproduction/PR-or-Beads/SAME remote gate before ONE next item.
+
+F01 input readiness is now restored: the retained owned loadexec yields the
+exact77,320-byte reboot SHA89a0a8e9, and all62 canonical image identities match.
+Fresh own-runtime baseline b669a7c7 builds and reaches the original20,663,807
+instruction/21,226,177-cycle KIRK stop. Structured reports agree except the
+rebound input path/manifest identity and filename provenance; raw reports are
+not byte-identical. The first checker assumed exit1 and failed after execution;
+its raw result remains retained, with no fabricated child-exit observation.
+Public recovery tooling passes actual recovery and four rejection controls.
+The retained69e9d47 admission builds as5840c755; two inherited test defects
+(first-access fixture bookkeeping and a wrong guest store base register) are
+corrected without changing that runtime binary. Device tests pass; CLI59methods
+pass58/skip1 unavailable raw-producer fixture. Two profiled original runs match
+byte-for-byte and reach20,675,185instructions/21,239,341cycles; profile-off matches
+the restored baseline byte-for-byte. New stop: CACHE1B at88000960/BFC00B40,
+whose line end1FC00B7F exceeds admitted scratch. Independent173 checks and root
+ALL reproduction pass, including three added guest guards and both retained
+review-harness failures. The real launcher also passes one positive/six rejects
+with only producer input preparation explicitly stubbed; full legacy producer
+regeneration remains unqualified. Final reviewer/remote PR gate is pending;
+do not advance yet. [Reference-prefix evidence](docs/PSPLLR_XMB_REFERENCE_BOOT_RESULTS.md).
+No XMB frame, kernel completion, HLE agreement or family pass is claimed.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|
-| Q0 | Scope/dependency/evidence map, current | Both route definitions, concrete native/reference implementations, dependency gaps and family gates reviewed; no runtime qualification claimed |
-| Q1 | Genuine XMB, first consumer | Begin F01 maintained boot/kernel/provider reference closure and its first demonstrated blocker. Then qualify each required combined family through runnable reference, independent bounded checks, actual XMB route and matching native effects/performance. Preserve existing donor XMB; no fabricated identity/provider success |
+| Q0 | Scope/dependency/evidence map, complete within this scope | PR10 reviewed/root-reproduced/exact remote gate passed; all runtime families remain open |
+| Q1 | Genuine XMB, first consumer, current | F01 maintained boot/kernel/provider reference closure and its first demonstrated blocker. Then qualify each required combined family through runnable reference, independent bounded checks, actual XMB route and matching native effects/performance. Preserve existing donor XMB; no fabricated identity/provider success |
 | Q2 | MMX, second consumer | After Q1, reuse qualified shared families within their scope; complete MMX-specific dependencies and actual New Game/highway reference/native route checks, preserving the accepted CPU residual |
 | Q3 | Resume optimization | Both bounded foundations qualified; return to held catalog with its unfinished items and evidence intact |
 

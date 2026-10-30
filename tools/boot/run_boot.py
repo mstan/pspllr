@@ -140,6 +140,23 @@ KIRK_ASYNC_EVIDENCE = (
     "exactly), but this model still treats the block as ungated because the reboot-era clock state is "
     "unmeasured - HW-KIRK-BUSCLOCK-001"
 )
+KIRK_CMD17_NULL_DESTINATION_PROFILE = "psp-1000-hw-kirk-cmd17-null-destination-20260922"
+KIRK_CMD17_NULL_DESTINATION_EVIDENCE = (
+    "HW-KIRK-CMD17-NULLDST-001; record docs/hardware-results/HW-KIRK-CMD17-DESTINATION-20260922.md; "
+    "raw SHA256 31c4834a6557bddd1fe6dd666c894942287f0bf84e981334caeb579886ff4025; "
+    "probe PRX SHA256 359a6a066c926ebc235e274f1d9fed5f5bf95f488ea620427a40c5d6b60ab0aa; "
+    "PSP-1000 6.60 ME API sceUtilsBufferCopyWithRange command 17, eight rows (valid result 0 and "
+    "digest-mismatch result 5, each with NULL/size-zero and owned/100-byte destinations, two repetitions), "
+    "all 256-byte source/output buffers unchanged, module UID 0x04064A21, clean unload with byte-identical "
+    "pre/post version, module-list and memory-information records. The capture qualifies the official API "
+    "boundary and is paired with the explicit functional command17 runtime latency/evidence; the null output "
+    "destination write is source-backed by refs/uofw/src/kd/memlmd/memlmd_02.c:51,1080-1091,1199-1217 and "
+    "the fixed command17 source-only path by refs/uofw/src/kirk/kirk-rom.c:2471-2506. It does not directly "
+    "sample raw KIRK MMIO writes, map physical address zero, or relax any output-command DMA range check. "
+    "Limits: PSP-1000 6.60 ME API behavior only; guest 6.61, raw MMIO register readback, timing, reset, "
+    "bus-clock, IRQ and acknowledgement behavior remain unmeasured; no output mapping, byte-knownness or "
+    "destination DMA behavior is claimed"
+)
 MTIC_STATUS_IE_PROFILE = "psp-1000-hw-mtic-status-ie-20260912"
 MTIC_STATUS_IE_RAW_SHA256 = "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc"
 MTIC_STATUS_IE_PRX_SHA256 = "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9"
@@ -992,6 +1009,25 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         raise ValueError("unsupported KIRK async interface profile")
     if kirk_async_profile is not None and intc_init_profile is None:
         raise ValueError("--kirk-async-profile requires --intc-init-profile")
+    kirk_cmd17_null_destination_profile = getattr(
+        args, "kirk_cmd17_null_destination_profile", None)
+    if kirk_cmd17_null_destination_profile not in (
+            None, KIRK_CMD17_NULL_DESTINATION_PROFILE):
+        raise ValueError("unsupported KIRK command17 null-destination profile")
+    if kirk_cmd17_null_destination_profile is not None:
+        if args.recipe != "reboot-producer" or args.module_input != "personalized":
+            raise ValueError(
+                "--kirk-cmd17-null-destination-profile requires "
+                "--recipe reboot-producer --module-input personalized")
+        if getattr(args, "kirk_latency_cycles", None) is None:
+            raise ValueError(
+                "--kirk-cmd17-null-destination-profile requires --kirk-latency-cycles")
+        if kirk_async_profile is None:
+            raise ValueError(
+                "--kirk-cmd17-null-destination-profile requires --kirk-async-profile")
+        if intc_init_profile is None:
+            raise ValueError(
+                "--kirk-cmd17-null-destination-profile requires --intc-init-profile")
     mtic_status_ie_profile = getattr(args, "mtic_status_ie_profile", None)
     if mtic_status_ie_profile not in (None, MTIC_STATUS_IE_PROFILE):
         raise ValueError("unsupported MTIC/Status.IE latch profile")
@@ -1196,6 +1232,16 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record["kirk_async_raw_sha256"] = KIRK_ASYNC_RAW_SHA256
         record["kirk_async_prx_sha256"] = KIRK_ASYNC_PRX_SHA256
         record["kirk_async_evidence"] = KIRK_ASYNC_EVIDENCE
+        write_json(evidence_path, record)
+    if kirk_cmd17_null_destination_profile is not None:
+        manifest.write_bytes(
+            manifest.read_bytes() +
+            f"kirk_cmd17_null_destination_profile "
+            f"{wire_string(kirk_cmd17_null_destination_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["kirk_cmd17_null_destination_profile"] = kirk_cmd17_null_destination_profile
+        record["kirk_cmd17_null_destination_evidence"] = KIRK_CMD17_NULL_DESTINATION_EVIDENCE
         write_json(evidence_path, record)
     if mtic_status_ie_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1483,6 +1529,9 @@ def main() -> int:
                         help="opt in to the source-bounded memlmd BFC buffer checked-miss class; requires --cache1b-profile and --cache1b-bfc-profile")
     parser.add_argument("--kirk-async-profile", choices=[KIRK_ASYNC_PROFILE],
                         help="opt in to the measured memlmd asynchronous KIRK command interface and its IRQ 24 output; requires --intc-init-profile")
+    parser.add_argument("--kirk-cmd17-null-destination-profile",
+                        choices=[KIRK_CMD17_NULL_DESTINATION_PROFILE],
+                        help="opt in to the measured command17 NULL/size-zero destination path; requires personalized KIRK runtime latency and --kirk-async-profile")
     parser.add_argument("--mtic-status-ie-profile", choices=[MTIC_STATUS_IE_PROFILE],
                         help="opt in to the measured MFIC/MTIC latch being CP0 Status bit 0 (HW-MTIC-STATUS-IE-001)")
     parser.add_argument("--nmi-init-profile", choices=[NMI_INIT_PROFILE],
@@ -1627,6 +1676,10 @@ def main() -> int:
         if "kirk_async_profile" in evidence:
             for key in ("kirk_async_profile", "kirk_async_raw_sha256",
                         "kirk_async_prx_sha256", "kirk_async_evidence"):
+                run_identity[key] = evidence[key]
+        if "kirk_cmd17_null_destination_profile" in evidence:
+            for key in ("kirk_cmd17_null_destination_profile",
+                        "kirk_cmd17_null_destination_evidence"):
                 run_identity[key] = evidence[key]
         if "mtic_status_ie_profile" in evidence:
             for key in ("mtic_status_ie_profile", "mtic_status_ie_raw_sha256",

@@ -47,6 +47,15 @@ struct KirkAsyncInterfaceProfile final {
   std::string evidence_identity;
 };
 
+// Opt-in source-backed exception for the command-17 destination register.
+// The measured API capture accepts NULL/size-zero output; firmware source
+// connects that argument to this register. The ordinary DMA path remains
+// unchanged unless this profile is selected.
+struct KirkCommand17NullDestinationProfile final {
+  std::string profile_identity;
+  std::string evidence_identity;
+};
+
 // Where the async state machine stands between 0x20 and 0x24. Only meaningful
 // when the async interface profile is configured.
 enum class KirkAsyncStage : std::uint8_t {
@@ -95,6 +104,8 @@ struct KirkDeviceConfig final {
   std::string command1_timing_evidence;
   std::optional<KirkCommand15CapturedProfile> command15_captured_profile{};
   std::optional<KirkAsyncInterfaceProfile> async_interface{};
+  std::optional<KirkCommand17NullDestinationProfile>
+      command17_null_destination_profile{};
 };
 
 struct KirkTransactionReport final {

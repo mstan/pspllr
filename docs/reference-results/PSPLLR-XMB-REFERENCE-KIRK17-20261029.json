@@ -1,0 +1,275 @@
+{
+  "schema": "pspllr.xmb-reference-kirk17.v1",
+  "date": "2026-10-29",
+  "owning_issue": "beads-tud.30.17.7",
+  "original_issue": "beads-tud.25.11",
+  "status": "functional-pass-independent-and-root-controls-pass-final-remote-review-pending",
+  "scope": "Restore exact original input and qualify the reached unused-null KIRK17 destination admission; no complete XMB/family or HLE agreement.",
+  "source_checkpoint": "69e9d477ff850b483144b8166b8cc7946509b6ed",
+  "reviewed_source_base": "8747fc4",
+  "runtime_implementation": "Own interpreter-first C++ LLE runtime; original guest firmware, no PPSSPP application launch",
+  "source_files": [
+    {
+      "relative": "runtime/src/boot/boot_main.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\boot\\boot_main.cpp",
+      "bytes": 141967,
+      "sha256": "d0d77a6b679a6bc32dc43c73af736184b4d559fc909c443d64a18792a6db9a4d"
+    },
+    {
+      "relative": "runtime/src/devices/kirk_device.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\devices\\kirk_device.cpp",
+      "bytes": 57493,
+      "sha256": "2160d6c217beb1f4dd4b5d35558c79d204dee3f3f16ea6696fe58abd87e7164e"
+    },
+    {
+      "relative": "runtime/src/devices/kirk_device.hpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\devices\\kirk_device.hpp",
+      "bytes": 14779,
+      "sha256": "e56430304c0d38efcea3f11895fd2a748bc8c2b4a5227c98c571f1c810145b44"
+    },
+    {
+      "relative": "tests/m0/boot_layout_derivation_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_layout_derivation_test.py",
+      "bytes": 129722,
+      "sha256": "3ff525128e2aa795a7bc828d5965bde4896760c96c7bcca29ad39cd9aa968c55"
+    },
+    {
+      "relative": "tests/m0/boot_runtime_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_runtime_test.py",
+      "bytes": 196147,
+      "sha256": "3d30a6e7eb0c19c8156945632354af1f12376c63f8bb3de80366e42e5fd0c85b"
+    },
+    {
+      "relative": "tests/m0/kirk_device_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\kirk_device_test.cpp",
+      "bytes": 131706,
+      "sha256": "5394bf9bdfa9ac5e15c2be77bd8e4ef96d60817e82a65571efb6555d307c2c04"
+    },
+    {
+      "relative": "tools/boot/run_boot.ps1",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\boot\\run_boot.ps1",
+      "bytes": 13871,
+      "sha256": "e22fef3bebb438cf260375936d495686631f52c6a27029b12f08aad749d29ec9"
+    },
+    {
+      "relative": "tools/boot/run_boot.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\boot\\run_boot.py",
+      "bytes": 115635,
+      "sha256": "6cc5823ae7480c4d256d1147c216a12eb06fc87313350ed13f0ff50a73ee2eff"
+    },
+    {
+      "relative": "tools/boot/recover_reboot.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\boot\\recover_reboot.py",
+      "bytes": 6103,
+      "sha256": "b3f4977959070b5f17c9695e59e24470ef3adb6cf5dbf79b109f3ff433ba1f02"
+    }
+  ],
+  "hardware_basis": "docs/hardware-results/HW-KIRK-CMD17-DESTINATION-20260922.md",
+  "hardware_limits": "Eight API rows on PSP1000/6.60ME; raw destination write derived from firmware source, guest6.61 boundary explicit; not raw-register/timing/reset/IRQ proof.",
+  "recovery": {
+    "input_sha256": "a012893b96258b4f2646063a2292a1ed668edb96a490d70078fd19acf5a16136",
+    "output_bytes": 77320,
+    "output_sha256": "89a0a8e97fd32c3087e1f183857a7b2180ed67004be22ad4b441530e9f8238f4",
+    "canonical_images_verified": 62,
+    "changed_manifest_paths": 1,
+    "external_donor": "pspdecrypt c156627db7634d395c380c0a9589130f603307fc and its KL3E source; input preparation, not independent hardware proof",
+    "positive_and_negative_controls": {
+      "actual_recovery": true,
+      "negative": 4
+    }
+  },
+  "validation": {
+    "device_suite": "pass",
+    "cli_methods": 59,
+    "cli_passed": 58,
+    "cli_skipped": 1,
+    "skip_reason": "legacy raw reboot-producer fixture: locked firmware dump unavailable",
+    "profile_off_byte_exact_restored_baseline": true,
+    "profile_on_two_runs_byte_exact": true,
+    "profile_off_report_sha256": "8fd3da5ee2370c5b683dd4f4aaf8da783ff7d21b02dccd0f0de0d81437d03616",
+    "profile_on_report_sha256": "b6eab2c32342b6901f460b7af6d2d3b2dd547792b1b579d554064db9e8893b01",
+    "baseline_vs_historical": "131 declared manifest/path/filename-provenance fields differ; all other structured observations exact. Raw reports differ.",
+    "initial_baseline_harness_exit_metadata": "Runner expected1, actual child exit not retained before assertion; no observed exit fabricated",
+    "test_repairs": [
+      "Initialize runtime-access bookkeeping with an idle status read before full-memory rejection checkpoint; no guard weakened",
+      "Fix guest SW from base t1/source(ad200030) to base t0/KIRK(ad000030); retained original CLI failures"
+    ],
+    "runtime_executable_unchanged_by_test_repairs": true,
+    "isolated_launcher_contract": {
+      "real_python_argument_admission_and_profile_emission": true,
+      "producer_input_preparation": "explicit isolated minimal stub only",
+      "positive": 1,
+      "negative_controls": 6,
+      "prior_outputs_preserved": true,
+      "powershell": "static forwarding/guard checks only",
+      "full_raw_producer_regeneration_qualified": false,
+      "initial_ast_selector_failure": "retained and reproduced before launcher execution"
+    }
+  },
+  "reference_progress": {
+    "previous_instructions": 20663807,
+    "instructions": 20675185,
+    "additional_instructions": 11378,
+    "previous_cycles": 21226177,
+    "cycles": 21239341,
+    "stop": "memory_access_rejected",
+    "pc": "0x88000960",
+    "cache_operand": "0xbfc00b40",
+    "rejected_line_end": "0x1fc00b7f",
+    "reason": "Containing CACHE1B line extends past admitted post-IPL scratch boundary; unresolved",
+    "last_completed_kirk_command": 7,
+    "last_completed_kirk_result": 0
+  },
+  "acceptance": {
+    "xmb_boot": false,
+    "kernel_usable": false,
+    "family_closed": false,
+    "native_hle_lle_agreement": false,
+    "new_performance_claim": false,
+    "mmx_held": true,
+    "optimization_held": true,
+    "goW_parked": true,
+    "nine_WIP_preserved": true,
+    "four_candidate52_tool_files_preserved": true,
+    "all35_candidate52_cache_sources_preserved": true,
+    "visible_launch": false,
+    "new_hardware_probe": false,
+    "merged": false
+  },
+  "evidence": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\reboot-recovered.json",
+      "bytes": 1210,
+      "sha256": "0a1519d179f7cf8434a5c0a0f474c30ac19adb70c3c022d56baba80536ee3428"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\recovery-tool-verification.json",
+      "bytes": 1311,
+      "sha256": "45a1065133f18a099c688f774a53c7522e15718d44e39cb739b6423f8cc97bf7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\canonical-inputs.json",
+      "bytes": 15490,
+      "sha256": "a0b4f5ebbdcac41a7bced3ba1aae48ed0e420750334b75353006ea859f3e3d9f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\baseline-build.json",
+      "bytes": 661,
+      "sha256": "b526fc34d51b09b25bd716bd0e81531f4db73091dfa16084631f3ed7ade76ca9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\baseline-analysis-v2.json",
+      "bytes": 16637,
+      "sha256": "a966323d993c78d70ed10d664302922ae616fd8dfd10654c0bc3e71e9cad7fab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-build.json",
+      "bytes": 663,
+      "sha256": "4690044c402dc5c1c8ad8b5a62796abe0b8b783891ecb4eb2f023c324585077c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\rebuild-candidate-v2.json",
+      "bytes": 309,
+      "sha256": "1968f5b0b889b59f5036a1e6f99f4d46cb53839b8ca84048cf69ff6658606e18"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-device-v2.exit.json",
+      "bytes": 110,
+      "sha256": "6252d94c7105c97ed1c54bafb60c1d64281c3e6a00b70c27bf98ed326ad29b5d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-cli-v3.exit.json",
+      "bytes": 107,
+      "sha256": "def6df33bdfb18300a7bb51b7d372d883d1b0f59b0912cc6ea6386b290dc616e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-cli-v3.stderr",
+      "bytes": 176,
+      "sha256": "7c0389d794f66c90526ce13c440cd2689c6977af7e979a9ad4db15dab53af86a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-verification-v3.json",
+      "bytes": 2127,
+      "sha256": "3082ed1b263ee2706631c224200a4d4b9029e0b44dc108f5ed079236273c2d2d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-on-01-v3\\last_run_report.json",
+      "bytes": 1234692,
+      "sha256": "b6eab2c32342b6901f460b7af6d2d3b2dd547792b1b579d554064db9e8893b01"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-on-02-v3\\last_run_report.json",
+      "bytes": 1234692,
+      "sha256": "b6eab2c32342b6901f460b7af6d2d3b2dd547792b1b579d554064db9e8893b01"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-off-01-v3\\last_run_report.json",
+      "bytes": 1231639,
+      "sha256": "8fd3da5ee2370c5b683dd4f4aaf8da783ff7d21b02dccd0f0de0d81437d03616"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-device-initial-failure.json",
+      "bytes": 583,
+      "sha256": "ebdf1b06677f24c20a2ad23887fbb9516a5fc7d8de8443dc6e19828b36f4c1bc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\candidate-cli-initial-failure.json",
+      "bytes": 636,
+      "sha256": "9e002100c0339367af8cb2b2f777c1bd37bfe3b1fd1ddfc7ecd014e5a542fbfc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\job-bom-failure.json",
+      "bytes": 364,
+      "sha256": "2e696b6ccea29c6188a121f02f683de605d6d2838778491962c8e41d5ec087b8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\validator\\review-initial.json",
+      "bytes": 4982,
+      "sha256": "d2de90a839209a05af0dd19dd0f716224bcdded97f069024af6bb26f83c232b2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\root-review-reproduction-01\\result.json",
+      "bytes": 1230,
+      "sha256": "42a95452a0f94da5d3f92890fd247737708fc874d3713007d1c5cb2d796022f5"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\root-review-reproduction-01\\evidence.json",
+      "bytes": 6260,
+      "sha256": "9b5a846fb935c9f287e09980496fdcffe1c0ce2ed9f97723d8a83cf39afcf805"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\root-launcher-contract-02\\result.json",
+      "bytes": 633,
+      "sha256": "aea4b1d89d5be3ee567fd13724680d089350d69c8e4c47895cc0ed06c476bd76"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\launcher-contract.py",
+      "bytes": 4410,
+      "sha256": "0c4c715a11de97b3f566a84c779ffa3025aba8934a0d2f4df877b6d036d86192"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\launcher-contract-attempt01.py",
+      "bytes": 4272,
+      "sha256": "7dc26bf38f4962aabad50a5eabbc0cd44565907b60fe6023aebad8fb8151dc57"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\root-launcher-run-v2\\original-selector-failure.exit.json",
+      "bytes": 28,
+      "sha256": "e37b1d6f1184f7b1484235d7a79bed9f770179160b6608761a333e990995c485"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-01\\root-launcher-run-v2\\original-selector-failure.stderr",
+      "bytes": 366,
+      "sha256": "95e30bad675dff3092ce496b21d175b58b204c4a55afbfaf2a5b10dc8802362b"
+    }
+  ],
+  "review": {
+    "initial_independent_checks": 173,
+    "added_guest_guards": 3,
+    "root_reproduced_all": true,
+    "original_review_harness_failures_reproduced": 2,
+    "historical_delta_and_cache_readback_byte_exact": true,
+    "final_four_document_updates_and_remote_pr_gate": "pending same reviewer",
+    "xmb_boot_or_family_or_hle_agreement_closed": false
+  }
+}

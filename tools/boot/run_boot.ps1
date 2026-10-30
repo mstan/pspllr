@@ -37,6 +37,8 @@ param(
     [string]$Cache1bMemlmdBuffersProfile = "",
     [ValidateSet("", "psp-1000-hw-kirk-async-irq-20260912")]
     [string]$KirkAsyncProfile = "",
+    [ValidateSet("", "psp-1000-hw-kirk-cmd17-null-destination-20260922")]
+    [string]$KirkCmd17NullDestinationProfile = "",
     [ValidateSet("", "psp-1000-hw-mtic-status-ie-20260912")]
     [string]$MticStatusIeProfile = "",
     [ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]
@@ -218,6 +220,21 @@ if (-not [string]::IsNullOrWhiteSpace($KirkAsyncProfile)) {
         throw "KirkAsyncProfile requires IntcInitProfile."
     }
     $argsList += @("--kirk-async-profile", $KirkAsyncProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($KirkCmd17NullDestinationProfile)) {
+    if ($Recipe -ne "reboot-producer" -or $ModuleInput -ne "personalized") {
+        throw "KirkCmd17NullDestinationProfile requires Recipe reboot-producer and ModuleInput personalized."
+    }
+    if ($null -eq $KirkLatencyCycles -or $KirkLatencyCycles -le 0) {
+        throw "KirkCmd17NullDestinationProfile requires positive KirkLatencyCycles."
+    }
+    if ([string]::IsNullOrWhiteSpace($KirkAsyncProfile)) {
+        throw "KirkCmd17NullDestinationProfile requires KirkAsyncProfile."
+    }
+    if ([string]::IsNullOrWhiteSpace($IntcInitProfile)) {
+        throw "KirkCmd17NullDestinationProfile requires IntcInitProfile."
+    }
+    $argsList += @("--kirk-cmd17-null-destination-profile", $KirkCmd17NullDestinationProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($MticStatusIeProfile)) {
     $argsList += @("--mtic-status-ie-profile", $MticStatusIeProfile)

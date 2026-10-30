@@ -1821,6 +1821,7 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
 
     KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
+    KIRK_CMD17_NULL_DESTINATION_PROFILE = "psp-1000-hw-kirk-cmd17-null-destination-20260922"
 
     def _kirk_async_fixture(self, root: Path, prefix: list[int] | None = None,
                             post_intc: list[int] | None = None,
@@ -2382,6 +2383,121 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(repeated.returncode, 2, repeated.stderr)
                     self.assertEqual((output / 'last_run_report.json').read_bytes(), raw_report)
                 self.assertEqual((root / 'signature.bin').read_bytes(), payload)
+
+    def test_guest_command17_explicit_zero_destination_profile_guard(self) -> None:
+        # The measured profile admits the firmware's command-17 destination-zero
+        # programming sequence. The unqualified path must stop at that exact
+        # MMIO write; the admitted path must complete result 0/5 without output.
+        words = [0x3c08bde0, 0x24090011, 0xad090010, 0x3c090800,
+                 0x35291000, 0xad09002c, 0xad000030, 0x240a0001, 0xad0a000c,
+                 0x8d0b001c, 0x1160fffe, 0x00000000, 0x8d020014,
+                 0x3c0ca800, 0x8d831000]
+        code = guest_words(*words) + bytes(0x200 - 4 * len(words))
+        signature = bytes.fromhex(
+            '36d9782848ff248ecf6f9ca648e49cb182e8ab10'
+            'e16199d6444ad1dfc951ce17528008c254488c7b'
+            '0651e2e1570aa9dcbca5339e13e2fb20f9cd000c'
+            'e841928e355cb0df28e1e2c60f1ff614d36adc76'
+            'af509252268850804b948f00bc823cac4f7ce926')
+        wrapper = b'~PSP' + bytes(380)
+        destination_pc = RAM_BASE + 4 * 6
+        for mutation in ('valid', 'mismatch', 'unsupported-scalar'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                payload = bytearray(signature)
+                if mutation == 'mismatch':
+                    payload[40] ^= 1
+                elif mutation == 'unsupported-scalar':
+                    payload[60:80] = bytes(20)
+                code_hash, code_size = self.write_image(root, 'code.bin', code)
+                input_hash, input_size = self.write_image(root, 'signature.bin', bytes(payload))
+                wrapper_hash, wrapper_size = self.write_image(root, 'wrapper.bin', wrapper)
+                images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                          self.image_record(RAM_BASE + 0x1000, input_size, input_hash, 'signature.bin'),
+                          self.image_record(RAM_BASE + 0x2000, wrapper_size, wrapper_hash, 'wrapper.bin')
+                          .replace('image ', 'personalized_image ', 1)]
+                seed = (f'personalization 00112233445566778899aabbccddeeff '
+                        f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+                        '"explicit synthetic KIRK profile"')
+                runtime = 'kirk_runtime 7 "functional timing input" "initialized test interface"'
+                ecdsa = 'kirk_ecdsa_runtime 7 "functional signature timing input"'
+                off_manifest = self.manifest(images, extra=[seed, runtime, ecdsa])
+                off, off_output = self.invoke(root, off_manifest, 100,
+                                              output=root / 'off-report')
+                self.assertEqual(off.returncode, 2, off.stderr)
+                off_report = json.loads((off_output / 'last_run_report.json').read_bytes())
+                self.assertEqual(off_report['stop_reason'], 'memory_access_rejected')
+                self.assertEqual(off_report['first_failure']['pc'],
+                                 f'0x{destination_pc:08x}')
+                self.assertEqual(off_report['first_failure']['address'], '0xbde00030')
+                self.assertEqual(off_report['kirk_runtime']['delivered_events'], 0)
+                self.assertIsNone(off_report['kirk_runtime']['last_completed_transaction'])
+                self.assertNotIn('kirk_cmd17_null_destination_profile', off_report)
+                profile_extra = [
+                    seed, runtime, ecdsa,
+                    'ram_configuration 0x30000001 "explicit current-state fixture; not reset"',
+                    'interrupt_control 0 "explicit disabled IRQ latch"',
+                    'intc_init_profile "interruptman-01g-intc-init-v1"',
+                    f'kirk_async_profile "{self.KIRK_ASYNC_PROFILE}"',
+                    f'kirk_cmd17_null_destination_profile "{self.KIRK_CMD17_NULL_DESTINATION_PROFILE}"',
+                    f'stop_before 0x{RAM_BASE + 4 * len(words):08x} "guest read signature result"',
+                ]
+                on_manifest = self.manifest(images, extra=profile_extra)
+                on, on_output = self.invoke(root, on_manifest, 100,
+                                            output=root / 'on-report')
+                self.assertEqual(on.returncode, 2, on.stderr)
+                on_report = json.loads((on_output / 'last_run_report.json').read_bytes())
+                self.assertEqual(on_report['kirk_cmd17_null_destination_profile'],
+                                 self.KIRK_CMD17_NULL_DESTINATION_PROFILE)
+                kirk = on_report['kirk_runtime']
+                if mutation == 'unsupported-scalar':
+                    self.assertEqual(on_report['stop_reason'], 'memory_access_rejected')
+                    self.assertEqual(kirk['delivered_events'], 0)
+                    self.assertIsNone(kirk['last_completed_transaction'])
+                else:
+                    self.assertEqual(on_report['stop_reason'], 'stop_before')
+                    result = 0 if mutation == 'valid' else 5
+                    self.assertEqual(int(on_report['main']['gpr'][2], 16), result)
+                    transaction = kirk['last_completed_transaction']
+                    self.assertIsNotNone(transaction)
+                    self.assertEqual(transaction['command'], 17)
+                    self.assertEqual(transaction['result'], result)
+                    self.assertEqual(transaction['destination'], '0x00000000')
+                    self.assertEqual(transaction['output_size'], 0)
+                    self.assertEqual(transaction['output_sha256'], hashlib.sha256(b'').hexdigest())
+                self.assertEqual((root / 'signature.bin').read_bytes(), payload)
+
+    def test_kirk_cmd17_null_destination_profile_requires_runtime_async_and_exact_identity(self) -> None:
+        profile = f'kirk_cmd17_null_destination_profile "{self.KIRK_CMD17_NULL_DESTINATION_PROFILE}"'
+        async_line = f'kirk_async_profile "{self.KIRK_ASYNC_PROFILE}"'
+        runtime = 'kirk_runtime 7 "functional timing input" "initialized test interface"'
+        ecdsa = 'kirk_ecdsa_runtime 7 "functional signature timing input"'
+        personalization = ('personalization 00112233445566778899aabbccddeeff '
+                           '0f0e0d0c0b0a09080706050403020100 '
+                           + ('00' * 32) + ' 0x100 0x110 "synthetic personalization"')
+        ram = 'ram_configuration 0x30000001 "explicit current-state fixture; not reset"'
+        intc = 'intc_init_profile "interruptman-01g-intc-init-v1"'
+        cases = {
+            'missing-runtime': ([profile], 'requires the initialized kirk runtime'),
+            'missing-personalization': ([runtime, ecdsa, async_line, intc, ram, profile],
+                                        'requires the explicit wrapper personalization identity'),
+            'missing-command17-latency': ([runtime, personalization, async_line, intc, ram, profile],
+                                           'requires command17 runtime latency and evidence'),
+            'missing-async': ([runtime, personalization, ecdsa, intc, ram, profile],
+                              'requires the kirk async interface profile'),
+            'unknown-identity': ([runtime, personalization, ecdsa, async_line, intc, ram,
+                                  'kirk_cmd17_null_destination_profile "unmeasured"'],
+                                 'unsupported kirk command17 null-destination profile'),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, 'image.bin', guest_words(0))
+            images = [self.image_record(RAM_BASE, size, digest)]
+            for name, (records, message) in cases.items():
+                with self.subTest(name=name):
+                    completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
+                    self.assertEqual(completed.returncode, 1)
+                    self.assertIn(message, completed.stderr.lower())
 
     def test_rejected_command15_reports_physical_input_without_dma(self) -> None:
         # The report must retain programmed registers even though no command

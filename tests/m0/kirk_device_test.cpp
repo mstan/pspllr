@@ -283,6 +283,9 @@ pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
   return result;
 }
 
+pdev::KirkDeviceConfig command17_null_destination_config(
+    bool command11 = false);
+
 struct Fixture final {
   pcpu::CooperativeScheduler scheduler;
   pdev::KirkDevice* kirk{};
@@ -973,6 +976,208 @@ void command17_config_is_optional_but_strict_when_present() {
     rejected = true;
   }
   require(rejected, "command 17 evidence without latency accepted");
+}
+
+void command17_null_destination_profile_requires_dependencies() {
+  const auto rejects = [](pdev::KirkDeviceConfig candidate) {
+    pcpu::CooperativeScheduler scheduler;
+    try {
+      pdev::KirkDevice device(std::move(candidate), scheduler);
+    } catch (const std::invalid_argument&) {
+      return true;
+    }
+    return false;
+  };
+
+  auto missing_profile_identity = command17_null_destination_config();
+  missing_profile_identity.command17_null_destination_profile->profile_identity
+      .clear();
+  require(rejects(std::move(missing_profile_identity)),
+          "command 17 null-destination profile accepted empty profile identity");
+
+  auto missing_evidence_identity = command17_null_destination_config();
+  missing_evidence_identity.command17_null_destination_profile->evidence_identity
+      .clear();
+  require(rejects(std::move(missing_evidence_identity)),
+          "command 17 null-destination profile accepted empty evidence identity");
+
+  auto missing_async = command17_null_destination_config();
+  missing_async.async_interface.reset();
+  require(rejects(std::move(missing_async)),
+          "command 17 null-destination profile accepted without async interface");
+
+  auto missing_latency = command17_null_destination_config();
+  missing_latency.command17_latency_cycles.reset();
+  missing_latency.command17_timing_evidence.clear();
+  require(rejects(std::move(missing_latency)),
+          "command 17 null-destination profile accepted without latency evidence");
+
+  auto control_config = command17_null_destination_config();
+  control_config.command17_null_destination_profile.reset();
+  Fixture control(std::move(control_config));
+  Fixture enabled(command17_null_destination_config());
+  const auto control_checkpoint = control.kirk->checkpoint();
+  const auto enabled_checkpoint = enabled.kirk->checkpoint();
+  require(enabled_checkpoint.size() > control_checkpoint.size() &&
+              std::equal(control_checkpoint.begin(), control_checkpoint.end(),
+                         enabled_checkpoint.begin()),
+          "command 17 null-destination checkpoint suffix was not opt-in tagged");
+
+  auto alternate_config = command17_null_destination_config();
+  alternate_config.command17_null_destination_profile->profile_identity +=
+      "-alternate";
+  Fixture alternate(std::move(alternate_config));
+  require(enabled.kirk->checkpoint() != alternate.kirk->checkpoint(),
+          "command 17 null-destination profile identity was omitted from checkpoint");
+  auto alternate_evidence_config = command17_null_destination_config();
+  alternate_evidence_config.command17_null_destination_profile->evidence_identity +=
+      "-alternate";
+  Fixture alternate_evidence(std::move(alternate_evidence_config));
+  require(enabled.kirk->checkpoint() != alternate_evidence.kirk->checkpoint(),
+          "command 17 null-destination evidence identity was omitted from checkpoint");
+}
+
+void command17_null_destination_is_opt_in_and_command_specific() {
+  Fixture without_command(command17_null_destination_config());
+  // A real caller has already fetched instructions. Establish runtime access
+  // before comparing the full memory checkpoint: MachineMemory records its
+  // first CPU access even when that access is rejected. This status read does
+  // not program a command or destination and leaves the idle device unchanged.
+  require(read_reg(*without_command.memory, without_command.main, 0x1cU) == 0U &&
+              !without_command.kirk->diagnostic_state().command_valid,
+          "command-specific rejection fixture did not start idle/unprogrammed");
+  const auto before_without_command = without_command.memory->cosim_checkpoint();
+  require(!try_write_reg(*without_command.memory, without_command.main, 0x30U, 0U) &&
+              before_without_command == without_command.memory->cosim_checkpoint() &&
+              !without_command.kirk->diagnostic_state().destination_valid,
+          "command 17 destination zero was accepted before programming a command");
+
+  Fixture without_profile(8U, false, true);
+  write_reg(*without_profile.memory, without_profile.main, 0x10U, 17U);
+  write_reg(*without_profile.memory, without_profile.main, 0x2cU, kSource);
+  const auto before_without_profile = without_profile.memory->cosim_checkpoint();
+  require(!try_write_reg(*without_profile.memory, without_profile.main, 0x30U, 0U),
+          "command 17 destination zero was accepted without the opt-in profile");
+  require(before_without_profile == without_profile.memory->cosim_checkpoint() &&
+              !without_profile.kirk->diagnostic_state().destination_valid,
+          "missing command 17 null-destination profile mutated destination state");
+
+  Fixture other_command(command17_null_destination_config());
+  write_reg(*other_command.memory, other_command.main, 0x10U, 8U);
+  write_reg(*other_command.memory, other_command.main, 0x2cU, kSource);
+  const auto before_other_command = other_command.memory->cosim_checkpoint();
+  require(!try_write_reg(*other_command.memory, other_command.main, 0x30U, 0U),
+          "command 8 accepted command 17's null destination exception");
+  require(before_other_command == other_command.memory->cosim_checkpoint() &&
+              !other_command.kirk->diagnostic_state().destination_valid,
+          "other-command null destination rejection mutated state");
+}
+
+void command17_null_destination_succeeds_without_output() {
+  Fixture fixture(command17_null_destination_config());
+  const auto input = command17_input();
+  const std::vector<std::uint8_t> destination_seed(20U, 0xa5U);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, destination_seed);
+  write_reg(*fixture.memory, fixture.main, 0x10U, 17U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  require(try_write_reg(*fixture.memory, fixture.main, 0x30U, 0U),
+          "qualified command 17 null destination was rejected");
+  const auto programmed = fixture.kirk->diagnostic_state();
+  require(programmed.destination_valid && programmed.programmed_destination == 0U,
+          "qualified command 17 null destination was not recorded");
+
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+  require_pending_diagnostic(fixture, kSource, 0U, 17U);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U &&
+              read_bytes(*fixture.memory, kSource,
+                         static_cast<std::uint32_t>(input.size())) == input &&
+              read_bytes(*fixture.memory, kDestination, 20U) == destination_seed,
+          "command 17 null destination changed result, source, or unrelated output bytes");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 17U && report->result == 0U &&
+              report->destination == 0U && report->output_size == 0U,
+          "command 17 null destination report did not preserve no-output fields");
+  ack_completed(fixture);
+}
+
+void command17_null_destination_requires_idle_unarmed_interface() {
+  Fixture busy(command17_null_destination_config());
+  install_bytes(*busy.memory, kSource, command17_input());
+  write_reg(*busy.memory, busy.main, 0x10U, 17U);
+  write_reg(*busy.memory, busy.main, 0x2cU, kSource);
+  write_reg(*busy.memory, busy.main, 0x30U, 0U);
+  write_reg(*busy.memory, busy.main, 0x0cU, 1U);
+  const auto before_busy = busy.memory->cosim_checkpoint();
+  require(!try_write_reg(*busy.memory, busy.main, 0x30U, 0U) &&
+              before_busy == busy.memory->cosim_checkpoint(),
+          "busy command 17 accepted or mutated a null destination write");
+
+  Fixture armed(command17_null_destination_config());
+  write_reg(*armed.memory, armed.main, 0x10U, 17U);
+  write_reg(*armed.memory, armed.main, 0x2cU, kSource);
+  write_reg(*armed.memory, armed.main, 0x20U, 0x33U);
+  const auto before_armed = armed.memory->cosim_checkpoint();
+  require(!try_write_reg(*armed.memory, armed.main, 0x30U, 0U) &&
+              before_armed == armed.memory->cosim_checkpoint() &&
+              armed.kirk->diagnostic_state().async_stage == pdev::KirkAsyncStage::Armed,
+          "armed command 17 accepted or mutated a null destination write");
+
+  Fixture acknowledged(command17_null_destination_config());
+  install_input(*acknowledged.memory);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x10U, 8U);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x2cU, kSource);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x30U, kDestination);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x20U, 0x33U);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x0cU, 1U);
+  run_until_event(acknowledged);
+  ack_completed(acknowledged);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x10U, 17U);
+  write_reg(*acknowledged.memory, acknowledged.main, 0x2cU, kSource);
+  const auto before_ack = acknowledged.memory->cosim_checkpoint();
+  require(!try_write_reg(*acknowledged.memory, acknowledged.main, 0x30U, 0U) &&
+              before_ack == acknowledged.memory->cosim_checkpoint() &&
+              acknowledged.kirk->diagnostic_state().async_stage ==
+                  pdev::KirkAsyncStage::Acknowledged,
+          "acknowledged command interface accepted or mutated a null destination write");
+}
+
+void command17_null_destination_does_not_change_other_command_dma() {
+  Fixture command8(command17_null_destination_config());
+  install_input(*command8.memory);
+  write_reg(*command8.memory, command8.main, 0x10U, 17U);
+  write_reg(*command8.memory, command8.main, 0x2cU, kSource);
+  write_reg(*command8.memory, command8.main, 0x30U, 0U);
+  write_reg(*command8.memory, command8.main, 0x10U, 8U);
+  write_reg(*command8.memory, command8.main, 0x2cU, kSource);
+  const auto before_command8 = command8.memory->cosim_checkpoint();
+  pcpu::MemoryFault command8_fault;
+  const bool command8_started = command8.memory->store(
+      command8.main, kKirk + 0x0cU, 1U, 4U, command8_fault);
+  require(!command8_started &&
+              command8_fault.message ==
+                  "device DMA span is outside admitted physical RAM or post-IPL data" &&
+              before_command8 == command8.memory->cosim_checkpoint(),
+          "command 8 did not reach retained-null-destination DMA rejection cleanly");
+
+  Fixture command11(command17_null_destination_config(true));
+  const auto input = command11_input(0x14cU);
+  install_bytes(*command11.memory, kSource, input);
+  write_reg(*command11.memory, command11.main, 0x10U, 17U);
+  write_reg(*command11.memory, command11.main, 0x2cU, kSource);
+  write_reg(*command11.memory, command11.main, 0x30U, 0U);
+  write_reg(*command11.memory, command11.main, 0x10U, 11U);
+  write_reg(*command11.memory, command11.main, 0x2cU, kSource);
+  const auto before_command11 = command11.memory->cosim_checkpoint();
+  pcpu::MemoryFault command11_fault;
+  const bool command11_started = command11.memory->store(
+      command11.main, kKirk + 0x0cU, 1U, 4U, command11_fault);
+  require(!command11_started &&
+              command11_fault.message ==
+                  "device DMA span is outside admitted physical RAM or post-IPL data" &&
+              before_command11 == command11.memory->cosim_checkpoint(),
+          "command 11 did not reach retained-null-destination DMA rejection cleanly");
 }
 
 void command11_requires_explicit_runtime_profile() {
@@ -2062,6 +2267,8 @@ constexpr std::uint32_t kArmPhase1 = 0x33U;
 constexpr std::uint32_t kIntcBank0Enable = 0x1c300008U;
 constexpr std::uint32_t kKirkSourceBit = 0x01000000U;
 constexpr const char* kMeasuredProfile = "psp-1000-hw-kirk-async-irq-20260912";
+constexpr const char* kCommand17NullDestinationProfile =
+    "psp-1000-hw-kirk-cmd17-null-destination-20260922";
 
 pdev::KirkDeviceConfig async_config(const bool command11 = false,
                                     const char* const identity = kMeasuredProfile) {
@@ -2072,6 +2279,18 @@ pdev::KirkDeviceConfig async_config(const bool command11 = false,
       "unit fixture standing in for HW-KIRK-ASYNC-IRQ-001; measured start-clears-"
       "status, (status & arm) != 0 interrupt predicate and bitwise acknowledge";
   result.async_interface = std::move(async);
+  return result;
+}
+
+pdev::KirkDeviceConfig command17_null_destination_config(const bool command11) {
+  auto result = async_config(command11);
+  result.command17_latency_cycles = 8U;
+  result.command17_timing_evidence =
+      "test positive command 17 guest-time latency; hardware cycle timing unqualified";
+  result.command17_null_destination_profile =
+      pdev::KirkCommand17NullDestinationProfile{
+          kCommand17NullDestinationProfile,
+          "HW-KIRK-CMD17-DESTINATION-20260922 API capture; no-output contract"};
   return result;
 }
 
@@ -2438,6 +2657,11 @@ int main() {
     invalid_dma_register_writes_reject_without_mutation();
     command11_config_is_optional_but_strict_when_present();
     command17_config_is_optional_but_strict_when_present();
+    command17_null_destination_profile_requires_dependencies();
+    command17_null_destination_is_opt_in_and_command_specific();
+    command17_null_destination_succeeds_without_output();
+    command17_null_destination_requires_idle_unarmed_interface();
+    command17_null_destination_does_not_change_other_command_dma();
     command11_requires_explicit_runtime_profile();
     command11_hashes_physical_body_and_reports_transaction();
     zero_size_command11_completes_with_result_and_no_output_write();

@@ -223,6 +223,19 @@ KirkDevice::KirkDevice(KirkDeviceConfig config,
     throw std::invalid_argument(
         "KIRK async interface profile requires profile and evidence identity");
   }
+  if (config_.command17_null_destination_profile.has_value()) {
+    const auto& profile = *config_.command17_null_destination_profile;
+    if (profile.profile_identity.empty() || profile.evidence_identity.empty()) {
+      throw std::invalid_argument(
+          "KIRK command 17 null-destination profile requires profile and evidence identity");
+    }
+    if (!config_.async_interface.has_value() ||
+        !config_.command17_latency_cycles.has_value() ||
+        config_.command17_timing_evidence.empty()) {
+      throw std::invalid_argument(
+          "KIRK command 17 null-destination profile requires async interface, latency, and timing evidence");
+    }
+  }
 }
 
 void KirkDevice::bind_memory(memory::MachineMemory& memory) {
@@ -452,6 +465,13 @@ bool KirkDevice::write(const cpu::CpuState& state,
       return true;
     case kRegisterDestination:
       if (!can_accept_programming_write(physical_address, fault)) return false;
+      if (value == 0U && config_.command17_null_destination_profile.has_value() &&
+          command_valid_ && command_ == kCommand17 &&
+          async_stage_ == KirkAsyncStage::Idle && !arm_pattern_valid_) {
+        destination_ = 0U;
+        destination_valid_ = true;
+        return true;
+      }
       if (!dma_range(value, 1U, fault, memory::DeviceDmaSpanKind::Write)) return false;
       destination_ = value;
       destination_valid_ = true;
@@ -1254,6 +1274,15 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
     append_u8(output, interrupt_sink_error_ ? 1U : 0U);
     append_u8(output, error_signal_valid_ ? 1U : 0U);
     append_u32(output, error_signal_);
+  }
+  // This tagged suffix is emitted only for the opt-in command-17 destination
+  // profile.  Omitting it when the profile is absent preserves the prior
+  // checkpoint bytes exactly.
+  if (config_.command17_null_destination_profile.has_value()) {
+    const auto& profile = *config_.command17_null_destination_profile;
+    output.insert(output.end(), {'K', 'I', 'R', 'K', '1', '7', 'N', '1'});
+    append_string(output, profile.profile_identity);
+    append_string(output, profile.evidence_identity);
   }
   return output;
 }

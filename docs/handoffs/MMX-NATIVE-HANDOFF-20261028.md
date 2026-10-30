@@ -3,7 +3,7 @@
 ## Current serial bounded qualification reset, October 29
 
 Owner approved the direct XboxLLR standard comparison and new ordering:
-Q0 scope/dependency/evidence map (`beads-tud.30.17.6`), Q1 bounded genuine XMB,
+Q0 scope/dependency/evidence map (`beads-tud.30.17.6`, bounded scope complete), Q1 bounded genuine XMB,
 Q2 bounded MMX New Game/highway, then Q3 resume optimization. Work serially;
 both consumers are mandatory. PLAN is the sole queue. The supporting
 [qualification map](../PSPLLR_BOUNDED_QUALIFICATION.md) records implementations,
@@ -13,7 +13,15 @@ qualification remain required even where HLE works. Separate fixed family
 selections suffice; no single all-LLE executable or exhaustive hardware proof.
 The earlier blanket comparison deferral is superseded for these bounded gates.
 
-Q0 is mapping/documentation only and closes no runtime family. Root checks ->
+Q0 PR10 is OPEN/UNMERGED atbf091242/base73f48b30; ALL14 remote blobs and root
+ALL18 documentation/preservation groups pass byte-identically. SAME reviewer
+final385f6499 directs ONE Q1/F01 next; no runtime family closes. Current owner
+`beads-tud.30.17.7` begins maintained reference boot/kernel/provider closure.
+Reuse Step9 `.25.11`/unvalidated checkpoint69e9d47 without taking its owner.
+First check retained canonical input readiness: raw reboot input is missing
+at its recorded path. No build/replay or new hardware probe until inputs and
+scope are concrete. Thin VSH certificate/provider dependencies stay explicit.
+Root checks ->
 fresh validation-only reviewer -> PR on pass -> root reproduction of ALL added
 controls and same-reviewer exact remote head/base/all-blob gate -> ONE next item.
 Q1 begins F01 maintained boot/kernel/provider reference closure and its first
@@ -21,6 +29,28 @@ demonstrated blocker; no fabricated certificate/identity or device success.
 Existing external firmware fixtures support bounded evidence but do not replace
 a maintained PSPLLR LLE consumer selection. Native default and slow reference
 are permitted. Shared memory/UID/kernel/scheduler remains authoritative per run.
+
+F01 now recovers the exact77,320-byte reboot89a0a8e9 from retained owned loadexec;
+all62 canonical image identities pass. Fresh baseline b669a7c7 builds and
+reproduces20,663,807instructions/21,226,177cycles at the original KIRK stop.
+Only input-path/manifest/filename provenance differs; raw reports are not exact.
+Initial replay checker expected the wrong exit code and failed after execution;
+initial child-exit metadata was not retained. Corrected postprocessing compares
+all fields without rerunning. Public recovery plus4rejection controls pass.
+Retained69e9d47 runtime builds5840c755; two inherited test-only defects fixed
+without changing runtime SHA. Device suite passes; CLI59methods58pass/1skip
+unavailable raw-producer fixture. Actual on/off/on: two on reports byte-exact
+b6eab2c3, off byte-exact baseline8fd3da5e. Advances11,378original instructions to
+20,675,185/21,239,341cycles; new CACHE1B stop88000960/BFC00B40, line end1FC00B7F
+beyond admitted scratch. No SystemTime-frontier claim. Independent173 checks
+and root ALL reproduction pass, including3 added guest guards/two review-harness
+failures. Real launcher1positive/6rejects passes with only producer preparation
+explicitly stubbed; no full raw-producer regeneration or actual PS1 invocation.
+Initial root AST selector failure retained/reproduced before launcher execution.
+Final reviewer/remote PR gate pending before advancement;
+no XMB/kernel/family/HLE agreement completion.
+[Reference evidence](../PSPLLR_XMB_REFERENCE_BOOT_RESULTS.md), private
+`mmx-native-20261028/xmb-reference-01`; SAME reviewer owns final gate.
 
 Hold all A5 work, including linking52 (`beads-tud.30.16.14`). Preserve its four
 uncommitted helper/pipeline edits, sources, fixtures, receipts and cache state;

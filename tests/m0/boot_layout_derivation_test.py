@@ -62,6 +62,21 @@ KIRK_ASYNC_EVIDENCE_MARKERS = (
     "same-interface generalization",
     "HW-KIRK-BUSCLOCK-001",
 )
+KIRK_CMD17_NULL_DESTINATION_PROFILE = "psp-1000-hw-kirk-cmd17-null-destination-20260922"
+KIRK_CMD17_NULL_DESTINATION_RAW_SHA256 = "31c4834a6557bddd1fe6dd666c894942287f0bf84e981334caeb579886ff4025"
+KIRK_CMD17_NULL_DESTINATION_PRX_SHA256 = "359a6a066c926ebc235e274f1d9fed5f5bf95f488ea620427a40c5d6b60ab0aa"
+KIRK_CMD17_NULL_DESTINATION_EVIDENCE_MARKERS = (
+    "HW-KIRK-CMD17-NULLDST-001",
+    KIRK_CMD17_NULL_DESTINATION_RAW_SHA256,
+    KIRK_CMD17_NULL_DESTINATION_PRX_SHA256,
+    "eight rows",
+    "all 256-byte source/output buffers unchanged",
+    "memlmd_02.c:51,1080-1091,1199-1217",
+    "kirk-rom.c:2471-2506",
+    "does not directly",
+    "guest 6.61",
+    "no output mapping, byte-knownness or",
+)
 MTIC_STATUS_IE_PROFILE = "psp-1000-hw-mtic-status-ie-20260912"
 MTIC_STATUS_IE_RAW_SHA256 = "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc"
 MTIC_STATUS_IE_PRX_SHA256 = "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9"
@@ -1029,6 +1044,81 @@ def main() -> int:
                     '"--kirk-async-profile", $KirkAsyncProfile' not in ps1 or
                     'throw "KirkAsyncProfile requires IntcInitProfile."' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward/guard -KirkAsyncProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-kirk-cmd17-null-destination-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            common = [
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--intc-init-profile", INTC_INIT_PROFILE,
+                "--kirk-async-profile", KIRK_ASYNC_PROFILE,
+            ]
+            prepared = run_boot_prepare(
+                *common, "--kirk-cmd17-null-destination-profile",
+                KIRK_CMD17_NULL_DESTINATION_PROFILE)
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            if [line for line in manifest if line.startswith("kirk_cmd17_null_destination_profile ")] != [
+                    f'kirk_cmd17_null_destination_profile "{KIRK_CMD17_NULL_DESTINATION_PROFILE}"']:
+                raise RuntimeError("launcher emitted unexpected command17 null-destination manifest line")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("kirk_cmd17_null_destination_profile") != KIRK_CMD17_NULL_DESTINATION_PROFILE:
+                raise RuntimeError("launcher lost command17 null-destination profile identity")
+            evidence_text = evidence.get("kirk_cmd17_null_destination_evidence", "")
+            for required in KIRK_CMD17_NULL_DESTINATION_EVIDENCE_MARKERS:
+                if required not in evidence_text:
+                    raise RuntimeError("launcher command17 evidence lost qualification boundary")
+            boot_main = (ROOT / "runtime/src/boot/boot_main.cpp").read_text(encoding="utf-8")
+            if (KIRK_CMD17_NULL_DESTINATION_PROFILE not in boot_main or
+                    "KirkCommand17NullDestinationProfile" not in boot_main or
+                    "config.command17_null_destination_profile" not in boot_main):
+                raise RuntimeError("runtime does not wire command17 null-destination profile")
+            for marker in KIRK_CMD17_NULL_DESTINATION_EVIDENCE_MARKERS:
+                if marker not in boot_main:
+                    raise RuntimeError("runtime command17 evidence literal lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--kirk-cmd17-null-destination-profile", "unmeasured"], "invalid choice"),
+                (["--kirk-cmd17-null-destination-profile",
+                  "psp-1000-src-kirk-cmd17-null-destination-20260922"], "invalid choice"),
+                (["--kirk-cmd17-null-destination-profile", KIRK_CMD17_NULL_DESTINATION_PROFILE,
+                  "--kirk-async-profile", ""], "invalid choice"),
+                (["--kirk-cmd17-null-destination-profile", KIRK_CMD17_NULL_DESTINATION_PROFILE,
+                  "--intc-init-profile", ""], "invalid choice"),
+                (["--kirk-cmd17-null-destination-profile", KIRK_CMD17_NULL_DESTINATION_PROFILE,
+                  "--kirk-async-profile", KIRK_ASYNC_PROFILE],
+                 "--kirk-async-profile requires --intc-init-profile"),
+                (["--kirk-cmd17-null-destination-profile", KIRK_CMD17_NULL_DESTINATION_PROFILE,
+                  "--kirk-async-profile", KIRK_ASYNC_PROFILE,
+                  "--intc-init-profile", INTC_INIT_PROFILE],
+                 "requires --kirk-latency-cycles"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer", "--module-input", "personalized",
+                    *extra)
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(
+                        f"launcher admitted invalid command17 null-destination tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("command17 null-destination rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "psp-1000-hw-kirk-cmd17-null-destination-20260922")]' not in ps1 or
+                    '[string]$KirkCmd17NullDestinationProfile' not in ps1 or
+                    '"--kirk-cmd17-null-destination-profile", $KirkCmd17NullDestinationProfile' not in ps1 or
+                    'throw "KirkCmd17NullDestinationProfile requires KirkAsyncProfile."' not in ps1 or
+                    'throw "KirkCmd17NullDestinationProfile requires IntcInitProfile."' not in ps1):
+                raise RuntimeError(
+                    "PowerShell launcher does not expose/forward/guard -KirkCmd17NullDestinationProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-mtic-status-ie-launcher-") as directory:
             output_dir = Path(directory) / "boot"

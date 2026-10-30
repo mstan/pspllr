@@ -89,6 +89,23 @@ constexpr const char* kStatusImEvidence =
 
 constexpr const char* kKirkAsyncProfile = "psp-1000-hw-kirk-async-irq-20260912";
 constexpr const char* kKirkAsyncEvidence = "HW-KIRK-ASYNC-IRQ-001; record docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md; raw SHA256 6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec; probe PRX SHA256 abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c; PSP-1000 6.60 ME Main kernel, interrupt latch suspended, KIRK bus clock enabled through 0xBC100050 |= 0x80, 12 rows, zero anomalies, unambiguous completion timing, all 17 hypotheses true, clean unload with identical preflight/postflight meminfo and modlist. Measured: writing 1 to 0xBDE0000C clears 0xBDE0001C to 0 until completion, which publishes status 0x01 (PHASE1_FINISH) and result 0; INTC bank-0 raw and masked pending bit 24 with Cause.IP2 (Cause 0x90000420) assert at completion exactly when (status & 0xBDE00020 arm pattern) != 0 (arm 0x33 asserts, arm 0x01 asserts, arm 0x00 does not, and the polled shape that never writes 0x20 does not); 0xBDE00028 is a bitwise clear (status &= ~written) with the line following the same predicate - writing 0x10 while the status is 0x01 left status 0x01 and the pending bit set, then writing 0x01 cleared both, and writing the superset 0x33 cleared both; 0xBDE00024 after the acknowledgement was inert for 0x33, 0 and 1. This disproves the exact-match acknowledgement reading and resolves BOOT-GAP-ENUMERATION-20260912.md Q1, Q7 and Q8: the polled InitSys self-test raises no interrupt, so the earlier polled KIRK jobs did not silently diverge. Register names are refs/uofw/src/kd/memlmd/memlmd_02.c:16-26, the 01g control flow is memlmd.c:2206-2333 (async) and memlmd.c:2082-2204 (polling, which acknowledges on every exit path), status bits are refs/uofw/include/common/hardware.h:88-90 and the interrupt source is memlmd_02.c:34 KIRK_INTERRUPT 0x18. Limits: the capture used SHA-1 command 0x0B with a 64-byte input and verified digest; applying the same semantics to command 8 is an explicit same-interface generalization, inferred from memlmd driving every command through one register sequence (memlmd.c:2206-2333 takes the command only as an argument), not measured per command. Phase-2 computation, the 0x1C error bits 0x20/0x22 and the 0x08 readback remain unmodelled. The same session measured that the whole KIRK block is clock-gated by 0xBC100050 bit 7 (with the clock off, writes are inert and reads return latched values; the register read 0x0000DE1D at idle and 0x0000DE9D with the KIRK bit set, restored exactly), but this model still treats the block as ungated because the reboot-era clock state is unmeasured - HW-KIRK-BUSCLOCK-001";
+constexpr const char* kKirkCmd17NullDestinationProfile =
+    "psp-1000-hw-kirk-cmd17-null-destination-20260922";
+constexpr const char* kKirkCmd17NullDestinationEvidence =
+    "HW-KIRK-CMD17-NULLDST-001; record docs/hardware-results/HW-KIRK-CMD17-DESTINATION-20260922.md; "
+    "raw SHA256 31c4834a6557bddd1fe6dd666c894942287f0bf84e981334caeb579886ff4025; "
+    "probe PRX SHA256 359a6a066c926ebc235e274f1d9fed5f5bf95f488ea620427a40c5d6b60ab0aa; "
+    "PSP-1000 6.60 ME API sceUtilsBufferCopyWithRange command 17, eight rows (valid result 0 and "
+    "digest-mismatch result 5, each with NULL/size-zero and owned/100-byte destinations, two repetitions), "
+    "all 256-byte source/output buffers unchanged, module UID 0x04064A21, clean unload with byte-identical "
+    "pre/post version, module-list and memory-information records. The capture qualifies the official API "
+    "boundary and is paired with the explicit functional command17 runtime latency/evidence; the null output "
+    "destination write is source-backed by refs/uofw/src/kd/memlmd/memlmd_02.c:51,1080-1091,1199-1217 and "
+    "the fixed command17 source-only path by refs/uofw/src/kirk/kirk-rom.c:2471-2506. It does not directly "
+    "sample raw KIRK MMIO writes, map physical address zero, or relax any output-command DMA range check. "
+    "Limits: PSP-1000 6.60 ME API behavior only; guest 6.61, raw MMIO register readback, timing, reset, "
+    "bus-clock, IRQ and acknowledgement behavior remain unmeasured; no output mapping, byte-knownness or "
+    "destination DMA behavior is claimed";
 constexpr const char* kMticStatusIeProfile = "psp-1000-hw-mtic-status-ie-20260912";
 constexpr const char* kMticStatusIeEvidence = "HW-MTIC-STATUS-IE-001; record docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md; raw SHA256 219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc; probe PRX SHA256 8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9; PSP-1000 6.60 ME Main kernel at a PSPLink idle prompt, Config 0x480, entry Status 0x00088601, Cause 0x90000020, latch 1, 12 rows (three operation classes x two sample orders x two repetitions), zero anomalies, all gating hypotheses true, clean unload with identical preflight/postflight modlist and meminfo. Measured: mtic $zero moved Status to 0x00088600 and mtic 1 back to 0x00088601, with mfic 0/1 agreeing; with the latch never written by mtic, mtc0 Status 0x00088600 made mfic read 0 and mtc0 Status 0x00088601 made it read 1; under a suspended latch, mtc0 Status setting bit 0 made mfic read 1 and clearing it made mfic read 0; every value was identical in the read immediately after the operation word and eight NOPs later, in both Status-first and MFIC-first read orders, in both reads of each sample and in both repetitions (108/108 Status.IE == MFIC pairs). This disproves the separate interrupt-control latch model: MFIC/MTIC rd=0 is CP0 Status bit 0. Model: mtic rt,$0 writes Status bit 0 with rt & 1, mfic reads Status bit 0, an admitted MTC0 Status keeps the latch mirror equal to bit 0, and no readback hazard applies to these three paths. Limits: mtic inputs 0/1 and Status writes differing from the read value in bit 0 only; EXL = ERL = 0 and Cause.IP = 0 throughout; delivery, dispatcher, EBase entry, eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open";
 constexpr const char* kCache1bMemlmdBuffersProfile =
@@ -311,6 +328,7 @@ struct Handoff final {
   std::string cache1b_bfc_profile;
   std::string cache1b_memlmd_buffers_profile;
   std::string kirk_async_profile;
+  std::string kirk_cmd17_null_destination_profile;
   std::string mtic_status_ie_profile;
   std::string interrupt_dispatch_profile;
   std::optional<std::uint32_t> cp0_control23;
@@ -499,6 +517,14 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.kirk_async_profile);
       if (result.kirk_async_profile != kKirkAsyncProfile) {
         throw std::runtime_error("unsupported KIRK async interface profile");
+      }
+    } else if (key == "kirk_cmd17_null_destination_profile" &&
+               result.kirk_cmd17_null_destination_profile.empty()) {
+      fields >> std::quoted(result.kirk_cmd17_null_destination_profile);
+      if (result.kirk_cmd17_null_destination_profile !=
+          kKirkCmd17NullDestinationProfile) {
+        throw std::runtime_error(
+            "unsupported KIRK command17 null-destination profile");
       }
     } else if (key == "mtic_status_ie_profile" && result.mtic_status_ie_profile.empty()) {
       fields >> std::quoted(result.mtic_status_ie_profile);
@@ -763,6 +789,25 @@ void read_handoff(const fs::path& path, Handoff& result) {
   if (!result.kirk_async_profile.empty() && result.intc_init_profile.empty()) {
     throw std::runtime_error(
         "KIRK async interface profile requires the InterruptMan INTC init profile");
+  }
+  if (!result.kirk_cmd17_null_destination_profile.empty()) {
+    if (!result.kirk_runtime.has_value()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires the initialized KIRK runtime");
+    }
+    if (!result.personalization.has_value()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires the explicit wrapper personalization identity");
+    }
+    if (!result.kirk_ecdsa_latency.has_value() ||
+        result.kirk_ecdsa_timing_evidence.empty()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires command17 runtime latency and evidence");
+    }
+    if (result.kirk_async_profile.empty()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires the KIRK async interface profile");
+    }
   }
   if (!result.mtic_status_ie_profile.empty()) {
     // Under HW-MTIC-STATUS-IE-001 the latch is Status bit 0, so the handoff
@@ -1151,6 +1196,21 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.kirk_async_profile.empty() && !handoff.kirk_runtime.has_value()) {
     throw std::runtime_error("KIRK async interface profile requires the initialized KIRK runtime");
   }
+  if (!handoff.kirk_cmd17_null_destination_profile.empty()) {
+    if (!handoff.personalization.has_value()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires the explicit wrapper personalization identity");
+    }
+    if (!handoff.kirk_ecdsa_latency.has_value() ||
+        handoff.kirk_ecdsa_timing_evidence.empty()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires command17 runtime latency and evidence");
+    }
+    if (handoff.kirk_async_profile.empty()) {
+      throw std::runtime_error(
+          "KIRK command17 null-destination profile requires the KIRK async interface profile");
+    }
+  }
   cpu::CooperativeScheduler scheduler;
   if (!handoff.memory_protection_profile.empty() && !handoff.ram_configuration.has_value()) {
     throw std::runtime_error("memory protection profile requires explicit RAM configuration");
@@ -1382,6 +1442,12 @@ int run(Handoff handoff, const fs::path& output,
       async.profile_identity = handoff.kirk_async_profile;
       async.evidence_identity = kKirkAsyncEvidence;
       config.async_interface = std::move(async);
+    }
+    if (!handoff.kirk_cmd17_null_destination_profile.empty()) {
+      psprecomp::devices::KirkCommand17NullDestinationProfile profile;
+      profile.profile_identity = handoff.kirk_cmd17_null_destination_profile;
+      profile.evidence_identity = kKirkCmd17NullDestinationEvidence;
+      config.command17_null_destination_profile = std::move(profile);
     }
     auto device = std::make_unique<psprecomp::devices::KirkDevice>(std::move(config), scheduler);
     kirk = device.get();
@@ -1819,6 +1885,12 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.kirk_async_profile.empty()) {
     report << ",\"kirk_async_profile\":" << json_string(handoff.kirk_async_profile)
            << ",\"kirk_async_evidence\":" << json_string(kKirkAsyncEvidence);
+  }
+  if (!handoff.kirk_cmd17_null_destination_profile.empty()) {
+    report << ",\"kirk_cmd17_null_destination_profile\":"
+           << json_string(handoff.kirk_cmd17_null_destination_profile)
+           << ",\"kirk_cmd17_null_destination_evidence\":"
+           << json_string(kKirkCmd17NullDestinationEvidence);
   }
   if (!handoff.mtic_status_ie_profile.empty()) {
     report << ",\"mtic_status_ie_profile\":" << json_string(handoff.mtic_status_ie_profile)
