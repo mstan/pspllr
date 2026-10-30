@@ -2336,8 +2336,10 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
   if (selector == 0x18U && impl_->main_create_dirty_policy !=
                                CacheCreateDirtyPolicy::Unsupported) {
     fault = {};
+    const bool cached_aliases = impl_->main_create_dirty_policy ==
+        CacheCreateDirtyPolicy::RetainSelectedLineCachedAliases01g;
     if (impl_->main_create_dirty_policy !=
-        CacheCreateDirtyPolicy::RetainSelectedLine01g) {
+            CacheCreateDirtyPolicy::RetainSelectedLine01g && !cached_aliases) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE create-dirty policy is unsupported"};
       return cpu::MemoryCapabilityStatus::Rejected;
@@ -2355,6 +2357,12 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     if (state.ll_valid) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE interaction with a live LL reservation is unqualified"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (cached_aliases &&
+        (!state.cop0.config_valid || state.cop0.config != 0x00000480U)) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE create-dirty cached-alias profile requires exact Config 0x480"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
     const auto& geometry = impl_->main.data.geometry;
@@ -2381,8 +2389,10 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                error.what()};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    if (first.segment != machine::VirtualSegment::K0 ||
-        last.segment != machine::VirtualSegment::K0 ||
+    const bool first_supported_segment =
+        first.segment == machine::VirtualSegment::K0 ||
+        (cached_aliases && first.segment == machine::VirtualSegment::Ku0);
+    if (!first_supported_segment || last.segment != first.segment ||
         first.cache_policy != machine::CachePolicy::Cached ||
         last.cache_policy != machine::CachePolicy::Cached ||
         first.region != machine::PhysicalRegion::MainRam ||
@@ -2391,7 +2401,9 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                                      static_cast<std::uint32_t>(
                                          geometry.line_size - 1U)) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
-               "CACHE create-dirty admits only K0 Main RAM operands"};
+               cached_aliases
+                   ? "CACHE create-dirty admits only cached KU0/K0 Main RAM operands"
+                   : "CACHE create-dirty admits only K0 Main RAM operands"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
 

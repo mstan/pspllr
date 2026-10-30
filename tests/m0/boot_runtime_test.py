@@ -494,6 +494,36 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["main"]["pc"], "0x0800001c")
                     self.assertNotIn("cache14_profile", report)
 
+    def test_cache18_cached_alias_profile_preserves_retained_data_and_bus_visibility(self) -> None:
+        # KU0 target; CACHE18; uncached backing mutation; K0 indexed cleanup.
+        payload = guest_words(0x3C080800, 0x35081000, 0x3C0AA800, 0x354A1000,
+                              0x8D090000, 0xBD180000, 0xAD400000, 0x8D0C0000,
+                              0x3C0E8800, 0x35CE1000, 0xBDD40000, 0x8D4D0000, 0)
+        for alias in (False, True):
+            with self.subTest(alias=alias), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                digest, size = self.write_image(root, "image.bin", payload)
+                data_digest, data_size = self.write_image(root, "data.bin", guest_words(*([0x1234] * 16)))
+                profile = "main-cache18-cached-alias-v2" if alias else "psp-1000-hw-cache18-20260906"
+                result, output = self.invoke(root, self.manifest([
+                    self.image_record(RAM_BASE, size, digest),
+                    self.image_record(RAM_BASE + 0x1000, data_size, data_digest, "data.bin")], extra=[
+                    f'cache18_profile "{profile}"',
+                    'cache14_profile "psp-1000-hw-cache14-20260906"',
+                    'config 0x480 "explicit cached-alias contract"',
+                    'stop_before 0x08000030 "after physical writeback witness"']), 32)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                report = json.loads((output / "last_run_report.json").read_bytes())
+                if alias:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["retired_instructions"], 12)
+                    self.assertEqual(report["main"]["gpr"][12:14], ["0x00001234"] * 2)
+                    self.assertIn("hardware CACHE18 KU0 behavior unmeasured", report["cache18_alias_evidence"])
+                else:
+                    self.assertEqual(report["retired_instructions"], 5)
+                    self.assertEqual(report["main"]["pc"], "0x08000014")
+                    self.assertNotIn("cache18_alias_evidence", report)
+
     def test_cache18_profile_marks_retained_clean_line_dirty(self) -> None:
         # Clean T hit; exact canonical CACHE18 displacement; mutate backing;
         # cached T remains, and indexed writeback must overwrite the mutation.

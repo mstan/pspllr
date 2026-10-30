@@ -366,12 +366,17 @@
     "reference_layout_evidence": "PSPLLR-XMB-REFERENCE-LAYOUT-20261029.json",
     "reference_layout_status": "PR14 open/unmerged; independent/root ALL and exact nine-blob remote gate pass; bounded layout repair only",
     "reference_next_observed_boundary": {
-      "pc": "0x8800d7a0",
-      "cycle": 23938432,
-      "word": "0xbc780000",
-      "access": "cache",
-      "address": "0x08400000",
-      "detail": "CACHE create-dirty admits only K0 Main RAM operands"
+      "first_failure": {
+        "pc": "0x8806747c",
+        "cycle": 24475477,
+        "word": "0x8c620004",
+        "access": "load",
+        "address": "0x00000004",
+        "detail": "physical address is not in a region defined by the locked profile (address=0x4)"
+      },
+      "guest_exception_pc": "0x88021440",
+      "fault_kind": 0,
+      "interpretation": "Observed load from null+4 enters guest exception handler. This is not evidence that low memory should be mapped or bypassed. Cause/upstream validity remain unclassified; do not investigate before this item final."
     },
     "usable_kernel_qualified": false,
     "owned_xmb_frame_qualified": false,
@@ -402,8 +407,27 @@
       "bytes": 1639,
       "sha256": "9f5974b5cb49800a4d9979d1bdafbb77c1da3485847aba3b7f044da154abb446"
     },
-    "current_instruction": "Complete FCR31 control-transport independent/root ALL/exact PR/SAME remote/final gates; do not address next CACHE boundary yet",
+    "current_instruction": "Complete CACHE18 alias fresh independent/root ALL/exact PR/SAME remote/final gates; hold and do not bypass observed null+4 guest fault",
     "reference_fcr31_transport_evidence": "PSPLLR-XMB-FCR31-TRANSPORT-20261030.json",
-    "reference_fcr31_transport_status": "Independent review/root ALL PASS; historical identity finding resolved; thirteen-path frozen-index/PR/SAME remote/final gates pending; no family qualification"
+    "reference_fcr31_transport_status": "PR18 open/unmerged; independent/root ALL, frozen13, SAME actual remote/root whole receipt/final ALL34pins PASS; only bounded reference transport closes; no FP/kernel/XMB/family/HLE/performance qualification",
+    "reference_fcr31_transport_pr": {
+      "number": 18,
+      "head": "9c90e0b770b0363adeb039fe3e1454fab5f51154",
+      "base": "60ec4fde6f54872efe2cee8d4a2d46968ce648b0",
+      "url": "https://github.com/mstan/psprecomp/pull/18",
+      "merged": false
+    },
+    "reference_fcr31_transport_final": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\validator\\disposition-final.json",
+      "bytes": 12627,
+      "sha256": "1a3caf46b189596383f0939f41a09f1be9c87e10c7e5ce7e230f75d4d79e9a54"
+    },
+    "reference_fcr31_transport_root_final_readback": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-final-readback.json",
+      "bytes": 1689,
+      "sha256": "7468d4ac9d2182401e364c87539d64a0a45f03e8b095ffe809ae2e1f15e232d3"
+    },
+    "reference_cache18_alias_evidence": "PSPLLR-XMB-CACHE18-ALIAS-20261030.json",
+    "reference_cache18_alias_status": "Independent review/root ALL PASS; eleven-path frozen-index/PR/SAME remote/final gates pending; null+4 cause held/unclassified; no family qualification"
   }
 }

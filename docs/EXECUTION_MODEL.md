@@ -1049,3 +1049,14 @@ epilogue at `0x08804674..0x08804690`. Its final `JR` and NOP delay land at the
 aligned `0x0badf00c` return sentinel on cycle 191 with `v0=0`, the original
 stack pointer, and sentinel `ra`. The closed dynamic fixture uses ten
 coalesced spans and twenty-seven entry records.
+
+
+## Reference CACHE18 cached-alias selection
+
+The explicit `main-cache18-cached-alias-v2` selection extends the existing
+retain-selected-line operation to cached KU0/K0 MainRAM through the shared
+physical map, under Main kernel/Config480/noLL/pinned-geometry guards. This is
+a source-backed alias model; measured K0-only selection and scalar/DMA mapping
+stay fixed. Retained bytes/backing/writeback and rejected-region knownness remain
+unchanged. See [bounded evidence](PSPLLR_XMB_CACHE18_ALIAS_RESULTS.md); hardware
+KU0 behavior and full consumer/family qualification remain open.

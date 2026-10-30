@@ -532,7 +532,8 @@ void read_handoff(const fs::path& path, Handoff& result) {
       }
     } else if (key == "cache18_profile" && result.cache18_profile.empty()) {
       fields >> std::quoted(result.cache18_profile);
-      if (result.cache18_profile != "psp-1000-hw-cache18-20260906") {
+      if (result.cache18_profile != "psp-1000-hw-cache18-20260906" &&
+          result.cache18_profile != "main-cache18-cached-alias-v2") {
         throw std::runtime_error("unsupported CACHE18 hardware profile");
       }
     } else if (key == "icache_index_profile" && result.icache_index_profile.empty()) {
@@ -1598,7 +1599,9 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.cache18_profile.empty()) {
     cache_profile.main_create_dirty_policy =
-        mem::CacheCreateDirtyPolicy::RetainSelectedLine01g;
+        handoff.cache18_profile == "main-cache18-cached-alias-v2"
+            ? mem::CacheCreateDirtyPolicy::RetainSelectedLineCachedAliases01g
+            : mem::CacheCreateDirtyPolicy::RetainSelectedLine01g;
   }
   if (!handoff.icache_index_profile.empty()) {
     cache_profile.main_instruction_index_policy =
@@ -1947,6 +1950,12 @@ int run(Handoff handoff, const fs::path& output,
               "retain selected line without fill; hit marks dirty; first invalid way "
               "else oldest valid with dirty victim writeback; other byte offsets "
               "and untouched reset-line bytes are documented generalizations\"";
+    if (handoff.cache18_profile == "main-cache18-cached-alias-v2") {
+      report << ",\"cache18_alias_evidence\":\"Source-backed functional KU0/K0 "
+                "cached Main RAM alias model with exact Config480; shared physical "
+                "tags/retained bytes/dirty victim writeback, no backing fill or "
+                "scalar/DMA mapping change; hardware CACHE18 KU0 behavior unmeasured\"";
+    }
   }
   if (!handoff.icache_index_profile.empty()) {
     report << ",\"icache_index_profile\":" << json_string(handoff.icache_index_profile)

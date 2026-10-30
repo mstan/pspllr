@@ -60,9 +60,11 @@ The runnable LLE correctness floor remains required. Existing bounded original
 firmware fixtures are real but do not provide the required maintained reference
 consumer selections. Maintained strict original
 firmware execution passes Init cleanup and the bounded software-Cause prefix
-to an unsupported SystemTime read. A separately declared functional clock
-selection passes that read and reaches a guarded FCR31 write; usable kernel/XMB
-boot remains unqualified. Preserve these limitations and build missing counterparts at useful
+to an unsupported SystemTime read. Separately declared functional clock
+and scalar control-transport selections pass that read and the first FCR31
+restore. The explicit cached-alias reference selection passes the reached
+CACHE create-dirty operand at08400000 and reaches a guest load from00000004;
+its upstream cause is unclassified and usable kernel/XMB boot remains unqualified. Preserve these limitations and build missing counterparts at useful
 combined boundaries. Bounded family agreement is now an active closing gate;
 the earlier comparison deferral cannot be used to postpone these counterparts.
 
@@ -771,6 +773,54 @@ summary receipts match byte-exact. Historical fixture identity finding resolved;
 Actual firmware reports/input62/history/9WIP4held35cache remain exact. No extra
 canonical replay or source change. Thirteen-path frozen-index/PR/SAME remote/
 final gates pending; do not advance CACHE. Q1/F01 open,0families qualified.
+
+Current cursor after FCR31 transport PR18: OPEN/UNMERGED at9c90e0b7/base60ec4fde.
+Independent and root ALL pass: whole7deterministic receipts exact11fc521d,
+28ISA-derived computation exclusions/6cause-E bits/raw/control/FCC/delay/CU1/
+legacy controls,8original caller cases/3CLI and all original failures reproduced.
+Historical olde1cc/final77e2 fixture identity finding resolved with original
+receipt preserved; seven raw sources bridge through only135CR removals in2files.
+All13frozen blobs exact6b72c051; SAME actual GitHub/root whole remote receipt
+exactd922b107 verifies all13blobs/refs/parent/openunmerged/source bridge/history/
+9WIP4held35cache. SAME final1a3caf46/root entire final/ALL34pins/readonly added
+readback/zero new behavioral controls pass. Six reviewed doc snapshots retained
+under xmb-reference-fcr31-08. Runtime5ee44f41/default82592ec8 preserved; selected
+0fdb60fd advances6,757 to23,230,430instructions/23,938,432cycles. Only bounded
+reference control transport closes; FP computation/exception delivery, strict
+SystemTime epoch, usable kernel/XMB/consumer/family/HLE/performance stay open.
+Q1/F01 `.30.17.7` remains open,0families; MMX/optimization/held52/hardware held.
+ONE next: establish actual CACHE create-dirty contract at8800d7a0/bc780000,
+operand08400000, including privilege, alias translation, backing/residency and
+knownness. Implement supported source-backed semantics or record precise gap;
+preserve scalar/DMA mapping, bus visibility and atomic rejection. Do not merely
+remove K0 guard. Focused original-caller/actual-firmware plus fresh independent/
+root ALL/exact PR/SAME remote/final gates required before another item.
+
+Q1/F01 CACHE18 cached-alias candidate builds d7fef1ae; five exact raw source
+snapshots, three suites/CLI76declared methods pass first attempt (legacy producer
+fixture unqualified). Explicit main-cache18-cached-alias-v2 uses cached KU0/K0
+MainRAM physical tags/retained bytes/writeback with Main kernel/Config480/noLL/
+pinned-geometry guards; old measured K0 policy/scalar-DMA map unchanged. Four
+paired cache-state scenarios, rejection/checkpoint identity and exact original
+CACHE word CPU/memory/scheduler old-reject/new-retire+dirty-writeback pass.
+All62images/30mbudget/other bytes unchanged, one CACHE18 profile replacement.
+Old report exact0fdb60fd; two selected reports exact10c6f72f advance508,774 to
+23,739,204instructions/24,475,478cycles. Next load8806747c/8c620004 reads00000004,
+enters guest vector88021440 with fault.kind0. Cause/upstream state unclassified;
+do not map low memory, bypass this fault or investigate the next item before
+fresh independent/root ALL/PR/SAME remote/final gates. Hardware KU0/reset-byte
+assumptions/kernel/XMB/consumer/family/HLE/performance remain unqualified,
+0families;9WIP/4held/35cache exact, MMX/optimization/held52/hardware held.
+[CACHE18 alias evidence](docs/PSPLLR_XMB_CACHE18_ALIAS_RESULTS.md).
+
+Independent CACHE18 cached-alias review and root ALL PASS, no production finding.
+Three full16word/last-byte/RAM-edge cases,11atomicregion+6caller/config+2geometry/
+policy guards,oldK0identity/unknownA00CPU-DMA,originalword old/new pair,1realCLI
+and registeredmemorysuite pass. ALL5 deterministic receipts match byte-for-byte;
+original reviewer nonexistent-enum compile failure reproduced. Five raw source
+snapshots/62images/immutableP8history/9WIP4held35cache remain exact. No source fix,
+additional canonical replay or hardware probe. Eleven-path frozen-index/PR/SAME
+remote/final gates pending. Hold null+4 cause investigation. Q1/F01 open,0families.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|

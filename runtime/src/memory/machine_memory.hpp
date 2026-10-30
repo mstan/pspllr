@@ -160,6 +160,9 @@ enum class CacheIndexWritebackInvalidatePolicy : std::uint8_t {
 enum class CacheCreateDirtyPolicy : std::uint8_t {
   Unsupported,
   RetainSelectedLine01g,
+  // Source-backed cached KU0/K0 alias model, distinct from measured K0 rows.
+  // Uses the same physical line operation and requires explicit Config480.
+  RetainSelectedLineCachedAliases01g,
 };
 
 enum class CacheDataWritebackPolicy : std::uint8_t {

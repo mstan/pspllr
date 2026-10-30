@@ -1,0 +1,420 @@
+{
+  "schema": "pspllr.xmb-cache18-cached-alias.v1",
+  "date": "2026-10-30",
+  "status": "independent-and-root-functional-pass-exact-PR-gates-pending",
+  "source_base": "9c90e0b770b0363adeb039fe3e1454fab5f51154",
+  "owning_issue": "beads-tud.30.17.7",
+  "source_files": [
+    {
+      "relative": "runtime/src/memory/machine_memory.hpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\memory\\machine_memory.hpp",
+      "bytes": 21849,
+      "sha256": "f4155ab4f8d2fb92f31f103ae04de78a621a8b6a8d0771d2f6aa3376e39c227e"
+    },
+    {
+      "relative": "runtime/src/memory/machine_memory.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\memory\\machine_memory.cpp",
+      "bytes": 174795,
+      "sha256": "2b86ff06c39cec1e57c474a207d62a965076ffa9bf7bc7eda861a4c0e6f00bab"
+    },
+    {
+      "relative": "runtime/src/boot/boot_main.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\boot\\boot_main.cpp",
+      "bytes": 152201,
+      "sha256": "5aede78f625fa72fa7e4eb584a741f8d9537d983c5384a877d2b52d41d7f27d5"
+    },
+    {
+      "relative": "tests/m0/machine_memory_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\machine_memory_test.cpp",
+      "bytes": 273383,
+      "sha256": "0c0099c9c8f15a66f1b752a66790814c3cc92c611b17bab241ff81364a8613f4"
+    },
+    {
+      "relative": "tests/m0/boot_runtime_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_runtime_test.py",
+      "bytes": 228983,
+      "sha256": "57afbdf761f3d1a9aa9f118624c8b96a56fad6486772efa091bb7fa282e992cc"
+    }
+  ],
+  "runtime": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\build-candidate\\runtime\\psp-runtime.exe",
+    "bytes": 1067749,
+    "sha256": "d7fef1ae6b58705283b882fc475a722f868470720baf173645c38d0bb8e50b83"
+  },
+  "contract": {
+    "selector": "main-cache18-cached-alias-v2",
+    "supported": "Main kernel, exact valid Config480, noLL, 64-byte/128-set/2-way geometry, wholly contiguous cached KU0/K0 MainRAM line",
+    "action": "Use existing canonical physical line/tag and unchanged retain-selected-line operation; no backing fill, hit dirty, invalid retained bytes or oldest dirty victim writeback as existing model",
+    "fixed_before_execution": true,
+    "measured_K0_profile_preserved": true,
+    "scalar_DMA_address_map_changed": false,
+    "knownness": "MainRAM only; preserve existing cache bytes/backing representation exactly. Do not admit VRAM/MMIO/BootROM/A00 unknown scratch or initialize their knownness.",
+    "assumptions": "KU0 alias behavior is source-backed from existing authoritative address map/shared physical cache; hardware capture covers K0 only. Existing untouched invalid-line/reset-byte representation remains an unqualified model choice.",
+    "hardware_KU0_qualified": false
+  },
+  "original_caller": {
+    "pc": "0x8800d7a0",
+    "word": "0xbc780000",
+    "status": "0x00008601",
+    "config": "0x00000480",
+    "effective_base_gpr": 3,
+    "operand": "0x08400000",
+    "ll": false,
+    "pending_exception": false,
+    "delay": false,
+    "interrupt_control_valid": true,
+    "interrupt_control_enabled": true,
+    "TagLo": "0x00000000",
+    "TagHi": "0x00000000",
+    "fcr31": "0x00000e00"
+  },
+  "tests": {
+    "status": "PASS",
+    "stages": [
+      {
+        "name": "configure",
+        "exit": 0,
+        "seconds": 2.3836413999997603
+      },
+      {
+        "name": "build",
+        "exit": 0,
+        "seconds": 38.2031111999986
+      },
+      {
+        "name": "focused-suites",
+        "exit": 0,
+        "seconds": 96.26759459999994
+      }
+    ],
+    "source_base": "9c90e0b770b0363adeb039fe3e1454fab5f51154",
+    "candidate_source_sha256": {
+      "runtime/src/memory/machine_memory.hpp": "f4155ab4f8d2fb92f31f103ae04de78a621a8b6a8d0771d2f6aa3376e39c227e",
+      "runtime/src/memory/machine_memory.cpp": "2b86ff06c39cec1e57c474a207d62a965076ffa9bf7bc7eda861a4c0e6f00bab",
+      "runtime/src/boot/boot_main.cpp": "5aede78f625fa72fa7e4eb584a741f8d9537d983c5384a877d2b52d41d7f27d5",
+      "tests/m0/machine_memory_test.cpp": "0c0099c9c8f15a66f1b752a66790814c3cc92c611b17bab241ff81364a8613f4",
+      "tests/m0/boot_runtime_test.py": "57afbdf761f3d1a9aa9f118624c8b96a56fad6486772efa091bb7fa282e992cc"
+    },
+    "affinity": 1,
+    "canonical_replays": 0,
+    "kernel_or_xmb_or_family_qualified": false,
+    "runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1067749,
+      "sha256": "d7fef1ae6b58705283b882fc475a722f868470720baf173645c38d0bb8e50b83"
+    },
+    "passed_registered_suites": [
+      "psprecomp-machine-memory",
+      "psprecomp-cpu-executor",
+      "psprecomp-boot-runtime"
+    ],
+    "registered_CLI_methods": 76,
+    "legacy_unavailable_producer_fixture_unqualified": true,
+    "root_test_failures": 0
+  },
+  "original_word_execution": {
+    "status": "PASS-original-CACHE18-word-through-production-memory-CPU-scheduler",
+    "behavior": {
+      "status": "PASS",
+      "cases": [
+        {
+          "selected": false,
+          "instructions": 0,
+          "pc": 2281756576
+        },
+        {
+          "selected": true,
+          "instructions": 1,
+          "pc": 2281756580
+        }
+      ],
+      "original_instruction_words": 1,
+      "declared_cache_setup": true,
+      "hardware_alias_qualified": false
+    },
+    "original_fragment_sha256": "9c88eb060633d1c5299ca75c662c489c3230f51bf80a341f17de7244157da878",
+    "selected_retirement_and_dirty_writeback": true,
+    "old_profile_data_backing_atomic_rejection": true,
+    "instruction_fetch_effects_permitted_on_rejection": true,
+    "new_production_changes": 0,
+    "additional_canonical_runs": 0,
+    "hardware_alias_or_family_qualified": false
+  },
+  "actual_firmware": {
+    "status": "PASS-source-backed-CACHE18-cached-alias-prefix-measured-K0-profile-preserved",
+    "stages": [
+      {
+        "name": "canonical-legacy",
+        "exit": 2,
+        "seconds": 30.711450099999638
+      },
+      {
+        "name": "canonical-functional-01",
+        "exit": 2,
+        "seconds": 34.36344520000057
+      },
+      {
+        "name": "canonical-functional-02",
+        "exit": 2,
+        "seconds": 29.173316599999453
+      }
+    ],
+    "strict_baseline_byte_exact": true,
+    "new_reports_byte_exact": true,
+    "functional_report": {
+      "sha256": "10c6f72ffc14c1199555a4e83643145ceecb4d4c78a824e152d658316b04ee5a",
+      "retired_instructions": 23739204,
+      "cycle": 24475478,
+      "stop_reason": "memory_access_rejected",
+      "first_failure": {
+        "pc": "0x8806747c",
+        "cycle": 24475477,
+        "word": "0x8c620004",
+        "access": "load",
+        "address": "0x00000004",
+        "detail": "physical address is not in a region defined by the locked profile (address=0x4)"
+      },
+      "pc": "0x88021440",
+      "fault": {
+        "kind": 0,
+        "pc": "0x00000000",
+        "word": "0x00000000",
+        "address": "0x00000000",
+        "message": ""
+      },
+      "clock": {
+        "counter_seed": "0x00000000",
+        "epoch_cycle": 0,
+        "cycles_per_microsecond": 222,
+        "fractional_phase_at_epoch": 0,
+        "seed_evidence": "Declared exploratory counter0 at scheduler cycle0; nominal222cycles/us and phase0; source-backed record-only startup-zero model, not a cold-reset capture; HW-SYSTEMTIME-EPOCH-001 unresolved",
+        "time_domain": "Main scheduler retired timeline including idle/event advancement",
+        "startup_zero_write": "record-only; does not rebase declared clock",
+        "hardware_epoch_qualified": false
+      },
+      "scalar_cop1_contract": {
+        "cause_clear_writes_only": true,
+        "scalar_computation_supported": false,
+        "floating_exception_delivery_supported": false
+      }
+    },
+    "runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1067749,
+      "sha256": "d7fef1ae6b58705283b882fc475a722f868470720baf173645c38d0bb8e50b83"
+    },
+    "instruction_budget_unchanged": 30000000,
+    "only_input_change": "one CACHE18 profile record replacement; all other input bytes unchanged",
+    "all_62_owned_images_unchanged": true,
+    "startup_epoch_hardware_qualified": false,
+    "usable_kernel": false,
+    "owned_xmb_frame": false,
+    "family_complete": false,
+    "hle_lle_agreement": false,
+    "performance_claim": false
+  },
+  "next_observed_boundary": {
+    "first_failure": {
+      "pc": "0x8806747c",
+      "cycle": 24475477,
+      "word": "0x8c620004",
+      "access": "load",
+      "address": "0x00000004",
+      "detail": "physical address is not in a region defined by the locked profile (address=0x4)"
+    },
+    "guest_exception_pc": "0x88021440",
+    "fault_kind": 0,
+    "interpretation": "Observed load from null+4 enters guest exception handler. This is not evidence that low memory should be mapped or bypassed. Cause/upstream validity remain unclassified; do not investigate before this item final."
+  },
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\build-result.json",
+      "bytes": 1312,
+      "sha256": "69a603cd1cd5fff54f3d5ddc7531025fefb817349c58f3a8614ab44863505fa2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\build-stages.json",
+      "bytes": 250,
+      "sha256": "a858f3158df91eb510c05bb0088acebc3b8c1d62408fe85c5df9c7bcbd982466"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\focused-suites.stdout",
+      "bytes": 508,
+      "sha256": "47a79d9622051719760675b285851abc6d17b8e1d0c161322f7ccf144f703563"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\root-tests-result.json",
+      "bytes": 1555,
+      "sha256": "ada7b739f9d2e2ac1a516ac6a629ea38da2678064a4e175bec2f012707b9e9ab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\candidate-source-pins.json",
+      "bytes": 538,
+      "sha256": "0ede62e71855e00129b8df944cc2833ec2693905231750e861d0ba99fbf720c6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\source-input-snapshots.json",
+      "bytes": 1223,
+      "sha256": "70605807437032905d526ffcffb8f91e6b1cfec616bdd8a23a067a269ac719af"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\precompile-line-ending-normalization.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\actual-caller.json",
+      "bytes": 365,
+      "sha256": "f2644a908f671d2e1055751d9a971c14c900485e357296f78767289585a64bf8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\canonical-result.json",
+      "bytes": 2527,
+      "sha256": "4eb17a76f2a58e407aa38dfc44dab8e20e5bcfc908e6eab4ccdd8743ffb1822f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\canonical-stages.json",
+      "bytes": 286,
+      "sha256": "39cebfb72623dbb8fd9803112b649645e472b4b0398c913e78a9effe3d11eb6d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\canonical-legacy\\last_run_report.json",
+      "bytes": 1237976,
+      "sha256": "0fdb60fd4248fdee3038c2110aaeea1fcb70dda84a362b9dd47cf3ce7ee6e217"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\canonical-functional-01\\last_run_report.json",
+      "bytes": 1240220,
+      "sha256": "10c6f72ffc14c1199555a4e83643145ceecb4d4c78a824e152d658316b04ee5a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\canonical-functional-02\\last_run_report.json",
+      "bytes": 1240220,
+      "sha256": "10c6f72ffc14c1199555a4e83643145ceecb4d4c78a824e152d658316b04ee5a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\input-readiness.json",
+      "bytes": 15460,
+      "sha256": "c941d10b6d9ab9f4620b4ef3413c07a146e7fbd01497b7f39981efa05b0c05ac"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\original-cache18-word.bin",
+      "bytes": 4,
+      "sha256": "9c88eb060633d1c5299ca75c662c489c3230f51bf80a341f17de7244157da878"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\original-caller.cpp",
+      "bytes": 3534,
+      "sha256": "66922db5481b4dfed3fe2e7bf77fb1d9ce265af654c0720812429ffbf37eee16"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\root-original-caller\\result.json",
+      "bytes": 823,
+      "sha256": "7552b0edb0d35716ea316be22b80d4ee0e5865d62a98387e9dd3170d5d069611"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\root-original-caller\\stages.json",
+      "bytes": 91,
+      "sha256": "94bac240b52f889e2e416b4379a9f1606292d7430c8054f1f5968d89218feddc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\pool-build-01.json",
+      "bytes": 1734,
+      "sha256": "e223c7bf994c2f5cd7bc636ed4dfff8bfda147dab0587c14c6ac987f519ccd9d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\pool-canonical-01.json",
+      "bytes": 1740,
+      "sha256": "c5270b5778515c5963494baebb22d12f0c224b52e0ec837b03c301e1d208b133"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\pool-original-caller-01.json",
+      "bytes": 1772,
+      "sha256": "de8604165d16c1e99fe3b3cb0b20711090e390b73bc9cd1d06d1055cdef91f7c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\preservation.json",
+      "bytes": 11257,
+      "sha256": "5e7ba5772371098315fea1b26955d5c92b1f9518e4b719b2f1a2781336a6e7b1"
+    }
+  ],
+  "retained_hardware_K0_review": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\hardware-results\\HW-CACHE-018-20260906.review.json",
+    "bytes": 1248,
+    "sha256": "93f657bb5ae09936b9a0adf0952de25ba62a990f7724c703f91b492f51baba7e"
+  },
+  "previous_P8_final_source_snapshots": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\final-reviewed-source-snapshots.json",
+    "bytes": 3676,
+    "sha256": "c1dbaf22fa54f21ca7e148641f537430d1c60c2e65abc8fa8b10602681a4affc"
+  },
+  "completion": {
+    "hardware_KU0": false,
+    "floating_exceptions": false,
+    "strict_SystemTime_epoch": false,
+    "usable_kernel": false,
+    "owned_XMB": false,
+    "maintained_consumer": false,
+    "family": false,
+    "HLE_LLE_agreement": false,
+    "performance": false
+  },
+  "fully_qualified_families": 0,
+  "next_implementation_authorized": false,
+  "source_policy": {
+    "status": "PASS",
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\policy-root\\policy-result.json",
+      "bytes": 92,
+      "sha256": "8f982137d5ca7cc189cd811a2f18848cbb12603d5c6a691bd2affa64049b6eec"
+    },
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\pool-source-policy-01.json",
+      "bytes": 1769,
+      "sha256": "31310bcd379c48141eca70a3080d659109310b6602d8ff96eb810ca4eec61f1a"
+    },
+    "checker_unchanged": true
+  },
+  "independent_review": {
+    "review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\validator\\review-initial.json",
+      "bytes": 4836,
+      "sha256": "158adf7daf95bfcc9da592426d1e1fc74b63147ab33d90802bb730462c2749f1"
+    },
+    "root_ALL_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache18-alias-09\\root-review-proof.json",
+      "bytes": 2949,
+      "sha256": "57a18f7d4e2b098eabb86f8c2708b225903499c734a72856b00be8a94c8f73b6"
+    },
+    "all_added_controls_reproduced": true,
+    "whole_deterministic_receipts_byte_exact": true,
+    "independent_behavior": {
+      "status": "PASS",
+      "whole_line_retention_RAM_edge_cases": 3,
+      "retained_words_each": 16,
+      "atomic_region_boundary_rejections": 11,
+      "caller_config_rejections": 6,
+      "geometry_and_unknown_policy_rejections": 2,
+      "legacy_scope_and_checkpoint_identity": true,
+      "unknown_A00_CPU_DMA_outputs_preserved": true,
+      "hardware_alias_qualified": false
+    },
+    "original_instruction_words": 1,
+    "original_caller_cases": 2,
+    "real_CLI_methods": 1,
+    "registered_machine_memory": "PASS",
+    "original_reviewer_compile_failure_reproduced": true,
+    "raw_compiler_paths_and_unittest_times_not_compared_as_bytes": true,
+    "five_raw_compiled_sources_exact": true,
+    "historical_P8_sources_and_documents_verified": true,
+    "findings": [],
+    "preserved": [
+      9,
+      4,
+      35
+    ],
+    "additional_canonical_replays": 0,
+    "hardware_probes": 0,
+    "next_implementation_authorized": false
+  }
+}

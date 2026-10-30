@@ -2482,6 +2482,99 @@ void test_cache_create_dirty_policy_observed_row_classes() {
   }
 }
 
+void test_cache_create_dirty_cached_alias_contract() {
+  const auto machine = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  auto profile = cache_create_dirty_profile();
+  profile.main_create_dirty_policy =
+      pmem::CacheCreateDirtyPolicy::RetainSelectedLineCachedAliases01g;
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  main.cop0.config_valid = true; main.cop0.config = 0x480U;
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t target = 0x08400000U;
+  constexpr std::uint32_t a = target + 0x2000U;
+  constexpr std::uint32_t b = target + 0x4000U;
+  constexpr std::uint32_t x = target + 64U;
+  for (unsigned scenario = 0; scenario < 4U; ++scenario) {
+    pmem::MachineMemory ku(machine, profile), k0(machine, profile);
+    for (auto* memory : {&ku, &k0}) {
+      write_device(*memory, target, 0x11111111U);
+      write_device(*memory, a, 0x22222222U);
+      write_device(*memory, b, 0x33333333U);
+      write_device(*memory, x, 0x44444444U);
+      if (scenario < 2U) {
+        check(read_data(*memory, main, k0_alias(target)) == 0x11111111U,
+              "cached-alias target setup");
+        if (scenario == 1U)
+          check(memory->cpu_write(main, k0_alias(target), 0x55555555U, 4U, fault), fault.message);
+      } else {
+        check(memory->cpu_write(main, k0_alias(a), 0x66666666U, 4U, fault) &&
+                  memory->cpu_write(main, k0_alias(b), 0x77777777U, 4U, fault), fault.message);
+        if (scenario == 2U) {
+          cache_op(*memory, main, pmem::CacheOperation::DataWritebackInvalidate, k0_alias(a));
+          cache_op(*memory, main, pmem::CacheOperation::DataWritebackInvalidate, k0_alias(b));
+        }
+      }
+      check(memory->cpu_write(main, k0_alias(x), 0x88888888U, 4U, fault), fault.message);
+    }
+    check(ku.cosim_checkpoint() == k0.cosim_checkpoint(), "alias pair setup mismatch");
+    const std::uint32_t offset = scenario == 3U ? 63U : 0U;
+    check(ku.execute_cache_instruction(main, 0x18U, target + offset, fault) ==
+              pcpu::MemoryCapabilityStatus::Success &&
+              k0.execute_cache_instruction(main, 0x18U, k0_alias(target) + offset, fault) ==
+              pcpu::MemoryCapabilityStatus::Success, fault.message);
+    check(ku.cosim_checkpoint() == k0.cosim_checkpoint(),
+          "KU0/K0 CACHE18 changed physical cache/backing identity");
+    const std::uint32_t expected = scenario == 0U ? 0x11111111U :
+        (scenario == 1U ? 0x55555555U : 0x66666666U);
+    for (auto* memory : {&ku, &k0}) {
+      check(read_device(*memory, target) == 0x11111111U &&
+                read_device(*memory, x) == 0x44444444U &&
+                read_data(*memory, main, target) == expected,
+            "CACHE18 alias filled backing, lost retained data or wrote off-index dirty data");
+      if (scenario == 3U)
+        check(read_device(*memory, a) == 0x66666666U &&
+                  read_device(*memory, b) == 0x33333333U,
+              "CACHE18 alias changed dirty victim writeback selection");
+      write_device(*memory, target, 0x99999999U);
+      cache_op(*memory, main, pmem::CacheOperation::DataWritebackInvalidate, k0_alias(target));
+      check(read_device(*memory, target) == expected &&
+                read_data(*memory, main, k0_alias(x)) == 0x88888888U &&
+                read_device(*memory, x) == 0x44444444U,
+            "CACHE18 alias did not mark retained bytes dirty or changed bus visibility");
+    }
+    check(ku.cosim_checkpoint() == k0.cosim_checkpoint(), "alias cleanup identity mismatch");
+  }
+  pmem::MachineMemory rejected(machine, profile);
+  write_device(rejected, target, 0x12345678U);
+  check(rejected.cpu_write(main, k0_alias(target), 0x87654321U, 4U, fault), fault.message);
+  const auto before = rejected.cosim_checkpoint();
+  for (const auto address : {0x48400000U, 0xa8400000U, 0xc8400000U,
+                            0x04000000U, 0x1c000000U, 0x1fc00a00U,
+                            0x00010000U, 0x0a000000U}) {
+    check(rejected.execute_cache_instruction(main, 0x18U, address, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected && rejected.cosim_checkpoint() == before,
+          "unsupported CACHE18 alias/region mutated state");
+  }
+  for (unsigned kind = 0; kind < 5U; ++kind) {
+    auto state = main;
+    if (kind == 0U) state.set_base_privilege(pcpu::PrivilegeMode::User);
+    if (kind == 1U) state.core = pcpu::CoreId::MediaEngine;
+    if (kind == 2U) state.ll_valid = true;
+    if (kind == 3U) state.cop0.config_valid = false;
+    if (kind == 4U) state.cop0.config = 0x481U;
+    check(rejected.execute_cache_instruction(state, 0x18U, target, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected && rejected.cosim_checkpoint() == before,
+          "unsupported CACHE18 caller changed cache/backing state");
+  }
+  pmem::MachineMemory old(machine, cache_create_dirty_profile());
+  pmem::MachineMemory fresh(machine, profile);
+  const auto old_before = old.cosim_checkpoint();
+  check(old.execute_cache_instruction(main, 0x18U, target, fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected && old.cosim_checkpoint() == old_before &&
+            old_before != fresh.cosim_checkpoint(),
+        "measured CACHE18 scope or new profile identity changed");
+}
+
 void test_cache_create_dirty_policy_rejections_and_checkpoint_identity() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -5267,6 +5360,7 @@ int main() {
     test_cache_index_writeback_invalidate_policy();
     test_cache_create_dirty_policy_observed_row_classes();
     test_cache_create_dirty_policy_rejections_and_checkpoint_identity();
+    test_cache_create_dirty_cached_alias_contract();
     test_cache_data_writeback_policy_observed_rows();
     test_cache_data_writeback_policy_rejections_and_checkpoint_identity();
     test_cache_data_writeback_invalidate_policy_observed_rows();
