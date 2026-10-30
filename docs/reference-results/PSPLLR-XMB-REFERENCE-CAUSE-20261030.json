@@ -1,0 +1,817 @@
+{
+  "schema": "pspllr.xmb-reference-software-cause-rmw.v1",
+  "date": "2026-10-30",
+  "source_base": "14ac082e96f0d576713a8df109a390e82bea0097",
+  "previous_pr": 14,
+  "owning_issue": "beads-tud.30.17.7",
+  "status": "independent-and-root-functional-pass-exact-remote-pr-gate-pending",
+  "scope": "Source-backed suspended-latch software IP0/IP1 Cause RMW only; maintained 01g/6.61 reference",
+  "source_files": [
+    {
+      "relative": "recompiler/isa/allegrex_isa.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\recompiler\\isa\\allegrex_isa.py",
+      "bytes": 30019,
+      "sha256": "c69e08666e2e177adf5a06edaae76b8359452ab4948fd895338b08e5757a049d"
+    },
+    {
+      "relative": "recompiler/isa/gen_allegrex_isa.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\recompiler\\isa\\gen_allegrex_isa.py",
+      "bytes": 26564,
+      "sha256": "21eabe7701600a7276ec093fcb179374e913ec970eccd2ca75ec3f0f21cf6237"
+    },
+    {
+      "relative": "runtime/src/cpu/cpu_state.hpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\cpu\\cpu_state.hpp",
+      "bytes": 11977,
+      "sha256": "7aae53a6c199316e0f497be89f2d592596d013b68e193c3db514b2f3b1f788f2"
+    },
+    {
+      "relative": "runtime/src/cpu/interpreter.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\cpu\\interpreter.cpp",
+      "bytes": 146214,
+      "sha256": "2200c81e9298ba6e8ce0ab41e713dcbb4a49288231b0995e29accd73b08cb11a"
+    },
+    {
+      "relative": "runtime/src/boot/boot_main.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\boot\\boot_main.cpp",
+      "bytes": 147552,
+      "sha256": "e4616211e5b379ffc2c5f77e1df3278ecac5c4dc2ed9b8de9ed2da75cf160751"
+    },
+    {
+      "relative": "tests/m0/cpu_executor_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\cpu_executor_test.cpp",
+      "bytes": 428014,
+      "sha256": "3f011721fec3f2694d5f2dd8b6f7b312bb9e7d6d983d2b67efdf0408d7be1ea1"
+    },
+    {
+      "relative": "tests/m0/boot_runtime_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_runtime_test.py",
+      "bytes": 216662,
+      "sha256": "419ded8d4f39862ad59747518e8e97a11344c861b957a5eb07a9837329b11fb9"
+    },
+    {
+      "relative": "tests/m0/compiled_runtime_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\compiled_runtime_test.cpp",
+      "bytes": 298938,
+      "sha256": "217702053ef64520e889fa8e43b663892b4448882e5eb4faa355017055c56085"
+    },
+    {
+      "relative": "tests/m0/isa_fixture.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\isa_fixture.cpp",
+      "bytes": 43740,
+      "sha256": "a3360dfe12ee6970517fd829f7c66cc74d86cc1c13f2aafa56005891d8aa4218"
+    }
+  ],
+  "original_code": {
+    "status": "original-ThreadMan-software-IP1-RMW-frontier-characterized",
+    "source_base": "14ac082e96f0d576713a8df109a390e82bea0097",
+    "owned_wrapper": {
+      "path": "F:\\Projects\\psprecomp\\dumps\\firmware661\\out_extract_only_from_DATA_PSAR_0x200\\F0\\kd\\threadman.prx",
+      "bytes": 58080,
+      "sha256": "ff584220b5ec59f0d58003c02fee2462e63fd1b670ff517d8f2105040f01fd18"
+    },
+    "decoder": {
+      "path": "F:\\Projects\\psprecomp\\refs\\pspdecrypt\\pspdecrypt.exe",
+      "bytes": 485901,
+      "sha256": "1a061869bf8ca94c561f7b9b86dd24a9ee60dfb034c6e86d099c01f339893391"
+    },
+    "decoder_output": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\threadman.owned.dec",
+      "bytes": 57729,
+      "sha256": "b3534828de69b4c2a45fc6466198766d9d3bce7c6b7f86110104d0d1f7ffec64"
+    },
+    "plaintext": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\threadman.owned.plain.prx",
+      "bytes": 115864,
+      "sha256": "0efde0b4fb4ba52e3efc997c5d4d60922e324abe412148620e7b06917d447ddd"
+    },
+    "retained_plaintext_exact": true,
+    "unique_original_RMW_sequence": [
+      {
+        "pc": "0x8802f8d0",
+        "original_elf_va": "0x000010d0",
+        "word": "0x40026800",
+        "gpr2": "0x00000000"
+      },
+      {
+        "pc": "0x8802f8d4",
+        "original_elf_va": "0x000010d4",
+        "word": "0x34420200",
+        "gpr2": "0x80000000"
+      },
+      {
+        "pc": "0x8802f8d8",
+        "original_elf_va": "0x000010d8",
+        "word": "0x40826800",
+        "gpr2": "0x80000200"
+      }
+    ],
+    "relocation_base": "0x8802e800",
+    "retained_report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\canonical-stage-v2-01\\last_run_report.json",
+      "bytes": 1237074,
+      "sha256": "19af4a3fac61e9076d5ce26479369b219b50fdc5f9482dd10801374c612dbd34"
+    },
+    "caller_cop0": {
+      "status": "0x00008600",
+      "config": "0x00000480",
+      "config_valid": true,
+      "cause_external": "0x80000000",
+      "cause_effective_known": true,
+      "cause": "0x80000000",
+      "epc": "0x88025e78",
+      "error_epc": "0x00000000",
+      "ebase": "0x88021440",
+      "badvaddr": "0x00000000",
+      "interrupt_context": "0x00000000",
+      "register24": "0xec400000",
+      "register24_valid": true,
+      "tag_lo": "0x00000000",
+      "tag_lo_valid": true,
+      "tag_hi": "0x00000000",
+      "tag_hi_valid": true,
+      "status_im_profile": "interruptman-main-cp0-status-im-v1",
+      "interrupt_latch_profile": "psp-1000-hw-mtic-status-ie-20260912",
+      "status_ie": false,
+      "interrupt_dispatch_profile": "interruptman-01g-interrupt-dispatch-v1",
+      "control0": "0x88025e78",
+      "control0_valid": true,
+      "control2": "0x00008603",
+      "control2_valid": true,
+      "control3": "0x80000400",
+      "control3_valid": true,
+      "control4": "0x00000001",
+      "control4_valid": true,
+      "control5": "0x00000000",
+      "control5_valid": true,
+      "control23": "0x00000000",
+      "control23_valid": true,
+      "exception_control_profile": "exceptionman-main-cop0-init-v1",
+      "exception_base_valid": true,
+      "control8": "0x00000000",
+      "control8_valid": true,
+      "control9": "0x880214f8",
+      "control9_valid": true,
+      "control18": "0x88022c48",
+      "control18_valid": true,
+      "control25": "0x00000000",
+      "control25_valid": true,
+      "interrupt_control_profile": "interruptman-main-cop0-init-v1",
+      "control12": "0x8802a720",
+      "control12_valid": true,
+      "control14": "0x88049380",
+      "control14_valid": true,
+      "control15": "0x00000000",
+      "control15_valid": true,
+      "control16": "0x8804b7dc",
+      "control16_valid": true,
+      "count_compare_profile": "interruptman-main-count-compare-functional-v1",
+      "count_epoch_valid": true,
+      "count_epoch": "0x00000000",
+      "count_epoch_active_cycle": 14084801,
+      "count_epoch_phase_numerator": 0,
+      "compare_valid": true,
+      "compare": "0x80000000",
+      "timer_pending_valid": true,
+      "timer_pending": false,
+      "timer_deadline_valid": true,
+      "timer_deadline_active_cycle": 2161568449
+    },
+    "caller_constraints": {
+      "delay": false,
+      "ll_valid": false,
+      "cp0_status_readback_hazard": false,
+      "pending_exception": false,
+      "interrupt_control_valid": true,
+      "interrupt_control_enabled": false
+    },
+    "corroborating_sources": [
+      {
+        "path": "F:\\Projects\\psprecomp\\refs\\uofw\\src\\kd\\interruptman\\start.S",
+        "bytes": 30503,
+        "sha256": "fcecdeed77189d428da6314622a4f36119bafb69ee73ca2bf155f8feaf80bfcb"
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\refs\\jpcsp\\src\\jpcsp\\Allegrex\\Instructions.java",
+        "bytes": 285652,
+        "sha256": "cead2d521691b4fc291a605c3e6b25865203856b4cceee83afa712bec95f88e8"
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\refs\\jpcsp\\src\\jpcsp\\Allegrex\\Cp0State.java",
+        "bytes": 4611,
+        "sha256": "5eca1515bbbe035ee2152a67575db96ea3238cf09f97f2cd60b10df626feb3d7"
+      }
+    ],
+    "uofw_acknowledgement": "interruptman/start.S:154-162 reads Cause and subtracts the selected pending software IP bit before MTC0",
+    "external_reference_limit": "Pinned Jpcsp MTC0 and Cp0State use full-word storage, not an independent PSP write-mask qualification; it agrees only for admitted read-modify-write requests",
+    "architecture_context_url": "https://training.mips.com/basic_mips/PDF/Exceptions.pdf",
+    "proposed_contract": "Explicit source-backed v2 dispatch profile; masked software-IP0/IP1 RMW only, preserve every other raw Cause/timer/device bit, Main/kernel/disabled matching latch/no exception/no delay/no LL/no hazard; unsupported contexts reject",
+    "hardware_result": false,
+    "HW_IRQ_001_closed": false,
+    "implementation_complete": false,
+    "full_firmware_replays": 0,
+    "kernel_or_xmb_or_family_qualified": false
+  },
+  "profile_contract": {
+    "v1": "interruptman-01g-interrupt-dispatch-v1",
+    "v2": "interruptman-01g-software-cause-rmw-v2",
+    "software_pending_mask": "0x00000300",
+    "request_outside_mask_must_equal_current_effective_Cause": true,
+    "writes_only_raw_Cause_software_bits": true,
+    "independent_timer_and_device_pending_preserved": true,
+    "guards": [
+      "explicit v2 profile",
+      "Main kernel",
+      "valid Config 0x480",
+      "valid suspended matching Status.IE latch",
+      "known effective Cause",
+      "no delay, pending exception, EXL/ERL, live LL or Status hazard"
+    ],
+    "generic_write_mask_hardware_qualified": false,
+    "HW_IRQ_001_closed": false,
+    "active_latch_write_and_resampling_qualified": false
+  },
+  "input_binding": {
+    "unchanged_owned_images": 62,
+    "only_change": "one explicit dispatch-profile selection",
+    "module_buffer_base_unchanged": "0x89000000",
+    "budget_unchanged": 30000000,
+    "full_legacy_raw_producer_regeneration": false
+  },
+  "root_tests": {
+    "status": "PASS",
+    "stages": [
+      {
+        "name": "original-inventory-failure",
+        "exit": 1,
+        "expected": 1,
+        "seconds": 0.04693810000026133
+      },
+      {
+        "name": "build-final-cpu-test",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 8.12955120000015
+      },
+      {
+        "name": "final-cpu-suite",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 0.2438345999999001
+      }
+    ],
+    "candidate_source_sha256": {
+      "recompiler/isa/allegrex_isa.py": "c69e08666e2e177adf5a06edaae76b8359452ab4948fd895338b08e5757a049d",
+      "recompiler/isa/gen_allegrex_isa.py": "21eabe7701600a7276ec093fcb179374e913ec970eccd2ca75ec3f0f21cf6237",
+      "runtime/src/cpu/cpu_state.hpp": "7aae53a6c199316e0f497be89f2d592596d013b68e193c3db514b2f3b1f788f2",
+      "runtime/src/cpu/interpreter.cpp": "dd1a4ec0ec7833100159b0bfc61d9beec45541006dcd1e1e260b92c5a8cfab9c",
+      "runtime/src/boot/boot_main.cpp": "e4616211e5b379ffc2c5f77e1df3278ecac5c4dc2ed9b8de9ed2da75cf160751",
+      "tests/m0/cpu_executor_test.cpp": "89029e22c26017d3e301f82fefc58b888778dad2299614fcb480bedb8b4018e8",
+      "tests/m0/boot_runtime_test.py": "419ded8d4f39862ad59747518e8e97a11344c861b957a5eb07a9837329b11fb9",
+      "tests/m0/compiled_runtime_test.cpp": "217702053ef64520e889fa8e43b663892b4448882e5eb4faa355017055c56085",
+      "tests/m0/isa_fixture.cpp": "a3360dfe12ee6970517fd829f7c66cc74d86cc1c13f2aafa56005891d8aa4218"
+    },
+    "runtime_sha256": "90e8e2b9d1f54f94c539e9148d6e33402fa443862400189ee67bb56748a69cad",
+    "runtime_unchanged_during_test_fixes": true,
+    "aggregate_passed_registered_suites": [
+      "psprecomp-boot-runtime",
+      "psprecomp-isa-fixture",
+      "psprecomp-isa-generator-negative",
+      "psprecomp-cpu-executor",
+      "psprecomp-compiled-runtime"
+    ],
+    "new_software_cause_CPU_guard_cases": 18,
+    "new_CLI_methods": 4,
+    "original_root_fixture_failures_reproduced": 4,
+    "original_HEAD_stale_Count_Compare_expectations_independently_reproduced": true,
+    "source_base": "14ac082e96f0d576713a8df109a390e82bea0097",
+    "canonical_replays": 0,
+    "kernel_or_xmb_or_family_qualified": false
+  },
+  "actual_runtime": {
+    "status": "PASS-bounded-software-Cause-prefix-advances-reference",
+    "stages": [
+      {
+        "name": "canonical-v1",
+        "exit": 2,
+        "seconds": 33.980572100000245
+      },
+      {
+        "name": "canonical-v2-01",
+        "exit": 2,
+        "seconds": 34.70470740000019
+      },
+      {
+        "name": "canonical-v2-02",
+        "exit": 2,
+        "seconds": 32.60102880000022
+      }
+    ],
+    "v1_parity": {
+      "status": "PASS-all-state-and-effects-identical-except-explicit-admission-diagnostic",
+      "changed_fields": [
+        "detail",
+        "main.fault.message"
+      ],
+      "retired_instructions": 23223222,
+      "cycle": 23931080
+    },
+    "new_reports_byte_exact": true,
+    "new_report": {
+      "sha256": "c19fb858ead1b74ac56d3b935f906a35437d84e6a0ebad964454b2b2f6295818",
+      "retired_instructions": 23223569,
+      "cycle": 23931427,
+      "stop_reason": "memory_access_rejected",
+      "first_failure": {
+        "pc": "0x8803d4f4",
+        "cycle": 23931426,
+        "word": "0x8d4a0000",
+        "access": "load",
+        "address": "0xbc600000",
+        "detail": "SystemTime reads are not yet qualified"
+      },
+      "pc": "0x88021440",
+      "fault": {
+        "kind": 0,
+        "pc": "0x00000000",
+        "word": "0x00000000",
+        "address": "0x00000000",
+        "message": ""
+      },
+      "cause": "0x0000021c",
+      "status": "0x00008602"
+    },
+    "runtime_sha256": "90e8e2b9d1f54f94c539e9148d6e33402fa443862400189ee67bb56748a69cad",
+    "instruction_budget_unchanged": 30000000,
+    "only_input_change": "explicit v2 dispatch profile",
+    "all_62_owned_images_unchanged": true,
+    "kernel_or_xmb_or_family_qualified": false,
+    "hardware_result": false,
+    "hle_lle_agreement": false,
+    "performance_claim": false
+  },
+  "preserved": {
+    "status": "PASS",
+    "parked_WIP": 9,
+    "held_helpers": 4,
+    "held_source_cache": 35,
+    "donor_source_not_built_or_run": true,
+    "owner_sessions_and_saves_not_touched": true
+  },
+  "completion": {
+    "usable_kernel": false,
+    "owned_xmb_frame": false,
+    "family": false,
+    "hle_lle_agreement": false,
+    "hardware": false,
+    "performance": false,
+    "optimization": false
+  },
+  "next_observed_boundary": {
+    "pc": "0x8803d4f4",
+    "cycle": 23931426,
+    "word": "0x8d4a0000",
+    "access": "load",
+    "address": "0xbc600000",
+    "detail": "SystemTime reads are not yet qualified"
+  },
+  "initial_test_failures": {
+    "copied_ISA_loop_warning_corrected": true,
+    "CPU_user_fixture_was_unsupported_supervisor_encoding": true,
+    "old_Count_Compare_ISA_table_failures_reproduced_on_original_HEAD": 2,
+    "new_Cause_RD_classification_and_executable_inventory_updated": true,
+    "all_four_original_fixture_failures_retained_and_reproduced": true,
+    "production_binary_changed_during_test_corrections": false
+  },
+  "capacity": {
+    "local_compilation_serial_one_worker_affinity": 1,
+    "declines_launched_no_jobs": true,
+    "SERVER_and_Deck_toolchains_absent": true,
+    "no_remote_package_install": true,
+    "no_visible_launch": true
+  },
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\before.json",
+      "bytes": 3501,
+      "sha256": "157c6abbde1b5719f85911faed6c37cd994251da3c01a10951ae0a507ab3b61e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\source-before.json",
+      "bytes": 1449,
+      "sha256": "1389f4b5859aad7f12454208bc0fec0a466ee9ca693384efd590f2cee3cfb01c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\characterize.py",
+      "bytes": 5094,
+      "sha256": "8841e3a9a8c62fb58c5ec73b6a481959a2412d61726af0e11d1a8de2bfcb2301"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\characterization.json",
+      "bytes": 5723,
+      "sha256": "9dcafb3f0ae6a8d00fbcfce87329717fc058a0abe7fac58133a621cf4d02af47"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\decode.argv.json",
+      "bytes": 283,
+      "sha256": "cc036950afd05f90130035af905b98dabe1ab3c18594cb6837e74759e744a8f1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\decode.exit.json",
+      "bytes": 12,
+      "sha256": "5bc232b82de377a5655a39a2af9d7ae0fc868de5b9df957e18905cb914606c88"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\input-readiness.json",
+      "bytes": 15581,
+      "sha256": "838c153cc384f148475decde6b739c30ae2aef31532c89093558743fed4eac48"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\build-and-test.py",
+      "bytes": 2997,
+      "sha256": "1e7d1d3c3c0ee0333a39962a8555bdc0e5d4b7181fa7fd3101a4ba970d258fae"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\build-stages.json",
+      "bytes": 162,
+      "sha256": "b2084910b250383e5bfdcd41d0df3eec0a62c5a241bb2e892064e207401486ee"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\build-result.json",
+      "bytes": 1360,
+      "sha256": "8e6e789ca5ba64b89d10bd6401ef3f54d27755cb55d9403fdf4feddca0954ff4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\build.stdout",
+      "bytes": 6331,
+      "sha256": "b89089a642b07b8fabe06637bc868b1446a78e3938b5f34801f542f8874854e2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\continue-build.py",
+      "bytes": 3321,
+      "sha256": "161e242032e0389161d651ac2d46627896b6fe61b988612c218dbfc7e7f64f38"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\continue-stages.json",
+      "bytes": 330,
+      "sha256": "343878f7b6dde227269550baeb5a74a889acdcd803f6b85d8e685384fece05d9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\continue-result.json",
+      "bytes": 1894,
+      "sha256": "55a6d73cc49780e7dc4c8a1e979cc6add80a80784725fda2a914407bc1cf931a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\focused-suites.stdout",
+      "bytes": 1068,
+      "sha256": "b177ac75c799d79aee034834600eb87e4e066f8bb620d5cc4ee61f7bc24cb100"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\fix-unit-expectations.py",
+      "bytes": 3782,
+      "sha256": "c9f7da4437f364ff06f9e14dd549bfcdea42eb960700e79884ffaaf193af95e2"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\unit-fix-stages.json",
+      "bytes": 713,
+      "sha256": "84ba1ab8d673cf49e0303dc242becdc6a4d54d130b8a6060912d20fffe883683"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\unit-fix-result.json",
+      "bytes": 2287,
+      "sha256": "2f03d58a761a60f123c9c97b09b21fbc190a1a8bbdf3fe5d8e4035b1466aa293"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\original-head-isa-fixture.stderr",
+      "bytes": 120,
+      "sha256": "bd22dbff9fc1eb85311d854fd91bc6e2a65e83765ca33b5b0c0482717d57f5c1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\original-cpu-fixture-failure.stderr",
+      "bytes": 55,
+      "sha256": "0625596f655a773f43cf1cea4bf99e6a79e9dad1eb8626e1b6576a0a0f3a3b0c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\original-isa-fixture-failure.stderr",
+      "bytes": 175,
+      "sha256": "872f96ac186fe406d7354a65bf14db3ed2069ad94b7a48ebfffc8509102752ee"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\original-isa-warning.stderr",
+      "bytes": 797,
+      "sha256": "c24dfd55b7bc36a73201e7b1a4ce4ca38eeca42abbb6e456ec27cab62b22d141"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\finish-root-tests.py",
+      "bytes": 2844,
+      "sha256": "cc4bd29507059b313a17189b48fe9065c539e1e1917c25c2dd0de7023c8e2635"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\final-test-stages.json",
+      "bytes": 342,
+      "sha256": "9784c5b351b6a710166f4bcf0501a0c9854782251c1e14610d66e50311c59ea6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\root-tests-result.json",
+      "bytes": 2084,
+      "sha256": "f7a1c034932ab41b068626d375e2e9e2451dd34b7617b2a6fc4d46c77e47ff8a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\original-inventory-failure.stderr",
+      "bytes": 40,
+      "sha256": "6f24828558ceda33828bc47a53422bcd68fa31fdb1e581b2cd27c566df97861d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\final-cpu-suite.stdout",
+      "bytes": 284,
+      "sha256": "171848d0aa5b4a05dc262cb7ccc463808bdf898061ce1ac2877b62b37dc32d97"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\failed-unit-originals.json",
+      "bytes": 904,
+      "sha256": "eb827f46bfc5e70781332256e0d3d31b7b8fe0bbe65f5b5901a98bad4be080be"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\inventory-failure-originals.json",
+      "bytes": 455,
+      "sha256": "7ee4d5d5aecb3381ccc146c35824c6444ff61eef57f9bce8793bf85bdbd8d97a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\isa-fixture-attempt01.cpp",
+      "bytes": 43543,
+      "sha256": "a18aaf9f2abf080a2d72f87fee83fa022e9df7b56979c2add919ab27609760ab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\cpu-executor-attempt01.cpp",
+      "bytes": 427948,
+      "sha256": "3501eba27588bec8300789b1f427c5c5a1553e690d615dc12970b527caa44080"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\cpu-executor-attempt01.exe",
+      "bytes": 958639,
+      "sha256": "f83cd952177e9187a0466aac5cef58a54bfae08e8e853fa7cb3d1426650b005e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\isa-fixture-attempt02.cpp",
+      "bytes": 43544,
+      "sha256": "bd13a7475fab4556afb8946eedc4709b77446e11f41c12aa9f6b79e0a146f1e8"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\isa-fixture-attempt02.exe",
+      "bytes": 211805,
+      "sha256": "2de1e4ba1168085d734eac30042a4945b5f6df820483f3e692e2fe236d9bf2d4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\cpu-executor-attempt02.cpp",
+      "bytes": 428023,
+      "sha256": "121b621dcef8648228e24aaf218eee8626f6ffe3ef35e62c18687c08d978227e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\cpu-executor-attempt02.exe",
+      "bytes": 959663,
+      "sha256": "01527056a45d96bd3689e55bdabcd9deaf5399aa8e40d7bf6894d4268eaa486c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\run-canonical.py",
+      "bytes": 5075,
+      "sha256": "14e02f5495c94c91be9c3cc3ab48c237bf20d22b29eb8419238adbe08dc03145"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\canonical-stages.json",
+      "bytes": 265,
+      "sha256": "4c3d6ef1be11de90b8136eedb4ec832ef72bf774b74ca6e096d5c81991d1bd0f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\canonical-result.json",
+      "bytes": 1679,
+      "sha256": "fd380a480aee32a857f2230664dbf614266270182b48783b6b7fcb07d81b7cd9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\v1-parity.json",
+      "bytes": 215,
+      "sha256": "da2c25c11de355fd06e930abc459b9510ad277aec7886f706ca7bd395f2c90c9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-build-test-01.json",
+      "bytes": 1119,
+      "sha256": "b13651959a501428d1bdb3a7f130295ac7a44fd12f384adb31383fe88a4f4083"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-build-test-02.json",
+      "bytes": 1098,
+      "sha256": "65f948db0ffdb7b682d293ac644c3b221a70a3fa4b9055552e2abdd33b08a13d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-build-test-03.json",
+      "bytes": 1728,
+      "sha256": "c5bad52d2768bf0582141e74e1d725b7cdeca7b0c500090e7702c2fc5b134b45"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-server-toolchain-01.json",
+      "bytes": 2006,
+      "sha256": "b1eedd8f94f043242b2025cb4ae279394843d0b1ba3ea53304c6fed827b87ca1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-deck-toolchain-01.json",
+      "bytes": 1759,
+      "sha256": "17f07bba9ec4920f16406bdb8d5d00091535ee74d35de32704cd3c39e280a291"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-continue-build-01.json",
+      "bytes": 1737,
+      "sha256": "912ec98751fa964bb16393adcae89746f499ebd9ff749cc0402daf504d16ed68"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-fix-units-01.json",
+      "bytes": 1758,
+      "sha256": "d67bed92a52880a2fc67bad04599933822fb05be98f9dddceb082e708ae779ad"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-finish-root-tests-01.json",
+      "bytes": 1097,
+      "sha256": "c71dca963f961826d1931ac95e8a67f700a7f60f65ad1c82e9e1ff59e47f1e70"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-finish-root-tests-02.json",
+      "bytes": 1739,
+      "sha256": "89e88a79e203c54c54c89d05fad9f11df6d0abdbfeaa804b4caa70ba1d815129"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-canonical-01.json",
+      "bytes": 1727,
+      "sha256": "c09268097844793ca015cafb9de697012de202ade94e0558110e43f37bd72d38"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\preservation.json",
+      "bytes": 179,
+      "sha256": "29d05d5d4999512d13a9c8aeb0939422650fa0106938a3d63ed40082275cdb3f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\canonical-v1\\last_run_report.json",
+      "bytes": 1237142,
+      "sha256": "22d4203c833ff68eb89cd58f8d72d050b4e5419404a2a81a6b7995130da9ff29"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\canonical-v2-01\\last_run_report.json",
+      "bytes": 1239422,
+      "sha256": "c19fb858ead1b74ac56d3b935f906a35437d84e6a0ebad964454b2b2f6295818"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\canonical-v2-02\\last_run_report.json",
+      "bytes": 1239422,
+      "sha256": "c19fb858ead1b74ac56d3b935f906a35437d84e6a0ebad964454b2b2f6295818"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\initial-diffcheck.stdout",
+      "bytes": 16590,
+      "sha256": "914df0fc471fd61bcafc707488cad249c5ff3e35005aeb48869529448b808029"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\initial-diffcheck.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\normalize-edited-endings.py",
+      "bytes": 1988,
+      "sha256": "e8e0fa197eccd19c9cb48bcf51545edbd8d2d90b8b24e4a66d2c35a7dbb142bb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\final-diffcheck.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\final-diffcheck.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "source_line_endings": {
+    "status": "root exact nine-source equivalence PASS",
+    "only_two_edited_files_changed": true,
+    "only_change": "remove CR from145 Git-flagged added line endings; all other bytes retained",
+    "semantic_changes": 0,
+    "compiled_source_files": [
+      {
+        "relative": "recompiler/isa/allegrex_isa.py",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\recompiler\\isa\\allegrex_isa.py",
+        "bytes": 30019,
+        "sha256": "c69e08666e2e177adf5a06edaae76b8359452ab4948fd895338b08e5757a049d"
+      },
+      {
+        "relative": "recompiler/isa/gen_allegrex_isa.py",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\recompiler\\isa\\gen_allegrex_isa.py",
+        "bytes": 26564,
+        "sha256": "21eabe7701600a7276ec093fcb179374e913ec970eccd2ca75ec3f0f21cf6237"
+      },
+      {
+        "relative": "runtime/src/cpu/cpu_state.hpp",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\runtime\\src\\cpu\\cpu_state.hpp",
+        "bytes": 11977,
+        "sha256": "7aae53a6c199316e0f497be89f2d592596d013b68e193c3db514b2f3b1f788f2"
+      },
+      {
+        "relative": "runtime/src/cpu/interpreter.cpp",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\runtime\\src\\cpu\\interpreter.cpp",
+        "bytes": 146265,
+        "sha256": "dd1a4ec0ec7833100159b0bfc61d9beec45541006dcd1e1e260b92c5a8cfab9c"
+      },
+      {
+        "relative": "runtime/src/boot/boot_main.cpp",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\runtime\\src\\boot\\boot_main.cpp",
+        "bytes": 147552,
+        "sha256": "e4616211e5b379ffc2c5f77e1df3278ecac5c4dc2ed9b8de9ed2da75cf160751"
+      },
+      {
+        "relative": "tests/m0/cpu_executor_test.cpp",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\tests\\m0\\cpu_executor_test.cpp",
+        "bytes": 428108,
+        "sha256": "89029e22c26017d3e301f82fefc58b888778dad2299614fcb480bedb8b4018e8"
+      },
+      {
+        "relative": "tests/m0/boot_runtime_test.py",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\tests\\m0\\boot_runtime_test.py",
+        "bytes": 216662,
+        "sha256": "419ded8d4f39862ad59747518e8e97a11344c861b957a5eb07a9837329b11fb9"
+      },
+      {
+        "relative": "tests/m0/compiled_runtime_test.cpp",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\tests\\m0\\compiled_runtime_test.cpp",
+        "bytes": 298938,
+        "sha256": "217702053ef64520e889fa8e43b663892b4448882e5eb4faa355017055c56085"
+      },
+      {
+        "relative": "tests/m0/isa_fixture.cpp",
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\compiled-source-candidate\\tests\\m0\\isa_fixture.cpp",
+        "bytes": 43740,
+        "sha256": "a3360dfe12ee6970517fd829f7c66cc74d86cc1c13f2aafa56005891d8aa4218"
+      }
+    ],
+    "equivalence_entry": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\verify-line-endings.py",
+      "bytes": 1703,
+      "sha256": "f36d998badcd1e63993dcd7b7ce1c0a2e62b214aae368b2e1afe9072fb37cf52"
+    },
+    "equivalence_plan": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\line-ending-plan.json",
+      "bytes": 4929,
+      "sha256": "0e13dcb5cc0d6caa2e713b1ceaaad43d090f47856b4961f65406152b382e5601"
+    },
+    "root_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\root-line-ending-proof.json",
+      "bytes": 4064,
+      "sha256": "e08b464e03ccb7cd85a110de059c00625caccfc56cc6ac3875f778f000b913b0"
+    },
+    "compiled_runtime_and_actual_replays_reused_unchanged": true,
+    "git_diff_check": "PASS after scoped correction"
+  },
+  "source_policy": {
+    "actual_fourteen_owned_paths": true,
+    "gates": [
+      {
+        "mode": "stubs",
+        "exit": 0
+      },
+      {
+        "mode": "purity",
+        "exit": 0
+      }
+    ],
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\policy-root\\policy-result.json",
+      "bytes": 92,
+      "sha256": "8f982137d5ca7cc189cd811a2f18848cbb12603d5c6a691bd2affa64049b6eec"
+    },
+    "capacity_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\pool-source-policy-01.json",
+      "bytes": 1738,
+      "sha256": "545268742ceeb928f4290453d20809a94ab651194c745911d28f1ec9fd54d1c3"
+    },
+    "git_diff_check": "PASS",
+    "no_semantic_source_change_after_build": true
+  },
+  "independent_review": {
+    "initial_review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\validator\\review-initial.json",
+      "bytes": 4912,
+      "sha256": "985821f5db5a07297928a41ba39366423215fb1a5c1a8b21039bc353e90b9dda"
+    },
+    "root_ALL_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cause-05\\root-review-proof.json",
+      "bytes": 2471,
+      "sha256": "66fff2cfe62eeb2eab115803a1d8cef7c08f180d043f8b24269006eed67c60f4"
+    },
+    "all_controls_reproduced": true,
+    "production_CPU_cases": 19,
+    "focused_real_CLI_methods": 4,
+    "root_fixture_failures_reproduced": 4,
+    "preexisting_baseline_Count_Compare_failures": 2,
+    "original_reviewer_SSH_failure_reproduced": true,
+    "complete_deterministic_result_stages_behavior_byte_exact": true,
+    "compiled_reviewed_raw_source_bridge_independently_verified": true,
+    "full_canonical_reruns": 0,
+    "findings": [],
+    "next_implementation_authorized": false
+  }
+}

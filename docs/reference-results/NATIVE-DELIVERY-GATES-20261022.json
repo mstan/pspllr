@@ -364,18 +364,22 @@
     ],
     "fully_qualified_provisional_families": 0,
     "reference_layout_evidence": "PSPLLR-XMB-REFERENCE-LAYOUT-20261029.json",
-    "reference_layout_status": "independent original-code review and root ALL pass; exact frozen-index/remote PR gate pending",
+    "reference_layout_status": "PR14 open/unmerged; independent/root ALL and exact nine-blob remote gate pass; bounded layout repair only",
     "reference_next_observed_boundary": {
-      "pc": "0x8802f8d8",
-      "word": "0x40826800",
-      "instruction": "mtc0_cause",
-      "original_wrapper_buffer_base": "0x89000000",
-      "runtime_reused_unchanged": true
+      "pc": "0x8803d4f4",
+      "cycle": 23931426,
+      "word": "0x8d4a0000",
+      "access": "load",
+      "address": "0xbc600000",
+      "detail": "SystemTime reads are not yet qualified"
     },
     "usable_kernel_qualified": false,
     "owned_xmb_frame_qualified": false,
     "hle_lle_family_agreement_qualified": false,
     "performance_qualified_by_this_slice": false,
-    "older_baselines_and_notes": "Historical evidence retained; PLAN supersedes their execution ordering"
+    "older_baselines_and_notes": "Historical evidence retained; PLAN supersedes their execution ordering",
+    "current_plan_instruction": "Finish Cause-item independent/root ALL/PR/SAME remote gate before any SystemTime implementation.",
+    "reference_cause_status": "independent19 CPU cases/four CLI methods and root ALL pass; exact frozen-index/remote PR gate pending",
+    "reference_cause_evidence": "PSPLLR-XMB-REFERENCE-CAUSE-20261030.json"
   }
 }

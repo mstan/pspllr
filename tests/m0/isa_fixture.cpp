@@ -262,14 +262,16 @@ int main() {
         rd == 9U || rd == 12U || rd == 13U || rd == 14U || rd == 16U ||
         rd == 22U || rd == 24U || rd == 25U || rd == 30U;
     const bool count_read = rd == 9U;
+    // Count/Compare already have guarded interpreter semantics; Cause now
+    // joins them under the explicit software-RMW profile. This is metadata
+    // readiness, not admission of arbitrary CPU state or every Cause write.
     const bool executable_write =
-        rd == 12U || rd == 14U || rd == 25U || rd == 28U || rd == 29U ||
-        rd == 30U;
-    const bool blocked_write = rd == 9U || rd == 13U;
+        rd == 9U || rd == 11U || rd == 12U || rd == 13U || rd == 14U ||
+        rd == 25U || rd == 28U || rd == 29U || rd == 30U;
     check(mfc.status == (executable_read
                             ? DecodeStatus::kDecoded
                             : DecodeStatus::kUnknown) &&
-              mtc.status == (executable_write || blocked_write
+              mtc.status == (executable_write
                             ? DecodeStatus::kDecoded
                             : DecodeStatus::kUnknown),
           "exact CP0 RD classification admitted a broad register row");
@@ -279,11 +281,11 @@ int main() {
                 execution_gate(mfc, gate_diagnostic),
             "MFC0 Count failed the interpreter execution gate");
     }
-    if (blocked_write) {
+    if (executable_write) {
       check(mtc.instruction->readiness ==
-                    ExecutionReadiness::kRecognizedUnimplemented &&
-                !execution_gate(mtc, gate_diagnostic),
-            "blocked MTC0 register passed the execution gate");
+                    ExecutionReadiness::kExecutable &&
+                execution_gate(mtc, gate_diagnostic),
+            "guarded executable MTC0 register lost its execution binding");
     }
     const auto me_read_status =
         (rd == 16U || rd == 24U) ? DecodeStatus::kProfileViolation
@@ -567,6 +569,17 @@ int main() {
               execution_gate(status_write, gate_diagnostic),
           "MTC0 Status lost its bounded executable cop0_transfer_v1 "
           "contract");
+    for (const auto& cause_write : {decode_main(0x40826800u),
+                                   decode_media_engine(0x40826800u)}) {
+      check(cause_write.status == DecodeStatus::kDecoded &&
+                cause_write.instruction != nullptr &&
+                cause_write.instruction->mnemonic == "mtc0_cause" &&
+                cause_write.instruction->mask == 0xFFE0FFFFu &&
+                cause_write.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kCop0TransferV1 &&
+                execution_gate(cause_write, gate_diagnostic),
+            "MTC0 Cause lost shared decode geometry or guarded interpreter binding");
+    }
     const auto tag_lo_write = decode_main(0x4080E000u);  // mtc0 zero,TagLo
     const auto tag_hi_write = decode_main(0x4081E800u);  // mtc0 at,TagHi
     check(tag_lo_write.status == DecodeStatus::kDecoded &&

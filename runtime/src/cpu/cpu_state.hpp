@@ -82,6 +82,11 @@ enum class Cop0CountCompareProfile : std::uint8_t {
 enum class Cop0InterruptDispatchProfile : std::uint8_t {
   Unsupported,
   InterruptMan01g,
+  // Source-backed extension: original ThreadMan sets software IP1 by
+  // MFC0/ORI/MTC0, and InterruptMan acknowledges software IP0/IP1 by RMW.
+  // Only suspended-latch read-modify-write requests are admitted; generic
+  // Cause masks, active delivery and HW-IRQ-001 remain unqualified.
+  InterruptMan01gSoftwareCauseRmw,
 };
 
 inline constexpr std::uint32_t kCop0CauseInterruptPendingMask = 0x0000ff00U;

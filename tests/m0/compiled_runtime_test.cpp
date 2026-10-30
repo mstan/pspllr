@@ -3631,18 +3631,18 @@ void exact_main_cop1_transport_atomic_tests() {
               entry.name);
   }
 
-  // 4. A genuinely still-recognition-only row (MTC0 to Cause: pending-bit
-  // write semantics remain hardware-queued) proves the
+  // 4. A genuinely still-recognition-only row (MFVC: VFPU condition-control
+  // read semantics remain unqualified) proves the
   // shared execution gate refuses it before this helper's membership list is
   // ever consulted, and the captured fetch is retained so the interpreter can
   // replay the instruction precisely. That gate keys on ExecutionReadiness,
   // so the guarantee holds for every recognition-only row regardless of what
   // any helper admits: admitting one by widening a membership list alone is
-  // structurally impossible. Status is now an interpreter-only bounded reboot
-  // tranche, so MTC0-to-Cause stands in for broader CP0 writes.
+  // structurally impossible. MTC0 Cause now has a guarded interpreter tranche,
+  // so use MFVC to retain this independent readiness rejection control.
   {
     constexpr auto pc = UINT32_C(0xac00);
-    constexpr std::uint32_t kMtc0Cause = UINT32_C(0x40846800);  // mtc0 a0,Cause
+    constexpr std::uint32_t kMfvc = UINT32_C(0x48640083);  // mfvc a0,CC
     auto state = state_at(pc);
     state.cop0.status |= kCoprocessor1Usable;
     state.write_gpr(2U, UINT32_C(0x13572468));
@@ -3650,20 +3650,20 @@ void exact_main_cop1_transport_atomic_tests() {
     TestMemory memory;
     memory.dispatch_enabled = true;
     memory.capture_enabled = true;
-    memory.words[pc] = kMtc0Cause;
+    memory.words[pc] = kMfvc;
     PspCompiledRuntime runtime(state, memory, timing, 1U);
     const auto block = block_for(state);
     check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
-          "recognition-only MTC0 setup did not enter");
+          "recognition-only MFVC setup did not enter");
     check(psprecomp_compiled_execute_main_cop1_transport(
-              &runtime, pc, kMtc0Cause, &output) == 0,
-          "recognition-only MTC0 was accepted by the COP1 transport helper");
+              &runtime, pc, kMfvc, &output) == 0,
+          "recognition-only MFVC was accepted by the COP1 transport helper");
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
-                  "recognition-only MTC0 exit reason");
+                  "recognition-only MFVC exit reason");
     check(same_architectural_state(state, before),
-          "refused MTC0 changed architectural state");
+          "refused MFVC changed architectural state");
     check(memory.capture_pending,
-          "refused MTC0 did not retain the captured fetch for replay");
+          "refused MFVC did not retain the captured fetch for replay");
   }
 
   // 4b. CTC1 to FCR31 is now one of this helper's admitted rows, so its

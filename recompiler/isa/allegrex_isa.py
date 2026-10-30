@@ -315,8 +315,11 @@ ROWS = [
     # writes remain fail-closed in the interpreter under HW-CP0-001.
     Row("mtc0_status", 0x40806000, (RT,), vectors=v(0x40806000),
         **COP0_TRANSFER_EXEC),
-    Row("mtc0_cause", 0x40806800, (RT,),
-        readiness="recognized_unimplemented", vectors=v(0x40806800)),
+    # Guarded source-backed software-IP read-modify-write tranche only.
+    # Interpreter admission requires the explicit v2 dispatch profile;
+    # general Cause writes and interrupt resampling remain unqualified.
+    Row("mtc0_cause", 0x40806800, (RT,), vectors=v(0x40806800),
+        **COP0_TRANSFER_EXEC),
     # Data-bank register 25 is admitted only under the opt-in ExceptionMan COP0
     # init profile as a direct word-aligned exception-entry pointer write.
     # Generic EBase masks, reset values, and read/write hazards remain outside

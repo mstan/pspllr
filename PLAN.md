@@ -1,6 +1,6 @@
 # PSPLLR: authoritative execution plan
 
-Updated 2026-10-29. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-30. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -58,8 +58,8 @@ through that owned domain, retaining their licenses and provenance.
 
 The runnable LLE correctness floor remains required. Existing bounded original
 firmware fixtures are real but do not provide the required maintained reference
-consumer selections. Maintained original-firmware execution reaches Init cleanup and the next
-unsupported Cause write; usable kernel/XMB boot remains unqualified. Preserve these limitations and build missing counterparts at useful
+consumer selections. Maintained original-firmware execution passes Init cleanup and the bounded
+software-Cause prefix to an unsupported SystemTime read; usable kernel/XMB boot remains unqualified. Preserve these limitations and build missing counterparts at useful
 combined boundaries. Bounded family agreement is now an active closing gate;
 the earlier comparison deferral cannot be used to postpone these counterparts.
 
@@ -581,8 +581,8 @@ Same1b26d260 binary and unchanged30m budget: two fresh reports match19af4a3f,
 stop23,223,222instructions/23,931,080cycles at8802f8d8/40826800, recognized
 mtc0_cause without executable semantics (attempt80000200, oldCause80000000).
 Old count included runaway clearing; no performance/usable-kernel/XMB/family
-claim. Fresh independent review/root ALL/exact PR gate pending; do not implement
-Cause semantics or advance before its disposition. Earlier checker GZIP-output
+claim. Independent/root/frozen-index/SAME remote gates now pass; follow the current
+cursor below before changing Cause semantics. Earlier checker GZIP-output
 assumption and two missing-class test fixtures were corrected and reproduced;
 production class guard was unchanged. [Layout evidence](docs/PSPLLR_XMB_REFERENCE_LAYOUT_RESULTS.md).
 
@@ -590,9 +590,51 @@ Independent layout review passes eight original6.61 Init fragment cases and
 all seven registered producer methods, with the unchanged legacy skip. Root
 reproduces ALL controls, byte-identical complete result/stages, all four retained
 fixture failures and9WIP/4held/35cache preservation. No production finding,
-canonical rerun, CPU semantics change or hardware probe. Five-document rollup
-and exact frozen-index/SAME remote PR/root gates remain; no next item yet.
+canonical rerun, CPU semantics change or hardware probe. The five-document rollup, frozen-index and SAME remote PR/root gates now
+pass; follow the current cursor below.
 Q1/F01 stays open,0families qualified; the next actual stop remains mtc0_cause.
+
+Current cursor after Init-layout PR14: OPEN/UNMERGED at14ac082e/base65135bc4.
+Eight original6.61 Init fragment cases, seven registered methods/legacy skip
+and root ALL four retained fixture failures pass. All nine frozen index blobs
+are exact8ecc9c95; SAME actual remote/root receipt exact98e07331 verifies every
+GitHub blob, parent, refs and preservation. Final164d5d68/root ALL24 evidence
+pins/scope/zero new controls pass. Final stubs/purity retry passes; original
+TEMP/errors.bin WinError32 is retained without a fabricated authority pass.
+Reviewed five-document snapshot remains under xmb-reference-frontier-04.
+Only this producer-layout repair closes; Q1/F01 stays open,0families qualified.
+ONE next: establish the caller-visible CPU/interrupt contract for the reached
+MTC0 Cause at8802f8d8/40826800 (attempt80000200, observed80000000), then implement
+supported semantics or document the unresolved gap. No fabricated interrupt or
+unsupported success; apply fresh validation/root ALL/PR/SAME remote gate.
+No kernel/XMB/family/HLE/performance pass. MMX and optimization remain held.
+
+Q1/F01 software-Cause candidate now builds as90e8e2b9. Source-backed explicit
+v2 dispatch profile admits only suspended-latch software-IP0/IP1 RMW, preserving
+other raw Cause and independent timer/device state; generic HW-IRQ-001 remains
+open. Original owned ThreadMan words atVA10d0..10d8 match the retained caller.
+Five focused suites pass, including18 guard contexts and four new CLI methods.
+Four fixture failures are retained/reproduced; original HEAD/library separately
+reproduce two pre-existing Count/Compare ISA expectations. Production binary
+is unchanged through test-only corrections. All62 images and records unchanged
+except one profile value; unchanged30m budget. Fresh v1 preserves all state and
+effects except two admission-diagnostic fields. Two v2 reports exactc19fb858
+reach23,223,569instructions/23,931,427cycles (+347), then reject LW8803d4f4 at
+BC600000: SystemTime reads unqualified. Final staged diffcheck passes after scoped line-ending correction; exact
+nine-source equivalence preserves compiled identities and all other bytes.
+Fresh independent/root ALL/PR/SAME remote gates pending; do not implement
+SystemTime or advance before disposition.
+No usable-kernel/XMB/family/HLE/performance claim; MMX/optimization held.
+[Cause evidence](docs/PSPLLR_XMB_REFERENCE_CAUSE_RESULTS.md).
+
+Independent software-Cause review passes19 production-library CPU cases,
+four real CLI methods and the final CPU/ISA suites. Root reproduces ALL controls,
+entire deterministic result/stages/behavior, line-ending proof, four original
+fixture failures, two pre-existing baseline ISA failures and the reviewer's
+SSH identity failure byte-exactly. All59 artifacts/62 inputs and9WIP/4held/35cache
+remain exact. No production finding or canonical rerun. Five-document rollup
+and frozen-index/SAME remote PR/root gates remain; no next item yet.
+Q1/F01 stays open,0families qualified; actual next stop remains SystemTime.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|

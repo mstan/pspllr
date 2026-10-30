@@ -156,6 +156,22 @@ constexpr const char* kCache1bMemlmdBuffersEvidence =
     "0x480, LL, latch and boot-window guards; no mapping, byte-knownness or "
     "seed-change claim is made";
 constexpr const char* kInterruptDispatchProfile = "interruptman-01g-interrupt-dispatch-v1";
+constexpr const char* kInterruptDispatchSoftwareCauseProfile =
+    "interruptman-01g-software-cause-rmw-v2";
+constexpr const char* kInterruptDispatchSoftwareCauseEvidence =
+    "Source-backed extension of interruptman-01g-interrupt-dispatch-v1. "
+    "Owned original 6.61 ThreadMan SHA256 "
+    "0efde0b4fb4ba52e3efc997c5d4d60922e324abe412148620e7b06917d447ddd "
+    "at ELF VA 0x10d0/0x10d4/0x10d8 executes MFC0 Cause, ORI 0x200, "
+    "MTC0 Cause; the maintained reference reaches this at 0x8802f8d0 with "
+    "Status 0x8600 and a valid suspended latch. uOFW interruptman/start.S:154-162 "
+    "acknowledges a selected software IP by Cause read-modify-write. Admit only "
+    "software-IP0/IP1 RMW, preserving every other raw Cause field and the "
+    "independent timer/device pending domains; require Main kernel Config "
+    "0x480, suspended matching Status.IE latch, known effective Cause and no "
+    "delay, exception, LL or Status hazard. Original v1 remains unchanged. "
+    "No new hardware result: generic Cause write masks, active-latch writes, "
+    "retirement/resampling timing, reset, ME/user and HW-IRQ-001 remain open.";
 constexpr const char* kInterruptDispatchEvidence = "Group B (beads-tud.23.3), source-backed 01g ExceptionMan/InterruptMan interrupt dispatch model; no hardware capture of delivery exists. INTC bank layout established twice independently: refs/uofw/src/kd/interruptman/start.S:106,120-122 (dispatcher reads masked pending at +0x00/+0x10/+0x20), :1278-1290 (raw pending at +0x04/+0x14/+0x24), :1293-1305 (enable at +0x08/+0x18/+0x28) and the recorded external reference INTC handler (+0x00/10/20 = triggered AND enabled, +0x04/14/24 = triggered, +0x08/18/28 = enabled; docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md section 3.2); the CPU interrupt request line is any bank with (pending & enable) != 0 (same reference handler), mirrored into CP0 Cause.IP2 at every scheduler boundary; the pending content is produced by this runtime's own device models (KIRK IRQ 24 under HW-KIRK-ASYNC-IRQ-001), so no reset or foreign-device pending value is claimed and unknown latches fail closed. Entry: CP0 exception entry at EBase with ExcCode 0 (interrupt) into refs/uofw/src/kd/exceptionman/excep.S:40-58, which stores v0/v1/Cause/Status/EPC into COP0 control 4/5/3/2/0 and dispatches through ExcepManCB; refs/uofw/src/kd/interruptman/start.S:34-120 (intrExcepHandler) reads control 13/14/4/5/2/3/0/23, issues CACHE 0x18 on the kernel interrupt stack, writes Status := old | 0x20000000 then Status := old & 0x0FFFFFE0 (start.S:70-80), stores the context frame in control 8 (:81), reads the INTC enable and masked pending banks and calls the registered handler with the latch re-enabled (:299-306); return at start.S:719-780 restores INTC enables, control 3/0/23/2/4/5 and Status := old | 0x20000000, and intrExcepHandler2 (:706-725) restores EPC and Status from control 0/2 before eret. Admitted under this profile: control 0/2/3/4/5/23 as plain firmware-owned storage valid after a guest write or explicit seed, control 8 as the interrupt context frame pointer, CFC0 control 14, the Status forms above and the context-restore family Status := merge(control2, old) optionally | 0x20000000 and | EXL, where merge keeps the exception-entry word saved in control 2 except that the IM byte and bit 19 may come from the current Status (start.S:400-409 and :455-456 in InterruptManagerForKernel_551097F2, :751-754 at the dispatcher return), all without a readback hazard (bit 0 and the IM byte are measured immediately readable by HW-MTIC-STATUS-IE-001 and HW-CP0-STATUS-IM-20260908; the remaining fields are a stated same-path inference), INTC masked pending reads for banks 0-2 and raw pending for bank 0 while interrupts are undeliverable (latch disabled or EXL/ERL), and register jump targets with bits 1:0 set fetching from the word-aligned address (InterruptMan stores each handler as func | flags, interruptman.c:220-224, and JALRs it unmasked at start.S:299-306; the recorded external reference emulator masks the same bits; the PC value the low bits would leave in EPC or a link register is unmeasured, HW-CPU-JR-LOWBITS-001). Requires the INTC init, ExceptionMan, InterruptMan and MTIC/Status.IE profiles. Limits: ExcCode 0 only; nested interrupts, the syscall path, software and timer IP bits, INTC pending acknowledgement writes at +0x00, banks 1/2 raw pending, reset values of every control register, priority and edge/level semantics remain unqualified";
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
 constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
@@ -564,7 +580,8 @@ void read_handoff(const fs::path& path, Handoff& result) {
       }
     } else if (key == "interrupt_dispatch_profile" && result.interrupt_dispatch_profile.empty()) {
       fields >> std::quoted(result.interrupt_dispatch_profile);
-      if (result.interrupt_dispatch_profile != kInterruptDispatchProfile) {
+      if (result.interrupt_dispatch_profile != kInterruptDispatchProfile &&
+          result.interrupt_dispatch_profile != kInterruptDispatchSoftwareCauseProfile) {
         throw std::runtime_error("unsupported interrupt dispatch profile");
       }
     } else if (key == "cp0_control23" && !result.cp0_control23.has_value()) {
@@ -1035,8 +1052,13 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
         << ",\"status_ie\":" << ((state.cop0.status & 1U) != 0U ? "true" : "false");
   }
   if (state.cop0.interrupt_dispatch_profile ==
-      cpu::Cop0InterruptDispatchProfile::InterruptMan01g) {
-    out << ",\"interrupt_dispatch_profile\":" << json_string(kInterruptDispatchProfile)
+          cpu::Cop0InterruptDispatchProfile::InterruptMan01g ||
+      state.cop0.interrupt_dispatch_profile ==
+          cpu::Cop0InterruptDispatchProfile::InterruptMan01gSoftwareCauseRmw) {
+    out << ",\"interrupt_dispatch_profile\":" << json_string(
+               state.cop0.interrupt_dispatch_profile ==
+                       cpu::Cop0InterruptDispatchProfile::InterruptMan01g
+                   ? kInterruptDispatchProfile : kInterruptDispatchSoftwareCauseProfile)
         << ",\"control0\":" << hex32(state.cop0.control0)
         << ",\"control0_valid\":" << (state.cop0.control0_valid ? "true" : "false")
         << ",\"control2\":" << hex32(state.cop0.control2)
@@ -1282,7 +1304,9 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.interrupt_dispatch_profile.empty()) {
     main.cop0.interrupt_dispatch_profile =
-        cpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+        handoff.interrupt_dispatch_profile == kInterruptDispatchProfile
+            ? cpu::Cop0InterruptDispatchProfile::InterruptMan01g
+            : cpu::Cop0InterruptDispatchProfile::InterruptMan01gSoftwareCauseRmw;
   }
   if (handoff.cp0_control23.has_value()) {
     main.cop0.control23 = *handoff.cp0_control23;
@@ -1949,6 +1973,10 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.interrupt_dispatch_profile.empty()) {
     report << ",\"interrupt_dispatch_profile\":" << json_string(handoff.interrupt_dispatch_profile)
            << ",\"interrupt_dispatch_evidence\":" << json_string(kInterruptDispatchEvidence);
+    if (handoff.interrupt_dispatch_profile == kInterruptDispatchSoftwareCauseProfile) {
+      report << ",\"software_cause_rmw_evidence\":"
+             << json_string(kInterruptDispatchSoftwareCauseEvidence);
+    }
   }
   if (handoff.cp0_control23.has_value()) {
     report << ",\"cp0_control23_seed\":" << hex32(*handoff.cp0_control23)

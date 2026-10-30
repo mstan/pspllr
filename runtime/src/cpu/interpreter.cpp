@@ -153,7 +153,9 @@ StepResult fault(CpuState& state, const FaultKind kind,
 [[nodiscard]] bool interrupt_dispatch_profile_enabled(
     const CpuState& state) noexcept {
   return state.cop0.interrupt_dispatch_profile ==
-         Cop0InterruptDispatchProfile::InterruptMan01g;
+             Cop0InterruptDispatchProfile::InterruptMan01g ||
+         state.cop0.interrupt_dispatch_profile ==
+             Cop0InterruptDispatchProfile::InterruptMan01gSoftwareCauseRmw;
 }
 
 // Control indices the dispatch profile treats as firmware-owned context
@@ -419,6 +421,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMtic:
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
+    case allegrex::InstructionId::kMtc0Cause:
     case allegrex::InstructionId::kMfc0Config:
     case allegrex::InstructionId::kMfc0Register24:
     case allegrex::InstructionId::kMfc0Epc:
@@ -1034,6 +1037,53 @@ StepResult Interpreter::execute_fetched(
       state.cop0.timer_pending = false;
       state.cop0.timer_deadline_active_cycle = *deadline;
       state.cop0.timer_deadline_valid = true;
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMtc0Cause: {
+      // Original 6.61 ThreadMan at VA 0x10d0 reads Cause, ORs 0x200 and
+      // writes it back with the latch suspended. InterruptMan start.S:154-162
+      // acknowledges a software IP by an analogous read-modify-write. This
+      // is an explicit source inference, not a generic PSP writable mask.
+      constexpr std::uint32_t kSoftwarePendingMask = 0x00000300U;
+      constexpr std::uint32_t kUnsupportedStatus = 0x0000001fU;
+      if (state.cop0.interrupt_dispatch_profile !=
+          Cop0InterruptDispatchProfile::InterruptMan01gSoftwareCauseRmw) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "MTC0 Cause requires the explicit source-backed software-IP RMW dispatch profile; HW-IRQ-001 remains open",
+                     decoded.diagnostic);
+      }
+      if (state.core != CoreId::Main ||
+          state.effective_privilege() != PrivilegeMode::Kernel ||
+          !state.cop0.config_valid || state.cop0.config != 0x480U ||
+          (state.cop0.status & kUnsupportedStatus) != 0U ||
+          state.pending_exception || state.in_delay_slot || state.ll_valid ||
+          state.cp0_status_readback_hazard ||
+          !interrupt_latch_profile_enabled(state) ||
+          !state.interrupt_control_valid || state.interrupt_control_enabled ||
+          !interrupt_latch_mirror_consistent(state)) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "MTC0 Cause software-IP RMW requires Main kernel Config 0x480, a valid suspended Status.IE latch, and no exception, delay, LL or Status hazard",
+                     decoded.diagnostic);
+      }
+      const auto effective_cause = cop0_effective_cause(state.cop0);
+      if (!effective_cause.has_value()) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "MTC0 Cause software-IP RMW requires known effective timer pending state",
+                     decoded.diagnostic);
+      }
+      const auto source = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto requested = state.read_gpr(source);
+      if (((requested ^ *effective_cause) & ~kSoftwarePendingMask) != 0U) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "MTC0 Cause request changes bits outside software IP0/IP1; generic Cause write masks remain unqualified",
+                     decoded.diagnostic);
+      }
+      // Timer pending and device-owned IPs remain in their authoritative
+      // domains. In particular, never copy a synthesized timer IP7 into the
+      // external Cause field, clear INTC IP2, or alter exception metadata.
+      state.cop0.cause = (state.cop0.cause & ~kSoftwarePendingMask) |
+                         (requested & kSoftwarePendingMask);
       linear_advance(state, old_next_pc);
       break;
     }

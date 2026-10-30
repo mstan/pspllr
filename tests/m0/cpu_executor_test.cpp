@@ -1360,6 +1360,96 @@ void test_main_interrupt_latch_profile_status_ie() {
         "the profile-off MTIC path changed Status bit 0");
 }
 
+void test_software_cause_rmw_profile() {
+  constexpr std::uint32_t base = 0x3340U;
+  SparseMemory memory;
+  // Original ThreadMan sequence; this is a synthetic-state contract test.
+  memory.put_word(base, 0x40026800U);
+  memory.put_word(base + 4U, 0x34420200U);
+  memory.put_word(base + 8U, 0x40826800U);
+  pcpu::Interpreter interpreter;
+  const auto ready = [&]() {
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01gSoftwareCauseRmw;
+    state.cop0.interrupt_latch_profile =
+        pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+    state.cop0.config = 0x480U;
+    state.cop0.config_valid = true;
+    state.cop0.status = 0x8600U;
+    state.cop0.cause = 0x80000000U;
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = false;
+    return state;
+  };
+  auto original = ready();
+  for (unsigned i = 0; i < 3U; ++i) {
+    check(interpreter.step(original, memory).status == pcpu::StepStatus::Retired,
+          "original ThreadMan software Cause RMW did not retire");
+  }
+  check(original.pc == base + 12U && original.cop0.cause == 0x80000200U &&
+            original.read_gpr(2U) == 0x80000200U &&
+            original.cop0.status == 0x8600U && !original.interrupt_control_enabled,
+        "software IP1 RMW changed unrelated Cause/Status/latch state");
+
+  // Timer IP7 is synthesized, and INTC IP2 is device-owned. Software writes
+  // must neither copy the former into raw Cause nor acknowledge the latter.
+  auto timer = ready();
+  timer.pc = base + 8U;
+  timer.next_pc = base + 12U;
+  timer.cop0.cause = 0x80000400U;
+  timer.cop0.count_compare_profile = pcpu::Cop0CountCompareProfile::InterruptManInit;
+  timer.cop0.timer_pending_valid = true;
+  timer.cop0.timer_pending = true;
+  timer.write_gpr(2U, 0x80008700U);
+  check(interpreter.step(timer, memory).status == pcpu::StepStatus::Retired &&
+            timer.cop0.cause == 0x80000700U && timer.cop0.timer_pending &&
+            pcpu::cop0_effective_cause(timer.cop0) == 0x80008700U,
+        "software Cause RMW corrupted independent timer or device pending");
+  timer.pc = base + 8U;
+  timer.next_pc = base + 12U;
+  timer.write_gpr(2U, 0x80008400U);
+  check(interpreter.step(timer, memory).status == pcpu::StepStatus::Retired &&
+            timer.cop0.cause == 0x80000400U && timer.cop0.timer_pending,
+        "software Cause acknowledgement cleared a device/timer pending source");
+
+  for (unsigned trial = 0; trial < 18U; ++trial) {
+    auto state = ready();
+    state.pc = base + 8U;
+    state.next_pc = base + 12U;
+    state.write_gpr(2U, 0x80000200U);
+    switch (trial) {
+      case 0: state.cop0.interrupt_dispatch_profile = pcpu::Cop0InterruptDispatchProfile::Unsupported; break;
+      case 1: state.cop0.interrupt_dispatch_profile = pcpu::Cop0InterruptDispatchProfile::InterruptMan01g; break;
+      case 2: state.core = pcpu::CoreId::MediaEngine; break;
+      case 3: state.set_base_privilege(pcpu::PrivilegeMode::User); break;
+      case 4: state.cop0.config_valid = false; break;
+      case 5: state.cop0.config = 0U; break;
+      case 6: state.cop0.status |= 1U; state.interrupt_control_enabled = true; break;
+      case 7: state.cop0.status |= 2U; break;
+      case 8: state.cop0.status |= 4U; break;
+      case 9: state.pending_exception = true; break;
+      case 10: state.in_delay_slot = true; state.delay_slot_owner_pc = base + 4U; break;
+      case 11: state.ll_valid = true; break;
+      case 12: state.cp0_status_readback_hazard = true; break;
+      case 13: state.cop0.interrupt_latch_profile = pcpu::Cop0InterruptLatchProfile::Unsupported; break;
+      case 14: state.interrupt_control_valid = false; break;
+      case 15: state.interrupt_control_enabled = true; break;
+      case 16: state.cop0.count_compare_profile = pcpu::Cop0CountCompareProfile::InterruptManInit; break;
+      case 17: state.cop0.cause |= 0x400U; break;
+    }
+    const auto before = state;
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
+          "unsupported software Cause RMW context did not reject: trial " +
+              std::to_string(trial));
+    state.fault = before.fault;
+    state.runnable = before.runnable;
+    check(pcpu::same_cpu_state(state, before),
+          "rejected software Cause RMW changed CPU state before admission");
+  }
+}
+
 // Group B: the firmware-owned COP0 context words and Status writes used by
 // ExceptionMan/InterruptMan are opt-in.  Reset values stay unknown until a
 // guest write (or an explicit seed for control 14), and every accepted Status
@@ -1727,7 +1817,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 169U &&
+  check(executable == 170U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Count) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMtc0Count) &&
@@ -1739,6 +1829,7 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kCtc0) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMtc0Status) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMtc0Cause) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMtc0Ebase) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMtc0TagLo) &&
@@ -8569,6 +8660,7 @@ int main() {
     test_cache_fail_closed_ordering();
     test_main_interrupt_control_family();
     test_main_interrupt_latch_profile_status_ie();
+    test_software_cause_rmw_profile();
     test_interrupt_dispatch_profile_context_and_status();
     test_interrupt_dispatch_jump_alignment_profile();
     test_executable_inventory_and_address_exceptions();

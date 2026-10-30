@@ -2295,6 +2295,79 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(completed.returncode, 1)
                     self.assertIn(message, completed.stderr.lower())
 
+    def _software_cause_fixture(self, root: Path, selector: str, bit: int = 0x200):
+        images, base, _, _, _ = self._kirk_async_fixture(
+            root, prefix=[0x40026800, 0x34420000 | bit, 0x40826800, 0x40036800])
+        records = [line for line in base if not line.startswith('stop_before ')]
+        records += [
+            'config 0x480 "explicit Main Config test seed"',
+            'exception_control "exceptionman-main-cop0-init-v1"',
+            'interrupt_control_profile "interruptman-main-cop0-init-v1"',
+            'mtic_status_ie_profile "psp-1000-hw-mtic-status-ie-20260912"',
+            f'stop_before 0x{RAM_BASE + 16:08x} "after original software Cause RMW/readback; before device fixture"',
+        ]
+        if selector:
+            records.append(f'interrupt_dispatch_profile "{selector}"')
+        return images, records
+
+    def test_software_cause_rmw_v2_runs_original_sequence_and_reports_limits(self) -> None:
+        selector = 'interruptman-01g-software-cause-rmw-v2'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, records = self._software_cause_fixture(root, selector)
+            completed, output = self.invoke(root, self.manifest(images, extra=records), 32)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output/'last_run_report.json').read_bytes())
+            self.assertEqual(report['stop_reason'], 'stop_before')
+            self.assertEqual(report['main']['gpr'][3], '0x00000200')
+            self.assertEqual(report['main']['cop0']['cause_external'], '0x00000200')
+            self.assertEqual(report['main']['cop0']['interrupt_dispatch_profile'], selector)
+            self.assertEqual(report['interrupt_dispatch_profile'], selector)
+            self.assertIn('No new hardware result', report['software_cause_rmw_evidence'])
+            self.assertFalse(report['main']['interrupt_control_enabled'])
+            self.assertFalse(report['boot_complete'])
+
+    def test_software_cause_rmw_retains_v1_and_unselected_rejection(self) -> None:
+        for selector in ('interruptman-01g-interrupt-dispatch-v1', ''):
+            with self.subTest(selector=selector), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                images, records = self._software_cause_fixture(root, selector)
+                completed, output = self.invoke(root, self.manifest(images, extra=records), 32)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output/'last_run_report.json').read_bytes())
+                self.assertEqual(report['stop_reason'], 'cpu_fault')
+                self.assertEqual(report['main']['pc'], f'0x{RAM_BASE + 8:08x}')
+                self.assertEqual(report['main']['cop0']['cause_external'], '0x00000000')
+                self.assertIn('explicit source-backed', report['main']['fault']['message'])
+                self.assertNotIn('software_cause_rmw_evidence', report)
+
+    def test_software_cause_rmw_rejects_device_pending_write(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, records = self._software_cause_fixture(
+                root, 'interruptman-01g-software-cause-rmw-v2', bit=0x400)
+            completed, output = self.invoke(root, self.manifest(images, extra=records), 32)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output/'last_run_report.json').read_bytes())
+            self.assertEqual(report['stop_reason'], 'cpu_fault')
+            self.assertEqual(report['main']['cop0']['cause_external'], '0x00000000')
+            self.assertIn('outside software IP0/IP1', report['main']['fault']['message'])
+
+    def test_software_cause_rmw_v2_keeps_dispatch_prerequisites(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, records = self._software_cause_fixture(
+                root, 'interruptman-01g-software-cause-rmw-v2')
+            for missing in ('intc_init_profile ', 'exception_control ',
+                            'interrupt_control_profile ', 'mtic_status_ie_profile '):
+                with self.subTest(missing=missing):
+                    completed, output = self.invoke(root, self.manifest(
+                        images, extra=[r for r in records if not r.startswith(missing)]),
+                        32, output=root/missing.strip())
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    report = json.loads((output/'last_run_report.json').read_bytes())
+                    self.assertEqual(report['stop_reason'], 'input_rejected')
+
     def test_interrupt_dispatch_profile_requires_all_prerequisites_and_control23_evidence(self) -> None:
         dispatch = 'interrupt_dispatch_profile "interruptman-01g-interrupt-dispatch-v1"'
         intc = 'intc_init_profile "interruptman-01g-intc-init-v1"'

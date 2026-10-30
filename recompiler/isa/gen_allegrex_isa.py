@@ -56,6 +56,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mtc0_count": "cop0_transfer_v1",
     "mtc0_compare": "cop0_transfer_v1",
     "mtc0_status": "cop0_transfer_v1",
+    "mtc0_cause": "cop0_transfer_v1",
     "mtc0_tag_lo": "cop0_transfer_v1",
     "mtc0_tag_hi": "cop0_transfer_v1",
     "mtc0_epc": "cop0_transfer_v1",
