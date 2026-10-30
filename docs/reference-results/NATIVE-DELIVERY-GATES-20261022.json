@@ -1,6 +1,6 @@
 {
   "schema": "psprecomp-native-delivery-gates.v1",
-  "updated": "2026-10-28",
+  "updated": "2026-10-29",
   "plan_file": "PLAN.md",
   "supporting_inventory_only": true,
   "owner_requirements": [
@@ -351,5 +351,31 @@
     "normal_window": true,
     "normal_audio": true,
     "architecture_performance_lle_gates_unchanged": true
+  },
+  "qualification_reset_20261029": {
+    "plan_authoritative": true,
+    "standard": "Owner-approved XboxLLR bounded maintained LLE/native pairs; incomplete qualification remains active development",
+    "current_game": "Mega Man Maverick Hunter X ULUS10068 v1.01",
+    "parked_game": "God of War: Chains of Olympus; preserve existing evidence and saves",
+    "execution_order": [
+      "Q1 bounded genuine XMB",
+      "Q2 bounded MMX",
+      "Q3 optimization and remaining PLAN gates"
+    ],
+    "fully_qualified_provisional_families": 0,
+    "reference_layout_evidence": "PSPLLR-XMB-REFERENCE-LAYOUT-20261029.json",
+    "reference_layout_status": "independent original-code review and root ALL pass; exact frozen-index/remote PR gate pending",
+    "reference_next_observed_boundary": {
+      "pc": "0x8802f8d8",
+      "word": "0x40826800",
+      "instruction": "mtc0_cause",
+      "original_wrapper_buffer_base": "0x89000000",
+      "runtime_reused_unchanged": true
+    },
+    "usable_kernel_qualified": false,
+    "owned_xmb_frame_qualified": false,
+    "hle_lle_family_agreement_qualified": false,
+    "performance_qualified_by_this_slice": false,
+    "older_baselines_and_notes": "Historical evidence retained; PLAN supersedes their execution ordering"
   }
 }

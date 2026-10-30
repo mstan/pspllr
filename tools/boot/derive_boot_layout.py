@@ -138,7 +138,10 @@ STRUCT_LAYOUT = {
     "config_file_destination": 0x88613370,
     "cleared_pspbtcnf_buffer": 0x88651000,
     "boot_module_descriptors": 0x88652000,
-    "module_buffer_base": 0x88800000,
+    # Original 6.61 InitInit clears around buffers below 0x89000000, assuming they fit below
+    # 0x88800000. Stage in its explicit upper-buffer branch instead: the full
+    # VSH inventory crosses that lower limit. Keep original wrapper bytes.
+    "module_buffer_base": 0x89000000,
 }
 
 SYSMEM_LOAD_ADDRESS = 0x88000000
@@ -738,6 +741,28 @@ def descriptor_attr(flags: int, file_present: bool) -> tuple[int, list[str]]:
     return attr, evidence
 
 
+def validate_module_buffer_span(start: int, end: int, unknown24: int) -> None:
+    """Reject staging that makes original Init cleanup wrap or erase buffers.
+
+    Owned 6.61 Init instructions at0x1aa8-0x1ac8 select the lower cleanup path
+    when unk24's low byte is zero and the first buffer is below 0x89000000.
+    uOFW init.c:933-950 supports the control flow, but its older memory.h has
+    a different cutoff; use the actual 6.61 LUI/ORI and LBU operands here.
+    That path needs the entire packed span inside [0x88600000,0x88800000].
+    Otherwise Init clears that whole interval, so buffers must be outside it.
+    This is a producer input constraint, not a change to firmware or RAM access.
+    """
+    if not (0x88000000 <= start <= end <= 0x8A000000):
+        raise LayoutError("module buffer packing is outside 01g K0 Main RAM")
+    if start == end:
+        return  # Missing-file structural recipes remain explicitly negative.
+    if (unknown24 & 0xFF) == 0 and start < 0x89000000:
+        if start < 0x88600000 or end > 0x88800000:
+            raise LayoutError("module buffer packing makes Init cleanup wrap outside its reboot interval")
+    elif start < 0x88800000 and end > 0x88600000:
+        raise LayoutError("module buffer packing overlaps Init's unconditional reboot cleanup")
+
+
 def derive_module_descriptors(
     flash0: Path,
     modules: list[ModuleRecord],
@@ -800,6 +825,7 @@ def derive_module_descriptors(
                 "+0x1c": "zero from reboot parser",
             },
         })
+    validate_module_buffer_span(module_buffer_base, cursor, unknown24)
     return descriptors
 
 

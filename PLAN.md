@@ -58,8 +58,8 @@ through that owned domain, retaining their licenses and provenance.
 
 The runnable LLE correctness floor remains required. Existing bounded original
 firmware fixtures are real but do not provide the required maintained reference
-consumer selections. Strict own-runtime firmware execution still stops before
-kernel boot. Preserve these limitations and build missing counterparts at useful
+consumer selections. Maintained original-firmware execution reaches Init cleanup and the next
+unsupported Cause write; usable kernel/XMB boot remains unqualified. Preserve these limitations and build missing counterparts at useful
 combined boundaries. Bounded family agreement is now an active closing gate;
 the earlier comparison deferral cannot be used to postpone these counterparts.
 
@@ -541,8 +541,7 @@ source/binary change or repeated suites/first replay. Enabled CACHE8 admission
 is a firmware-source inference, not new hardware evidence; pending IRQ delivery,
 timing and guest6.61 hardware correspondence remain unqualified. All62images
 match, onlyCACHE8profilechanges; all9WIP/4heldtools/35cache remain exact.
-Independent review and root ALL pass; frozen-index review and the exact PR gate
-remain pending. Do not advance,
+Independent review, root ALL, frozen-index and exact PR gates now pass. Do not advance,
 raise the boot budget or claim a new frontier before the reviewer's disposition.
 No kernel/XMB/family/HLE agreement/optimization closes. [CACHE8 evidence](docs/PSPLLR_XMB_REFERENCE_CACHE8_RESULTS.md).
 
@@ -551,8 +550,49 @@ three new CLI methods and complete source/artifact/input/report/preservation
 checks. Root reproduces ALL controls and byte-identical deterministic receipt,
 fixture output and three retained harness failures. No production finding,
 source change, new canonical replay or hardware probe. Actual12-path source
-policy/diffcheck pass. Four-doc rollup/exact frozen-index review and SAME remote
-PR/root gate remain; no next item yet. Q1/F01 remains open,0families qualified.
+policy/diffcheck pass. The subsequent frozen-index and SAME remote PR/root gates now pass; follow the
+current cursor below. Q1/F01 remains open,0families qualified.
+
+Current cursor after CACHE8 PR13: OPEN/UNMERGED at65135bc4/base40443f49.
+ALL11 independent production cases/3CLI methods and root ALL pass; all12 actual
+remote blobs and root complete receipt are exactb41afbbe. SAME finalfd4ec108
+and root ALL23 final evidence pins/scope/ONE instruction pass,0new controls.
+The original private publisher schema mismatch was reproduced without executing
+the publisher; correction changed no reviewed blob. Reviewed four-doc snapshot
+is retained under `mmx-native-20261028/xmb-reference-cache8-03/reviewed-public`.
+This closes the bounded source-inferred CACHE8 repair only; Q1/F01 stays open.
+ONE next: inspect retained30-million-instruction report/trace/module context at
+880088e8 to distinguish forward progress from a wait/repeating loop, then choose
+the smallest justified maintained-reference continuation or contract closure.
+No automatic budget expansion or invented unsupported-device frontier. Apply
+fresh validation/root ALL/PR/SAME remote gate to the resulting bounded slice.
+MMX/optimization remain held; no kernel/XMB/family/HLE/performance completion.
+
+Q1/F01 frontier characterization finds an invalid Init cleanup range, not a
+normal watchdog shortage: saved start889b85b0/end88800000 reconstructs size
+ffe47a50. Actual6.61 Init's LBU and88ffffff comparison establish first-buffer
+cutoff89000000; older uOFW header88900000 differs and is not used. The producer
+now defaults89000000 and rejects wrapping/erased/out-of-RAM layouts. Original
+firmware instructions and runtime guards are unchanged. Registered new7-method
+layout suite passes; full legacy derivation fixture remains unavailable/skipped.
+Typed rebinding changes61 image addresses/61 matching descriptor pointer words
+only; all62 input identities and every other manifest record remain exact.
+Same1b26d260 binary and unchanged30m budget: two fresh reports match19af4a3f,
+stop23,223,222instructions/23,931,080cycles at8802f8d8/40826800, recognized
+mtc0_cause without executable semantics (attempt80000200, oldCause80000000).
+Old count included runaway clearing; no performance/usable-kernel/XMB/family
+claim. Fresh independent review/root ALL/exact PR gate pending; do not implement
+Cause semantics or advance before its disposition. Earlier checker GZIP-output
+assumption and two missing-class test fixtures were corrected and reproduced;
+production class guard was unchanged. [Layout evidence](docs/PSPLLR_XMB_REFERENCE_LAYOUT_RESULTS.md).
+
+Independent layout review passes eight original6.61 Init fragment cases and
+all seven registered producer methods, with the unchanged legacy skip. Root
+reproduces ALL controls, byte-identical complete result/stages, all four retained
+fixture failures and9WIP/4held/35cache preservation. No production finding,
+canonical rerun, CPU semantics change or hardware probe. Five-document rollup
+and exact frozen-index/SAME remote PR/root gates remain; no next item yet.
+Q1/F01 stays open,0families qualified; the next actual stop remains mtc0_cause.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|

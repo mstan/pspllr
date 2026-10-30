@@ -1,0 +1,330 @@
+{
+  "schema": "pspllr.xmb-reference-init-layout.v1",
+  "date": "2026-10-29",
+  "source_base": "65135bc43893c320e4f3bad3c0163d9928e99180",
+  "previous_pr": 13,
+  "owning_issue": "beads-tud.30.17.7",
+  "status": "independent-and-root-functional-pass-exact-remote-pr-gate-pending",
+  "scope": "Correct source-backed 01g/6.61 producer module-buffer placement; original Init cleanup and maintained reference only",
+  "source_files": [
+    {
+      "relative": "tools/boot/derive_boot_layout.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\boot\\derive_boot_layout.py",
+      "bytes": 66310,
+      "sha256": "f8f45ad8252b465c04b9585e96eadf1afe95dd7016ab2fb5131a9159d2c66585"
+    },
+    {
+      "relative": "tests/m0/boot_layout_derivation_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_layout_derivation_test.py",
+      "bytes": 129827,
+      "sha256": "b2c571925fdedc1b76b4defb1513ff536065cdc88ea00f92bfc4f5a33a0170ee"
+    },
+    {
+      "relative": "tests/m0/boot_module_buffer_layout_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_module_buffer_layout_test.py",
+      "bytes": 4345,
+      "sha256": "9956e40dcfcf9d688daa8a833a7ca73fa0f0d775e138fca69caa70d5b8894bd7"
+    },
+    {
+      "relative": "tests/m0/CMakeLists.txt",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\CMakeLists.txt",
+      "bytes": 45280,
+      "sha256": "0ab70d85ef58f995dd166c9365b78607b453a4184a72e34d7dee87e78d6e72af"
+    }
+  ],
+  "characterization": {
+    "status": "observed-forward-stores-with-invalid-wrapped-range",
+    "old_report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\canonical-on-01\\last_run_report.json",
+      "bytes": 1242709,
+      "sha256": "c594de7c1d3560e85689da3c2c5b7d34a3798c2c6687727a7d2977ef1329b852"
+    },
+    "source_sysmem": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\flash0-decrypted\\kd\\sysmem.prx",
+      "bytes": 87956,
+      "sha256": "8e91e1968d2608da5f752e47be72b92d54fac5274bb1dae2b54979340dde8af9"
+    },
+    "owned_init": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\init.owned.plain.prx",
+      "bytes": 12194,
+      "sha256": "50e6f5ed11234ae3ea1e25ea00dd45ddc1b0a9bf5ced848cb66a66cf90bb83fe"
+    },
+    "retained_trace_rows": 128,
+    "distinct_loop_instruction_words_matched": 20,
+    "accepted_contiguous_zero_stores": 100,
+    "first_observed_store": "0x89e6ea74",
+    "last_observed_store": "0x89e6ec00",
+    "loop_stride_bytes": 64,
+    "saved_fill_start": "0x889b85b0",
+    "saved_fill_end": "0x88800000",
+    "current_cursor": "0x89e6ec00",
+    "reconstructed_fill_length_u32": "0xffe47a50",
+    "original_init_first_buffer_cutoff": "0x89000000",
+    "original_init_unknown24_access": "low byte at +0x18",
+    "source_call_relationship": "uOFW InitInit clear(maxEnd,0,userspace-maxEnd); 6.61 instruction operands independently pinned",
+    "older_uofw_header_cutoff": "0x88900000; not used as the 6.61 constant",
+    "new_first_buffer": "0x89000000",
+    "new_init_cleanup_interval": [
+      "0x88600000",
+      "0x88800000"
+    ],
+    "new_interval_disjoint_all_61_module_buffers": true,
+    "module_payloads_paths_sizes_hashes_unchanged": true,
+    "firmware_instructions_changed": false,
+    "runtime_guards_changed": false,
+    "global_boot_progress_or_usable_kernel_qualified": false,
+    "hardware_claim": false
+  },
+  "producer_contract": {
+    "old_default": "0x88800000",
+    "corrected_default": "0x89000000",
+    "actual_661_first_buffer_threshold": "0x89000000",
+    "actual_661_unknown24": "LBU low byte",
+    "older_uofw_header_threshold": "0x88900000; not used as the original6.61 constant",
+    "normal_correctness_default": true,
+    "new_player_option": false,
+    "invalid_wrapping_out_of_ram_erased_buffer_spans_reject": true,
+    "firmware_bytes_or_runtime_semantics_changed": false
+  },
+  "input_binding": {
+    "actual_input_images_verified": 62,
+    "personalized_images_rebound": 61,
+    "matching_descriptor_pointer_words_rebound": 61,
+    "address_delta": "0x00800000",
+    "old_manifest_sha256": "83868fcd51756cbcb7adf18890710885496f21187a4b58d681c278ad897e97cd",
+    "new_manifest_sha256": "a5f9f4ccb0c97f4329969c89609430aba1e1c1b60f3277e5645ccee4847933a7",
+    "all_other_records_byte_exact": true,
+    "all_paths_sizes_hashes_unchanged": true,
+    "full_legacy_raw_producer_regeneration": false,
+    "method": "typed rebinding of retained canonical image addresses and matching descriptor buffer-pointer slots only"
+  },
+  "asset_proof": {
+    "raw_init_sha256": "fb5960c6d8a7fb721ef453041fd6f99c782ec413f63d4c71c055b6ea61998b88",
+    "decoder_sha256": "1a061869bf8ca94c561f7b9b86dd24a9ee60dfb034c6e86d099c01f339893391",
+    "compressed_sha256": "b3ef65b58e91114eaf2d2e3d86df2a8bede53f06291bc71a147f5202aa841861",
+    "plaintext": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\init.owned.plain.prx",
+      "bytes": 12194,
+      "sha256": "50e6f5ed11234ae3ea1e25ea00dd45ddc1b0a9bf5ced848cb66a66cf90bb83fe"
+    },
+    "original_6_61_code_operands_checked": true
+  },
+  "tests": {
+    "registered_new_suite": "PASS,7methods",
+    "legacy_derivation_suite": "SKIP,existing unavailable locked producer tree",
+    "production_descriptor_packing_exercised": true,
+    "original_three_fixture_failures_reproduced": true,
+    "runtime_rebuilt": false,
+    "same_prior_executable": "1b26d260070e6dac8c77c106dfeee425088d6470a3b0d6d42650f8a6d4e8144d"
+  },
+  "actual_runtime": {
+    "status": "root-replays-and-independent-retained-report-checks-pass",
+    "stages": [
+      {
+        "name": "decode-init",
+        "exit": 0,
+        "seconds": 0.01696869998704642
+      },
+      {
+        "name": "configure-checks",
+        "exit": 0,
+        "seconds": 3.4893373999511823
+      },
+      {
+        "name": "layout-suites",
+        "exit": 8,
+        "seconds": 0.44699149997904897
+      },
+      {
+        "name": "layout-suites-fixed",
+        "exit": 0,
+        "seconds": 0.30590740009211004
+      },
+      {
+        "name": "canonical-stage-v2-01",
+        "exit": 2,
+        "seconds": 36.50870639993809
+      },
+      {
+        "name": "canonical-stage-v2-02",
+        "exit": 2,
+        "seconds": 38.47745570004918
+      }
+    ],
+    "runtime_sha256": "1b26d260070e6dac8c77c106dfeee425088d6470a3b0d6d42650f8a6d4e8144d",
+    "runtime_reused_unchanged": true,
+    "two_new_reports_byte_exact": true,
+    "report_sha256": "19af4a3fac61e9076d5ce26479369b219b50fdc5f9482dd10801374c612dbd34",
+    "stop_reason": "cpu_fault",
+    "retired_instructions": 23223222,
+    "cycle": 23931080,
+    "first_failure": {
+      "pc": "0x8802f8d8",
+      "cycle": 23931080,
+      "word": "0x40826800"
+    },
+    "main_pc": "0x8802f8d8",
+    "boot_complete_reported": false,
+    "source_producer_default": "0x89000000",
+    "canonical_budget_unchanged": 30000000,
+    "asset_init_decoder_matches_original_plaintext": true,
+    "full_legacy_producer_regeneration": false,
+    "kernel_qualified": false,
+    "xmb_frame": false,
+    "family_qualified": false,
+    "hle_lle_agreement": false,
+    "visible_launch": false,
+    "new_hardware_probe": false
+  },
+  "next_reached_boundary": {
+    "pc": "0x8802f8d8",
+    "word": "0x40826800",
+    "message": "instruction 'mtc0_cause' is recognized but has no executable semantics",
+    "attempted_cause": "0x80000200",
+    "observed_cause": "0x80000000",
+    "status": "0x00008600"
+  },
+  "completion": {
+    "usable_kernel": false,
+    "owned_xmb_frame": false,
+    "family": false,
+    "hle_lle_agreement": false,
+    "performance": false,
+    "optimization": false
+  },
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\before.json",
+      "bytes": 1244,
+      "sha256": "5471cfeff87a7b93a207e13ed8e9dcb5fe91626476210d45ac5a2afeac80f821"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\characterize.py",
+      "bytes": 6237,
+      "sha256": "6b208406346df8d5a51a8fa1210020c42498b2001e4739d547459f5aa3c0f824"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\characterization.json",
+      "bytes": 1876,
+      "sha256": "e04a20ee68f6bdc79792d701056dfd339bef52148c0d0c56b974766f7baff372"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\prepare-candidate.py",
+      "bytes": 4386,
+      "sha256": "dab285d5726eec61fdb322798613f5decfd0799477db3ed65204cba4c8a41bbe"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\input-readiness.json",
+      "bytes": 32099,
+      "sha256": "32a39dfef38f58006797766a4ef586fc3e402a351f842a3fec35efb1a6b40159"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\input-readiness-attempt01.json",
+      "bytes": 32099,
+      "sha256": "2641b57fe667672134bca2944f40e68ea2d5b315f576252e0450dbfa613ca2b4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\run-candidate.py",
+      "bytes": 4426,
+      "sha256": "dcd1793a4ba65c63064c5c82191ed131fae2c6f0abcf8f55d8f6576783e56255"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\run-candidate-continuation.py",
+      "bytes": 4605,
+      "sha256": "28f2bd3ba935b41bbc074f914290f37f31123c150d36c197045c4c09134d2cc6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\run-candidate-checked.py",
+      "bytes": 4155,
+      "sha256": "42045cc984e3fdba061b08fc0a5c1f06eca165250d9cfa955c78bb4f9121e84c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\stages.json",
+      "bytes": 549,
+      "sha256": "ebb76ca939a90446c14a058b45bc9f9ffa8dcfbc2d9b98e42b64875cb4cc592c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\asset-gzip-fix.json",
+      "bytes": 414,
+      "sha256": "fa1d71cc8543148f42b6e171c7f90db324d37ba95ae4855d522db539be5bf07c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\module-buffer-test-attempt01.py",
+      "bytes": 4327,
+      "sha256": "ae1e22de34f36065a2e10c6f888055c197910fa405b9fd3b311420b1d23b44f3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\reproduce-fixture-failures.py",
+      "bytes": 2247,
+      "sha256": "39537b949ab7a8c4bbff1ebfabffdc9dbef4ef8440730e3621e958f3961aca7a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\original-failures-root.json",
+      "bytes": 413,
+      "sha256": "0b87a3b105dd2b820087db7900ac8269f5847622afcf12826393872e344bf62d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\layout-suites.stdout",
+      "bytes": 2794,
+      "sha256": "de3ab5fd7d280ee87a8f338dc5b02fef1e5ab5d14907ec78bc1c335efc4823f6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\layout-suites-fixed.stdout",
+      "bytes": 508,
+      "sha256": "2ea87dde1a1f74d972c798afbb5ae2993dd1f33a36c8c681c4999e5d7bd27dae"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\verification-result.json",
+      "bytes": 1546,
+      "sha256": "64d865b000a970a73777eeb4eaaa5509cd4ebb88a512fa7cd991e50d0922fb7e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\pool-candidate-01.json",
+      "bytes": 1747,
+      "sha256": "443be9f71b6416381202c3b7e7589686c291c75688e761f9dad11ade1bb83d73"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\pool-candidate-02.json",
+      "bytes": 1761,
+      "sha256": "739e5f38eb80368fc372f8a87607fc237e309ed2940d6488e57d517d12ca8b29"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\pool-candidate-03.json",
+      "bytes": 1754,
+      "sha256": "f92ec0175de1f7bb35fc2f5bd123c4fc591301a47c6169437a35c2f7801c6de0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\canonical-stage-v2-01\\last_run_report.json",
+      "bytes": 1237074,
+      "sha256": "19af4a3fac61e9076d5ce26479369b219b50fdc5f9482dd10801374c612dbd34"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\canonical-stage-v2-02\\last_run_report.json",
+      "bytes": 1237074,
+      "sha256": "19af4a3fac61e9076d5ce26479369b219b50fdc5f9482dd10801374c612dbd34"
+    }
+  ],
+  "supporting_gate_checklist": "docs/reference-results/NATIVE-DELIVERY-GATES-20261022.json",
+  "independent_review": {
+    "initial_review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\validator\\review-initial.json",
+      "bytes": 8726,
+      "sha256": "8665a87b3c36caaf97f6b64c234e8716f6eb6cd2c822ab1dcec9bc03fe8480cd"
+    },
+    "root_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-frontier-04\\root-review-proof.json",
+      "bytes": 1267,
+      "sha256": "bb2a56ffd8ef56a23a2b81bb3ad03f369bcea6c633c4ad3551e12d653912f0e2"
+    },
+    "all_controls_reproduced": true,
+    "original_init_fragment_cases": 8,
+    "fragment_scope": "Original instructions with declared synthetic caller state; stops before cleanup JAL/scanning; no full Init-family qualification",
+    "registered_layout_methods": 7,
+    "legacy_derivation_fixture": "unchanged locked-input skip",
+    "original_fixture_failures_reproduced": 4,
+    "deterministic_result_and_stages_byte_exact": true,
+    "full_canonical_reruns": 0,
+    "findings": [],
+    "next_implementation_authorized": false
+  }
+}

@@ -794,6 +794,10 @@ add_test(
 set_tests_properties(psprecomp-boot-layout-derivation
   PROPERTIES SKIP_RETURN_CODE 77)
 add_test(
+  NAME psprecomp-boot-module-buffer-layout
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/boot_module_buffer_layout_test.py")
+add_test(
   NAME psprecomp-cp0-status-probe
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/cp0_status_probe_test.py")

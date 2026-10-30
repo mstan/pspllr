@@ -281,12 +281,12 @@ def main() -> int:
     descriptors = recipe["boot_module_descriptors"]
     first, second, last = descriptors[0], descriptors[1], descriptors[-1]
     if (first["psp_path"], first["raw_size"], first["attr"], first["buffer_address"]) != (
-            "/kd/sysmem.prx", 87956, "0x00000100", "0x88800000"):
+            "/kd/sysmem.prx", 87956, "0x00000100", "0x89000000"):
         raise RuntimeError(f"unexpected SysMem descriptor: {first!r}")
     if first["raw_magic"] != "ELF" or first["raw_input_contract"].find("known negative") < 0:
         raise RuntimeError(f"SysMem descriptor must record the current decrypted-ELF negative input: {first!r}")
     if (second["psp_path"], second["raw_size"], second["attr"], second["buffer_address"]) != (
-            "/kd/loadcore.prx", 36580, "0x00000100", "0x888157c0"):
+            "/kd/loadcore.prx", 36580, "0x00000100", "0x890157c0"):
         raise RuntimeError(f"unexpected LoadCore descriptor: {second!r}")
     if second["raw_magic"] != "ELF":
         raise RuntimeError(f"LoadCore descriptor must record current decrypted ELF input: {second!r}")
