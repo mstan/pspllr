@@ -47,10 +47,28 @@ and root ALL reproduction pass, including3 added guest guards/two review-harness
 failures. Real launcher1positive/6rejects passes with only producer preparation
 explicitly stubbed; no full raw-producer regeneration or actual PS1 invocation.
 Initial root AST selector failure retained/reproduced before launcher execution.
-Final reviewer/remote PR gate pending before advancement;
-no XMB/kernel/family/HLE agreement completion.
+PR11 OPEN/UNMERGED bb6ac3af/basebf091242 passes all13 actual remote blobs;
+root ALL remote gate byte-exact442137f4 and original API-field harness failure
+reproduced. SAME final3ff6a6ca/root ALL20 final pins directs ONE next observed
+CACHE1B containing-line/scratch-tail classification only, under `.30.17.7`.
+Reuse existing BFC/firmware evidence; preserve unsupported data access without
+unsubstantiated mapping expansion. Earlier closed `.25.10`/`.23.1`/`.25.7`
+cover prior extents and remain closed. Fresh independent review required.
+No XMB/kernel/family/HLE agreement completion.
 [Reference evidence](../PSPLLR_XMB_REFERENCE_BOOT_RESULTS.md), private
-`mmx-native-20261028/xmb-reference-01`; SAME reviewer owns final gate.
+`mmx-native-20261028/xmb-reference-01`; reviewed four-doc snapshot retained there.
+Next bounded slice evidence: `mmx-native-20261028/xmb-reference-cache-02`.
+
+Cache-tail candidate implemented with explicit v2 model; scalar/DMA mapping,
+backing and knownness unchanged. Runtime1cf9617f builds; registered memory/KIRK
+suites and CLI62methods61pass/1legacy skip pass. Old v1 canonical stays exact
+b6eab2c3; two v2 reports exactf1826cc0 advance1,865,250 original instructions
+to22,540,435/23,179,875cycles. Actual next CACHE8 reject88000f60/88067ac0 needs
+disabled latch; actual latch valid/enabled. No kernel/XMB/family completion.
+Fresh independent6 production-library groups/3CLI methods and root ALL pass
+byte-identically; original source-lookup failure reproduced. Final doc/exact
+same-reviewer PR gate pending; do not advance yet.
+[Cache-prefix result](../PSPLLR_XMB_REFERENCE_CACHE_RESULTS.md).
 
 Hold all A5 work, including linking52 (`beads-tud.30.16.14`). Preserve its four
 uncommitted helper/pipeline edits, sources, fixtures, receipts and cache state;

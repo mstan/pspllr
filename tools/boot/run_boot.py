@@ -91,6 +91,19 @@ CACHE1B_BFC_EVIDENCE = (
     "or for boot-data scratch byte knownness"
 )
 CACHE1B_MEMLMD_BUFFERS_PROFILE = "memlmd-01g-bfc-buffers-checked-miss-v1"
+CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE = "memlmd-01g-bfc-buffers-and-scratch-tail-checked-miss-v2"
+CACHE1B_MEMLMD_SCRATCH_TAIL_EVIDENCE = (
+    "Source/geometry inference, not a new hardware measurement: uOFW "
+    "memlmd_02.c:164,711 declares A00 scratch through offset 0xb63; "
+    "sysmem/start.S:690-700 rounds CACHE1B range operations to containing "
+    "lines. The reached operand 0xbfc00b40 names the partial final line. "
+    "HW-CACHE1B-BFC-001 measured only 0xbfc00a00; its checked-miss result "
+    "is generalized to the scratch tail, requiring no matching resident "
+    "tag and all existing Main/kernel/Config/tag/LL/latch guards. Only "
+    "operands within the declared scratch are admitted. No line suffix "
+    "translation, mapping expansion, backing access or byte-knownness change; "
+    "resident BFC behavior and guest 6.61 hardware correspondence remain open"
+)
 CACHE1B_MEMLMD_BUFFERS_EVIDENCE = (
     "HW-CACHE1B-BFC-001; refs/uofw/src/kd/memlmd/memlmd_02.c:161,167 "
     "and cleanup :448,450 source-back buffer extents [0x280,0x310) and "
@@ -998,12 +1011,16 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     if cache1b_bfc_profile is not None and cache1b_profile is None:
         raise ValueError("--cache1b-bfc-profile requires --cache1b-profile")
     cache1b_memlmd_buffers_profile = getattr(args, "cache1b_memlmd_buffers_profile", None)
-    if cache1b_memlmd_buffers_profile not in (None, CACHE1B_MEMLMD_BUFFERS_PROFILE):
+    if cache1b_memlmd_buffers_profile not in (
+            None, CACHE1B_MEMLMD_BUFFERS_PROFILE, CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE):
         raise ValueError("unsupported memlmd CACHE1B BFC buffer checked-miss profile")
     if cache1b_memlmd_buffers_profile is not None and cache1b_profile is None:
         raise ValueError("--cache1b-memlmd-buffers-profile requires --cache1b-profile")
     if cache1b_memlmd_buffers_profile is not None and cache1b_bfc_profile is None:
         raise ValueError("--cache1b-memlmd-buffers-profile requires --cache1b-bfc-profile")
+    if (cache1b_memlmd_buffers_profile == CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE and
+            getattr(args, "boot_data_scratch_profile", None) is None):
+        raise ValueError("--cache1b-memlmd-buffers-profile v2 requires --boot-data-scratch-profile")
     kirk_async_profile = getattr(args, "kirk_async_profile", None)
     if kirk_async_profile not in (None, KIRK_ASYNC_PROFILE):
         raise ValueError("unsupported KIRK async interface profile")
@@ -1222,6 +1239,8 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record["cache1b_memlmd_buffers_profile"] = cache1b_memlmd_buffers_profile
         record["cache1b_memlmd_buffers_evidence"] = CACHE1B_MEMLMD_BUFFERS_EVIDENCE
+        if cache1b_memlmd_buffers_profile == CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE:
+            record["cache1b_memlmd_scratch_tail_evidence"] = CACHE1B_MEMLMD_SCRATCH_TAIL_EVIDENCE
         write_json(evidence_path, record)
     if kirk_async_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1525,8 +1544,8 @@ def main() -> int:
     parser.add_argument("--cache1b-bfc-profile", choices=[CACHE1B_BFC_PROFILE],
                         help="opt in to the measured CACHE1B checked-miss class for staged memlmd A00 boot-data scratch lines; requires --cache1b-profile")
     parser.add_argument("--cache1b-memlmd-buffers-profile",
-                        choices=[CACHE1B_MEMLMD_BUFFERS_PROFILE],
-                        help="opt in to the source-bounded memlmd BFC buffer checked-miss class; requires --cache1b-profile and --cache1b-bfc-profile")
+                        choices=[CACHE1B_MEMLMD_BUFFERS_PROFILE, CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE],
+                        help="Select the source-bounded memlmd BFC checked-miss model; v2 also requires the declared A00 scratch range")
     parser.add_argument("--kirk-async-profile", choices=[KIRK_ASYNC_PROFILE],
                         help="opt in to the measured memlmd asynchronous KIRK command interface and its IRQ 24 output; requires --intc-init-profile")
     parser.add_argument("--kirk-cmd17-null-destination-profile",
@@ -1673,6 +1692,8 @@ def main() -> int:
             for key in ("cache1b_memlmd_buffers_profile",
                         "cache1b_memlmd_buffers_evidence"):
                 run_identity[key] = evidence[key]
+            if "cache1b_memlmd_scratch_tail_evidence" in evidence:
+                run_identity["cache1b_memlmd_scratch_tail_evidence"] = evidence["cache1b_memlmd_scratch_tail_evidence"]
         if "kirk_async_profile" in evidence:
             for key in ("kirk_async_profile", "kirk_async_raw_sha256",
                         "kirk_async_prx_sha256", "kirk_async_evidence"):

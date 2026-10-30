@@ -3049,6 +3049,120 @@ void test_cache_data_writeback_invalidate_boot_data_scratch_miss() {
   }
 }
 
+void test_cache_data_writeback_invalidate_memlmd_scratch_tail_miss() {
+  constexpr std::uint32_t kExtent =
+      pmem::kPostIplMemlmdA00ScratchOffset + pmem::kPostIplMemlmdA00ScratchSize;
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(kExtent);
+  auto policy = data_writeback_invalidate_memlmd_buffers_profile();
+  policy.main_data_writeback_invalidate =
+      pmem::CacheDataWritebackInvalidatePolicy::
+          ContainingLine01gWithMemlmdScratchTailMiss;
+  pmem::MachineMemory memory(machine, policy,
+                             boot_data_window_with_a00_scratch_config(), nullptr);
+  constexpr std::uint32_t kLine = 0xbfc00b40U;
+  constexpr std::uint32_t kPeer0 = pmem::kMainRamPhysicalBase + 0xb40U;
+  constexpr std::uint32_t kPeer1 = kPeer0 + 0x2000U;
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault;
+  for (std::uint32_t word = 0U; word < 16U; ++word) {
+    write_device(memory, kPeer0 + word * 4U, 0x11110000U + word);
+    write_device(memory, kPeer1 + word * 4U, 0x22220000U + word);
+    check(memory.cpu_write(main, k0_alias(kPeer0 + word * 4U),
+                           0xaaaa0000U + word, 4U, fault), fault.message);
+    check(memory.cpu_write(main, k0_alias(kPeer1 + word * 4U),
+                           0xbbbb0000U + word, 4U, fault), fault.message);
+  }
+  const auto before = memory.cosim_checkpoint();
+  // Every operand that still names a declared scratch byte in the partial
+  // final line is a pure tag miss. No suffix byte is made addressable.
+  for (std::uint32_t offset = 0U; offset < 0x24U; ++offset) {
+    check(memory.execute_cache_instruction(main, 0x1bU, kLine + offset,
+                                            fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    check(memory.cosim_checkpoint() == before,
+          "scratch-tail CACHE1B changed cache/backing/knownness state");
+  }
+  // New policy inherits both source buffer classes and complete scratch lines.
+  for (const auto operand : {0xbfc00280U, 0xbfc00300U, 0xbfc003c0U,
+                             0xbfc00a00U, 0xbfc00b00U}) {
+    check(memory.execute_cache_instruction(main, 0x1bU, operand, fault) ==
+              pcpu::MemoryCapabilityStatus::Success &&
+              memory.cosim_checkpoint() == before,
+          "scratch-tail policy lost an inherited checked-miss class");
+  }
+  std::uint32_t value = 0xfeedfaceU;
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data, kLine, 4U, value,
+                         fault) && value == 0xfeedfaceU,
+        "scratch-tail miss fabricated known scratch bytes");
+  for (const auto address : {0xbfc00b64U, 0xbfc00b7fU, 0xbfc00b80U}) {
+    value = 0xfeedfaceU;
+    check(!memory.cpu_read(main, pmem::CpuReadKind::Data, address, 1U, value,
+                           fault) && value == 0xfeedfaceU,
+          "scratch-tail miss mapped a suffix data read");
+    check(!memory.cpu_write(main, address, 0x55U, 1U, fault),
+          "scratch-tail miss mapped a suffix data write");
+    check(memory.execute_cache_instruction(main, 0x1bU, address, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected,
+          "scratch-tail model admitted an operand beyond the declared scratch");
+    check(memory.cosim_checkpoint() == before,
+          "scratch-tail rejection changed memory state");
+  }
+  for (std::uint32_t word = 0U; word < 16U; ++word) {
+    check(read_data(memory, main, k0_alias(kPeer0 + word * 4U)) ==
+              0xaaaa0000U + word &&
+              read_data(memory, main, k0_alias(kPeer1 + word * 4U)) ==
+                  0xbbbb0000U + word,
+          "scratch-tail miss evicted a same-index dirty peer");
+    check(read_device(memory, kPeer0 + word * 4U) == 0x11110000U + word &&
+              read_device(memory, kPeer1 + word * 4U) == 0x22220000U + word,
+          "scratch-tail miss wrote back a same-index dirty peer");
+  }
+  for (const auto address : {0x9fc00b40U, 0x1fc00b40U, 0xbfc00400U}) {
+    check(memory.execute_cache_instruction(main, 0x1bU, address, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected,
+          "scratch-tail class admitted a different alias or hole");
+  }
+  auto user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  auto media_engine = main;
+  media_engine.core = pcpu::CoreId::MediaEngine;
+  auto live_ll = main;
+  live_ll.ll_valid = true;
+  auto no_latch = main;
+  no_latch.interrupt_control_valid = false;
+  auto no_config = main;
+  no_config.cop0.config_valid = false;
+  auto nonzero_tag = main;
+  nonzero_tag.cop0.tag_lo = 1U;
+  const auto guarded = memory.cosim_checkpoint();
+  for (const auto* state : {&user, &media_engine, &live_ll, &no_latch,
+                            &no_config, &nonzero_tag}) {
+    check(memory.execute_cache_instruction(*state, 0x1bU, kLine, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+              memory.cosim_checkpoint() == guarded,
+          "scratch-tail class bypassed an existing CPU qualification");
+  }
+  pmem::MachineMemory old_policy(
+      machine, data_writeback_invalidate_memlmd_buffers_profile(),
+      boot_data_window_with_a00_scratch_config(), nullptr);
+  check(old_policy.execute_cache_instruction(main, 0x1bU, kLine, fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError,
+        "old checked-miss model lost its original scratch-tail rejection");
+  pmem::MachineMemory no_scratch(machine, policy, boot_data_window_config(),
+                                 nullptr);
+  check(no_scratch.execute_cache_instruction(main, 0x1bU, kLine, fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected,
+        "scratch-tail class admitted a missing scratch declaration");
+  pmem::MachineMemory same_policy(machine, policy,
+                                  boot_data_window_with_a00_scratch_config(),
+                                  nullptr);
+  check(same_policy.cosim_checkpoint() != old_policy.cosim_checkpoint(),
+        "old and scratch-tail cache model identities were aliased");
+}
+
 void test_cache_data_writeback_invalidate_boot_data_scratch_rejections() {
   constexpr std::uint32_t kBootExtent =
       pmem::kPostIplMemlmdA00ScratchOffset + pmem::kPostIplMemlmdA00ScratchSize;
@@ -5026,6 +5140,7 @@ int main() {
     test_cache_data_writeback_invalidate_boot_data_scratch_miss();
     test_cache_data_writeback_invalidate_boot_data_scratch_rejections();
     test_cache_data_writeback_invalidate_memlmd_buffers_miss();
+    test_cache_data_writeback_invalidate_memlmd_scratch_tail_miss();
     test_cache_instruction_index_policy_observed_rows();
     test_cache_instruction_index_policy_rejections_and_revocation();
     test_cache_instruction_lru_invalidate_policy_observed_rows();

@@ -1126,6 +1126,138 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(completed.returncode, 1)
                     self.assertIn(message, completed.stderr.lower())
 
+    def test_cache1b_scratch_tail_version_and_data_bounds(self) -> None:
+        v1 = "memlmd-01g-bfc-buffers-checked-miss-v1"
+        v2 = "memlmd-01g-bfc-buffers-and-scratch-tail-checked-miss-v2"
+        prefix = [0x4080e000, 0x4080e800, 0x3c04bfc0, 0x34840b40]
+        cases = [
+            ("old-model", v1, [0xbc9b0000], "memory_access_rejected", "0xbfc00b40"),
+            ("tail-miss", v2, [0xbc9b0000], "stop_before", None),
+            ("unknown-byte", v2, [0xbc9b0000, 0x8c850000], "memory_access_rejected", "0xbfc00b40"),
+            ("suffix-read", v2, [0xbc9b0000, 0x8c850024], "memory_access_rejected", "0xbfc00b64"),
+            ("suffix-write", v2, [0xbc9b0000, 0xac800024], "memory_access_rejected", "0xbfc00b64"),
+            ("suffix-operand", v2, [0xbc9b0024], "memory_access_rejected", "0xbfc00b64"),
+            ("known-tail-word", v2,
+             [0x3c081234, 0x35085678, 0xac880020, 0xbc9b0000, 0x8c890020], "stop_before", None),
+        ]
+        for name, profile, words, stop, address in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                payload = guest_words(*(prefix + words))
+                digest, size = self.write_image(root, "image.bin", payload)
+                window_hash, window_size = self.write_image(root, "bootdata.bin", self.boot_data_window_payload())
+                extra = [
+                    'config 0x480 "explicit Main Config"',
+                    'interrupt_control 0 "explicit disabled latch"',
+                    self.boot_data_window_record(window_size, window_hash),
+                    'boot_data_scratch 0xa00 0x164 "memlmd-01g-a00-guest-written-scratch-v1" "source-bounded fixture"',
+                    'cache1b_profile "psp-1000-hw-cache1b-20260907"',
+                    'cache1b_bfc_profile "psp-1000-hw-cache1b-bfc-miss-20260912"',
+                    f'cache1b_memlmd_buffers_profile "{profile}"',
+                    f'stop_before 0x{RAM_BASE + size:08x} "after bounded cache program"',
+                ]
+                completed, output = self.invoke(root, self.manifest([self.image_record(RAM_BASE, size, digest)], extra=extra), 100)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["stop_reason"], stop)
+                if address:
+                    self.assertEqual(report["first_failure"]["address"], address)
+                if profile == v2:
+                    evidence = report["cache1b_memlmd_scratch_tail_evidence"]
+                    for marker in ("Source/geometry inference", "not a new hardware measurement",
+                                   "0xbfc00b40", "No line suffix translation", "byte-knownness change"):
+                        self.assertIn(marker, evidence)
+                else:
+                    self.assertNotIn("cache1b_memlmd_scratch_tail_evidence", report)
+                if name == "known-tail-word":
+                    self.assertEqual(report["main"]["gpr"][9], "0x12345678")
+                self.assertFalse(report["boot_data_scratch"]["initial_bytes_known"])
+
+    def test_cache1b_scratch_tail_version_requires_declared_scratch(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            extra = [
+                'cache1b_profile "psp-1000-hw-cache1b-20260907"',
+                'cache1b_bfc_profile "psp-1000-hw-cache1b-bfc-miss-20260912"',
+                'cache1b_memlmd_buffers_profile "memlmd-01g-bfc-buffers-and-scratch-tail-checked-miss-v2"',
+            ]
+            completed, _ = self.invoke(root, self.manifest([self.image_record(RAM_BASE, size, digest)], extra=extra), 1)
+            self.assertEqual(completed.returncode, 1)
+            self.assertIn("requires the explicit a00 scratch range", completed.stderr.lower())
+
+    def test_cache1b_scratch_tail_python_launcher_contract(self) -> None:
+        # Exercise real argument admission/emission without the unavailable
+        # legacy producer input tree. ONLY producer input preparation is a stub.
+        from contextlib import redirect_stderr, redirect_stdout
+        import importlib.util
+        import io
+        from unittest.mock import patch
+        source = Path(__file__).resolve().parents[2] / "tools/boot/run_boot.py"
+        spec = importlib.util.spec_from_file_location("scratch_tail_launcher_contract", source)
+        launcher = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", sys.path[:]):
+            spec.loader.exec_module(launcher)
+        calls = []
+        def producer_stub(target, args):
+            calls.append(target)
+            target.mkdir(exist_ok=False)
+            manifest = target / "handoff.txt"
+            manifest.write_text("# isolated producer-preparation stub; not firmware\n", encoding="utf-8")
+            (target / "handoff-evidence.json").write_text("{}\n", encoding="utf-8")
+            return manifest
+        def run(argv):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", [str(source), "--prepare-only", *argv]), redirect_stdout(stdout), redirect_stderr(stderr):
+                try:
+                    code = launcher.main()
+                except SystemExit as error:
+                    code = error.code
+            return code, stderr.getvalue()
+        with tempfile.TemporaryDirectory() as directory, patch.object(launcher, "prepare_producer", producer_stub):
+            root = Path(directory)
+            window = root / "bootdata.bin"
+            window.write_bytes(self.boot_data_window_payload())
+            output = root / "output"
+            arguments = [
+                "--output-dir", str(output), "--recipe", "reboot-producer",
+                "--module-input", "personalized", "--kirk-latency-cycles", "7",
+                "--cache1b-profile", launcher.CACHE1B_PROFILE,
+                "--cache1b-bfc-profile", launcher.CACHE1B_BFC_PROFILE,
+                "--cache1b-memlmd-buffers-profile", launcher.CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE,
+                "--boot-data-window", str(window), "--boot-data-profile", "isolated fixture",
+                "--boot-data-evidence", "explicit synthetic fixture input",
+                "--boot-data-scratch-profile", "memlmd-01g-a00-guest-written-scratch-v1",
+                "--boot-data-scratch-evidence", "explicit source-bounded scratch fixture",
+            ]
+            code, error = run(arguments)
+            self.assertEqual(code, 0, error)
+            manifest = (output / "handoff.txt").read_bytes()
+            evidence = (output / "handoff-evidence.json").read_bytes()
+            self.assertEqual(sum(line.startswith(b"cache1b_memlmd_buffers_profile ") for line in manifest.splitlines()), 1)
+            record = json.loads(evidence)
+            self.assertEqual(record["cache1b_memlmd_buffers_profile"], launcher.CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE)
+            self.assertEqual(record["cache1b_memlmd_scratch_tail_evidence"], launcher.CACHE1B_MEMLMD_SCRATCH_TAIL_EVIDENCE)
+            self.assertEqual(len(calls), 1)
+            for flags, message in [
+                (("--cache1b-profile",), "requires --cache1b-profile"),
+                (("--cache1b-bfc-profile",), "requires --cache1b-bfc-profile"),
+                (("--boot-data-scratch-profile", "--boot-data-scratch-evidence"), "v2 requires --boot-data-scratch-profile"),
+            ]:
+                rejected = arguments[:]
+                for flag in flags:
+                    index = rejected.index(flag)
+                    del rejected[index:index + 2]
+                code, error = run(rejected)
+                self.assertEqual(code, 1)
+                self.assertIn(message, error)
+                self.assertEqual((output / "handoff.txt").read_bytes(), manifest)
+                self.assertEqual((output / "handoff-evidence.json").read_bytes(), evidence)
+                self.assertEqual(len(calls), 1)
+            ps1 = source.with_suffix(".ps1").read_text(encoding="utf-8")
+            self.assertIn(launcher.CACHE1B_MEMLMD_SCRATCH_TAIL_PROFILE, ps1)
+            self.assertIn('throw "Cache1bMemlmdBuffersProfile v2 requires BootDataScratchProfile."', ps1)
+
     def test_cache8_profile_invalidates_hit_k0_instruction_line(self) -> None:
         target = 0x88001000
         old_addiu = 0x24420001

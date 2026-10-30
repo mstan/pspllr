@@ -974,7 +974,7 @@ def main() -> int:
                     raise RuntimeError("memlmd BFC buffer rejection modified previous launcher output")
 
             ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
-            if ('[ValidateSet("", "memlmd-01g-bfc-buffers-checked-miss-v1")]' not in ps1 or
+            if ('[ValidateSet("", "memlmd-01g-bfc-buffers-checked-miss-v1", "memlmd-01g-bfc-buffers-and-scratch-tail-checked-miss-v2")]' not in ps1 or
                     '[string]$Cache1bMemlmdBuffersProfile' not in ps1 or
                     '"--cache1b-memlmd-buffers-profile", $Cache1bMemlmdBuffersProfile' not in ps1 or
                     'throw "Cache1bMemlmdBuffersProfile requires Cache1bProfile."' not in ps1 or

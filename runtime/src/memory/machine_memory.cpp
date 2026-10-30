@@ -1042,7 +1042,10 @@ struct MachineMemory::Impl final {
                 ContainingLine01gWithBootDataScratchMiss &&
         main_data_writeback_invalidate !=
             CacheDataWritebackInvalidatePolicy::
-                ContainingLine01gWithMemlmdBuffersMiss) {
+                ContainingLine01gWithMemlmdBuffersMiss &&
+        main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithMemlmdScratchTailMiss) {
       return false;
     }
     if (first.segment != machine::VirtualSegment::K1 ||
@@ -1081,7 +1084,10 @@ struct MachineMemory::Impl final {
       const std::uint32_t line_size) const noexcept {
     if (main_data_writeback_invalidate !=
         CacheDataWritebackInvalidatePolicy::
-            ContainingLine01gWithMemlmdBuffersMiss) {
+            ContainingLine01gWithMemlmdBuffersMiss &&
+        main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithMemlmdScratchTailMiss) {
       return false;
     }
     if (first.segment != machine::VirtualSegment::K1 ||
@@ -1110,6 +1116,39 @@ struct MachineMemory::Impl final {
     const bool overlaps_second =
         line_offset < kSecondBufferEnd && line_end > kSecondBufferBegin;
     return overlaps_first || overlaps_second;
+  }
+
+  // The firmware range helper rounds its final CACHE operand to a containing
+  // line (uOFW SysMem start.S:690-700). That is a tag lookup, not a read of the
+  // complete line's backing bytes. The versioned source/geometry inference
+  // admits only the declared A00 scratch's partial last line, with an operand
+  // still inside the scratch. The original physical map and byte knownness
+  // are unchanged; the line's unmapped suffix is never translated or accessed.
+  bool qualified_memlmd_scratch_tail_writeback_invalidate_line(
+      const machine::AddressTranslation& first,
+      const std::uint32_t effective_address,
+      const std::uint32_t line_size) const noexcept {
+    if (main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithMemlmdScratchTailMiss ||
+        first.segment != machine::VirtualSegment::K1 ||
+        first.cache_policy != machine::CachePolicy::Uncached ||
+        first.region != machine::PhysicalRegion::BootRom ||
+        !post_ipl_boot_data_window.has_value() ||
+        !post_ipl_boot_data_window->writable_scratch.has_value()) {
+      return false;
+    }
+    const auto& scratch = *post_ipl_boot_data_window->writable_scratch;
+    const auto scratch_base =
+        static_cast<std::uint64_t>(kPostIplBootDataWindowPhysicalBase) +
+        scratch.offset;
+    const auto scratch_end = scratch_base + scratch.size;
+    const auto line_base = static_cast<std::uint64_t>(first.physical_address);
+    const auto operand =
+        static_cast<std::uint64_t>(effective_address & 0x1fffffffU);
+    return line_base >= scratch_base && line_base < scratch_end &&
+           line_base + line_size > scratch_end && operand >= line_base &&
+           operand < scratch_end;
   }
 
   // The functional D-cache is tagged by physical line number and is filled
@@ -2172,7 +2211,10 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                 ContainingLine01gWithBootDataScratchMiss &&
         impl_->main_data_writeback_invalidate !=
             CacheDataWritebackInvalidatePolicy::
-                ContainingLine01gWithMemlmdBuffersMiss) {
+                ContainingLine01gWithMemlmdBuffersMiss &&
+        impl_->main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithMemlmdScratchTailMiss) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE data writeback-invalidate policy is unsupported"};
       return cpu::MemoryCapabilityStatus::Rejected;
@@ -2226,11 +2268,25 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                "CACHE data writeback-invalidate containing line wraps the virtual address space"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
+    const auto accept_checked_boot_miss = [&](const std::uint32_t line_base) {
+      if (!impl_->qualify_boot_data_scratch_writeback_invalidate_miss(
+              line_base, effective_address, fault) ||
+          !impl_->begin_runtime_access(effective_address, fault)) {
+        return cpu::MemoryCapabilityStatus::Rejected;
+      }
+      impl_->revoke_dispatch();
+      return cpu::MemoryCapabilityStatus::Success;
+    };
     machine::AddressTranslation first{};
     machine::AddressTranslation last{};
     try {
       first = impl_->map.translate(line_virtual_base,
                                    machine::PrivilegeMode::Kernel);
+      if (impl_->qualified_memlmd_scratch_tail_writeback_invalidate_line(
+              first, effective_address,
+              static_cast<std::uint32_t>(geometry.line_size))) {
+        return accept_checked_boot_miss(Impl::canonical_address(first));
+      }
       last = impl_->map.translate(static_cast<std::uint32_t>(line_virtual_end),
                                   machine::PrivilegeMode::Kernel);
     } catch (const machine::AddressError& error) {
@@ -2242,19 +2298,10 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
             first, last, static_cast<std::uint32_t>(geometry.line_size)) ||
         impl_->qualified_memlmd_buffers_writeback_invalidate_line(
             first, last, static_cast<std::uint32_t>(geometry.line_size))) {
-      const auto scratch_line_base = Impl::canonical_address(first);
-      if (!impl_->qualify_boot_data_scratch_writeback_invalidate_miss(
-              scratch_line_base, effective_address, fault)) {
-        return cpu::MemoryCapabilityStatus::Rejected;
-      }
-      if (!impl_->begin_runtime_access(effective_address, fault)) {
-        return cpu::MemoryCapabilityStatus::Rejected;
-      }
-      impl_->revoke_dispatch();
       // The A00 row is measured as a pure miss; the source-backed buffer class
       // uses the same checked no-effect result. No cache line, backing byte,
       // or scratch byte knownness is read or written here.
-      return cpu::MemoryCapabilityStatus::Success;
+      return accept_checked_boot_miss(Impl::canonical_address(first));
     }
     if (first.segment != machine::VirtualSegment::K0 ||
         last.segment != machine::VirtualSegment::K0 ||

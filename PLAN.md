@@ -499,13 +499,31 @@ corrected without changing that runtime binary. Device tests pass; CLI59methods
 pass58/skip1 unavailable raw-producer fixture. Two profiled original runs match
 byte-for-byte and reach20,675,185instructions/21,239,341cycles; profile-off matches
 the restored baseline byte-for-byte. New stop: CACHE1B at88000960/BFC00B40,
-whose line end1FC00B7F exceeds admitted scratch. Independent173 checks and root
-ALL reproduction pass, including three added guest guards and both retained
-review-harness failures. The real launcher also passes one positive/six rejects
-with only producer input preparation explicitly stubbed; full legacy producer
-regeneration remains unqualified. Final reviewer/remote PR gate is pending;
-do not advance yet. [Reference-prefix evidence](docs/PSPLLR_XMB_REFERENCE_BOOT_RESULTS.md).
+whose line end1FC00B7F exceeds admitted scratch. [PR11](https://github.com/mstan/psprecomp/pull/11)
+is OPEN/UNMERGED atbb6ac3af/basebf091242; all13 remote blobs and root ALL173,
+launcher1positive/6rejects, historical readback and remote-gate reproduction pass.
+SAME reviewer final3ff6a6ca and root ALL20 final-pin readback direct ONE next:
+resolve this observed CACHE1B containing-line classification using existing
+firmware/BFC evidence, preserving unsupported data-access rejection and avoiding
+an unsubstantiated memory-range expansion. Fresh independent review and the
+same PR/root gate remain required for that next slice. Keep `.30.17.7` active;
+closed historical `.25.10`/`.23.1`/`.25.7` cover earlier extents, not this tail.
+Full legacy producer regeneration remains unqualified; Python launcher evidence
+uses an explicit preparation stub and PowerShell checks are static.
+[Reference-prefix evidence](docs/PSPLLR_XMB_REFERENCE_BOOT_RESULTS.md).
 No XMB frame, kernel completion, HLE agreement or family pass is claimed.
+
+The cache-tail candidate now uses a versioned checked tag-miss model, leaving
+mapping/backing/knownness unchanged and rejecting operands beyond declared
+scratch. Fresh runtime1cf9617f builds; memory/KIRK suites and CLI62methods
+61pass/1legacy skip pass. Original v1 report stays byte-exactb6eab2c3; two v2
+reports matchf1826cc0 and advance1,865,250original instructions to22,540,435/
+23,179,875cycles. Next observed rejection is CACHE8 at88000f60/88067ac0 with
+valid enabled interrupt latch; do not advance there yet. Fresh independent
+six production-library groups/three CLI methods and root ALL reproduction
+pass byte-identically, including bounded DMA/unknownness and extra CPU guards.
+Exact same-reviewer remote PR gate remains pending for this slice.
+[Cache-prefix evidence](docs/PSPLLR_XMB_REFERENCE_CACHE_RESULTS.md).
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|

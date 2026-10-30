@@ -110,6 +110,19 @@ constexpr const char* kMticStatusIeProfile = "psp-1000-hw-mtic-status-ie-2026091
 constexpr const char* kMticStatusIeEvidence = "HW-MTIC-STATUS-IE-001; record docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md; raw SHA256 219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc; probe PRX SHA256 8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9; PSP-1000 6.60 ME Main kernel at a PSPLink idle prompt, Config 0x480, entry Status 0x00088601, Cause 0x90000020, latch 1, 12 rows (three operation classes x two sample orders x two repetitions), zero anomalies, all gating hypotheses true, clean unload with identical preflight/postflight modlist and meminfo. Measured: mtic $zero moved Status to 0x00088600 and mtic 1 back to 0x00088601, with mfic 0/1 agreeing; with the latch never written by mtic, mtc0 Status 0x00088600 made mfic read 0 and mtc0 Status 0x00088601 made it read 1; under a suspended latch, mtc0 Status setting bit 0 made mfic read 1 and clearing it made mfic read 0; every value was identical in the read immediately after the operation word and eight NOPs later, in both Status-first and MFIC-first read orders, in both reads of each sample and in both repetitions (108/108 Status.IE == MFIC pairs). This disproves the separate interrupt-control latch model: MFIC/MTIC rd=0 is CP0 Status bit 0. Model: mtic rt,$0 writes Status bit 0 with rt & 1, mfic reads Status bit 0, an admitted MTC0 Status keeps the latch mirror equal to bit 0, and no readback hazard applies to these three paths. Limits: mtic inputs 0/1 and Status writes differing from the read value in bit 0 only; EXL = ERL = 0 and Cause.IP = 0 throughout; delivery, dispatcher, EBase entry, eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open";
 constexpr const char* kCache1bMemlmdBuffersProfile =
     "memlmd-01g-bfc-buffers-checked-miss-v1";
+constexpr const char* kCache1bMemlmdScratchTailProfile =
+    "memlmd-01g-bfc-buffers-and-scratch-tail-checked-miss-v2";
+constexpr const char* kCache1bMemlmdScratchTailEvidence =
+    "Source/geometry inference, not a new hardware measurement: uOFW "
+    "memlmd_02.c:164,711 declares A00 scratch through offset 0xb63; "
+    "sysmem/start.S:690-700 rounds CACHE1B range operations to containing "
+    "lines. The reached operand 0xbfc00b40 names the partial final line. "
+    "HW-CACHE1B-BFC-001 measured only 0xbfc00a00; its checked-miss result "
+    "is generalized to the scratch tail, requiring no matching resident "
+    "tag and all existing Main/kernel/Config/tag/LL/latch guards. Only "
+    "operands within the declared scratch are admitted. No line suffix "
+    "translation, mapping expansion, backing access or byte-knownness change; "
+    "resident BFC behavior and guest 6.61 hardware correspondence remain open";
 constexpr const char* kCache1bMemlmdBuffersEvidence =
     "HW-CACHE1B-BFC-001; refs/uofw/src/kd/memlmd/memlmd_02.c:161,167 "
     "and cleanup :448,450 source-back buffer extents [0x280,0x310) and "
@@ -509,7 +522,8 @@ void read_handoff(const fs::path& path, Handoff& result) {
     } else if (key == "cache1b_memlmd_buffers_profile" &&
                result.cache1b_memlmd_buffers_profile.empty()) {
       fields >> std::quoted(result.cache1b_memlmd_buffers_profile);
-      if (result.cache1b_memlmd_buffers_profile != kCache1bMemlmdBuffersProfile) {
+      if (result.cache1b_memlmd_buffers_profile != kCache1bMemlmdBuffersProfile &&
+          result.cache1b_memlmd_buffers_profile != kCache1bMemlmdScratchTailProfile) {
         throw std::runtime_error(
             "unsupported memlmd CACHE1B BFC buffer checked-miss profile");
       }
@@ -785,6 +799,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       result.cache1b_bfc_profile.empty()) {
     throw std::runtime_error(
         "memlmd CACHE1B BFC buffer profile requires the CACHE1B boot-data scratch miss profile");
+  }
+  if (result.cache1b_memlmd_buffers_profile == kCache1bMemlmdScratchTailProfile &&
+      !result.boot_data_scratch.has_value()) {
+    throw std::runtime_error(
+        "memlmd CACHE1B scratch-tail profile requires the explicit A00 scratch range");
   }
   if (!result.kirk_async_profile.empty() && result.intc_init_profile.empty()) {
     throw std::runtime_error(
@@ -1517,8 +1536,11 @@ int run(Handoff handoff, const fs::path& output,
                    ? mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g
                    : mem::CacheDataWritebackInvalidatePolicy::
                          ContainingLine01gWithBootDataScratchMiss)
-            : mem::CacheDataWritebackInvalidatePolicy::
-                  ContainingLine01gWithMemlmdBuffersMiss;
+            : (handoff.cache1b_memlmd_buffers_profile == kCache1bMemlmdScratchTailProfile
+                   ? mem::CacheDataWritebackInvalidatePolicy::
+                         ContainingLine01gWithMemlmdScratchTailMiss
+                   : mem::CacheDataWritebackInvalidatePolicy::
+                         ContainingLine01gWithMemlmdBuffersMiss);
   }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_scratch.has_value() && !handoff.boot_data_window.has_value()) {
@@ -1926,6 +1948,10 @@ int run(Handoff handoff, const fs::path& output,
            << json_string(handoff.cache1b_memlmd_buffers_profile)
            << ",\"cache1b_memlmd_buffers_evidence\":"
            << json_string(kCache1bMemlmdBuffersEvidence);
+    if (handoff.cache1b_memlmd_buffers_profile == kCache1bMemlmdScratchTailProfile) {
+      report << ",\"cache1b_memlmd_scratch_tail_evidence\":"
+             << json_string(kCache1bMemlmdScratchTailEvidence);
+    }
   }
   if (interrupt_controller != nullptr) {
     report << ",\"intc_init_profile\":" << json_string(handoff.intc_init_profile)

@@ -179,6 +179,10 @@ enum class CacheDataWritebackInvalidatePolicy : std::uint8_t {
   // 0x30f and 0x340-0x3f3, provided each line is wholly inside the staged
   // initial boot-data window.
   ContainingLine01gWithMemlmdBuffersMiss,
+  // Additionally admits the containing line of the declared A00 scratch tail
+  // as a checked miss. The operand must still name a scratch byte; no backing
+  // or mapping is supplied for the bytes beyond that range in the same line.
+  ContainingLine01gWithMemlmdScratchTailMiss,
 };
 
 enum class CacheInstructionIndexPolicy : std::uint8_t {
