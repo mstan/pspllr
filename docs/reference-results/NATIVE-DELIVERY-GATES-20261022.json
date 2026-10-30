@@ -378,8 +378,10 @@
     "hle_lle_family_agreement_qualified": false,
     "performance_qualified_by_this_slice": false,
     "older_baselines_and_notes": "Historical evidence retained; PLAN supersedes their execution ordering",
-    "current_plan_instruction": "Finish Cause-item independent/root ALL/PR/SAME remote gate before any SystemTime implementation.",
-    "reference_cause_status": "independent19 CPU cases/four CLI methods and root ALL pass; exact frozen-index/remote PR gate pending",
-    "reference_cause_evidence": "PSPLLR-XMB-REFERENCE-CAUSE-20261030.json"
+    "current_plan_instruction": "Complete SystemTime caller/epoch-gap independent review/root ALL/PR-or-Beads/SAME disposition before any next implementation; no assumed seed or hidden fallback.",
+    "reference_cause_status": "PR15 open/unmerged; independent/root ALL and exact fourteen-blob remote gate pass; bounded Cause RMW repair only",
+    "reference_cause_evidence": "PSPLLR-XMB-REFERENCE-CAUSE-20261030.json",
+    "reference_systemtime_evidence": "PSPLLR-XMB-SYSTEMTIME-CONTRACT-20261030.json",
+    "reference_systemtime_status": "independent caller/raw-capture audit and root ALL pass; epoch/read gap unresolved; documentation PR gates pending"
   }
 }

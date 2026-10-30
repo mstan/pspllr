@@ -622,8 +622,8 @@ effects except two admission-diagnostic fields. Two v2 reports exactc19fb858
 reach23,223,569instructions/23,931,427cycles (+347), then reject LW8803d4f4 at
 BC600000: SystemTime reads unqualified. Final staged diffcheck passes after scoped line-ending correction; exact
 nine-source equivalence preserves compiled identities and all other bytes.
-Fresh independent/root ALL/PR/SAME remote gates pending; do not implement
-SystemTime or advance before disposition.
+Independent/root/frozen-index/SAME remote gates now pass; follow the current
+cursor below before implementing SystemTime.
 No usable-kernel/XMB/family/HLE/performance claim; MMX/optimization held.
 [Cause evidence](docs/PSPLLR_XMB_REFERENCE_CAUSE_RESULTS.md).
 
@@ -632,9 +632,51 @@ four real CLI methods and the final CPU/ISA suites. Root reproduces ALL controls
 entire deterministic result/stages/behavior, line-ending proof, four original
 fixture failures, two pre-existing baseline ISA failures and the reviewer's
 SSH identity failure byte-exactly. All59 artifacts/62 inputs and9WIP/4held/35cache
-remain exact. No production finding or canonical rerun. Five-document rollup
-and frozen-index/SAME remote PR/root gates remain; no next item yet.
+remain exact. No production finding or canonical rerun. The five-document rollup, frozen-index and SAME remote PR/root gates now
+pass; follow the current cursor below.
 Q1/F01 stays open,0families qualified; actual next stop remains SystemTime.
+
+Current cursor after software-Cause PR15: OPEN/UNMERGED atbe0e9842/base14ac082e.
+Independent19 production CPU cases/four CLI methods, five root suites and root
+ALL complete receipts/failure outputs pass. All14 frozen index blobs are exact
+69b347fa; SAME actual remote/root receipt exact8cf6f556 verifies every actual
+GitHub blob, parent, refs and9WIP/4held/35cache preservation. Final232c4220 and
+root entire final receipt/ALL29 evidence pins/scope/zero new behavioral controls
+pass. Both SSH identity failures remain explicit rejected gates; authenticated
+GitHub API/HTTPS uses existing credentials without global configuration changes.
+Reviewed five-document snapshot remains under xmb-reference-cause-05.
+Only source-backed suspended-latch software-IP0/IP1 RMW repair closes;
+HW-IRQ-001/general masks/active delivery and Q1/F01 remain open,0families qualified.
+ONE next: establish the caller-visible SystemTime contract for actual original
+LW8803d4f4/8d4a0000 atBC600000, then implement only source-backed supported
+behavior or record the unresolved gap. Preserve coherent guest-visible time
+and unsupported errors; apply fresh validation/root ALL/PR/SAME remote gates.
+No usable-kernel/XMB/family/HLE/performance pass. MMX/optimization/held52 and
+hardware probes remain held. No visible launch, merge or strategy push.
+
+Q1/F01 SystemTime caller audit reuses existing `.23.4`, now claimed codex;
+`.30.17.7` remains the qualification integrator. Five original16-instruction
+caller cases pass with declared counter/data inputs: epoch changes the actual
+wide return, wrap carry is explicit, and zero substitution is not equivalent.
+All12 retained hardware rate intervals/hash pass, but startup/prescaler/write
+effects and a canonical epoch remain HW-SYSTEMTIME-EPOCH-001. Jpcsp's ignored
+startup-zero write is a source model; uOFW getters are TODO. Active-only Count
+is not a free-running SystemTime source. Existing read remains unsupported;
+no production change, new canonical replay, epoch seed or hardware probe.
+Gap recorded; fresh independent/root/PR disposition pending before any next
+implementation.0families qualified; MMX/optimization/held52 remain held.
+[SystemTime caller/evidence audit](docs/PSPLLR_XMB_SYSTEMTIME_CONTRACT_RESULTS.md).
+
+Independent SystemTime caller/evidence audit passes all five original caller
+cases and independently decodes the full1700-byte raw capture/FNV/all12rows.
+Root reproduces ALL complete result/stages/behavior and original reviewer
+line-wrap assertion failure byte-exactly. All11 input snapshots, prior Cause
+frozen history and9WIP/4held/35cache remain exact. Scope clarified: audit/seed
+alone gives no consumer/family pass; future supported explicit contracts remain
+eligible through normal gates, with no universal hardware-probe prerequisite.
+Documentation/evidence PR only; epoch/read gap stays unresolved in both Beads
+issues. Five-doc rollup/frozen-index/SAME remote gates pending; no next item yet.
+Q1/F01 stays open,0families qualified; no production change or canonical replay.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|
