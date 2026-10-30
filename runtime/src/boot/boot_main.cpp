@@ -176,6 +176,17 @@ constexpr const char* kInterruptDispatchEvidence = "Group B (beads-tud.23.3), so
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
 constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
 constexpr const char* kSystemTimeInitProfile = "interruptman-01g-systemtime-init-v1";
+constexpr const char* kSystemTimeReadProfile =
+    "psp-1000-main-systemtime-functional-v1";
+constexpr const char* kSystemTimeReadEvidence =
+    "Explicit exploratory SystemTime epoch and nominal 222-cycle microsecond "
+    "inputs on the Main scheduler retired timeline, including idle/event "
+    "advancement; separate from active-only CP0 Count. Original ThreadMan "
+    "observes the low counter and wrap carry. Retained read/rate captures "
+    "support live progression, not cold-reset epoch or exact cycle timing. "
+    "The source-backed startup-zero interpretation records the write "
+    "without rebasing this declared clock. HW-SYSTEMTIME-EPOCH-001 remains "
+    "unresolved; alarm/control/deadline/interrupt behavior stays unsupported.";
 constexpr const char* kSystemTimeInitEvidence = "canonical firmware and recorded external MMIO trace agree on startup writes BC60000C=1, BC600008=30, BC600010=0, BC600004=f0000000, BC600000=0; a reviewed PSP-1000 read-only capture establishes a live non-decreasing BC600000 read (docs/hardware-results/HW-SYSTEMTIME-READ-20260908.md), but records no reset epoch, scheduler-cycle rate, alarm, interrupt, acknowledgement, or delivery behavior; the startup profile therefore records literal guest writes only";
 constexpr const char* kSystimer0InitProfileV2 = "systimer0-01g-timer0-init-prefix-v2";
 constexpr const char* kSystimer0InitProfileV3 = "systimer0-01g-timer0-init-prefix-read-v3";
@@ -383,6 +394,8 @@ struct Handoff final {
   std::string bus_clock_evidence;
   std::string intc_init_profile;
   std::string system_time_init_profile;
+  std::string system_time_read_profile;
+  std::optional<mem::BootSystemTimeClockSeed> system_time_clock;
   std::string systimer0_init_profile;
   std::string systimer1_init_profile;
   std::string systimer2_init_profile;
@@ -601,6 +614,21 @@ void read_handoff(const fs::path& path, Handoff& result) {
       if (result.system_time_init_profile != kSystemTimeInitProfile) {
         throw std::runtime_error("unsupported SystemTime initialization profile");
       }
+    } else if (key == "system_time_clock" && !result.system_time_clock.has_value()) {
+      std::string counter, epoch, rate;
+      mem::BootSystemTimeClockSeed seed;
+      fields >> std::quoted(result.system_time_read_profile) >> counter >> epoch
+             >> rate >> std::quoted(seed.evidence);
+      seed.counter = word(counter);
+      seed.epoch_cycle = number(epoch, UINT64_MAX);
+      seed.cycles_per_microsecond = word(rate);
+      if (result.system_time_read_profile != kSystemTimeReadProfile ||
+          seed.cycles_per_microsecond != 222U ||
+          seed.evidence.find_first_not_of(" \t\r\n") == std::string::npos ||
+          seed.evidence.size() > 65536U) {
+        throw std::runtime_error("unsupported functional SystemTime profile, rate or seed evidence");
+      }
+      result.system_time_clock = std::move(seed);
     } else if (key == "systimer0_init_profile" && result.systimer0_init_profile.empty()) {
       fields >> std::quoted(result.systimer0_init_profile);
       if (result.systimer0_init_profile != kSystimer0InitProfileV2 &&
@@ -1409,12 +1437,17 @@ int run(Handoff handoff, const fs::path& output,
   }
   mem::BootSystemTime* system_time = nullptr;
   std::unique_ptr<mem::BootSystemTime> system_time_owner;
+  if (handoff.system_time_clock.has_value() && handoff.system_time_init_profile.empty()) {
+    throw std::runtime_error("functional SystemTime clock requires the explicit startup profile");
+  }
   if (!handoff.system_time_init_profile.empty()) {
     if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
       throw std::runtime_error("SystemTime initialization profile requires composed KIRK and RAM controller endpoints");
     }
-    system_time_owner = std::make_unique<mem::BootSystemTime>(
-        mem::BootSystemTimeProfile::InterruptManInit01g);
+    system_time_owner = handoff.system_time_clock.has_value()
+        ? std::make_unique<mem::BootSystemTime>(*handoff.system_time_clock)
+        : std::make_unique<mem::BootSystemTime>(
+              mem::BootSystemTimeProfile::InterruptManInit01g);
     system_time = system_time_owner.get();
   }
   mem::BootSystimer0* systimer0 = nullptr;
@@ -2041,6 +2074,18 @@ int run(Handoff handoff, const fs::path& output,
     report << ']';
   }
   if (system_time != nullptr) {
+    if (handoff.system_time_clock.has_value()) {
+      const auto& seed = *handoff.system_time_clock;
+      report << ",\"system_time_read_profile\":" << json_string(handoff.system_time_read_profile)
+             << ",\"system_time_read_evidence\":" << json_string(kSystemTimeReadEvidence)
+             << ",\"system_time_clock\":{\"counter_seed\":" << hex32(seed.counter)
+             << ",\"epoch_cycle\":" << seed.epoch_cycle
+             << ",\"cycles_per_microsecond\":" << seed.cycles_per_microsecond
+             << ",\"fractional_phase_at_epoch\":0,\"seed_evidence\":" << json_string(seed.evidence)
+             << ",\"time_domain\":\"Main scheduler retired timeline including idle/event advancement\""
+             << ",\"startup_zero_write\":\"record-only; does not rebase declared clock\""
+             << ",\"hardware_epoch_qualified\":false}";
+    }
     report << ",\"system_time_init_profile\":"
            << json_string(handoff.system_time_init_profile)
            << ",\"system_time_init_evidence\":"

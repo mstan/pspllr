@@ -2295,6 +2295,93 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(completed.returncode, 1)
                     self.assertIn(message, completed.stderr.lower())
 
+    def _functional_system_time_fixture(self, root: Path, seed: int,
+                                        *, clock: bool = True, omit_zero_write: bool = False):
+        # Literal startup writes, two counter reads separated by a short guest
+        # loop. Stop before the unrelated composed KIRK fixture executes.
+        prefix = [0x3C08BC60, 0x24090001, 0xAD09000C, 0x24090030,
+                  0xAD090008, 0xAD000010, 0x3C09F000, 0xAD090004,
+                  0 if omit_zero_write else 0xAD000000,
+                  0x8D020000, 0x240A00DE, 0x254AFFFF, 0x1540FFFE,
+                  0x00000000, 0x8D030000]
+        images, base, _, _, _ = self._kirk_async_fixture(root, prefix=prefix)
+        records = [line for line in base if not line.startswith('stop_before ')]
+        records += [
+            'config 0x480 "explicit Main Config fixture"',
+            'mtic_status_ie_profile "psp-1000-hw-mtic-status-ie-20260912"',
+            'system_time_init_profile "interruptman-01g-systemtime-init-v1"',
+            f'stop_before 0x{RAM_BASE + 4 * len(prefix):08x} "after bounded SystemTime caller; before KIRK fixture"',
+        ]
+        if clock:
+            records.append(
+                f'system_time_clock "psp-1000-main-systemtime-functional-v1" '
+                f'0x{seed:08x} 0 222 "declared synthetic counter epoch; not measured reset"')
+        return images, records
+
+    def test_functional_system_time_seed_progression_wrap_and_report(self) -> None:
+        for seed in (0x12345678, 0xFFFFFFFF):
+            with self.subTest(seed=seed), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                images, records = self._functional_system_time_fixture(root, seed)
+                completed, output = self.invoke(root, self.manifest(images, extra=records), 1000)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / 'last_run_report.json').read_bytes())
+                self.assertEqual(report['stop_reason'], 'stop_before')
+                self.assertIsNone(report['first_failure'])
+                self.assertEqual(report['main']['gpr'][2], f'0x{seed:08x}')
+                self.assertEqual(report['main']['gpr'][3], f'0x{(seed + 3) & 0xffffffff:08x}')
+                self.assertEqual(report['system_time_read_profile'],
+                                 'psp-1000-main-systemtime-functional-v1')
+                clock = report['system_time_clock']
+                self.assertEqual(clock['counter_seed'], f'0x{seed:08x}')
+                self.assertEqual(clock['epoch_cycle'], 0)
+                self.assertEqual(clock['cycles_per_microsecond'], 222)
+                self.assertIn('idle/event', clock['time_domain'])
+                self.assertIn('does not rebase', clock['startup_zero_write'])
+                self.assertFalse(clock['hardware_epoch_qualified'])
+                self.assertIn('HW-SYSTEMTIME-EPOCH-001', report['system_time_read_evidence'])
+                self.assertFalse(report['boot_complete'])
+
+    def test_functional_system_time_keeps_strict_and_incomplete_startup_rejection(self) -> None:
+        for clock, omit_zero, message in (
+                (False, False, 'SystemTime reads are not yet qualified'),
+                (True, True, 'functional SystemTime requires all five startup writes')):
+            with self.subTest(clock=clock, omit_zero=omit_zero), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                images, records = self._functional_system_time_fixture(
+                    root, 0x12345678, clock=clock, omit_zero_write=omit_zero)
+                completed, output = self.invoke(root, self.manifest(images, extra=records), 1000)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / 'last_run_report.json').read_bytes())
+                self.assertEqual(report['stop_reason'], 'memory_access_rejected')
+                self.assertEqual(report['first_failure']['pc'], f'0x{RAM_BASE + 36:08x}')
+                self.assertEqual(report['first_failure']['address'], '0xbc600000')
+                self.assertEqual(report['first_failure']['detail'], message)
+                if not clock:
+                    self.assertNotIn('system_time_clock', report)
+                    self.assertNotIn('system_time_read_profile', report)
+
+    def test_functional_system_time_rejects_undeclared_or_invalid_clock_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, records = self._functional_system_time_fixture(root, 0)
+            seed = next(line for line in records if line.startswith('system_time_clock '))
+            for name, malformed, expected in (
+                    ('profile', [line.replace('psp-1000-main-systemtime-functional-v1', 'unknown-clock')
+                                 for line in records], 'unsupported functional SystemTime'),
+                    ('rate', [line.replace(' 0 222 ', ' 0 111 ') if line == seed else line
+                              for line in records], 'unsupported functional SystemTime'),
+                    ('provenance', [line[:line.rfind('"declared')] + '"   "' if line == seed else line
+                                    for line in records], 'unsupported functional SystemTime'),
+                    ('duplicate', records + [seed], 'duplicate boot record'),
+                    ('startup-profile', [line for line in records
+                                         if not line.startswith('system_time_init_profile ')],
+                     'requires the explicit startup profile')):
+                with self.subTest(name=name):
+                    completed, _ = self.invoke(root, self.manifest(images, extra=malformed), 1000)
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    self.assertIn(expected, completed.stderr)
+
     def _software_cause_fixture(self, root: Path, selector: str, bit: int = 0x200):
         images, base, _, _, _ = self._kirk_async_fixture(
             root, prefix=[0x40026800, 0x34420000 | bit, 0x40826800, 0x40036800])

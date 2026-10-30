@@ -7,6 +7,7 @@
 #include "kirk_device.hpp"
 #include "machine_memory.hpp"
 #include "scheduler.hpp"
+#include "guest_clock.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -426,6 +427,148 @@ void system_time_init_is_exact_and_fail_closed() {
   require(!disabled.write(main, kSystemTimePhysical + 0x0cU, 4U, 1U, fault) &&
               !disabled.valid(0U),
           "profile-off SystemTime endpoint admitted a write");
+}
+
+pcpu::CpuState functional_system_time_caller() {
+  pcpu::CpuState state(pcpu::CoreId::Main, 0x88000000U);
+  state.cop0.status = 0x8600U;
+  state.cop0.config = 0x480U;
+  state.cop0.config_valid = true;
+  state.cop0.interrupt_latch_profile = pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  state.interrupt_control_valid = true;
+  state.interrupt_control_enabled = false;
+  return state;
+}
+
+void initialize_functional_system_time(pmem::BootSystemTime& endpoint,
+                                       const pcpu::CpuState& state) {
+  pcpu::MemoryFault fault;
+  for (const auto& write : std::array<std::pair<std::uint32_t, std::uint32_t>, 5>{{
+           {0xcU, 1U}, {8U, 0x30U}, {0x10U, 0U}, {4U, 0xf0000000U}, {0U, 0U}}}) {
+    require(endpoint.write(state, kSystemTimePhysical + write.first, 4U,
+                           write.second, fault), "functional SystemTime startup write rejected");
+  }
+}
+
+void system_time_functional_seed_progression_and_rejections() {
+  pmem::BootSystemTime endpoint(pmem::BootSystemTimeClockSeed{
+      0xfffffffeU, 100U, 222U, "explicit caller clock fixture; not a reset epoch"});
+  auto state = functional_system_time_caller();
+  state.retired_cycles = 100U;
+  state.count_active_cycles_valid = true;
+  state.count_active_cycles = 7U;
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xdeadbeefU;
+  const auto empty = endpoint.checkpoint();
+  require(!endpoint.read(state, kSystemTimePhysical, 4U, value, fault) &&
+              value == 0xdeadbeefU && endpoint.checkpoint() == empty,
+          "functional read admitted an incomplete startup prefix");
+  initialize_functional_system_time(endpoint, state);
+  const auto initialized = endpoint.checkpoint();
+  for (const auto& sample : std::array<std::pair<std::uint64_t, std::uint32_t>, 4>{{
+           {100U, 0xfffffffeU}, {321U, 0xfffffffeU}, {322U, 0xffffffffU}, {544U, 0U}}}) {
+    state.retired_cycles = sample.first;
+    require(endpoint.read(state, kSystemTimePhysical, 4U, value, fault) &&
+                value == sample.second && endpoint.checkpoint() == initialized &&
+                state.count_active_cycles == 7U,
+            "functional clock lost its phase/wrap or used the active-only domain");
+  }
+  state.retired_cycles = 99U;
+  value = 0xdeadbeefU;
+  require(!endpoint.read(state, kSystemTimePhysical, 4U, value, fault) &&
+              value == 0xdeadbeefU && endpoint.checkpoint() == initialized,
+          "pre-epoch functional clock read changed state/output");
+  state.retired_cycles = 544U;
+  require(!endpoint.read(state, kSystemTimePhysical + 4U, 4U, value, fault) &&
+              !endpoint.read(state, kSystemTimePhysical, 1U, value, fault) &&
+              value == 0xdeadbeefU && endpoint.checkpoint() == initialized,
+          "functional clock admitted unsupported registers/widths");
+  require(!endpoint.write(state, kSystemTimePhysical + 4U, 4U, 123U, fault) &&
+              !endpoint.write(state, kSystemTimePhysical, 4U, 123U, fault) &&
+              endpoint.checkpoint() == initialized,
+          "functional clock silently admitted alarm or counter reload semantics");
+  state.set_base_privilege(pcpu::PrivilegeMode::User);
+  require(!endpoint.read(state, kSystemTimePhysical, 4U, value, fault) &&
+              value == 0xdeadbeefU && endpoint.checkpoint() == initialized,
+          "functional clock admitted an unsupported caller");
+  for (const auto& seed : std::array<pmem::BootSystemTimeClockSeed, 3>{{
+           {0U, 0U, 0U, "unsupported zero rate"},
+           {0U, 0U, 111U, "unsupported alternate rate"},
+           {0U, 0U, 222U, "   "}}}) {
+    bool rejected = false;
+    try { pmem::BootSystemTime invalid(seed); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "functional clock accepted invalid rate/provenance");
+  }
+  pmem::BootSystemTime unseeded(pmem::BootSystemTimeProfile::SeededFunctionalClock01g);
+  state = functional_system_time_caller();
+  initialize_functional_system_time(unseeded, state);
+  require(!unseeded.read(state, kSystemTimePhysical, 4U, value, fault) &&
+              value == 0xdeadbeefU,
+          "functional profile substituted an implicit epoch");
+}
+
+void system_time_functional_clock_includes_scheduler_idle_events() {
+  pmem::BootSystemTime endpoint(pmem::BootSystemTimeClockSeed{
+      10U, 0U, 222U, "explicit idle/event clock fixture"});
+  auto main = functional_system_time_caller();
+  initialize_functional_system_time(endpoint, main);
+  main.runnable = false;
+  main.count_active_cycles_valid = true;
+  main.count_active_cycles = 0U;
+  pcpu::CpuState media(pcpu::CoreId::MediaEngine);
+  media.runnable = false;
+  struct Memory final : pcpu::Memory {
+    pmem::BootSystemTime& endpoint;
+    bool admit_event_barrier{};
+    explicit Memory(pmem::BootSystemTime& source) : endpoint(source) {}
+    pcpu::MemoryCapabilityStatus dispatch_barrier(pcpu::MemoryBarrierReason reason) noexcept override {
+      // This storage double has no executable leases. Explicitly admit only
+      // its exercised scheduled-event boundary; keep all other barriers closed.
+      return admit_event_barrier && reason == pcpu::MemoryBarrierReason::ScheduledEvent
+          ? pcpu::MemoryCapabilityStatus::Success : pcpu::MemoryCapabilityStatus::Unsupported;
+    }
+    bool fetch_u32(const pcpu::CpuState&, std::uint32_t address,
+                   std::uint32_t& value, pcpu::MemoryFault&) override {
+      constexpr std::array<std::uint32_t, 3> words{0x3c08bc60U, 0x8d020000U, 0U};
+      if (address < 0x88000000U || address >= 0x8800000cU || (address & 3U)) return false;
+      value = words[(address - 0x88000000U) / 4U];
+      return true;
+    }
+    bool load(const pcpu::CpuState& state, std::uint32_t address,
+              std::uint32_t size, std::uint32_t& value, pcpu::MemoryFault& fault) override {
+      return address == 0xbc600000U && endpoint.read(state, kSystemTimePhysical, size, value, fault);
+    }
+    bool store(const pcpu::CpuState&, std::uint32_t, std::uint32_t,
+               std::uint32_t, pcpu::MemoryFault&) override { return false; }
+    bool load_u32x4(const pcpu::CpuState&, std::uint32_t,
+                    std::array<std::uint32_t, 4>&, pcpu::MemoryFault&) override { return false; }
+    bool store_u32x4(const pcpu::CpuState&, std::uint32_t,
+                     const std::array<std::uint32_t, 4>&, pcpu::MemoryFault&) override { return false; }
+  } memory(endpoint);
+  struct Hooks final : pcpu::SchedulerHooks {
+    bool before_barrier(pcpu::BarrierReason, pcpu::CoreId, pcpu::CoreId,
+                        std::uint64_t) noexcept override { return true; }
+    void deliver_event(const pcpu::ScheduledEvent&, pcpu::CpuState& state,
+                       pcpu::CpuState&) noexcept override { state.runnable = true; }
+  } hooks;
+  pcpu::CooperativeScheduler scheduler;
+  scheduler.schedule(222000U, pcpu::CoreId::Main, 1U);
+  const pcpu::CountClock active_clock(pcpu::CountClockProfile{
+      0U, 0U, 1U, 1U, "idle active-Count control", "synthetic active clock input"});
+  const auto rejected = scheduler.run(main, media, memory, pcpu::Interpreter{}, 3U,
+      pcpu::InstructionTiming::fixed_one(), &hooks, nullptr, &active_clock);
+  require(rejected.reason == pcpu::StopReason::BarrierRejected &&
+              rejected.instructions == 0U && rejected.events == 0U &&
+              main.retired_cycles == 0U && main.count_active_cycles == 0U && !main.runnable,
+          "unadmitted event barrier took partial CPU/clock effects");
+  memory.admit_event_barrier = true;
+  const auto result = scheduler.run(main, media, memory, pcpu::Interpreter{}, 3U,
+      pcpu::InstructionTiming::fixed_one(), &hooks, nullptr, &active_clock);
+  require(result.instructions == 3U && result.events == 1U &&
+              main.read_gpr(2U) == 1010U && main.retired_cycles == 222003U &&
+              main.count_active_cycles == 3U && scheduler.cycle() == 222003U,
+          "SystemTime failed to include idle/event time independently of active Count");
 }
 
 void systimer0_unknown_mode_store_is_exact_and_fail_closed() {
@@ -1171,6 +1314,8 @@ int main() {
     nmi_ack_rejections_preserve_endpoint_state();
     bus_clock_profile_is_retained_qualified_and_routed();
     system_time_init_is_exact_and_fail_closed();
+    system_time_functional_seed_progression_and_rejections();
+    system_time_functional_clock_includes_scheduler_idle_events();
     systimer0_unknown_mode_store_is_exact_and_fail_closed();
     systimer1_poststore_read_is_exact_and_routed();
     systimer2_poststore_read_is_exact_and_routed();

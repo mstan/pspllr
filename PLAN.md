@@ -663,8 +663,8 @@ effects and a canonical epoch remain HW-SYSTEMTIME-EPOCH-001. Jpcsp's ignored
 startup-zero write is a source model; uOFW getters are TODO. Active-only Count
 is not a free-running SystemTime source. Existing read remains unsupported;
 no production change, new canonical replay, epoch seed or hardware probe.
-Gap recorded; fresh independent/root/PR disposition pending before any next
-implementation.0families qualified; MMX/optimization/held52 remain held.
+Gap recorded; independent/root/frozen-index/SAME remote disposition now passes;
+follow the current cursor below for the next bounded implementation.0families qualified; MMX/optimization/held52 remain held.
 [SystemTime caller/evidence audit](docs/PSPLLR_XMB_SYSTEMTIME_CONTRACT_RESULTS.md).
 
 Independent SystemTime caller/evidence audit passes all five original caller
@@ -675,8 +675,52 @@ frozen history and9WIP/4held/35cache remain exact. Scope clarified: audit/seed
 alone gives no consumer/family pass; future supported explicit contracts remain
 eligible through normal gates, with no universal hardware-probe prerequisite.
 Documentation/evidence PR only; epoch/read gap stays unresolved in both Beads
-issues. Five-doc rollup/frozen-index/SAME remote gates pending; no next item yet.
+issues. Five-doc rollup/frozen-index/SAME remote gates now pass; follow the current cursor below.
 Q1/F01 stays open,0families qualified; no production change or canonical replay.
+
+Current cursor after SystemTime audit PR16: OPEN/UNMERGED atc98e2226/basebe0e9842.
+Five original caller cases, full raw1700-byte/FNV/all12rows and root ALL complete
+receipts/original reviewer failure pass. All five frozen index blobs exact
+6bc64b8d; SAME actual remote/root receipt exact1f99575b verifies every actual
+GitHub blob, parent, refs,11source snapshots and9WIP/4held/35cache. Final88f87fb1
+and root entire final receipt/ALL27 evidence pins/scope/zero new controls pass.
+Reviewed five-document snapshot retained under xmb-reference-systemtime-06.
+Only caller/evidence audit closes; existing `.23.4`/`.30.17.7`, startup epoch,
+strict device read and Q1/F01 stay open,0families qualified. No production change.
+ONE next: implement a separately identified source-backed functional SystemTime
+read selection under `.23.4`, with explicit epoch/rate/provenance and coherent
+deterministic guest time across idle/events. Preserve unsupported strict startup
+and HW-SYSTEMTIME-EPOCH-001; reject unsupported alarm/control behavior. Validate
+original caller and smallest actual firmware route, then fresh independent/root
+ALL/PR/SAME remote gates. Declared inputs are not measured cold-boot facts;
+future supported contracts retain normal qualification, no universal hardware
+probe prerequisite. Keep MMX/optimization/held52/hardware probes held.
+No usable-kernel/XMB/maintained-consumer/family/HLE/performance pass.
+
+Q1/F01 explicit functional SystemTime candidate builds asbf2f8244. Separate
+declared epoch/rate/provenance uses Main scheduler elapsed time across idle/
+events, not active-only Count; strict startup/read and HW epoch gap remain.
+Two focused suites and five original caller cases through the actual selected
+endpoint pass; original policy2names and missing-event-barrier fixture failure
+are retained/reproduced. No production change during fixture correction.
+Unchanged62images/records/30m budget except one explicit clock record: strict
+report byte-exactc19fb858; two functional reports exact82592ec8 advance104 to
+23,223,673instructions/23,931,531cycles. Actual LW8803d4f4 atcycle23,931,426
+reads1a517. Next rejection CTC1/FCR31 at8802324c/44daf800, corpus-unrepresented
+FP exception-enable write. Fresh independent/root ALL/PR/SAME remote gates
+pending; do not implement that boundary or advance before disposition.
+No hardware epoch/usable kernel/XMB/consumer/family/HLE/performance pass;
+0families qualified, MMX/optimization/held52 remain held.
+[Functional SystemTime evidence](docs/PSPLLR_XMB_FUNCTIONAL_SYSTEMTIME_RESULTS.md).
+
+Independent functional SystemTime review passes without findings. Root ALL
+reproduces entire deterministic result/stages/clock/caller behavior and both
+original failure controls byte-exactly. Six arithmetic vectors,28 rejection
+cases,4invalid inputs,5original callers,3real CLI methods and real idle/event
+suite pass. Four compiled-source snapshots, immutable P6 history and9/4/35
+protected identities remain exact. No extra canonical replay or source change.
+Nine-path frozen-index/PR/SAME remote/final gates pending; do not advance FCR31.
+Q1/F01 stays open,0families; no hardware epoch/kernel/XMB/HLE/performance pass.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|

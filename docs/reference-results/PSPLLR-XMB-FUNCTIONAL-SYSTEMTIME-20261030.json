@@ -1,0 +1,489 @@
+{
+  "schema": "pspllr.xmb-functional-systemtime.v1",
+  "date": "2026-10-30",
+  "status": "independent-and-root-functional-pass-exact-pr-gates-pending",
+  "source_base": "c98e222679ed3d508a2405828e520b68a45d25db",
+  "owning_issues": [
+    "beads-tud.23.4",
+    "beads-tud.30.17.7"
+  ],
+  "source_files": [
+    {
+      "relative": "runtime/src/memory/boot_system_time.hpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\memory\\boot_system_time.hpp",
+      "bytes": 8671,
+      "sha256": "5d3c6edeb9dc1e2642841cc2a0a42f67d3ede8babd094d4a1bd39a5d6dd54cd4"
+    },
+    {
+      "relative": "runtime/src/boot/boot_main.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\boot\\boot_main.cpp",
+      "bytes": 150432,
+      "sha256": "384b9070541e2f6b79ae5cf5b17b4e3cad666294ef29cf3c9d7759b3d306e508"
+    },
+    {
+      "relative": "tests/m0/boot_peripherals_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_peripherals_test.cpp",
+      "bytes": 69089,
+      "sha256": "6da0cdef867a900a5507ae03a20731c64287312cc2e9de5b805cf301c627fec3"
+    },
+    {
+      "relative": "tests/m0/boot_runtime_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_runtime_test.py",
+      "bytes": 222637,
+      "sha256": "f30870ead250ba678df27e97923f95ed577677206e0fe63cab3ba02152dabf70"
+    }
+  ],
+  "runtime": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\build-candidate\\runtime\\psp-runtime.exe",
+    "bytes": 1064489,
+    "sha256": "bf2f82442abc39f1677758327e51a99a637ed77bfaa045b1782a77b275b325f9"
+  },
+  "contract": {
+    "selector": "psp-1000-main-systemtime-functional-v1",
+    "time_domain": "Main cooperative scheduler retired timeline including idle/event advancement, separate from active-only Count",
+    "inputs": "Explicit 32-bit counter, 64-bit epoch cycle, supported222 cycles/microsecond, zero epoch fractional phase, nonblank bounded provenance",
+    "counter": "seed + floor((Main timeline cycle - epoch cycle)/222), modulo2^32",
+    "initialization": "All five retained literal startup writes required; offset0 zero is record-only and never rebases declared time",
+    "read_scope": "Aligned32-bit offset0, Main kernel/Config480/matching known Status.IE latch, no LL/EXL/ERL/pending exception/delay",
+    "rejected": "Missing seed/startup, before epoch, unsupported caller/register/width, nonliteral alarm/control/counter-reload writes",
+    "checkpoint": "Functional v2 identity retains all seeds/provenance and literal register state; original strict v1 bytes unchanged",
+    "physical_startup_epoch_qualified": false,
+    "selection_fixed_before_execution": true
+  },
+  "source_model": {
+    "reference": "Pinned source/evidence inventory in PSPLLR-XMB-SYSTEMTIME-CONTRACT-20261030.json",
+    "interpretation": "Jpcsp record-only startup-zero behavior is an explicit source-backed inference, not measured PSP reset semantics; no reference code copied",
+    "hardware_gap": "HW-SYSTEMTIME-EPOCH-001 remains unresolved; no universal hardware-probe prerequisite is introduced"
+  },
+  "tests": {
+    "status": "PASS",
+    "stages": [
+      {
+        "name": "original-idle-fixture-failure",
+        "exit": 1,
+        "expected": 1,
+        "seconds": 0.37435009999990143
+      },
+      {
+        "name": "build-fixed-idle-fixture",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 5.017321700000139
+      },
+      {
+        "name": "fixed-boot-peripherals-suite",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 0.8670196000002761
+      }
+    ],
+    "source_base": "c98e222679ed3d508a2405828e520b68a45d25db",
+    "candidate_source_sha256": {
+      "runtime/src/memory/boot_system_time.hpp": "5d3c6edeb9dc1e2642841cc2a0a42f67d3ede8babd094d4a1bd39a5d6dd54cd4",
+      "runtime/src/boot/boot_main.cpp": "384b9070541e2f6b79ae5cf5b17b4e3cad666294ef29cf3c9d7759b3d306e508",
+      "tests/m0/boot_peripherals_test.cpp": "6da0cdef867a900a5507ae03a20731c64287312cc2e9de5b805cf301c627fec3",
+      "tests/m0/boot_runtime_test.py": "f30870ead250ba678df27e97923f95ed577677206e0fe63cab3ba02152dabf70"
+    },
+    "runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1064489,
+      "sha256": "bf2f82442abc39f1677758327e51a99a637ed77bfaa045b1782a77b275b325f9"
+    },
+    "runtime_unchanged_through_test_fixture_fix": true,
+    "passed_registered_suites": [
+      "psprecomp-boot-runtime",
+      "psprecomp-boot-peripherals"
+    ],
+    "CLI_methods": 72,
+    "new_CLI_methods": 3,
+    "new_device_test_groups": 2,
+    "original_policy_failure_reproduced": true,
+    "original_idle_fixture_failure_reproduced": true,
+    "canonical_runs": 0,
+    "device_epoch_or_family_qualified": false
+  },
+  "original_caller": {
+    "status": "PASS-original-caller-through-functional-endpoint-and-actual-firmware-read",
+    "behavior": {
+      "status": "PASS",
+      "scope": "original caller through selected functional SystemTime with declared epoch/data inputs",
+      "cases": [
+        {
+          "name": "zero-sample",
+          "sample": 0,
+          "previous": 0,
+          "high_input": 0,
+          "low_return": 0,
+          "high_return": 0
+        },
+        {
+          "name": "different-epoch",
+          "sample": 65536,
+          "previous": 0,
+          "high_input": 0,
+          "low_return": 65536,
+          "high_return": 0
+        },
+        {
+          "name": "last-before-wrap",
+          "sample": 4294967295,
+          "previous": 0,
+          "high_input": 2,
+          "low_return": 4294967295,
+          "high_return": 2
+        },
+        {
+          "name": "carry-at-wrap",
+          "sample": 0,
+          "previous": 4294967295,
+          "high_input": 2,
+          "low_return": 0,
+          "high_return": 3
+        },
+        {
+          "name": "nonzero-after-wrap",
+          "sample": 7,
+          "previous": 4294967280,
+          "high_input": 2,
+          "low_return": 7,
+          "high_return": 3
+        }
+      ],
+      "existing_endpoint_read": "rejected-without-effects",
+      "runtime_changed": false,
+      "selected_functional_device_executed": true,
+      "hardware_epoch_qualified": false
+    },
+    "original_fragment_sha256": "2191e8ef8b8164088de3b2fd4d959f8de9292672f9bff62bd5dc64fdf572f3bb",
+    "caller_scheduler_instructions_per_case": 16,
+    "actual_firmware_read_witness": {
+      "sequence": 23223568,
+      "pc": "0x8803d4f4",
+      "cycle": 23931426,
+      "access": {
+        "kind": "load",
+        "address": "0xbc600000",
+        "size": 4,
+        "value": "0x0001a517",
+        "accepted": true,
+        "detail": ""
+      }
+    },
+    "added_firmware_replays": 0,
+    "new_production_changes": 0,
+    "hardware_epoch_or_family_qualified": false
+  },
+  "actual_runtime": {
+    "status": "PASS-explicit-functional-SystemTime-prefix-strict-epoch-gap-preserved",
+    "stages": [
+      {
+        "name": "canonical-strict",
+        "exit": 2,
+        "seconds": 30.813109600000644
+      },
+      {
+        "name": "canonical-functional-01",
+        "exit": 2,
+        "seconds": 29.39512079999986
+      },
+      {
+        "name": "canonical-functional-02",
+        "exit": 2,
+        "seconds": 29.58662599999934
+      }
+    ],
+    "strict_baseline_byte_exact": true,
+    "new_reports_byte_exact": true,
+    "functional_report": {
+      "sha256": "82592ec80cb9767953b623a5e2a7502bbddb5a73e9512136522f3b99c4ed85b9",
+      "retired_instructions": 23223673,
+      "cycle": 23931531,
+      "stop_reason": "cpu_fault",
+      "first_failure": {
+        "pc": "0x8802324c",
+        "cycle": 23931531,
+        "word": "0x44daf800"
+      },
+      "pc": "0x8802324c",
+      "fault": {
+        "kind": 7,
+        "pc": "0x8802324c",
+        "word": "0x44daf800",
+        "address": "0x8802324c",
+        "message": "CTC1 FCR31 write would enable a floating-point exception, which is corpus-unrepresented"
+      },
+      "clock": {
+        "counter_seed": "0x00000000",
+        "epoch_cycle": 0,
+        "cycles_per_microsecond": 222,
+        "fractional_phase_at_epoch": 0,
+        "seed_evidence": "Declared exploratory counter0 at scheduler cycle0; nominal222cycles/us and phase0; source-backed record-only startup-zero model, not a cold-reset capture; HW-SYSTEMTIME-EPOCH-001 unresolved",
+        "time_domain": "Main scheduler retired timeline including idle/event advancement",
+        "startup_zero_write": "record-only; does not rebase declared clock",
+        "hardware_epoch_qualified": false
+      }
+    },
+    "runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1064489,
+      "sha256": "bf2f82442abc39f1677758327e51a99a637ed77bfaa045b1782a77b275b325f9"
+    },
+    "instruction_budget_unchanged": 30000000,
+    "only_input_change": "one explicit functional SystemTime clock record",
+    "all_62_owned_images_unchanged": true,
+    "startup_epoch_hardware_qualified": false,
+    "usable_kernel": false,
+    "owned_xmb_frame": false,
+    "family_complete": false,
+    "hle_lle_agreement": false,
+    "performance_claim": false
+  },
+  "initial_failures": {
+    "source_policy": "First build stopped before compilation on two external-oracle names in runtime surfaces; exact original checker rejection reproduced, attribution retained in documentation/provenance",
+    "idle_test": "Memory fixture did not admit scheduled-event barrier; original executable failure reproduced, fixture now tests rejected pre-effect boundary then admitted event; production unchanged"
+  },
+  "next_observed_boundary": {
+    "first_failure": {
+      "pc": "0x8802324c",
+      "cycle": 23931531,
+      "word": "0x44daf800"
+    },
+    "fault": {
+      "kind": 7,
+      "pc": "0x8802324c",
+      "word": "0x44daf800",
+      "address": "0x8802324c",
+      "message": "CTC1 FCR31 write would enable a floating-point exception, which is corpus-unrepresented"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\intake.json",
+      "bytes": 1594,
+      "sha256": "67c4876b3d198a69c73daa735b1ffd78a286fb8af0436edc97c61797dfb38c89"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\scope-note.txt",
+      "bytes": 1017,
+      "sha256": "904920f71048308c30ee3b08814bb992b12bffa0777c2ea52b205fc2ba30bb8b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\storage-before-build.json",
+      "bytes": 2508,
+      "sha256": "8046d66060c21617118bd11816f69eaff235d10d9ff0719fc705977bc4dfeb44"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\build-and-test.py",
+      "bytes": 2929,
+      "sha256": "c472cb3bf26425f743e1e4d60a36ba32baa7abd04b54748bfe504a6fc0d15071"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\build-result.json",
+      "bytes": 843,
+      "sha256": "b4eaad44ff87b6aa5c963219e49b58babceaa5f862ea37cade6daef78d7048a3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\build.stdout",
+      "bytes": 873,
+      "sha256": "df62839f1d9b1b25481e8140aa1d70db84e5cda6c049856c87bc103f52badc5f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\continue-build.py",
+      "bytes": 2756,
+      "sha256": "f201d6c177e326c58192d76609e5f019a68b1a69497b704f4826ece61943011d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\continued-build-stages.json",
+      "bytes": 283,
+      "sha256": "0a463e67b2fe4829797270f9f37ec8cb3f751ea50960f1ce529c621142bd3a9b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-tests-result-initial.json",
+      "bytes": 1303,
+      "sha256": "0dcc8eda9b81d934d591c883d02b81d2800058b0f6e04ac352eccce2bbc5a208"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\boot-peripherals-attempt01.cpp",
+      "bytes": 68109,
+      "sha256": "af9fa3c0e83b1415b9427f6d91236934834ddb76acb5cfc65331011a1ddaf672"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\boot-peripherals-attempt01.exe",
+      "bytes": 826790,
+      "sha256": "d6f2e7136a176ce30d465dc5695f21c15ffe053a89d51deb654b901844cb5c33"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\reproduce-original-policy.py",
+      "bytes": 1487,
+      "sha256": "4bff5842a0837de9596de23c389ad88bf0e0828fd536317acb8e6c1785e9edb1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-original-policy.json",
+      "bytes": 456,
+      "sha256": "9f15be3b3c3ec41c74775e0358296c2ba3f0fab485ac1fcb4a4706c42be59175"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\finish-root-tests.py",
+      "bytes": 3003,
+      "sha256": "e3dbd832faff689cb3f8f2bd91a22edffb65b6b3e0a1b6dcbba6a750c98b8626"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-tests-result.json",
+      "bytes": 1623,
+      "sha256": "dada7a52f2068a6f079e7cf55c675d5892c6a65ed54de84406e9be3d56cacc61"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\final-test-stages.json",
+      "bytes": 363,
+      "sha256": "a65ea51a824b1555db0b097b1ccc5247c495edcd82f8252833d68ae7b09f6f5e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\input-readiness.json",
+      "bytes": 15775,
+      "sha256": "edcb5a7f0f7b6ad1d8ffb6ff6c9464c5140012e1b98910a9a7f915aa35077365"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\canonical-functional.handoff.txt",
+      "bytes": 228917,
+      "sha256": "b1fb60b69d0889013cecc53de666c240399956ed6587bfef99ef39fbad29a688"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\run-canonical.py",
+      "bytes": 4442,
+      "sha256": "096be6bc39dfb13e77ff05ad93112b92b1003442dadecff1cd7c58c4c2a7d99c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\canonical-stages.json",
+      "bytes": 285,
+      "sha256": "f489ae9e31fe6ea6da61005a1412a323c2bafabbde63562e7d713cc620398740"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\canonical-result.json",
+      "bytes": 2238,
+      "sha256": "6e83fbc5cc964dfc7e48854f38f1f23d2bb375c1c4fcebd51e93c88ed2f830d7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\canonical-strict\\last_run_report.json",
+      "bytes": 1239422,
+      "sha256": "c19fb858ead1b74ac56d3b935f906a35437d84e6a0ebad964454b2b2f6295818"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\canonical-functional-01\\last_run_report.json",
+      "bytes": 1239373,
+      "sha256": "82592ec80cb9767953b623a5e2a7502bbddb5a73e9512136522f3b99c4ed85b9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\canonical-functional-02\\last_run_report.json",
+      "bytes": 1239373,
+      "sha256": "82592ec80cb9767953b623a5e2a7502bbddb5a73e9512136522f3b99c4ed85b9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\original-caller-probe.cpp",
+      "bytes": 6702,
+      "sha256": "37e2af20d94342ac68da13014a4f97105370c5ecd8f1f1979ff248a8598bd47a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\run-original-caller.py",
+      "bytes": 3571,
+      "sha256": "7c67a46b399f4447236904390410d4857fd9abda0fee723cccae3b4fe13e8522"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-original-caller\\result.json",
+      "bytes": 1864,
+      "sha256": "34cdf9bc4370d5f86e0661cee5f921ebdc31d677cef5dbeffd1e1382bcaf5a4c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-original-caller\\stages.json",
+      "bytes": 91,
+      "sha256": "94bac240b52f889e2e416b4379a9f1606292d7430c8054f1f5968d89218feddc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\pool-build-01.json",
+      "bytes": 1759,
+      "sha256": "3c3bc06a493738c9abcb6d179c483e04d959e9dfa6ca990f7b1d4310e1ec9448"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\pool-build-02.json",
+      "bytes": 1756,
+      "sha256": "7f734299b9bc00b17ee68c5e14dbf6e08330a73517db61148ebdeab391aff12d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\pool-build-03.json",
+      "bytes": 1745,
+      "sha256": "2aab5a5ca79aab1b11bd857286088277077f96c9b3d2a50b2a1b203470759e8b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\pool-canonical-01.json",
+      "bytes": 1778,
+      "sha256": "d347e3ea63d921ba9ec26a7369012ca1f252bc673bdfa8d903d72ac53cc96a9e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\pool-original-caller-01.json",
+      "bytes": 1757,
+      "sha256": "9fc4d34350ce4411ac8947d4516195260501e9af9a65e36ee01010fd68f6988a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\preservation.json",
+      "bytes": 11257,
+      "sha256": "5e7ba5772371098315fea1b26955d5c92b1f9518e4b719b2f1a2781336a6e7b1"
+    }
+  ],
+  "completion": {
+    "hardware_epoch": false,
+    "usable_kernel": false,
+    "owned_xmb_frame": false,
+    "maintained_bounded_XMB_consumer": false,
+    "family_complete": false,
+    "hle_lle_agreement": false,
+    "performance_claim": false,
+    "optimization_complete": false
+  },
+  "next_implementation_authorized": false,
+  "source_policy": {
+    "modes": [
+      "stubs",
+      "purity"
+    ],
+    "result": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\policy-root\\policy-result.json",
+      "bytes": 92,
+      "sha256": "8f982137d5ca7cc189cd811a2f18848cbb12603d5c6a691bd2affa64049b6eec"
+    },
+    "capacity": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\pool-source-policy-01.json",
+      "bytes": 1762,
+      "sha256": "367821ae187a9dcfc29dcd9e3f98b8ebe991a27bc718092e2f16edffa4af1d80"
+    }
+  },
+  "independent_review": {
+    "review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\validator\\review-initial.json",
+      "bytes": 4855,
+      "sha256": "ae451285d3d5d0a022e565efedae20eeda0fd80b23f4eec4641360071c2e1c66"
+    },
+    "root_ALL_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-review-proof.json",
+      "bytes": 2378,
+      "sha256": "b61f46748eaafa27288b0a7af55ac1e64cddd4dc09d26b5cbdd3e4d16035ba8d"
+    },
+    "all_added_controls_reproduced": true,
+    "arithmetic_vectors": 6,
+    "rejected_caller_access_startup_cases": 28,
+    "invalid_input_cases": 4,
+    "original_selected_caller_cases": 5,
+    "focused_real_CLI_methods": 3,
+    "whole_deterministic_result_stages_behavior_callers_and_original_failures_byte_exact": true,
+    "original_policy_rejections_reproduced": 2,
+    "original_missing_event_barrier_fixture_failure_reproduced": true,
+    "historical_P6_eleven_source_snapshots_five_documents_and_receipts_exact": true,
+    "preservation": [
+      9,
+      4,
+      35
+    ],
+    "findings": [],
+    "additional_canonical_replays": 0,
+    "hardware_probes": 0,
+    "next_implementation_authorized": false
+  }
+}

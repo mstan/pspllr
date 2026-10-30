@@ -366,22 +366,21 @@
     "reference_layout_evidence": "PSPLLR-XMB-REFERENCE-LAYOUT-20261029.json",
     "reference_layout_status": "PR14 open/unmerged; independent/root ALL and exact nine-blob remote gate pass; bounded layout repair only",
     "reference_next_observed_boundary": {
-      "pc": "0x8803d4f4",
-      "cycle": 23931426,
-      "word": "0x8d4a0000",
-      "access": "load",
-      "address": "0xbc600000",
-      "detail": "SystemTime reads are not yet qualified"
+      "pc": "0x8802324c",
+      "cycle": 23931531,
+      "word": "0x44daf800"
     },
     "usable_kernel_qualified": false,
     "owned_xmb_frame_qualified": false,
     "hle_lle_family_agreement_qualified": false,
     "performance_qualified_by_this_slice": false,
     "older_baselines_and_notes": "Historical evidence retained; PLAN supersedes their execution ordering",
-    "current_plan_instruction": "Complete SystemTime caller/epoch-gap independent review/root ALL/PR-or-Beads/SAME disposition before any next implementation; no assumed seed or hidden fallback.",
+    "current_plan_instruction": "Complete functional SystemTime independent/root ALL/PR/SAME remote disposition before any FCR31 implementation.",
     "reference_cause_status": "PR15 open/unmerged; independent/root ALL and exact fourteen-blob remote gate pass; bounded Cause RMW repair only",
     "reference_cause_evidence": "PSPLLR-XMB-REFERENCE-CAUSE-20261030.json",
     "reference_systemtime_evidence": "PSPLLR-XMB-SYSTEMTIME-CONTRACT-20261030.json",
-    "reference_systemtime_status": "independent caller/raw-capture audit and root ALL pass; epoch/read gap unresolved; documentation PR gates pending"
+    "reference_systemtime_status": "PR16 docs-only audit open/unmerged; independent/root ALL and exact five-blob remote gates pass; strict epoch/read gap unresolved",
+    "reference_functional_systemtime_evidence": "PSPLLR-XMB-FUNCTIONAL-SYSTEMTIME-20261030.json",
+    "reference_functional_systemtime_status": "Independent source/clock/caller review and root ALL pass; nine-path frozen-index/PR/SAME remote gates pending; no family or epoch qualification"
   }
 }
