@@ -366,9 +366,12 @@
     "reference_layout_evidence": "PSPLLR-XMB-REFERENCE-LAYOUT-20261029.json",
     "reference_layout_status": "PR14 open/unmerged; independent/root ALL and exact nine-blob remote gate pass; bounded layout repair only",
     "reference_next_observed_boundary": {
-      "pc": "0x8802324c",
-      "cycle": 23931531,
-      "word": "0x44daf800"
+      "pc": "0x8800d7a0",
+      "cycle": 23938432,
+      "word": "0xbc780000",
+      "access": "cache",
+      "address": "0x08400000",
+      "detail": "CACHE create-dirty admits only K0 Main RAM operands"
     },
     "usable_kernel_qualified": false,
     "owned_xmb_frame_qualified": false,
@@ -381,6 +384,26 @@
     "reference_systemtime_evidence": "PSPLLR-XMB-SYSTEMTIME-CONTRACT-20261030.json",
     "reference_systemtime_status": "PR16 docs-only audit open/unmerged; independent/root ALL and exact five-blob remote gates pass; strict epoch/read gap unresolved",
     "reference_functional_systemtime_evidence": "PSPLLR-XMB-FUNCTIONAL-SYSTEMTIME-20261030.json",
-    "reference_functional_systemtime_status": "Independent source/clock/caller review and root ALL pass; nine-path frozen-index/PR/SAME remote gates pending; no family or epoch qualification"
+    "reference_functional_systemtime_status": "PR17 open/unmerged; independent/root ALL, frozen nine blobs, SAME actual remote/root whole receipt/final ALL28 pins PASS; only explicit functional prefix closes; no epoch/kernel/XMB/family/HLE/performance qualification",
+    "reference_functional_systemtime_pr": {
+      "number": 17,
+      "head": "60ec4fde6f54872efe2cee8d4a2d46968ce648b0",
+      "base": "c98e222679ed3d508a2405828e520b68a45d25db",
+      "url": "https://github.com/mstan/psprecomp/pull/17",
+      "merged": false
+    },
+    "reference_functional_systemtime_final": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\validator\\disposition-final.json",
+      "bytes": 10358,
+      "sha256": "6c3fe9c6ae7b55016c9e9b748f4e12b70fe686b030b68cf1441185c05b078352"
+    },
+    "reference_functional_systemtime_root_final_readback": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-systemtime-07\\root-final-readback.json",
+      "bytes": 1639,
+      "sha256": "9f5974b5cb49800a4d9979d1bdafbb77c1da3485847aba3b7f044da154abb446"
+    },
+    "current_instruction": "Complete FCR31 control-transport independent/root ALL/exact PR/SAME remote/final gates; do not address next CACHE boundary yet",
+    "reference_fcr31_transport_evidence": "PSPLLR-XMB-FCR31-TRANSPORT-20261030.json",
+    "reference_fcr31_transport_status": "Independent review/root ALL PASS; historical identity finding resolved; thirteen-path frozen-index/PR/SAME remote/final gates pending; no family qualification"
   }
 }

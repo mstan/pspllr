@@ -5,10 +5,29 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <string>
 
 namespace psprecomp::cpu {
 namespace {
+
+bool scalar_cop1_computation(const allegrex::InstructionId id) noexcept {
+  using I = allegrex::InstructionId;
+  switch (id) {
+    case I::kAbss: case I::kNegs:
+    case I::kCfs: case I::kCuns: case I::kCeqs: case I::kCueqs:
+    case I::kColts: case I::kCults: case I::kColes: case I::kCules:
+    case I::kCsfs: case I::kCngles: case I::kCseqs: case I::kCngls:
+    case I::kClts: case I::kCnges: case I::kCles: case I::kCngts:
+    case I::kTruncws: case I::kCeilws: case I::kFloorws: case I::kCvtws:
+    case I::kCvtsw:
+    case I::kAdds: case I::kSubs: case I::kMuls: case I::kDivs:
+    case I::kSqrts:
+      return true;
+    default:
+      return false;
+  }
+}
 
 std::uint32_t branch_target(const std::uint32_t next_pc,
                             const std::int32_t immediate) {
@@ -621,6 +640,14 @@ std::optional<bool> Interpreter::interrupt_eligible_known(
   return interrupt_requested_known(state);
 }
 
+Interpreter::Interpreter(const ScalarCop1Profile profile)
+    : scalar_cop1_profile_(profile) {
+  if (profile != ScalarCop1Profile::CorpusPartial &&
+      profile != ScalarCop1Profile::ControlTransport) {
+    throw std::invalid_argument("unsupported scalar COP1 execution profile");
+  }
+}
+
 StepResult Interpreter::admit_interrupt(CpuState& state) const {
   if (!state.runnable) {
     return {StepStatus::NoAction, 0U, nullptr};
@@ -691,6 +718,18 @@ StepResult Interpreter::execute_fetched(
                  decoded.diagnostic);
   }
   const auto id = decoded.instruction->id;
+  if (scalar_cop1_profile_ == ScalarCop1Profile::ControlTransport &&
+      scalar_cop1_computation(id)) {
+    constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+    if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+      return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                             word, decoded.instruction, 1U);
+    }
+    return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                 "scalar COP1 computation is outside the control-transport profile; "
+                 "floating-point flags and exceptions remain unsupported",
+                 decoded.diagnostic);
+  }
   const bool delayed_control =
       decoded.instruction->control != allegrex::ControlFlow::kLinear &&
       decoded.instruction->control != allegrex::ControlFlow::kException;
@@ -2087,7 +2126,9 @@ StepResult Interpreter::execute_fetched(
     }
     case allegrex::InstructionId::kCtc1Fcr31: {
       // CTC1-to-FCR31: the fifth promoted scalar-COP1 slice, and a PARTIAL
-      // admission. The corpus-proven write mask (fpu_math.hpp's
+      // admission in the default CorpusPartial profile. The separate fixed
+      // ControlTransport profile below admits cause-clear writes and rejects
+      // all subsequent scalar computations. The corpus-proven mask (fpu_math.hpp's
       // kFcr31ProvenWritableMask, transcribed from fcr.expected's
       // updatefcr31 sequence) always executes as a full-register write --
       // every bit outside the mask reads back as zero, matching hardware.
@@ -2108,7 +2149,20 @@ StepResult Interpreter::execute_fetched(
       }
       const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
       const auto written = state.read_gpr(gpr);
-      if ((written & fpu::kFcr31EnableFieldMask) != 0U) {
+      if (scalar_cop1_profile_ == ScalarCop1Profile::ControlTransport) {
+        // fcr.expected proves full enable-field readback and subsequent
+        // control transport. This profile admits only cause-clear writes;
+        // it never runs scalar computation, so no armed exception is lost.
+        // E (bit17) is explicitly unrepresented/dangerous in fcr.c.
+        constexpr std::uint32_t kCauseAndUnimplemented = 0x0003f000U;
+        if ((written & kCauseAndUnimplemented) != 0U) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "control-transport FCR31 write requires clear cause/E bits; "
+                       "immediate floating-point exception behavior is unsupported",
+                       decoded.diagnostic);
+        }
+      } else if ((written & fpu::kFcr31EnableFieldMask) != 0U) {
         return fault(state, FaultKind::UnimplementedInstruction, word,
                      state.pc,
                      "CTC1 FCR31 write would enable a floating-point "

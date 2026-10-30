@@ -396,6 +396,8 @@ struct Handoff final {
   std::string system_time_init_profile;
   std::string system_time_read_profile;
   std::optional<mem::BootSystemTimeClockSeed> system_time_clock;
+  std::string scalar_cop1_profile;
+  std::string scalar_cop1_evidence;
   std::string systimer0_init_profile;
   std::string systimer1_init_profile;
   std::string systimer2_init_profile;
@@ -613,6 +615,14 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.system_time_init_profile);
       if (result.system_time_init_profile != kSystemTimeInitProfile) {
         throw std::runtime_error("unsupported SystemTime initialization profile");
+      }
+    } else if (key == "scalar_cop1_profile" && result.scalar_cop1_profile.empty()) {
+      fields >> std::quoted(result.scalar_cop1_profile)
+             >> std::quoted(result.scalar_cop1_evidence);
+      if (result.scalar_cop1_profile != "main-control-transport-v1" ||
+          result.scalar_cop1_evidence.find_first_not_of(" \t\r\n") == std::string::npos ||
+          result.scalar_cop1_evidence.size() > 65536U) {
+        throw std::runtime_error("unsupported scalar COP1 profile or evidence");
       }
     } else if (key == "system_time_clock" && !result.system_time_clock.has_value()) {
       std::string counter, epoch, rate;
@@ -1759,7 +1769,10 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!memory.seal_installation(owner)) throw std::runtime_error("could not seal boot installation");
   ObservedMemory observed(memory);
-  cpu::Interpreter interpreter;
+  const cpu::Interpreter interpreter(
+      handoff.scalar_cop1_profile.empty()
+          ? cpu::ScalarCop1Profile::CorpusPartial
+          : cpu::ScalarCop1Profile::ControlTransport);
   constexpr const char* count_clock_evidence =
       "HW-CP0-COUNT-001-20260907; raw SHA256 "
       "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8; "
@@ -2072,6 +2085,12 @@ int run(Handoff handoff, const fs::path& output,
       report << '}';
     }
     report << ']';
+  }
+  if (!handoff.scalar_cop1_profile.empty()) {
+    report << ",\"scalar_cop1_profile\":" << json_string(handoff.scalar_cop1_profile)
+           << ",\"scalar_cop1_evidence\":" << json_string(handoff.scalar_cop1_evidence)
+           << ",\"scalar_cop1_contract\":{\"cause_clear_writes_only\":true,"
+              "\"scalar_computation_supported\":false,\"floating_exception_delivery_supported\":false}";
   }
   if (system_time != nullptr) {
     if (handoff.system_time_clock.has_value()) {

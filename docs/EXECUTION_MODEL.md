@@ -363,6 +363,15 @@ every other field of the write, including cause and flags, still applies
 under the proven mask even when the instruction as a whole is later gated on
 a *different* write's enable bits, because the gate is evaluated once per
 instruction from the raw written word, not accumulated across instructions.
+A separate explicit reference-only `main-control-transport-v1` selection
+admits cause-clear FCR31 control restores, including the reached original
+00000e00 value, while rejecting all scalar computation/compares before effects.
+Cause/E writes also reject; CU1 exception priority remains. The Interpreter
+selection is fixed at construction, reported by the boot handoff, and refused
+by compiled dispatch before events/fetch. This neither changes the default
+partial corpus profile nor qualifies enabled floating-point exceptions; see
+[bounded FCR31 evidence](PSPLLR_XMB_FCR31_TRANSPORT_RESULTS.md).
+
 Integration is confirmed both ways: a `CTC1`-written `RM` is consumed by a
 following `CVT.W.S`, a `CTC1`-written `FS` is consumed by a following
 `MUL.S` flush-to-zero pair, and a `CTC1`-written `FCC0` is consumed by a

@@ -269,6 +269,53 @@ protected identities remain exact. No extra canonical replay or source change.
 Nine-path frozen-index/PR/SAME remote/final gates pending; do not advance FCR31.
 Q1/F01 stays open,0families; no hardware epoch/kernel/XMB/HLE/performance pass.
 
+Current cursor after functional SystemTime PR17: OPEN/UNMERGED at60ec4fde/
+basec98e2226. Independent review and root whole ALL pass, including6arithmetic/
+28rejection/4input controls,5original callers/3CLI/idle-event separation and both
+original failures. All9frozen blobs exactaac980ee; SAME actual GitHub/root whole
+remote receipt exact21b28796 verifies all9blobs/refs/parent/openunmerged/4compiled
+sources/history/9WIP/4held/35cache. SAME final6c3fe9c6 and root entire final
+receipt/ALL28pins/readback/zero new behavioral controls pass. Five reviewed doc
+snapshots retained under xmb-reference-systemtime-07; runtimebf2f8244 unchanged.
+Only explicit functional SystemTime reference-prefix contract closes: strict
+c19fb858 preserved, selected82592ec8 advances104 to23,223,673instructions/
+23,931,531cycles, actual read1a517. Strict hardware epoch, alarms/control,
+usable kernel/XMB/consumer/family/HLE agreement/performance remain open;
+existing `.23.4` and Q1/F01 `.30.17.7` remain open,0families qualified.
+ONE next: establish the actual CTC1/FCR31 caller contract at8802324c/44daf800,
+including requested value and floating-point exception-enable consequences.
+Implement only supported source-backed semantics or record an unresolved gap;
+retain explicit rejection when exception behavior is unsupported. Focused
+original-caller/actual-firmware and fresh independent/root ALL/PR/SAME remote
+gates required before another item. Do not blindly remove the guard. Preserve
+strict SystemTime epoch limits; MMX/optimization/held52/hardware probes held.
+
+Q1/F01 FCR31 control-transport candidate builds5ee44f41. Explicit fixed profile
+admits the actual cause-clear00000e00 restore, rejecting cause/E writes and all
+28scalar computation rows before effects; compiled dispatch refuses this profile
+before events/fetch. Default CPU profile/enable guard remains unchanged.
+Four suites pass, CLI75declared/legacy producer fixture unqualified; original
+five CLI assertions/private import failure retained/reproduced. Exact2original
+CTC1 words plus1synthetic readback pass5restore/3rejection cases; first abstract
+Memory fixture compile retained, corrected with no production change.
+Default-COP1 firmware report exact82592ec8. Two selected reports exact0fdb60fd
+advance6,757 to23,230,430instructions/23,938,432cycles. Next actual CACHE stop
+8800d7a0/bc780000 on08400000, K0-only create-dirty admission. Do not implement
+that boundary before fresh independent/root ALL/PR/SAME remote/final gates.
+No floating-exception/epoch/kernel/XMB/consumer/family/HLE/performance pass;
+0families,9WIP/4held/35cache exact, MMX/optimization/held52/hardware held.
+[FCR31 control evidence](../PSPLLR_XMB_FCR31_TRANSPORT_RESULTS.md).
+
+Independent FCR31 transport review and root ALL PASS, no remaining findings.
+ISA-derived28computation exclusions,6cause/E bits, raw/control/FCC/branch-delay/
+CU1/legacy checks,8original caller cases and3CLI methods pass. Whole deterministic
+result/stages/behavior/callers/source-bridge/historical-resolution/original-failure
+summary receipts match byte-exact. Historical fixture identity finding resolved;
+7raw source snapshots bridge to final files through only135CR removals in2files.
+Actual firmware reports/input62/history/9WIP4held35cache remain exact. No extra
+canonical replay or source change. Thirteen-path frozen-index/PR/SAME remote/
+final gates pending; do not advance CACHE. Q1/F01 open,0families qualified.
+
 Hold all A5 work, including linking52 (`beads-tud.30.16.14`). Preserve its four
 uncommitted helper/pipeline edits, sources, fixtures, receipts and cache state;
 NO52 build/game has run, no success PR, no capacity retry. SOURCE52 is an

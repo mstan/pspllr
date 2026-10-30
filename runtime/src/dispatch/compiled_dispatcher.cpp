@@ -147,7 +147,11 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
     output.reason = CompiledDispatchStopReason::InvalidTopology;
     return output;
   }
-  if (main.count_active_cycles_valid ||
+  // Generated runtimes currently bind the legacy scalar corpus profile.
+  // Refuse a distinct reference contract before events, fetch or invocation;
+  // otherwise a generated helper could bypass its computation rejection.
+  if (interpreter.scalar_cop1_profile() != cpu::ScalarCop1Profile::CorpusPartial ||
+      main.count_active_cycles_valid ||
       media_engine.count_active_cycles_valid ||
       main.cop0.exception_control_profile !=
           cpu::Cop0ExceptionControlProfile::Unsupported ||

@@ -4506,6 +4506,84 @@ void test_cop1_scalar_arith_family() {
         "arithmetic family missing from interpreter support table");
 }
 
+void test_cop1_control_transport_profile() {
+  constexpr std::uint32_t base = 0x4900U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  const pcpu::Interpreter transport(pcpu::ScalarCop1Profile::ControlTransport);
+  const pcpu::Interpreter legacy;
+  check(transport.scalar_cop1_profile() == pcpu::ScalarCop1Profile::ControlTransport &&
+            legacy.scalar_cop1_profile() == pcpu::ScalarCop1Profile::CorpusPartial,
+        "scalar COP1 profile construction");
+  bool invalid_rejected = false;
+  try { const pcpu::Interpreter invalid(static_cast<pcpu::ScalarCop1Profile>(255)); }
+  catch (const std::invalid_argument&) { invalid_rejected = true; }
+  check(invalid_rejected, "unknown scalar COP1 profile accepted");
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.put_word(base, UINT32_C(0x44daf800));  // actual firmware: ctc1 k0,$31
+  memory.put_word(base + 4U, cop1_control(false, 8U, 31U));
+  memory.put_word(base + 8U, UINT32_C(0x00000000));
+  for (const auto value : {0U, 0xe00U, 0xf80U, 0x1800fffU, 0xfe000003U}) {
+    pcpu::CpuState s(pcpu::CoreId::Main, base);
+    s.cop0.status = cu1 | 2U;  // reached firmware is in EXL
+    s.pending_exception = true;
+    s.write_gpr(26U, value);
+    s.cop1.fcr31 = 0x1f07cU;
+    check(transport.step(s, memory).status == pcpu::StepStatus::Retired &&
+              s.cop1.fcr31 == (value & 0x0181ffffU) && s.pc == base + 4U &&
+              s.pending_exception && s.read_gpr(26U) == value,
+          "cause-clear FCR31 restore did not apply full corpus mask");
+    check(transport.step(s, memory).status == pcpu::StepStatus::Retired &&
+              s.read_gpr(8U) == (value & 0x0181ffffU), "FCR31 transport readback");
+    check(transport.step(s, memory).status == pcpu::StepStatus::Retired,
+          "armed control transport prohibited integer continuation");
+  }
+  for (const auto value : {0x1000U, 0x20000U, 0x10800U, 0x3ffffU}) {
+    pcpu::CpuState s(pcpu::CoreId::Main, base);
+    s.cop0.status = cu1;
+    s.write_gpr(26U, value);
+    s.cop1.fcr31 = 0xe00U;
+    const auto before = s;
+    check(transport.step(s, memory).status == pcpu::StepStatus::Faulted,
+          "unsupported immediate cause/E write admitted");
+    auto expected = before; expected.fault = s.fault; expected.runnable = false;
+    check(pcpu::same_cpu_state(s, expected), "cause/E rejection had pre-fault effects");
+  }
+  // Every currently executable scalar computation is excluded, independently
+  // of operand choice and of whether enables happen to be clear at this step.
+  std::vector<std::uint32_t> computations{
+      0x46000005U, 0x46000007U, 0x4600000dU, 0x4600000eU,
+      0x4600000fU, 0x46000024U, 0x46800020U,
+      0x46000000U, 0x46000001U, 0x46000002U, 0x46000003U, 0x46000004U};
+  for (std::uint32_t predicate = 0; predicate < 16U; ++predicate)
+    computations.push_back(0x46000030U + predicate);
+  check(computations.size() == 28U, "scalar computation exclusion inventory");
+  for (const auto word : computations) {
+    memory.put_word(base, word);
+    for (const auto control : {0U, 0xe00U}) {
+      pcpu::CpuState s(pcpu::CoreId::Main, base);
+      s.cop0.status = cu1;
+      s.cop1.fcr31 = control;
+      s.write_fpr(0U, 0x3f800000U);
+      const auto before = s;
+      check(transport.step(s, memory).status == pcpu::StepStatus::Faulted &&
+                s.fault.message.find("outside the control-transport profile") != std::string::npos,
+            "control-transport admitted scalar computation");
+      auto expected = before; expected.fault = s.fault; expected.runnable = false;
+      check(pcpu::same_cpu_state(s, expected), "computation rejection changed guest state");
+    }
+    pcpu::CpuState unusable(pcpu::CoreId::Main, base);
+    check(transport.step(unusable, memory).status == pcpu::StepStatus::ExceptionEntered &&
+              ((unusable.cop0.cause >> 2U) & 31U) == 11U,
+          "transport computation rejection preceded CU1 exception");
+  }
+  memory.put_word(base, UINT32_C(0x44daf800));
+  pcpu::CpuState old(pcpu::CoreId::Main, base);
+  old.cop0.status = cu1; old.write_gpr(26U, 0xe00U);
+  check(legacy.step(old, memory).status == pcpu::StepStatus::Faulted &&
+            old.cop1.fcr31 == 0U, "legacy enable rejection changed");
+}
+
 void test_cop1_fcr31_write_family() {
   // CTC1-to-FCR31 is the fifth promoted scalar-COP1 slice and a PARTIAL
   // admission: the corpus-proven write mask (fpu_math.hpp's
@@ -8671,6 +8749,7 @@ int main() {
     test_cop1_scalar_convert_family();
     test_cop1_scalar_arith_family();
     test_cop1_fcr31_write_family();
+    test_cop1_control_transport_profile();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_vfpu_partial_quad_memory();

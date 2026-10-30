@@ -100,6 +100,64 @@ class BootRuntimeTests(unittest.TestCase):
         payload[0x220:0x224] = (0).to_bytes(4, "little")
         return bytes(payload)
 
+    def test_scalar_cop1_control_transport_and_legacy_rejection(self) -> None:
+        # Actual CTC1 k0,$31, then CFC1 t0,$31 and an integer continuation.
+        payload = guest_words(0x241A0E00, 0x44DAF800, 0x4448F800, 0x24091234)
+        record = 'scalar_cop1_profile "main-control-transport-v1" "explicit corpus-backed control transport, no arithmetic"'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            images = [self.image_record(RAM_BASE, size, digest)]
+            stop = f'stop_before 0x{RAM_BASE + 16:08x} "integer continuation"'
+            result, output = self.invoke(root, self.manifest(images, status=0x20000002, extra=[record, stop]), 8)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            report = json.loads((output / "last_run_report.json").read_bytes())
+            self.assertEqual(report["stop_reason"], "stop_before")
+            self.assertEqual(report["retired_instructions"], 4)
+            self.assertEqual(report["scalar_cop1_profile"], "main-control-transport-v1")
+            self.assertFalse(report["scalar_cop1_contract"]["scalar_computation_supported"])
+            self.assertFalse(report["scalar_cop1_contract"]["floating_exception_delivery_supported"])
+            self.assertEqual(report["main"]["fcr31"], "0x00000e00")
+            self.assertEqual(report["main"]["gpr"][8:10], ["0x00000e00", "0x00001234"])
+            legacy, out = self.invoke(root, self.manifest(images, status=0x20000002, extra=[stop]), 8, output=root / "legacy")
+            self.assertEqual(legacy.returncode, 2)
+            previous = json.loads((out / "last_run_report.json").read_bytes())
+            self.assertNotIn("scalar_cop1_profile", previous)
+            self.assertEqual(previous["main"]["pc"], f"0x{RAM_BASE + 4:08x}")
+            self.assertEqual(previous["main"]["fcr31"], "0x00000000")
+
+    def test_scalar_cop1_transport_rejects_computation_and_cause(self) -> None:
+        selection = 'scalar_cop1_profile "main-control-transport-v1" "explicit negative caller"'
+        for instruction, prefix, expected in [
+                (0x46000000, [0x241A0E00, 0x44DAF800], "scalar COP1 computation"),
+                (0x44DAF800, [0x241A1800], "requires clear cause/E bits")]:
+            with self.subTest(instruction=instruction), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                payload = guest_words(*prefix, instruction)
+                digest, size = self.write_image(root, "image.bin", payload)
+                result, output = self.invoke(root, self.manifest(
+                    [self.image_record(RAM_BASE, size, digest)], status=0x20000000, extra=[selection]), 8)
+                self.assertEqual(result.returncode, 2)
+                report = json.loads((output / "last_run_report.json").read_bytes())
+                self.assertIn(expected, report["main"]["fault"]["message"])
+                self.assertEqual(report["main"]["pc"], f"0x{RAM_BASE + 4 * len(prefix):08x}")
+
+    def test_scalar_cop1_selection_requires_known_profile_and_evidence(self) -> None:
+        record = 'scalar_cop1_profile "main-control-transport-v1" "explicit input"'
+        for records in [[record.replace('main-control-transport-v1', 'unknown')],
+                        [record.replace('explicit input', ' \t')], [record, record],
+                        ['scalar_cop1_profile "main-control-transport-v1"']]:
+            with self.subTest(records=records), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                digest, size = self.write_image(root, "image.bin", guest_words(0))
+                result, output = self.invoke(root, self.manifest(
+                    [self.image_record(RAM_BASE, size, digest)], extra=records), 1)
+                self.assertEqual(result.returncode, 1)
+                report = json.loads((output / "last_run_report.json").read_bytes())
+                self.assertEqual(report["stop_reason"], "input_rejected")
+                self.assertFalse(report["boot_complete"])
+                self.assertNotIn("main", report)
+
     def test_executes_raw_guest_arithmetic_branch_and_store_until_boundary(self) -> None:
         # addiu t0,zero,5; addiu t1,zero,7; addu t2,t0,t1
         # lui/ori t3,0x08000100; sw/lw t2,0(t3); beq t4,t2,+1; delay;

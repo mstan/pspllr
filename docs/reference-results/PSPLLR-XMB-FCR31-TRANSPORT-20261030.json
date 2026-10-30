@@ -1,0 +1,551 @@
+{
+  "schema": "pspllr.xmb-fcr31-control-transport.v1",
+  "date": "2026-10-30",
+  "status": "independent-and-root-functional-pass-exact-PR-gates-pending",
+  "source_base": "60ec4fde6f54872efe2cee8d4a2d46968ce648b0",
+  "owning_issue": "beads-tud.30.17.7",
+  "source_files": [
+    {
+      "relative": "runtime/src/cpu/interpreter.hpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\cpu\\interpreter.hpp",
+      "bytes": 13542,
+      "sha256": "94a12f3a8be907cc75acf9b95c228b5cf70ce98ce71da4af588c3a200b353587"
+    },
+    {
+      "relative": "runtime/src/cpu/interpreter.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\cpu\\interpreter.cpp",
+      "bytes": 148833,
+      "sha256": "5c5c408868fa9175d7b8b3a3d8d422731732bc7e19379c6a54c02b29cbc15c32"
+    },
+    {
+      "relative": "runtime/src/boot/boot_main.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\boot\\boot_main.cpp",
+      "bytes": 151569,
+      "sha256": "869f893e21ed6102c6fc8829ff0b3cb0566f2b8380f237a3a7adce79951803dd"
+    },
+    {
+      "relative": "runtime/src/dispatch/compiled_dispatcher.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\dispatch\\compiled_dispatcher.cpp",
+      "bytes": 18772,
+      "sha256": "b6f3ce8755a67d82191d1c6a8d5bfe9e51763a95cb1757c80af9d5f50cbb677a"
+    },
+    {
+      "relative": "tests/m0/cpu_executor_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\cpu_executor_test.cpp",
+      "bytes": 432271,
+      "sha256": "da3dd8588a87d39f2387636d4288cda39390cf3ccca0d9b5c9a542b257774d35"
+    },
+    {
+      "relative": "tests/m0/compiled_dispatcher_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\compiled_dispatcher_test.cpp",
+      "bytes": 124395,
+      "sha256": "7603f29d41029b0f3f55be81983a32c01e32d895bfb52b7efc3cb608e50a6f21"
+    },
+    {
+      "relative": "tests/m0/boot_runtime_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_runtime_test.py",
+      "bytes": 226843,
+      "sha256": "77e2aab5e02e10eac905e515330510375145efa19e84925cdeb272b59f3de142"
+    }
+  ],
+  "runtime": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\build-candidate\\runtime\\psp-runtime.exe",
+    "bytes": 1066725,
+    "sha256": "5ee44f4109c2a3649d79bca39bb3479d65a81854020832ba3329eb7db73f3d5b"
+  },
+  "contract": {
+    "selector": "main-control-transport-v1",
+    "selection": "Interpreter object fixed at construction before execution; explicit handoff profile/evidence reported; no runtime switching",
+    "supported": "Cause-clear CTC1 FCR31 full masked overwrite, CFC1/control and raw word transport; ordinary integer continuation",
+    "arithmetic": "All28 currently executable scalar computation rows reject before effects, even with clear enables; includes all16 compares; unknown rows still reject",
+    "immediate_exception": "Every requested cause bit12..16 or unimplemented E bit17 rejects before FCR31 effects; no guessed immediate FPE",
+    "CU1_priority": "CU1-disabled instructions retain guest CoprocessorUnusable entry before the selected computation rejection",
+    "compiled": "Outer compiled dispatcher refuses this distinct reference profile before scheduler/event/fetch/invocation effects; compiled runtime remains bound to legacy profile",
+    "default": "Legacy CorpusPartial arithmetic, process-entry seed and enabling-write rejection unchanged",
+    "reference_only": true,
+    "hardware_exception_delivery_qualified": false
+  },
+  "source_model": {
+    "corpus": "Pinned original pspautotests fcr.c/fcr.expected; full enable field00000f80 readback and PSP process-entry00000e00",
+    "inference": "The reached cause-clear subset00000e00 is admitted as control transport; this is not proof of enabled exception firing or a scalar arithmetic qualification",
+    "new_donor_code_copied": false,
+    "HW_FPU_001": "open"
+  },
+  "original_caller": {
+    "pc": "0x8802324c",
+    "word": "0x44daf800",
+    "source_gpr": 26,
+    "requested_value": "0x00000e00",
+    "previous_fcr31": "0x00000000",
+    "status": "0x20008603",
+    "pending_exception": true,
+    "cause_bits_requested": 0,
+    "enable_bits_requested": "0x00000e00"
+  },
+  "tests": {
+    "status": "PASS",
+    "source_base": "60ec4fde6f54872efe2cee8d4a2d46968ce648b0",
+    "candidate_source_sha256": {
+      "runtime/src/cpu/interpreter.hpp": "94a12f3a8be907cc75acf9b95c228b5cf70ce98ce71da4af588c3a200b353587",
+      "runtime/src/cpu/interpreter.cpp": "05802a911d038c95e6b358afa264179a9bfe0610daaec4e4e11841b4d732d128",
+      "runtime/src/boot/boot_main.cpp": "869f893e21ed6102c6fc8829ff0b3cb0566f2b8380f237a3a7adce79951803dd",
+      "runtime/src/dispatch/compiled_dispatcher.cpp": "b6f3ce8755a67d82191d1c6a8d5bfe9e51763a95cb1757c80af9d5f50cbb677a",
+      "tests/m0/cpu_executor_test.cpp": "631d6b948c41eab79d2707cee9ec9f5e5c07ed58f4e9279dbfe141544501f8bf",
+      "tests/m0/compiled_dispatcher_test.cpp": "7603f29d41029b0f3f55be81983a32c01e32d895bfb52b7efc3cb608e50a6f21",
+      "tests/m0/boot_runtime_test.py": "77e2aab5e02e10eac905e515330510375145efa19e84925cdeb272b59f3de142"
+    },
+    "runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1066725,
+      "sha256": "5ee44f4109c2a3649d79bca39bb3479d65a81854020832ba3329eb7db73f3d5b"
+    },
+    "passed_registered_suites": [
+      "psprecomp-cpu-executor",
+      "psprecomp-compiled-runtime",
+      "psprecomp-compiled-dispatcher",
+      "psprecomp-boot-runtime"
+    ],
+    "retained_three_unaffected_suites_from_first_run": true,
+    "corrected_only_test_assertions": true,
+    "original_five_CLI_fixture_failures_reproduced": true,
+    "registered_CLI_methods": 75,
+    "legacy_unavailable_producer_fixture_unqualified": true,
+    "stages": [
+      {
+        "name": "original-frozen-module-import-failure",
+        "exit": 1,
+        "expected": 1,
+        "seconds": 0.13900069999908737
+      },
+      {
+        "name": "original-five-CLI-fixture-assertions",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 0.5603092999990622
+      },
+      {
+        "name": "corrected-boot-CLI-suite",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 23.178980799999408
+      }
+    ],
+    "canonical_runs": 0,
+    "hardware_probes": 0,
+    "kernel_XMB_family_or_HLE_qualified": false
+  },
+  "original_fragment_cases": {
+    "status": "PASS-original-two-control-words-selected-endpoint-and-scheduler",
+    "behavior": {
+      "status": "PASS",
+      "cases": [
+        {
+          "requested": 0,
+          "rejected": false,
+          "instructions": 3,
+          "fcr31": 0,
+          "fetches": 3
+        },
+        {
+          "requested": 3584,
+          "rejected": false,
+          "instructions": 3,
+          "fcr31": 3584,
+          "fetches": 3
+        },
+        {
+          "requested": 3968,
+          "rejected": false,
+          "instructions": 3,
+          "fcr31": 3968,
+          "fetches": 3
+        },
+        {
+          "requested": 124,
+          "rejected": false,
+          "instructions": 3,
+          "fcr31": 124,
+          "fetches": 3
+        },
+        {
+          "requested": 25169408,
+          "rejected": false,
+          "instructions": 3,
+          "fcr31": 25169408,
+          "fetches": 3
+        },
+        {
+          "requested": 4096,
+          "rejected": true,
+          "instructions": 1,
+          "fcr31": 0,
+          "fetches": 2
+        },
+        {
+          "requested": 131072,
+          "rejected": true,
+          "instructions": 1,
+          "fcr31": 0,
+          "fetches": 2
+        },
+        {
+          "requested": 262143,
+          "rejected": true,
+          "instructions": 1,
+          "fcr31": 0,
+          "fetches": 2
+        }
+      ],
+      "original_words": 2,
+      "appended_synthetic_CFC1": 1,
+      "hardware_traps_qualified": false
+    },
+    "original_fragment_sha256": "cd059a9d7ba4440949c505533d84f135a51f239c9bccdc8193847b68ce74c99f",
+    "original_fragment_words": 2,
+    "appended_synthetic_readback_words": 1,
+    "positive_cases": 5,
+    "rejected_cause_E_cases": 3,
+    "added_firmware_replays": 0,
+    "new_production_changes": 0,
+    "hardware_traps_or_family_qualified": false
+  },
+  "actual_firmware": {
+    "status": "PASS-cause-clear-FCR31-control-transport-prefix-default-guard-preserved",
+    "stages": [
+      {
+        "name": "canonical-legacy",
+        "exit": 2,
+        "seconds": 31.755779499999335
+      },
+      {
+        "name": "canonical-functional-01",
+        "exit": 2,
+        "seconds": 34.34380659999988
+      },
+      {
+        "name": "canonical-functional-02",
+        "exit": 2,
+        "seconds": 32.46192169999995
+      }
+    ],
+    "strict_baseline_byte_exact": true,
+    "new_reports_byte_exact": true,
+    "functional_report": {
+      "sha256": "0fdb60fd4248fdee3038c2110aaeea1fcb70dda84a362b9dd47cf3ce7ee6e217",
+      "retired_instructions": 23230430,
+      "cycle": 23938432,
+      "stop_reason": "memory_access_rejected",
+      "first_failure": {
+        "pc": "0x8800d7a0",
+        "cycle": 23938432,
+        "word": "0xbc780000",
+        "access": "cache",
+        "address": "0x08400000",
+        "detail": "CACHE create-dirty admits only K0 Main RAM operands"
+      },
+      "pc": "0x8800d7a0",
+      "fault": {
+        "kind": 7,
+        "pc": "0x8800d7a0",
+        "word": "0xbc780000",
+        "address": "0x8800d7a0",
+        "message": "CACHE create-dirty admits only K0 Main RAM operands"
+      },
+      "clock": {
+        "counter_seed": "0x00000000",
+        "epoch_cycle": 0,
+        "cycles_per_microsecond": 222,
+        "fractional_phase_at_epoch": 0,
+        "seed_evidence": "Declared exploratory counter0 at scheduler cycle0; nominal222cycles/us and phase0; source-backed record-only startup-zero model, not a cold-reset capture; HW-SYSTEMTIME-EPOCH-001 unresolved",
+        "time_domain": "Main scheduler retired timeline including idle/event advancement",
+        "startup_zero_write": "record-only; does not rebase declared clock",
+        "hardware_epoch_qualified": false
+      },
+      "scalar_cop1_contract": {
+        "cause_clear_writes_only": true,
+        "scalar_computation_supported": false,
+        "floating_exception_delivery_supported": false
+      }
+    },
+    "runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1066725,
+      "sha256": "5ee44f4109c2a3649d79bca39bb3479d65a81854020832ba3329eb7db73f3d5b"
+    },
+    "instruction_budget_unchanged": 30000000,
+    "only_input_change": "one explicit scalar COP1 control-transport profile record",
+    "all_62_owned_images_unchanged": true,
+    "startup_epoch_hardware_qualified": false,
+    "usable_kernel": false,
+    "owned_xmb_frame": false,
+    "family_complete": false,
+    "hle_lle_agreement": false,
+    "performance_claim": false
+  },
+  "original_failures": {
+    "CLI_fixture": "Five assertions misread existing stop exit2 and input_rejected report; original three methods reproduce5failures; corrected fixture only, runtime unchanged",
+    "reproduction_harness": "Frozen module __file__ initially resolved from private path; original profile_tool import failure retained/reproduced; execute frozen source with original __file__",
+    "private_caller_fixture": "First compile missed two abstract quad-memory methods; original source/diagnostic retained, fixed double rejects both; no production change"
+  },
+  "next_observed_boundary": {
+    "pc": "0x8800d7a0",
+    "cycle": 23938432,
+    "word": "0xbc780000",
+    "access": "cache",
+    "address": "0x08400000",
+    "detail": "CACHE create-dirty admits only K0 Main RAM operands"
+  },
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-tests-result.json",
+      "bytes": 2077,
+      "sha256": "f33d226ed048e16b92bdc0631295ecf36fefbbc8ef5d8416c88f1f888088b92a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-tests-result-initial.json",
+      "bytes": 1523,
+      "sha256": "87a624b93bbdb17c0e82b8776ae59bec3dc1370adc4036805f1535a6320d479c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\build-result.json",
+      "bytes": 1523,
+      "sha256": "87a624b93bbdb17c0e82b8776ae59bec3dc1370adc4036805f1535a6320d479c"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\build-stages.json",
+      "bytes": 250,
+      "sha256": "d17f896981a1be739504a7b234105a93b5c82dbf9d7f1e33e1ec7e4e84427427"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\focused-suites.stdout",
+      "bytes": 4207,
+      "sha256": "fbc6a5c8a1a23aeeee54ca6ca916acc274ccceddcd60347fc814cc2fef848758"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\focused-suites.stderr",
+      "bytes": 27,
+      "sha256": "18e00877dc1071c85cd4f479d451bebeef8309022e46cf8c63b0bed5151984a4"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\continued-test-stages.json",
+      "bytes": 380,
+      "sha256": "d31973f7c8a533058d574a7340ed0b07015b6d0ae5300627f2517d45ac18f668"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\original-frozen-module-import-failure.stderr",
+      "bytes": 716,
+      "sha256": "16f829ae3644231f764684460b10b5e706946271db7649b9e750ef63eb5d5b15"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\original-five-CLI-fixture-assertions.stdout",
+      "bytes": 105,
+      "sha256": "018fdb54d1d67e1ef57cc9c6f779eb14efef2d450e1274b08b8eb094fd4f5ff3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\original-five-CLI-fixture-assertions.stderr",
+      "bytes": 5443,
+      "sha256": "309e06bb155c101c64f1b746a25cac46467d75e8fc68a17a89adb0e2bc1bed42"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\corrected-boot-CLI-suite.stdout",
+      "bytes": 282,
+      "sha256": "76e830176a8b0cce29e3c7a80cabca707a84142d2057566502ca49d662bc1c48"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\canonical-result.json",
+      "bytes": 2523,
+      "sha256": "baef6462eaa68d534ca6a11fe277cb43c7cfc85087c7a839bef686422ee847cf"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\canonical-stages.json",
+      "bytes": 285,
+      "sha256": "8c62d54a21e0eae4fc73b74d0c0aa598df48215f4334abc0d196d54f8b42dcb7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\canonical-legacy\\last_run_report.json",
+      "bytes": 1239373,
+      "sha256": "82592ec80cb9767953b623a5e2a7502bbddb5a73e9512136522f3b99c4ed85b9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\canonical-functional-01\\last_run_report.json",
+      "bytes": 1237976,
+      "sha256": "0fdb60fd4248fdee3038c2110aaeea1fcb70dda84a362b9dd47cf3ce7ee6e217"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\canonical-functional-02\\last_run_report.json",
+      "bytes": 1237976,
+      "sha256": "0fdb60fd4248fdee3038c2110aaeea1fcb70dda84a362b9dd47cf3ce7ee6e217"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\input-readiness.json",
+      "bytes": 15456,
+      "sha256": "42aa9fd318ffbb2b8059d8825142bc6de487c4bd7330dd2ff0cc8bd8a8fa156b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\original-caller-contract.json",
+      "bytes": 13240,
+      "sha256": "5a0852ca4f4901f5a7267cdc9be4e460ab3e5431e10a618511d5138c3f5e20e0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\original-two-control-words.bin",
+      "bytes": 8,
+      "sha256": "cd059a9d7ba4440949c505533d84f135a51f239c9bccdc8193847b68ce74c99f"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-original-caller-02\\result.json",
+      "bytes": 1706,
+      "sha256": "12b92cb37e230ee16215658ded380fc545802733d93305f0b573330f54b17685"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-original-caller-02\\stages.json",
+      "bytes": 91,
+      "sha256": "94bac240b52f889e2e416b4379a9f1606292d7430c8054f1f5968d89218feddc"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-original-caller\\compile.stderr",
+      "bytes": 2234,
+      "sha256": "2232f904ca85e9efe773daa25743e7bad2a8fa7ff28f19ac9ae9d4d17f87beab"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\original-caller-attempt01.cpp",
+      "bytes": 3662,
+      "sha256": "e668301093ed79dfd02754c8f97c221e48adff726d96944ec0b3e61a44a48d86"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\boot-runtime-attempt01.py",
+      "bytes": 226527,
+      "sha256": "e1cc1fb14370780fb2534a5c509f115d48a4b4565cd6638932519c28e767b6c3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\reproduce-first-cli-failure-attempt01.py",
+      "bytes": 941,
+      "sha256": "eb4b82bceb86ae5895e03afd58f7c8ced55b5094df252be747aa670c69af7ab9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-build-01.json",
+      "bytes": 1758,
+      "sha256": "daedd62979055029b97c28930902857e27416a6ba52c60df684806279eeae3ff"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-test-02.json",
+      "bytes": 1739,
+      "sha256": "ad3f73729d5e5f200418b5456c18c74fe4a68547fc267366428d18251975ad47"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-test-03.json",
+      "bytes": 1737,
+      "sha256": "31841a553ee67d8e3252b2923e8dec06343466bdf8942157722f9417d0d30046"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-canonical-01.json",
+      "bytes": 1771,
+      "sha256": "9fa04d359f6404ad6effaa2bf5ff9fe8c5e1ff1906b39f424e6a2f9a3718a1b7"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-original-caller-01.json",
+      "bytes": 1753,
+      "sha256": "32cb534532b1057fc87c0f50bafabe7695cb58509134249a59b39c5978416c7d"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-original-caller-02.json",
+      "bytes": 1765,
+      "sha256": "725823de5e5bc1e3ccb84faba4bfbd837122e33cc819b6e43be5dcd5a66c4c3e"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\preservation.json",
+      "bytes": 11257,
+      "sha256": "5e7ba5772371098315fea1b26955d5c92b1f9518e4b719b2f1a2781336a6e7b1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\source-line-ending-proof.json",
+      "bytes": 4004,
+      "sha256": "f8d9eb2b2c3ce4e0f2154d86fb12e3442ea20238c21bd3eb1a6903154f520427"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\initial-staged-diffcheck.stdout",
+      "bytes": 15098,
+      "sha256": "3d4600610367c18cd8871890b1cc23262a8550b23dd4bb21ebe74d6c541ade13"
+    }
+  ],
+  "completion": {
+    "floating_exception_delivery": false,
+    "hardware_SystemTime_epoch": false,
+    "usable_kernel": false,
+    "owned_XMB": false,
+    "maintained_bounded_consumer": false,
+    "family": false,
+    "HLE_LLE_agreement": false,
+    "performance": false
+  },
+  "fully_qualified_families": 0,
+  "next_implementation_authorized": false,
+  "source_line_endings": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\source-line-ending-proof.json",
+    "bytes": 4004,
+    "sha256": "f8d9eb2b2c3ce4e0f2154d86fb12e3442ea20238c21bd3eb1a6903154f520427"
+  },
+  "compiled_source_identity": "Seven exact raw compiler-input snapshots; two final sources remove only135CR bytes on added lines; all seven remain byte-identical after CRLF normalization",
+  "source_policy": {
+    "status": "PASS",
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\policy-root\\policy-result.json",
+      "bytes": 92,
+      "sha256": "8f982137d5ca7cc189cd811a2f18848cbb12603d5c6a691bd2affa64049b6eec"
+    },
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\pool-source-policy-01.json",
+      "bytes": 1740,
+      "sha256": "7e8ad6c2c9f43fe5713ce5dc9423fd8cc16e883d5d7f4b88ca35b2660e0693bb"
+    },
+    "checker_unchanged": true
+  },
+  "historical_source_identity_resolution": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\historical-source-resolution.json",
+    "bytes": 1926,
+    "sha256": "956e35660f8020d846994ac6fc6c22dd7ca2e44ea9db7ad5aebcda65505cd052"
+  },
+  "review_findings_resolved": [
+    {
+      "kind": "historical-test-source-location-reused",
+      "status": "independently-verified-and-root-reproduced-resolved",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\historical-source-resolution.json",
+        "bytes": 1926,
+        "sha256": "956e35660f8020d846994ac6fc6c22dd7ca2e44ea9db7ad5aebcda65505cd052"
+      },
+      "production_defect": false
+    }
+  ],
+  "independent_review": {
+    "review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\validator\\review-initial.json",
+      "bytes": 5575,
+      "sha256": "fc40c49848834dd6a63e40d5c83e17dadaa557b0d73e64aaea7718630665d1c4"
+    },
+    "root_ALL_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-fcr31-08\\root-review-proof.json",
+      "bytes": 2866,
+      "sha256": "ce8b66b282b1e6aada9814d92a18c14dcc8bc205831896c7d932224c20f5a37a"
+    },
+    "all_added_controls_reproduced": true,
+    "whole_deterministic_receipts_byte_exact": true,
+    "ISA_derived_computation_exclusions": 28,
+    "cause_E_bit_rejections": 6,
+    "original_callers": 8,
+    "real_CLI_methods": 3,
+    "raw_transport_branch_delay_CU1_and_legacy_controls": "PASS",
+    "original_failures_reproduced": true,
+    "original_stderr_elapsed_time_and_compiler_paths_not_compared_as_bytes": true,
+    "historical_test_snapshot_finding": "independently resolved; original receipt and old/current fixture identities preserved",
+    "compiled_raw_source_to_final_bridge": "seven sources,135CR only in two files",
+    "findings": [],
+    "preserved": [
+      9,
+      4,
+      35
+    ],
+    "additional_canonical_replays": 0,
+    "hardware_probes": 0,
+    "next_implementation_authorized": false
+  }
+}

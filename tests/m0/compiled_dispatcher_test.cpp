@@ -2270,6 +2270,25 @@ void require_count_bound_preflight_refuses_without_effects(
           "Count-bound preflight test did not actually bind Count state");
 }
 
+void test_control_transport_profile_is_interpreter_only() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  const pcpu::Interpreter transport(pcpu::ScalarCop1Profile::ControlTransport);
+  fixture.scheduler.schedule(0U, pcpu::CoreId::Main, 10U);
+  const auto main = fixture.main;
+  const auto media = fixture.media_engine;
+  const auto cycle = fixture.scheduler.cycle();
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory,
+      transport, fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::InvalidTopology &&
+              result.instructions == 0U && result.events == 0U &&
+              fixture.program.calls == 0U && fixture.memory.fetches == 0U &&
+              fixture.scheduler.cycle() == cycle &&
+              pcpu::same_cpu_state(main, fixture.main) &&
+              pcpu::same_cpu_state(media, fixture.media_engine),
+          "compiled dispatcher bypassed distinct reference COP1 profile");
+}
+
 void test_count_bound_state_is_interpreter_only() {
   Fixture selected_entry(AdapterMode::OneInstruction);
   require_count_bound_preflight_refuses_without_effects(
@@ -2646,6 +2665,7 @@ int main() {
   test_interpreter_miss_fault_keeps_fault_status();
   test_invalid_registry_state_is_not_a_fallback();
   test_count_bound_state_is_interpreter_only();
+  test_control_transport_profile_is_interpreter_only();
   test_exception_control_profile_state_is_interpreter_only();
   test_interrupt_control_profile_state_is_interpreter_only();
   test_safe_registry_nonmatches_fallback_exactly_once();

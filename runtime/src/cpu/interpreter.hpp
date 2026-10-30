@@ -307,8 +307,21 @@ struct StepResult final {
   const allegrex::InstructionInfo* instruction{};
 };
 
+// A fixed reference-execution contract, separate from the legacy partial
+// arithmetic corpus. ControlTransport admits a cause-clear control write but
+// rejects every scalar computation, including compares, before effects.
+enum class ScalarCop1Profile : std::uint8_t {
+  CorpusPartial,
+  ControlTransport,
+};
+
 class Interpreter final {
  public:
+  explicit Interpreter(
+      ScalarCop1Profile profile = ScalarCop1Profile::CorpusPartial);
+  [[nodiscard]] ScalarCop1Profile scalar_cop1_profile() const noexcept {
+    return scalar_cop1_profile_;
+  }
   [[nodiscard]] bool supports(allegrex::InstructionId id) const noexcept;
   [[nodiscard]] bool interrupt_requested(
       const CpuState& state) const noexcept;
@@ -323,6 +336,7 @@ class Interpreter final {
       const CountClockReadContext* count_clock = nullptr) const;
 
  private:
+  const ScalarCop1Profile scalar_cop1_profile_;
   friend class CooperativeScheduler;
   friend struct ::PspCompiledRuntime;
   [[nodiscard]] StepResult admit_interrupt(CpuState& state) const;
