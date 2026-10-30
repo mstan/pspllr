@@ -1,0 +1,252 @@
+{
+  "schema": "pspllr.owned-xmb-r1.v1",
+  "date": "2026-10-30",
+  "issue": "beads-tud.30.17.9",
+  "plan": "PLAN.md#next-execution",
+  "status": "bounded-functional-and-admission-checks-passed",
+  "product_owner": "PSPLLR",
+  "entry": "pspllr-session-v1",
+  "domain": "adopted-single-domain-v1",
+  "runtime_borrowing": "Substantial licensed PPSSPP memory/kernel/UID/scheduler/HLE/renderer lifecycle adoption; one authority per run; not independently rewritten",
+  "donor_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\headless-03\\receipt.json",
+    "sha256": "4dea5e713e357610d5843b52d5f8f563ebf7e20b54e41f7cddb24b98d9e2d48b",
+    "bytes": 18091
+  },
+  "executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\headless-03\\installation\\PSPLLR.exe",
+    "sha256": "2feb4935f0d38575456b2824ea136cb986eab30de2ec6af9a0302da967a853aa",
+    "bytes": 51378176
+  },
+  "overlay": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\overlay-03\\receipt.json",
+    "sha256": "b66e9fdd30618ef44516254adce70fee5cbf31226122a9c47edac4daf11369c2",
+    "bytes": 4851
+  },
+  "cpu_policy": "aot-with-residual",
+  "jit_ir_execution": false,
+  "compiled_cpu_reused_unchanged": true,
+  "xmb_coverage_percent": null,
+  "mmx_accepted_percent_unchanged": 99.839769,
+  "services": "native-adopted",
+  "whole_consumer_lle_opt_out_available": false,
+  "full_families_newly_closed": 0,
+  "strict_firmware_boot_advanced": false,
+  "interactive_window_qualified": false,
+  "performance_qualified": false,
+  "xmb_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\receipt.json",
+      "sha256": "862063a5ab721311fec28be886176b9a34a9809c50a1b6f9ac13db90170e1245",
+      "bytes": 26032
+    },
+    "session": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\session.json",
+      "sha256": "d1db43fdafca3d3face0064c67026d7b136cdac281ea74ac2ca580e9d480b80c",
+      "bytes": 984
+    },
+    "entry_report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\entry-report.json",
+      "sha256": "f32fb0b6552dcccc9f7e020a2b398771881ca517b0df4bab81755d98e3e50512",
+      "bytes": 277
+    },
+    "cpu_report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\cpu-terminal.json",
+      "sha256": "46ffc08e49d63b382ef0b3eb5b25deee17d9cb0b5161d08c9ab97bcd921653bc",
+      "bytes": 189
+    },
+    "configured_guest_seconds": 24,
+    "reported_guest_seconds": 23,
+    "exit_code": 0,
+    "input": "8:0x4000:0.15,12:0x2000:0.15,16:0x80:0.15,20:0x20:0.15",
+    "capture_observations": [
+      "Game / empty Saved Data Utility",
+      "Game / Saved Data Utility after return",
+      "Video / Memory Stick",
+      "Game / Saved Data Utility"
+    ],
+    "captures": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\frame-00.png",
+        "sha256": "85363f8726247e88695b778e237538245c544b4589847a58e985879a2a835166",
+        "bytes": 40859
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\frame-01.png",
+        "sha256": "7631c13f205e76de904675536a012a78c1ba721c677d1b86ee90ec1ff79effaa",
+        "bytes": 47442
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\frame-02.png",
+        "sha256": "4fc3c6dfd8943374f02a7c71d8ce8123da1ad7a5c3b85ba733d55047695aeefa",
+        "bytes": 51310
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\route-01\\frame-03.png",
+        "sha256": "9a6b3179548a773428277ef3f726f1a4dbb7132ecd7ecbc4521bc5a8e4170086",
+        "bytes": 46520
+      }
+    ],
+    "unprofiled": true,
+    "native_percentage_claimed": false,
+    "host_wall_seconds_including_observer": 7.6801582,
+    "wall_is_matched_performance": false
+  },
+  "paired_allocator": [
+    {
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\sysmem-pair-01\\receipt.json",
+        "sha256": "7cf288dd64d14de2c32cc598b9c15920c4c072da08bb3429e834d96270c253ce",
+        "bytes": 26929
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-01\\reference.json",
+        "sha256": "faa6119dcf0bdf76dfdcff761d3d91d0faa1496dcc62ec3c958c4b5e5eea7158",
+        "bytes": 16009
+      },
+      "original_reference_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-01\\receipt.json",
+        "sha256": "67fbc0082e4aa844097c4695dca23bfc43ed77ee605f4552a7ddd1182835a032",
+        "bytes": 18291
+      },
+      "original_instructions_previously_executed": 22059,
+      "fresh_original_execution": false,
+      "fresh_native_calls": 35,
+      "payload_checks": 7,
+      "differences": [],
+      "executed_guest_setup_calls": 15,
+      "entry_status": "started; own harness terminates process only after natural guest completion breakpoint",
+      "opaque_uid_and_heap_normalization": "Existing exact page-aligned heap translation, opaque positive UID lifetime mapping, valid name-buffer relocation"
+    },
+    {
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\sysmem-pair-02\\receipt.json",
+        "sha256": "f8ed0ece728de2b451031085af4bd84dcf19b72b54ef492266a6d358d732aa6e",
+        "bytes": 27405
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-02\\reference.json",
+        "sha256": "f7769c3c5e1832c940288207358727bc94f98d01d32fb950ea1e5810366bfce0",
+        "bytes": 16009
+      },
+      "original_reference_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\adopted-sysmem-lle-02\\receipt.json",
+        "sha256": "b231fbbea59f338dc617950f052bd956fbfc6d8a4356d3deb037136d0bfdbd35",
+        "bytes": 18291
+      },
+      "original_instructions_previously_executed": 22059,
+      "fresh_original_execution": false,
+      "fresh_native_calls": 35,
+      "payload_checks": 7,
+      "differences": [],
+      "executed_guest_setup_calls": 17,
+      "entry_status": "started; own harness terminates process only after natural guest completion breakpoint",
+      "opaque_uid_and_heap_normalization": "Existing exact page-aligned heap translation, opaque positive UID lifetime mapping, valid name-buffer relocation"
+    }
+  ],
+  "limits": [
+    "Bounded synchronous partition2 sizes1/257/513 and tested modes only; not all XMB allocations",
+    "Exact elapsed guest time unpaired; native timestamps monotonic only; native interrupt-state counterpart unobserved",
+    "Full footprints, other partitions, malformed pointers, general exhaustion and concurrency remain unqualified",
+    "Retained original firmware cases are bounded runnable references with disclosed Jpcsp boot substitutions; not own maintained full LLE XMB consumer selection",
+    "Donor default original-library/HLE choices retained; native-adopted is not a claim that every reached library is HLE-qualified",
+    "No desktop, input/audio/A-V, fresh-frame cadence or comparative performance acceptance",
+    "Strict own firmware boot and full ten-family closure remain open; not prerequisites to this R1 functional slice"
+  ],
+  "checks": {
+    "compiled_entry_tests": 12,
+    "entry_tests_skipped": 0,
+    "root_checks": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\root-checks.json",
+      "sha256": "4a6e636fc56fadcff5186e640776a5a4f0ebbcae89c655529687675bfb9690a8",
+      "bytes": 234
+    },
+    "entry_test_log": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\root-entry-tests-fixed.log",
+      "sha256": "90d745aa20602f0b1dc58e3b0be519ce70cc3248425fe2405c42f37b9264f421",
+      "bytes": 2672
+    },
+    "preservation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\preservation.json",
+      "sha256": "3004774c3a62a90967d389a6fea7e05d82aac4b3c18320e3cd4787e7dcb735f1",
+      "bytes": 11550
+    },
+    "reserved_runs": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\pool-entry-tests.json",
+        "sha256": "e31dcd0f7b97d287d3a6eef236c8497211a61ed64e31daf1e6ca5ed801895d06",
+        "bytes": 1766
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\pool-route-01.json",
+        "sha256": "4813f271fde9808f87c49c8b6588c14d94378e4b1588b9aae5d4f71831b8371e",
+        "bytes": 2556
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\pool-sysmem-01.json",
+        "sha256": "b93fe396646026a33fe52dad95d9c4ea6b7c88726b59f6700250a7c5d3b00d7d",
+        "bytes": 2335
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\pool-sysmem-02.json",
+        "sha256": "c1a603a67ff26cdfab19f4705fc522b72cdd62ddeed39842561c38d6d00530b9",
+        "bytes": 2341
+      }
+    ],
+    "final_compiled_entry_tests": 12,
+    "final_entry_test_log": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\root-entry-tests-fixed.log",
+      "sha256": "90d745aa20602f0b1dc58e3b0be519ce70cc3248425fe2405c42f37b9264f421",
+      "bytes": 2672
+    },
+    "initial_compiled_entry_tests": 11,
+    "final_entry_test_pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\pool-entry-tests-fixed.json",
+      "sha256": "6d9923232570ec00da6e2cb9d7bd6d3bc81951b46b6a9c0acb19a21852f936ba",
+      "bytes": 1747
+    }
+  },
+  "retained_failures": [
+    "Sparse FFmpeg clone repack failed on missing unneeded ancestor objects; reused read-only existing object store and same sparse source scope",
+    "Isolated alternate CRLF and retry guard errors retained; repaired preparation only",
+    "Initial pristine clone LF differed from pinned Windows CRLF source bytes; rematerialized exact frozen unchanged SOURCE_PINS and retained same source HEAD",
+    "Initial overlay01 has no runtime run; input-set protection was added before any XMB execution. Only02 is the functional witness"
+  ],
+  "private_evidence": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030",
+  "independent_finding": {
+    "kind": "Windows NAND directory junction passed standard symlink check",
+    "initial_candidate": "02",
+    "root_original_reproduced": true,
+    "old_compiled_source_sha256": "08783c0fae48a53651666baa81379a352e3339c5eb1cd8dab1bfcdf87128ddd1",
+    "repair": "Windows directory reparse-point rejection; portable symlink check retained",
+    "repair_verified": true,
+    "repair_verified_by_compiled_entry_tests": true,
+    "root_original_reproduction": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\pool-root-junction-original-03.json",
+      "sha256": "3b5134b0737d0c73337b44282244c2aad9816cff91df8b80e7d824069e50af33",
+      "bytes": 1872
+    }
+  },
+  "latest_build": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\headless-03\\receipt.json",
+      "sha256": "4dea5e713e357610d5843b52d5f8f563ebf7e20b54e41f7cddb24b98d9e2d48b",
+      "bytes": 18091
+    },
+    "actual_full_route_run": false,
+    "admission_tests_passed": true
+  },
+  "historical_02_allocator_evidence_reused_via_bridge": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\source-02-to-03-bridge.json",
+  "historical_functional_build_02": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\headless-02\\receipt.json",
+    "sha256": "3bba1bd23f562a16e3c6f53a905207efebe140231bb9dd1b4e1ee3144da6cba2",
+    "bytes": 18091
+  },
+  "source_bridge": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\source-02-to-03-bridge.json",
+    "sha256": "2ff043603707d763dc2f69886b15f5bb15e8e73e74e5fc4ec2ce73b55023eb49",
+    "bytes": 539
+  },
+  "final_03_full_route": "Not rerun: optional fresh run declined before launch for capacity. Reuse actual02 route/pairs with exact unchanged adopted host and all other frozen sources. No binary/performance equality claim."
+}

@@ -128,6 +128,70 @@ class CompiledEntryTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertNotIn('adopted-host-entered', result.stdout)
 
+    def test_vsh_uses_selected_nand_firmware_and_rejects_wrong_identity(self):
+        data = self.session()
+        nand = self.folder/'vsh-nand'
+        vsh = nand/'flash0/vsh/module/vshmain.prx'
+        vsh.parent.mkdir(parents=True, exist_ok=True)
+        vsh.write_bytes(b'dummy firmware identity for lifecycle spy only')
+        data.update(boot_target='vsh', image=str(vsh), nand=str(nand))
+        result = self.run_session(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('adopted-host-entered'), 1)
+        self.assertIn('\n--vsh\n', result.stdout)
+        self.assertNotIn('\n'+str(vsh)+'\n', result.stdout)
+        self.assertEqual(json.loads((self.folder/'entry.json').read_bytes())['bootTarget'], 'vsh')
+        before = (self.folder/'entry.json').read_bytes()
+        for change in [dict(image=self.session()['image']), dict(boot_target='automatic'),
+                       dict(boot_target=''), dict(nand=str(self.folder/'missing-nand'))]:
+            with self.subTest(change=change):
+                result = self.run_session(dict(data, **change))
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn('adopted-host-entered', result.stdout)
+                self.assertEqual((self.folder/'entry.json').read_bytes(), before)
+
+        other = nand/'flash0/vsh/module/other.prx'
+        other.write_bytes(b'preserve all firmware, not only the boot module')
+        alias = self.folder/'other-module-hardlink'
+        os.link(other, alias)
+        try:
+            for output in (other, alias):
+                result = self.run_session(dict(data, entry_report=str(output)))
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn('adopted-host-entered', result.stdout)
+                self.assertEqual(other.read_bytes(), b'preserve all firmware, not only the boot module')
+        finally:
+            alias.unlink()
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows directory-junction contract')
+    def test_vsh_rejects_directory_junction_before_lifecycle_or_output(self):
+        import _winapi
+        data = self.session()
+        nand = self.folder/'junction-nand'
+        vsh = nand/'flash0/vsh/module/vshmain.prx'
+        vsh.parent.mkdir(parents=True, exist_ok=True)
+        vsh.write_bytes(b'dummy VSH identity; lifecycle spy only')
+        target = self.folder/'junction-target'
+        target.mkdir()
+        protected = target/'module.prx'
+        protected.write_bytes(b'external target preserved')
+        junction = nand/'linked-directory'
+        _winapi.CreateJunction(str(target), str(junction))
+        report = self.folder/'entry.json'
+        report.write_bytes(b'entry output guard')
+        try:
+            self.assertTrue(os.path.isjunction(junction))
+            result = self.run_session(dict(data, boot_target='vsh', image=str(vsh), nand=str(nand)))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertNotIn('adopted-host-entered', result.stdout)
+            self.assertEqual(report.read_bytes(), b'entry output guard')
+            self.assertEqual(protected.read_bytes(), b'external target preserved')
+        finally:
+            # Remove only our junction itself, never recurse into its target.
+            self.assertEqual(junction.parent, nand)
+            self.assertTrue(os.path.isjunction(junction))
+            os.rmdir(junction)
+
     def assert_alias_rejected(self, data):
         preserved = {Path(data[key]): Path(data[key]).read_bytes() for key in ('image', 'config')}
         result = self.run_session(data)

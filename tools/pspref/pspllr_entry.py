@@ -6,6 +6,7 @@ entry owns admission/configuration and exposes none of the donor application
 or its general CLI. It does not create a second CPU, kernel or memory domain.
 The adopted native-HLE group has no runnable whole-game LLE opt-out yet.
 """
+import json
 from xmb_native_leaf import replace_once
 
 ENTRY = 'pspllr-session-v1'
@@ -31,7 +32,7 @@ CPP = r'''
 namespace PspllrEntry {
 struct Session {
     std::string image, config, memstick, nand, cpuReport, entryReport;
-    std::string graphics, press, screenshots, dumpAudio;
+    std::string graphics, press, screenshots, dumpAudio, bootTarget = "image";
     int port = 0;
     double wall = 0, guest = 0;
 };
@@ -71,7 +72,7 @@ static bool Parse(std::string input, Session &s) {
     if (*end) return false;
     const std::set<std::string> allowed = {"schema", "cpu_policy", "services", "image", "config",
         "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port",
-        "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio"};
+        "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target"};
     std::set<std::string> seen;
     for (auto node : root) {
         if (!allowed.count(node->key) || !seen.insert(node->key).second) return false;
@@ -86,7 +87,9 @@ static bool Parse(std::string input, Session &s) {
         !Text(root, "cpu_report", s.cpuReport) || !Text(root, "entry_report", s.entryReport) ||
         !Text(root, "graphics", s.graphics) ||
         !Text(root, "press", s.press, false) || !Text(root, "screenshots", s.screenshots, false) ||
-        !Text(root, "dump_audio", s.dumpAudio, false)) return false;
+        !Text(root, "dump_audio", s.dumpAudio, false) ||
+        !Text(root, "boot_target", s.bootTarget, false)) return false;
+    if (s.bootTarget != "image" && s.bootTarget != "vsh") return false;
     double port = 0;
     if (!Number(root, "debugger_port", port) || port < 1 || port > 65535 || std::floor(port) != port ||
         !Number(root, "wall_seconds", s.wall) || s.wall < 1 || s.wall > 900 ||
@@ -137,6 +140,37 @@ static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
         if (!Resolve(name, path)) return false;
         inputs.push_back(path);
     }
+    if (s.bootTarget == "vsh") {
+        // VSH loads a firmware set, not just its first executable. Include
+        // every existing NAND file so external hard-link aliases are checked
+        // by file identity too. Do not traverse unbounded directory links.
+        std::error_code error;
+        std::filesystem::recursive_directory_iterator it(std::filesystem::u8path(s.nand), error), end;
+        if (error) return false;
+        for (; it != end; it.increment(error)) {
+            if (error) return false;
+            const bool directory = it->is_directory(error);
+            if (error) return false;
+#if defined(_WIN32)
+            // Junctions are directory reparse points but are not reported as
+            // symlinks by the Windows standard library. Reject before increment
+            // can descend into their target. Other hosts keep the check below.
+            const DWORD attributes = GetFileAttributesW(it->path().c_str());
+            if (attributes == INVALID_FILE_ATTRIBUTES ||
+                (directory && (attributes & FILE_ATTRIBUTE_REPARSE_POINT))) return false;
+#endif
+            const bool link = it->is_symlink(error);
+            if (error || (directory && link)) return false;
+            if (!it->is_regular_file(error)) {
+                if (error) return false;
+                continue;
+            }
+            ResolvedPath path;
+            if (!Resolve(it->path().u8string(), path)) return false;
+            inputs.push_back(path);
+        }
+        if (error) return false;
+    }
     std::vector<std::string> names = {s.entryReport, s.cpuReport};
     if (!s.dumpAudio.empty()) names.push_back(s.dumpAudio);
     // Match the adopted host's comma/first-colon screenshot grammar, including
@@ -167,7 +201,8 @@ static bool Report(const Session &s, const char *status, int code) {
     out << "{\"schema\":\"pspllr.entry-report.v1\",\"owner\":\"PSPLLR\","
         "\"entry\":\"pspllr-session-v1\",\"domain\":\"adopted-single-domain-v1\","
         "\"services\":\"native-adopted\",\"hleOptOutAvailable\":false,"
-        "\"presentation\":\"headless-no-application-navigation\",\"status\":\"" << status
+        "\"presentation\":\"headless-no-application-navigation\",\"bootTarget\":\"" << s.bootTarget
+        << "\",\"status\":\"" << status
         << "\",\"exitCode\":" << code << "}\n";
     out.close();
     return !out.fail();
@@ -200,6 +235,15 @@ static int Main(int argc, const char *argv[]) {
         std::fprintf(stderr, "PSPLLR: session image must be one absolute regular file\n");
         return 2;
     }
+    // Internal VSH boot loads this exact firmware image from NAND. Reject an
+    // unrelated claimed input before any report write or lifecycle entry.
+    if (s.bootTarget == "vsh") {
+        const auto vsh = std::filesystem::u8path(s.nand) / "flash0/vsh/module/vshmain.prx";
+        if (!std::filesystem::equivalent(image, vsh, imageError) || imageError) {
+            std::fprintf(stderr, "PSPLLR: VSH image must identify the selected NAND vshmain.prx\n");
+            return 2;
+        }
+    }
     if (!OutputsPreserveInputs(s, argv[2])) {
         std::fprintf(stderr, "PSPLLR: output aliases an input/another output, or its identity cannot be resolved\n");
         return 2;
@@ -209,7 +253,8 @@ static int Main(int argc, const char *argv[]) {
 #else
     if (setenv("PSPLLR_CPU_REPORT", s.cpuReport.c_str(), 1)) return 2;
 #endif
-    std::vector<std::string> args = {"PSPLLR", s.image, "--cpu=interpreter", "--graphics=" + s.graphics,
+    std::vector<std::string> args = {"PSPLLR", s.bootTarget == "vsh" ? "--vsh" : s.image,
+        "--frame-stats", "--cpu=interpreter", "--graphics=" + s.graphics,
         "--appendconfig=" + s.config, "--memstick=" + s.memstick, "--nand=" + s.nand,
         "--debugger=" + std::to_string(s.port), "--timeout-wall=" + std::to_string(s.wall),
         "--timeout-emulated=" + std::to_string(s.guest)};
@@ -258,10 +303,27 @@ def apply(files):
     return files
 
 
+def session_command(executable, output, **fields):
+    """Write a fresh owned session for headless validation, without launching."""
+    session = dict(schema='pspllr.session.v1', cpu_policy='aot-with-residual',
+                   services='native-adopted', cpu_report=str(output/'cpu-terminal.json'),
+                   entry_report=str(output/'entry-report.json'))
+    session.update(fields)
+    path = output/'session.json'
+    with path.open('x', encoding='utf-8', newline='\n') as stream:
+        stream.write(json.dumps(session, indent=2)+'\n')
+    return [str(executable), '--session', str(path)]
+
+
 def validate_report(report, exit_code):
     expected = dict(schema='pspllr.entry-report.v1', owner='PSPLLR', entry=ENTRY,
         domain=DOMAIN, services='native-adopted', hleOptOutAvailable=False,
         presentation='headless-no-application-navigation', status='completed', exitCode=exit_code)
+    # Retained image-only reports predate the explicit boot-target field.
+    if 'bootTarget' in report:
+        if report['bootTarget'] not in ('image', 'vsh'):
+            raise ValueError('Unknown PSPLLR boot target')
+        expected['bootTarget'] = report['bootTarget']
     if report != expected:
         raise ValueError('PSPLLR entry/domain report differs or did not complete')
     return report

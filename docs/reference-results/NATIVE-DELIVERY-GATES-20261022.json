@@ -429,5 +429,26 @@
     },
     "reference_cache18_alias_evidence": "PSPLLR-XMB-CACHE18-ALIAS-20261030.json",
     "reference_cache18_alias_status": "Independent review/root ALL PASS; eleven-path frozen-index/PR/SAME remote/final gates pending; null+4 cause held/unclassified; no family qualification"
+  },
+  "execution_reset_20261030": {
+    "owner_direction": "XboxLLR scaffold/external-reference/adoption correction",
+    "evidence": "docs/reference-results/PSPLLR-XBOX-METHOD-RESET-20261030.json",
+    "north_star": "NORTH-STAR.md",
+    "active_queue": "PLAN.md#next-execution R0-R4",
+    "next_implementation": "R1: owned genuine XMB using working adopted foundation plus existing bounded original-firmware SysMem reference package; no universal own full-boot dependency",
+    "own_full_boot_universal_gate": false,
+    "maintained_LLE_requirement_unchanged": true,
+    "full_family_count_not_project_percentage": true,
+    "pending_P10": "held; preserve exact existing index and evidence",
+    "new_runtime_qualification": false
+  },
+  "owned_xmb_r1_20261030": {
+    "status": "root-passed-review-pending",
+    "receipt": "docs/reference-results/PSPLLR-OWNED-XMB-R1-20261030.json",
+    "functional_owned_headless_route": true,
+    "paired_partition2_contexts": 2,
+    "own_lle_consumer_complete": false,
+    "performance_qualified": false,
+    "new_full_families_closed": 0
   }
 }

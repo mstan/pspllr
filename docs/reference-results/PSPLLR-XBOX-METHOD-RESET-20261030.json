@@ -1,0 +1,289 @@
+{
+  "schema": "pspllr.xbox-method-reset.v1",
+  "date": "2026-10-30",
+  "owning_issue": "beads-tud.30.17.8",
+  "execution_authority": "PLAN.md#next-execution",
+  "status": "owner-directed-policy-reset-no-runtime-qualification",
+  "runtime_qualification_added": false,
+  "source_base": "3453b560418bdf9ce7902cbb723254f2ffc50fcb",
+  "Xbox_current_architecture_head": "c80cbbc3bdb4222f146b0daf972b909f7411636d",
+  "Xbox_main_reference_head": "4fcb576a172ec481353098a823011dc2380ab013",
+  "standard_sources": [
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\NORTH-STAR.md",
+      "bytes": 9773,
+      "sha256": "e9fde186ef771df82a4289a0c17cb1f1f6d4e36348913f2eb85fe75351af4b13"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\PRINCIPLES.md",
+      "bytes": 12046,
+      "sha256": "faa31c266fe6c6608e65caffb51ada8673940fb48303963f9884c4b1e9170b56"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\docs\\BLINX-QUALIFICATION-CLOSURE.md",
+      "bytes": 359167,
+      "sha256": "9574d8f17547f2ec288851c2167ade7590d4def334bc94e5a02fff1695b712de"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\wt-architecture-burndown-20261027\\pilots\\native-title\\README.md",
+      "bytes": 218918,
+      "sha256": "4e7e09a29347f76eb71d19b7f15f885a7ff50235521afbbab8df07474d9e5c96"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\xboxlle\\NORTH-STAR.md",
+      "bytes": 8846,
+      "sha256": "df4f52d083fb6c770291659bacc510a9e0bab705be3f2b2b528bb3b9d9174e10"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\xboxlle\\tools\\native_file_write_reference.py",
+      "bytes": 2527,
+      "sha256": "2901b442d10bf76eebfd5b71a22940899a61aae17c92efc17a2efbb86fd5debd"
+    },
+    {
+      "path": "F:\\Projects\\xboxllr\\xboxlle\\tools\\qualify_xboxrecomp.py",
+      "bytes": 21883,
+      "sha256": "7b409f56c313a7e60f76c0e3055658ab8300cb00dbeb6f8be98dad8be09da13a"
+    },
+    {
+      "path": "F:\\Projects\\recomp-template\\HLE.md",
+      "bytes": 30583,
+      "sha256": "9d862c292b4568ba10a15a7d3e9d33082738e1e330818ce09288c8d602a4de03"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\JPCSP_ORACLE.md",
+      "bytes": 11339,
+      "sha256": "db703fc5d8ac60ab469fb427ab69e52327aa85e062c71972c109293e587e85be"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\XMB_ADOPTED_SYSMEM_RESULTS.md",
+      "bytes": 7566,
+      "sha256": "0e7cd0759a233a1da1edd60c26f6c1e7095d0c1d9b4dec9a08aef5b6ab570550"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\PSPLLR_ENTRY_ADOPTION_RESULTS.md",
+      "bytes": 7636,
+      "sha256": "80d8f44ff7bf9e95b6f61b1ef691030956d3983efad9412dbca46eb2d315448c"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\NATIVE_XMB_FRAME_RESULTS.md",
+      "bytes": 5569,
+      "sha256": "104f4155cc24f7d14d096f383078105a245f2d4525baaece7fdb605c9af0938a"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\PSPLLR_REFERENCE_ADMISSION_RESULTS.md",
+      "bytes": 4641,
+      "sha256": "0847b5c5f8251ef451a8137f2df2dc740fda9d8854a4b0e517247a41cd19deef"
+    }
+  ],
+  "bottleneck": "Own pre-kernel firmware/kernel boot was made a universal predecessor to owned consumer and useful family work; serial opcode repairs did not close product contracts",
+  "correction": "Bounded runnable LLE scaffold, scope-qualified pinned external/original evidence, substantial licensed donor adoption, observable-contract pair and prompt actual native consumer; maintain own build-selected LLE alongside delivery",
+  "policy": {
+    "own_full_firmware_boot_universal_prerequisite": false,
+    "external_reference_evidence_allowed_during_development": true,
+    "external_reference_alone_completes_own_LLE_build": false,
+    "maintained_build_selected_LLE_counterparts_still_required": true,
+    "native_AOT_and_HLE_intended_default": true,
+    "shared_code_is_independent_proof": false,
+    "PPSSPP_interpreter_or_HLE_is_automatically_LLE": false,
+    "hardware_perfection_or_new_probes_required": false,
+    "serial_consumers": [
+      "XMB",
+      "Maverick Hunter X"
+    ],
+    "optimization": "held pending bounded consumer foundations and replacement contract gates",
+    "CPU_residual_accepted": true
+  },
+  "reference_admission": [
+    {
+      "name": "Jpcsp",
+      "source": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+      "scope": "retained three XMB compatibility boots and individually witnessed original-firmware service cases",
+      "limits": "Bootstrap/native substitutions,6.60MEflash1/6.61 compatibility inputs and shared ancestry remain disclosed; not all services/device behavior qualified"
+    },
+    {
+      "name": "PPSSPP",
+      "source": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "scope": "substantial licensed native implementation and working product baseline",
+      "limits": "Its HLE/interpreter/software renderer is not automatically LLE or independent corroboration for copied code"
+    },
+    {
+      "name": "PSPLLR strict",
+      "scope": "maintained partial original firmware/CPU/cache research and bounded original routine fixtures",
+      "limits": "No owned XMB or usable kernel; P10budgetfrontier held, not next by default"
+    }
+  ],
+  "next_implementation": "R1: owned genuine XMB using working adopted foundation plus existing bounded original-firmware SysMem reference package; no universal own full-boot dependency",
+  "evidence_dimensions": [
+    "native_functionality",
+    "runnable_reference",
+    "paired_contract",
+    "consumer_or_remaining_gap"
+  ],
+  "family_matrix": [
+    {
+      "id": "F01",
+      "native_functionality": "Owned MMX headless entry works over adopted core; owned XMB not yet demonstrated",
+      "runnable_reference": "Own strict pre-kernel scaffold and qualified external Jpcsp XMB boot with documented substitutions",
+      "paired_contract": "No complete owned boot/kernel agreement",
+      "consumer_or_remaining_gap": "Integrate existing working adopted XMB behind owned entry; complete maintained build-selected reference by supported boundary",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F02",
+      "native_functionality": "Adopted memory/UID/allocator works",
+      "runnable_reference": "Original partition2 firmware runner exists",
+      "paired_contract": "Two retained actual XMB pairs match35calls: returns, placement/alignment, free-space, errors, payloads and ABI; allocation/handle lifetime within stated cases. Elapsed guest time is not paired; native timestamps establish monotonicity only. Interrupt-state and full footprints remain open.",
+      "consumer_or_remaining_gap": "Reuse supported comparison; build-select/adopt reference counterpart and validate owned consumer; wider heap/model cases open",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F03",
+      "native_functionality": "Adopted ThreadMan/CoreTiming works",
+      "runnable_reference": "Bounded original uncontended mutex and IRQ entry/return cases exist",
+      "paired_contract": "Supported mutex pairs match; general wait/wake/callback qualification open",
+      "consumer_or_remaining_gap": "Qualify only reached scheduling/wait boundaries; preserve single scheduler",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F04",
+      "native_functionality": "Adopted files/registry and integer persistence work",
+      "runnable_reference": "Original Registry writer/reload cases exist",
+      "paired_contract": "Supported writes/reloads and actual donor-XMB persistence observed; general filesystem agreement open",
+      "consumer_or_remaining_gap": "Maintain reached original file/registry route; validate owned consumer and native progress saves separately",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F05",
+      "native_functionality": "Accelerated/static donor XMB24sroute renders/interacts; owner entry remains open",
+      "runnable_reference": "Bounded GE cases and portable backend retained",
+      "paired_contract": "Whole graphics LLE/HLE equivalence not qualified; donor/software agreement is not independent proof",
+      "consumer_or_remaining_gap": "Use working renderer and compare reached resource/output/completion contract; no universal pixel campaign",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F06",
+      "native_functionality": "Scripted XMB/MMX input works",
+      "runnable_reference": "Bounded sampling reference scope requires admission",
+      "paired_contract": "No whole input-family agreement",
+      "consumer_or_remaining_gap": "Original sampling/status/error/order scaffold plus actual owned input route",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F07",
+      "native_functionality": "Native audio/PCM/SAS paths exist",
+      "runnable_reference": "Original SAS/ME closure incomplete",
+      "paired_contract": "No full synthesis/device agreement",
+      "consumer_or_remaining_gap": "Adopt useful low-level processing; qualify reached buffer/completion/audio contracts without unrelated boot work",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F08",
+      "native_functionality": "Native ATRAC streaming works",
+      "runnable_reference": "Original frontend runs bounded MMX prefix over shared native codec",
+      "paired_contract": "Frontend evidence exists; shared codec not independent codec proof",
+      "consumer_or_remaining_gap": "Maintain fixed frontend selection and complete required codec reference scope",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F09",
+      "native_functionality": "Inherited movie path exists; attempted native closure has retained black-output failure",
+      "runnable_reference": "Original MPEG/PSMF frontend runs prefix with shared lower layers",
+      "paired_contract": "Coherent movie/reference/native qualification open",
+      "consumer_or_remaining_gap": "Keep functional inherited path; close useful combined movie/codec boundary for MMX",
+      "full_family_qualified": false
+    },
+    {
+      "id": "F10",
+      "native_functionality": "Adopted providers exist",
+      "runnable_reference": "Bounded RTC/Power/bridge original cases exist",
+      "paired_contract": "Named conditional pairs match; certificate-dependent provider remains unsupported",
+      "consumer_or_remaining_gap": "Qualify reached provider profile with genuine inputs; no invented identity or success",
+      "full_family_qualified": false
+    }
+  ],
+  "full_families_qualified_unchanged": 0,
+  "held_P10": {
+    "disposition": "held uncommitted candidate; preserve existing stage, do not publish old queue",
+    "index_tree": "a7fa232c2d7ac600c45fcd4336a3f84ca877a363",
+    "paths": [
+      {
+        "relative": "PLAN.md",
+        "bytes": 204723,
+        "sha256": "7ac052e0803b8b6dda976b8d8051dd216a319ebeb90139adb2bf92f59862267a",
+        "blob": "efe8ecd985c3701e8611c322da9aeb6a9ae8edb6"
+      },
+      {
+        "relative": "docs/BOOT_LAYOUT_DERIVATION.md",
+        "bytes": 14931,
+        "sha256": "3ec8dde796718eb57a4ec96394348bc6ed92ffdcc94b644e14829592f61cc330",
+        "blob": "72812dfdd76ba8f00af81c36c6697090c0010ef8"
+      },
+      {
+        "relative": "docs/PSPLLR_XMB_EMPTY_PROTECT_RESULTS.md",
+        "bytes": 5056,
+        "sha256": "997f0036cf88a76cd1c1abf7fb75f1af1542fc5c849b832ec7ad9303794b5f2e",
+        "blob": "3873507f3c4dbfd4ae60501bb49df544214f50b6"
+      },
+      {
+        "relative": "docs/handoffs/MMX-NATIVE-HANDOFF-20261028.md",
+        "bytes": 92214,
+        "sha256": "40e5e0833c11d444a45687908aefa0e333287c9968cfc79ca72b57f3c64abdbc",
+        "blob": "f8a0787428b5ba1d66ce3da55fff3e85298dc97d"
+      },
+      {
+        "relative": "docs/reference-results/NATIVE-DELIVERY-GATES-20261022.json",
+        "bytes": 32436,
+        "sha256": "0ad3034f5e28f3b520b81f4aed2a53b61b57559b1fcef8987835ae13a31fbb79",
+        "blob": "0e6005a89bd2c184636cadeec279043351c1d8dc"
+      },
+      {
+        "relative": "docs/reference-results/PSPLLR-XMB-EMPTY-PROTECT-20261030.json",
+        "bytes": 25752,
+        "sha256": "f590e8a2e8eb57fa646086fca883cd87ac4ac5682ef161d9c0cbfa3eb8668eff",
+        "blob": "bb370bdd030219713f0dc4102946bc37ad110ace"
+      },
+      {
+        "relative": "tests/m0/boot_layout_derivation_test.py",
+        "bytes": 130232,
+        "sha256": "2427665c0ff3fc243474a7688575bdd67dbb55c1b774dc80ce8c6fcd2bb1716d",
+        "blob": "9a8c9a389de3ffb932086a0f17d031133cdfa561"
+      },
+      {
+        "relative": "tests/m0/boot_module_buffer_layout_test.py",
+        "bytes": 5260,
+        "sha256": "94f0935c72e15e643f8d42fc1634312dba446e0fe2ea6072fe998524dc5ff69b",
+        "blob": "033f03614b1c750c1113afdb0b446a55145b8f94"
+      },
+      {
+        "relative": "tools/boot/derive_boot_layout.py",
+        "bytes": 66704,
+        "sha256": "f339de72889bf35fa60d5b629d952f6da462c1d32473f1a44e08cdda7a8507ae",
+        "blob": "fb8fcdbc9335a375623b025b7ae9bf63abe3e98c"
+      }
+    ],
+    "private_snapshot": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\qualification-route-reset-20261030\\held-P10-index",
+    "PR20_filed": false,
+    "readonly_frozen_gate_exit_code": 0,
+    "root_frozen_reproduction_and_publication": "held after owner stop"
+  },
+  "preservation": {
+    "parked_WIP": 9,
+    "held_helpers": 4,
+    "shared_cache_sources": 35,
+    "GoW_saves_builds_owner_sessions_preserved": true
+  },
+  "implementation_execution": "paused during owner strategy check-in",
+  "new_builds_or_runtime_runs": 0,
+  "visible_launches": 0,
+  "hardware_probes": 0,
+  "merges": 0,
+  "strategy_pushes": 0,
+  "policy_review_corrections": [
+    {
+      "scope": "F02 evidence wording precision",
+      "initial": "allocation lifetime effects could be confused with paired guest timing",
+      "resolution": "Name exact matched observables and explicit unpaired elapsed guest time/monotonic timestamps/interrupt-state and footprint caveats",
+      "family_promoted": false
+    }
+  ]
+}

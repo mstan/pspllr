@@ -6,7 +6,28 @@ dependency/evidence map, not another queue or a runtime qualification receipt.
 The [machine-readable inventory](reference-results/PSPLLR-BOUNDED-QUALIFICATION-20261029.json)
 retains source identities, route definitions and explicit unqualified states.
 
-The standard follows the current XboxLLR `NORTH-STAR.md` and Blinx qualification
+
+## Current development method, October30
+
+[NORTH-STAR](../NORTH-STAR.md) and PLAN's R0-R4 queue supersede this inventory's
+October29 execution dependencies. Bounded runnable original-code scaffolding and
+qualified pinned external references may support native development while our
+maintained LLE build catches up. Reuse the existing matched service cases and
+adopt useful proven foundations; own full firmware boot is not a prerequisite
+for the first product/contract slice. Keep required build-selected original
+processing and final actual-reference-consumer qualification as explicit delivery
+obligations. Neither external comparison nor inherited native HLE fulfills them.
+
+The ten rows below are broad dependency families and final closing conditions,
+not ten mandatory cold-boot milestones or an effort percentage. Existing matched
+SysMem, mutex, Registry and provider cases retain their bounded passes. Report
+those separately from full family closure, product ownership and actual output.
+The [current matrix](reference-results/PSPLLR-XBOX-METHOD-RESET-20261030.json)
+records four separate evidence dimensions and the new owned-XMB next slice.
+No family changes to complete because the strategy changed. The historical
+October29 JSON remains an immutable inventory snapshot, not the current queue.
+
+The historical October29 closing standard follows XboxLLR `NORTH-STAR.md` and Blinx qualification
 closure, with the shared recomp-template HLE policy. Substantial PPSSPP adoption
 is permitted. Every required replaced family needs a maintained buildable,
 runnable LLE counterpart, compatible caller contract, build selection,
@@ -35,7 +56,11 @@ input/return, guest progress, resource/completion effects and clean bounded
 termination. Required processing and reference selection must actually run.
 This excludes deeper settings operations, network/USB transactions and broad
 model qualification. Preserve the existing working donor/native XMB builds.
-The PSPLLR-owned entry has not yet booted genuine XMB.
+October30 R1 now runs this genuine XMB route through the owned headless entry,
+with four actual captures and completed VSH/domain reports. Two fresh allocator
+callers match retained original-firmware contexts in the same executable.
+[Bounded evidence](PSPLLR_OWNED_XMB_RESULTS.md); maintained LLE consumer
+selection, performance and interactive qualification remain open.
 
 **MMX, second:** owned ULUS10068 v1.01, SHA256
 `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`.

@@ -23,7 +23,7 @@ SOURCE_NAMES = {"CMakeLists.txt"}
 
 TOP_LEVEL_FILES = {
     ".gitignore", "AGENTS.md", "CLAUDE.md", "CMakeLists.txt", "DEBUG.md",
-    "PLAN.md", "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
+    "PLAN.md", "NORTH-STAR.md", "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
 }
 TOP_LEVEL_DIRECTORIES = {
     "cmake", "docs", "generated", "profiles", "recompiler", "runtime", "tests", "tools",

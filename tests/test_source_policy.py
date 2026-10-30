@@ -119,6 +119,9 @@ def main() -> int:
         expect_reject(audit, "purity", nonrepo, "non-repository root")
 
         clean = repository(parent, "clean")
+        (clean / "NORTH-STAR.md").write_text(
+            "# Maintained project direction\n", encoding="utf-8"
+        )
         for mode in ("stubs", "purity"):
             result = run(audit, mode, clean)
             require(result.returncode == 0, "clean repository failed " + mode, result)

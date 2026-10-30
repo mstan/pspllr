@@ -5,9 +5,32 @@ Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
 
+
+**Owner correction, October30: use the XboxLLR scaffold/reference/adoption method.**
+Read [NORTH-STAR.md](NORTH-STAR.md) before continuing. We incorrectly made our
+pre-kernel firmware bootstrap the dependency for every useful product/family
+closure. Stop that chain. Use bounded runnable LLE scaffolding, qualify pinned
+external references for the observed contract, adopt proven implementations,
+compare caller-visible effects and advance the owned consumer. Complete the
+maintained build-selected LLE counterpart alongside this work. Full own firmware
+boot is accuracy research unless a named required consumer contract needs it.
+The October29 strict-first ordering and all historical frontier-next instructions
+below are superseded by the current queue under **Next execution**.
+
+Native AOT/HLE, PSPLLR ownership and eventual functioning LLE opt-outs remain
+required. External evidence alone does not satisfy our final LLE build, and a
+PPSSPP interpreter/HLE/software-renderer selection is not automatically LLE.
+This correction changes the execution dependency and accounting, not the
+correctness standard. The [source-pinned assessment and progress matrix](docs/reference-results/PSPLLR-XBOX-METHOD-RESET-20261030.json)
+separates existing functionality, bounded reference evidence, paired results
+and remaining maintained consumer/performance qualification. No new runtime
+qualification is claimed by this decision. The ten provisional families remain
+a dependency inventory; their zero full closures is not a project completion
+percentage and does not erase already passed bounded service comparisons.
+
 ## Strategy and demonstrated position
 
-**Owner-approved qualification reset (October 29):** hold the optimization
+**Historical qualification reset (October29; execution order superseded October30):** hold the optimization
 campaign. Qualify both bounded genuine XMB and Maverick Hunter X routes to the
 current XboxLLR standard, serially: XMB first, then MMX. Maintain buildable,
 runnable LLE counterparts for every required combined replacement boundary;
@@ -32,8 +55,9 @@ renaming its application is not evidence of an owned runtime.
 The preview was a modified PPSSPP application with our static CPU batch in its
 dispatcher. Its memory, kernel/scheduler, HLE, renderer and frontend substantially
 remain donor implementations. The subsequent PSPLLR-owned headless entry runs
-the MMX New Game/highway route over that adopted core; it has not produced its
-own genuine XMB frame. The PSPLLR window host remains unopened/unverified.
+the MMX New Game/highway route over that adopted core and now also runs the
+bounded genuine XMB route headlessly through PSPLLR. This is an owned entry
+over adopted implementations, not independent full firmware boot. The PSPLLR window host remains unopened/unverified.
 Preserve the actual AOT/tooling progress,
 but do not count guest CPU coverage as runtime replacement or architectural
 completion. The owner's report, "This performs really well," is a qualitative
@@ -63,8 +87,9 @@ firmware execution passes Init cleanup and the bounded software-Cause prefix
 to an unsupported SystemTime read. Separately declared functional clock
 and scalar control-transport selections pass that read and the first FCR31
 restore. The explicit cached-alias reference selection passes the reached
-CACHE create-dirty operand at08400000 and reaches a guest load from00000004;
-its upstream cause is unclassified and usable kernel/XMB boot remains unqualified. Preserve these limitations and build missing counterparts at useful
+CACHE create-dirty operand at08400000. The held, unpublished input-only P10
+candidate corrects absent-protection selectors and passes the subsequent null load and reach the unchanged30million budget
+without a recorded failure; usable kernel/XMB boot remains unqualified. Preserve these limitations and build missing counterparts at useful
 combined boundaries. Bounded family agreement is now an active closing gate;
 the earlier comparison deferral cannot be used to postpone these counterparts.
 
@@ -461,6 +486,48 @@ comparison. Hardware captures are for unresolved hardware questions, not a
 routine prerequisite for source-backed functional API work.
 
 ## Next execution
+
+### Current queue: owned consumers with bounded reference scaffolds
+
+Owner correction October30; `beads-tud.30.17.8` records the strategy review.
+Work serially, XMB first and Maverick Hunter X next. Execution resumed October30
+under the corrected owner goal. R1 implementation and root functional checks
+pass; independent review, PR and same-reviewer remote verification are pending.
+[Owned XMB evidence](docs/PSPLLR_OWNED_XMB_RESULTS.md).
+
+| Order | Useful bounded outcome | Evidence and closing scope |
+|---|---|---|
+| R0 | Correct the strict-boot bottleneck and persist the north star | XboxLLR source review, current PLAN/map/checklist and durable memory agree; preserve pending P10 and all protected work. This is a policy decision, not runtime qualification |
+| R1, next implementation | PSPLLR-owned genuine XMB slice using the existing working adopted foundation and bounded reference package | Reuse the frozen accelerated/native XMB lifecycle and owned session host. Admit existing original-firmware/Jpcsp evidence at its actual scope; compare the reached SysMem partition2 contract using the retained real allocator caller. Run the existing24guest-second/four-capture XMB route headlessly through the owned entry. Record real input/return/output and selected CPU/services. Missing build-selected original processing stays explicit; do not require full independent firmware boot first |
+| R2 | Close the next demonstrated XMB consumer contract as a coherent boundary | Use an existing original/reference runner or adopt useful lower-level implementation into the maintained scaffold. Compare returns, memory, errors, ownership, completion/order and relevant guest time; run the actual consumer promptly. Extend only missing reached behavior. Final family closure still requires its maintained build-selected LLE route and consumer evidence; external agreement alone cannot close that requirement |
+| R3 | Advance the bounded MMX New Game/highway consumer after the useful XMB slice | Reuse owned entry, accepted AOT residual and qualified shared contracts. Complete the named MMX movie/audio/input/save and reference gaps serially. Do not wait for unrelated XMB settings, whole-machine cold boot or all ten broad families to become perfect before useful MMX work |
+| R4 | Applicable optimization and delivery | Resume the held catalog after the bounded consumer foundations and each proposed replacement's required contract gate; keep per-game matched behavior/performance and maintained reference opt-outs. No new optimization is authorized by this policy review |
+
+Before any further strict-frontier fix, name the required consumer observation
+it unlocks and why an admitted external/adopted reference cannot supply that
+bounded floor. Otherwise leave it in accuracy research and work R1/R2. Consider
+adopting a complete proven machine/service foundation before writing more custom
+device semantics. Preserve all unsupported behavior and provenance; never fake
+completion or label inherited HLE as original processing.
+
+Use one coherent consumer/contract item for review and PR, rather than one
+opcode as a product milestone. Reuse unchanged evidence; retain meaningful
+negative controls, root reproduction and same-reviewer remote verification.
+Report native functionality, runnable reference coverage, paired agreement and
+consumer/performance separately. Existing SysMem, mutex, Registry and provider
+pairs keep their supported scope; no broad family is newly marked complete.
+
+Pending P10 is held: its input-only sentinel fix passed focused independent/root
+checks. The reviewer's read-only frozen check completed; root frozen
+reproduction/PR/remote/final gates remain held after the owner's stop. Preserve the exact nine staged paths and private snapshots. Do not publish
+that old queue automatically, extend its30million budget or investigate its next
+strict PC. No visible launch, desktop control, hardware probe, merge or strategy
+push. GoW, held52, saves/builds and owner sessions remain preserved.
+
+### Historical Q0/F01 work log (not an execution queue)
+
+The October29-30 strict-first log below retains the reviewed P9 history.
+Current R0-R4 above supersedes its next-item instructions. Pending P10 stays held.
 
 **Current owner resume (October 29): bounded LLE/HLE qualification first.**
 This queue supersedes optimization-first ordering and all older next-action

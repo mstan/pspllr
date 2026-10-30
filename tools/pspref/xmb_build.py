@@ -66,7 +66,13 @@ def executable_name(frontend, overlay):
 
 def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
     schema=json.loads(path.read_bytes()).get('schema')
-    if schema=='psprecomp.game-overlay.v1':
+    if schema=='pspllr.xmb-owned-overlay.v1':
+        overlay=json.loads(path.read_bytes())
+        producer=checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
+        spec=importlib.util.spec_from_file_location('frozen_pspllr_xmb',producer)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        files,FILES=module.render(root,overlay)
+    elif schema=='psprecomp.game-overlay.v1':
         from game_overlay import render,tracked_changes,runtime_helpers
         overlay=json.loads(path.read_bytes())
         checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
@@ -217,7 +223,7 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
             raise ValueError('Unexpected dependency: ' + relative)
         git(dep, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
         dependencies.append({'path': relative, 'revision': expected})
-    kind = {'psprecomp.game-overlay.v1':'game-native','psprecomp.xmb-live-overlay.v1':'xmb-live','psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+    kind = {'pspllr.xmb-owned-overlay.v1':'xmb-live','psprecomp.game-overlay.v1':'game-native','psprecomp.xmb-live-overlay.v1':'xmb-live','psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
             'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']] if overlay else 'pristine-interpreter'
     return {'revision': REVISION, 'dependencies': dependencies,
             'kind': kind,
@@ -247,7 +253,7 @@ def validate_build(path: Path, frontend: str = 'headless') -> dict:
     if overlay_path:
         overlay,files,_=overlay_material(root,overlay_path)
         expected.update({n:hashlib.sha256(data).hexdigest() for n,data in files.items()})
-        kind={'psprecomp.game-overlay.v1':'game-native','psprecomp.xmb-live-overlay.v1':'xmb-live','psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+        kind={'pspllr.xmb-owned-overlay.v1':'xmb-live','psprecomp.game-overlay.v1':'game-native','psprecomp.xmb-live-overlay.v1':'xmb-live','psprecomp.xmb-aot-overlay.v1':'xmb-aot','psprecomp.xmb-ge-overlay.v1':'xmb-ge','psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
               'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']]
         wrong_return=overlay['injected_wrong_return'];wrong_store=overlay['injected_wrong_store']
     if (build['kind'],build['injected_wrong_return'],build.get('injected_wrong_store',False))!=(kind,wrong_return,wrong_store):

@@ -1,6 +1,34 @@
 # MMX native pilot: stopping handoff
 
-## Current serial bounded qualification reset, October 29
+
+## Owner correction, October30: stop the strict-boot bottleneck
+
+Read [NORTH-STAR](../../NORTH-STAR.md) and PLAN's current R0-R4 queue first.
+The owner rejected spending days on firmware-frontier fixes with no useful
+family/product closure. Use XboxLLR's bounded runnable LLE scaffold, qualified
+pinned external references, substantial donor adoption, observable-contract
+comparison and prompt actual-consumer validation. Complete our maintained
+build-selected LLE route alongside native delivery; external evidence alone is
+not the final opt-out. Full own firmware boot is not a universal prerequisite.
+
+Next implementation is an owned genuine-XMB slice using the retained working
+adopted XMB foundation and existing bounded original-firmware SysMem reference,
+then the next reached contract and MMX serially. See the
+[current assessment/matrix](../reference-results/PSPLLR-XBOX-METHOD-RESET-20261030.json).
+No family or runtime gate closes from this documentation. Native AOT/HLE and
+ownership requirements remain. Execution resumed October30: the owned headless XMB24second/four-capture
+route and two actual allocator callers pass root checks. Independent review/PR/
+remote verification remain pending; [R1 evidence](../PSPLLR_OWNED_XMB_RESULTS.md).
+
+P10's exact nine staged paths, tests, unchanged d7fef1ae runtime and matching
+30million reports are preserved as a held candidate. The reviewer's read-only
+frozen gate finished; root reproduction/publication remain held, no PR20 filed. Do not
+follow its old next-frontier instructions, grow its budget or publish it
+automatically. Nine WIP/four held helpers/35cache sources, GoW, native saves,
+owner sessions and unopened window13 remain protected. No visible/device work.
+The older serial qualification and all chronological cursors below are history.
+
+## Historical serial bounded qualification reset, October 29
 
 Owner approved the direct XboxLLR standard comparison and new ordering:
 Q0 scope/dependency/evidence map (`beads-tud.30.17.6`, bounded scope complete), Q1 bounded genuine XMB,

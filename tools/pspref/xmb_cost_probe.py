@@ -54,7 +54,8 @@ def run(args):
         raise ValueError('Use at most 32 distinct unsigned NIDs')
     names=['xmb_cost_probe.py','xmb_build.py','xmb_debug_server.py','xmb_foundation.py',
            'xmb_input_metadata.py','xmb_aot.py','xmb_live_overlay.py','xmb_delivery_overlay.py',
-           'xmb_native_leaf.py','xmb_batch.py','xmb_content_report.py','xmb_frame_service.py']
+           'xmb_native_leaf.py','xmb_batch.py','xmb_content_report.py','xmb_frame_service.py',
+           'pspllr_entry.py','pspllr_xmb.py']
     producers={n:Path(__file__).with_name(n).read_bytes() for n in names}
     build=validate_build(args.build_receipt,'headless')
     if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
@@ -109,6 +110,13 @@ def run(args):
     command=[build['executable']['path'],'--vsh','--cpu=interpreter','--graphics='+graphics,
         '--debugger='+str(port),'--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),
         '--appendconfig='+str(config),'--timeout-wall=90','--timeout-emulated=24','--frame-stats','--press='+PRESSES]
+    owned = bool(overlay.get('runtime', {}).get('owned_entry'))
+    if owned:
+        from pspllr_entry import session_command
+        command=session_command(build['executable']['path'],out,
+            boot_target='vsh',image=str(out/'nand/flash0/vsh/module/vshmain.prx'),
+            config=str(config),nand=str(out/'nand'),memstick=str(out/'memstick'),
+            graphics=graphics,debugger_port=port,wall_seconds=90,guest_seconds=24,press=PRESSES)
     record={'schema':'psprecomp.xmb-headless-cost-diagnostic.v1','status':'started','build':pin(args.build_receipt),
         'cpu_selection':'original' if overlay['reference'] else 'static_native',
         'recording':args.recording,'command':command,'foundation':pin(args.foundation_receipt),
@@ -146,6 +154,11 @@ def run(args):
             counters=backend.request('native.xmb.profile.read')
             if counters['enabled'] or counters['instructions'] or counters['nativeInstructions']:raise ValueError('Instruction profiling must remain disabled')
             record['initial_status']=initial;record['initial_counters']=counters
+            if owned:
+                record['cpu_policy']=backend.request('pspllr.cpu.policy')
+                if (record['cpu_policy']['owner']!='PSPLLR' or
+                        record['cpu_policy']['cpuPolicy']!='aot-with-residual'):
+                    raise ValueError('Owned CPU policy not selected')
             if overlay.get('frame_service'):
                 selection=backend.request('native.xmb.frame.profile')
                 if (selection['backend']!=graphics or selection['software']!=(graphics=='software') or
@@ -208,6 +221,18 @@ def run(args):
                 record['content_observations']=pin(path)
                 record['content_summary']=summarize(json.loads(path.read_bytes()),resume_ns=before,exit_ns=after)
             elif (out/'content-observations.json').exists():raise ValueError('Disabled observer produced a report')
+            if owned:
+                from pspllr_entry import validate_report
+                report=json.loads((out/'entry-report.json').read_bytes())
+                validate_report(report,core.returncode)
+                if report.get('bootTarget')!='vsh':raise ValueError('Wrong owned boot target')
+                record['entry_report']=pin(out/'entry-report.json')
+                terminal=json.loads((out/'cpu-terminal.json').read_bytes())
+                if (terminal.get('owner')!='PSPLLR' or terminal.get('cpuPolicy')!='aot-with-residual' or
+                        terminal.get('aotCoverageRejected') is not False or
+                        terminal.get('cpuBackendRejected') is not False):
+                    raise ValueError('Owned terminal CPU policy rejected or unavailable')
+                record['cpu_terminal']=terminal
             record['status']='captured'
     except Exception as exc:record.update(status='failed',error=repr(exc))
     finally:
