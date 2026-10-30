@@ -749,7 +749,7 @@ def main() -> int:
                     raise RuntimeError("launcher offset CACHE8 evidence lost qualification boundary")
 
             ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
-            if ('[ValidateSet("", "psp-1000-hw-cache8-20260907", "psp-1000-hw-cache8-unaligned-20260907")]' not in ps1 or
+            if ('[ValidateSet("", "psp-1000-hw-cache8-20260907", "psp-1000-hw-cache8-unaligned-20260907", "psp-1000-src-cache8-enabled-latch-20261029")]' not in ps1 or
                     '[string]$Cache8Profile' not in ps1 or
                     '"--cache8-profile", $Cache8Profile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -Cache8Profile")

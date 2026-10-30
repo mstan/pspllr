@@ -174,6 +174,13 @@ pmem::CacheProfile instruction_hit_invalidate_measured_offsets_policy_profile() 
   return profile;
 }
 
+pmem::CacheProfile instruction_hit_invalidate_source_enabled_policy_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_instruction_hit_invalidate_policy =
+      pmem::CacheInstructionHitInvalidatePolicy::SourceEnabledLatchContainingOffsets01g;
+  return profile;
+}
+
 pmem::CacheProfile combined_cache_instruction_profile() {
   auto profile = cache_index_policy_profile();
   profile.main_instruction_index_policy =
@@ -4532,6 +4539,133 @@ void test_cache_instruction_hit_invalidate_measured_offsets_policy_rejections_an
         "CACHE8 measured-offset policy identity is missing or aliases another cache policy");
 }
 
+void test_cache8_source_enabled_latch_contract() {
+  const auto machine = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t a = pmem::kMainRamPhysicalBase + 0xd000U;
+  constexpr std::uint32_t b = a + 0x2000U;
+  constexpr std::uint32_t c = a + 64U;
+  constexpr std::uint32_t cold = a + 0x4000U;
+  constexpr std::uint32_t d = a + 128U;
+  auto enabled = zero_tag_instruction_state();
+  enabled.interrupt_control_enabled = true;
+  enabled.cop0.status |= 1U;
+  const auto cpu_before = enabled;
+  pcpu::MemoryFault fault;
+
+  // These test the source-backed model, not a new hardware observation.
+  for (const auto offset : {0U, 0x28U, 0x3cU}) {
+    pmem::MachineMemory memory(
+        machine, instruction_hit_invalidate_source_enabled_policy_profile());
+    write_device(memory, a, 0x24420001U);
+    write_device(memory, b, 0x24420011U);
+    write_device(memory, c, 0x24420021U);
+    write_device(memory, cold, 0x24420031U);
+    write_device(memory, d, 0x61626364U);
+    check(fetch(memory, enabled, k0_alias(c)) == 0x24420021U &&
+              fetch(memory, enabled, k0_alias(a)) == 0x24420001U &&
+              fetch(memory, enabled, k0_alias(b)) == 0x24420011U,
+          "CACHE8 enabled-latch setup failed");
+    write_device(memory, a, 0x24420002U);
+    write_device(memory, b, 0x24420012U);
+    write_device(memory, c, 0x24420022U);
+    check(memory.cpu_write(enabled, k0_alias(d), 0xd6d7d8d9U, 4U, fault),
+          "CACHE8 enabled-latch D-cache setup failed");
+    const auto before = memory.cosim_checkpoint();
+    check(memory.execute_cache_instruction(enabled, 0x08U,
+                                            k0_alias(cold) + offset, fault) ==
+              pcpu::MemoryCapabilityStatus::Success &&
+              memory.cosim_checkpoint() == before,
+          "CACHE8 enabled-latch miss filled or changed resident state");
+    write_device(memory, cold, 0x24420032U);
+    check(memory.execute_cache_instruction(enabled, 0x08U,
+                                            k0_alias(a) + offset, fault) ==
+              pcpu::MemoryCapabilityStatus::Success &&
+              memory.cosim_checkpoint().main_data_cache == before.main_data_cache,
+          "CACHE8 enabled-latch hit changed D-cache state");
+    check(fetch(memory, enabled, k0_alias(c)) == 0x24420021U &&
+              fetch(memory, enabled, k0_alias(b)) == 0x24420011U &&
+              fetch(memory, enabled, k0_alias(a)) == 0x24420002U &&
+              fetch(memory, enabled, k0_alias(cold)) == 0x24420032U &&
+              read_device(memory, d) == 0x61626364U &&
+              read_data(memory, enabled, k0_alias(d)) == 0xd6d7d8d9U &&
+              pcpu::same_cpu_state(enabled, cpu_before),
+          "CACHE8 enabled-latch model changed peers, dirty D, or CPU/IRQ state");
+  }
+
+  pmem::MachineMemory memory(
+      machine, instruction_hit_invalidate_source_enabled_policy_profile());
+  write_device(memory, a, 0x24420001U);
+  check(fetch(memory, enabled, k0_alias(a)) == 0x24420001U,
+        "CACHE8 enabled-latch rejection setup failed");
+  write_device(memory, a, 0x24420002U);
+  const auto before = memory.cosim_checkpoint();
+  const auto reject = [&](const pcpu::CpuState& state, std::uint32_t address) {
+    const auto state_before = state;
+    check(memory.execute_cache_instruction(state, 0x08U, address, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+              memory.cosim_checkpoint() == before &&
+              pcpu::same_cpu_state(state, state_before),
+          "CACHE8 enabled-latch unsupported caller changed state");
+  };
+  auto state = enabled;
+  state.interrupt_control_valid = false;
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.cop0.status &= ~1U;
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.interrupt_control_enabled = false;
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.ll_valid = true;
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.core = pcpu::CoreId::MediaEngine;
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.set_base_privilege(pcpu::PrivilegeMode::User);
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.cop0.config = 0x680U;
+  reject(state, k0_alias(a));
+  state = enabled;
+  state.cop0.tag_hi = 1U;
+  reject(state, k0_alias(a));
+  reject(enabled, k0_alias(a) + 4U);
+  reject(enabled, a | 0xa0000000U);
+  reject(enabled, pmem::kVramPhysicalBase | 0x80000000U);
+  reject(enabled, 0x8a000000U);
+
+  // The older measured models retain their explicit disabled-latch guard.
+  for (const auto profile : {instruction_hit_invalidate_policy_profile(),
+                            instruction_hit_invalidate_measured_offsets_policy_profile()}) {
+    pmem::MachineMemory old(machine, profile);
+    write_device(old, a, 0x24420001U);
+    check(fetch(old, enabled, k0_alias(a)) == 0x24420001U,
+          "CACHE8 legacy rejection setup failed");
+    const auto old_before = old.cosim_checkpoint();
+    check(old.execute_cache_instruction(enabled, 0x08U, k0_alias(a), fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+              fault.message.find("explicit disabled") != std::string::npos &&
+              old.cosim_checkpoint() == old_before,
+          "CACHE8 source model weakened a legacy profile");
+  }
+  const auto disabled = zero_tag_instruction_state();
+  check(memory.execute_cache_instruction(disabled, 0x08U, k0_alias(a), fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            fetch(memory, disabled, k0_alias(a)) == 0x24420002U,
+        "CACHE8 source model lost the existing disabled-latch contract");
+  pmem::MachineMemory same(machine,
+      instruction_hit_invalidate_source_enabled_policy_profile());
+  pmem::MachineMemory measured(machine,
+      instruction_hit_invalidate_measured_offsets_policy_profile());
+  pmem::MachineMemory source(machine,
+      instruction_hit_invalidate_source_enabled_policy_profile());
+  check(same.cosim_checkpoint() == source.cosim_checkpoint() &&
+            source.cosim_checkpoint() != measured.cosim_checkpoint(),
+        "CACHE8 source model identity aliases the measured policy");
+}
+
 void test_cache_instruction_hit_invalidate_policy_rejections_and_revocation() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -5148,6 +5282,7 @@ int main() {
     test_cache_instruction_hit_invalidate_policy_observed_rows();
     test_cache_instruction_hit_invalidate_measured_offsets_policy_observed_rows();
     test_cache_instruction_hit_invalidate_measured_offsets_policy_rejections_and_identity();
+    test_cache8_source_enabled_latch_contract();
     test_cache_instruction_hit_invalidate_policy_rejections_and_revocation();
     test_cache_index_writeback_invalidate_checkpoint_identity();
     test_boot_interrupt_controller_profile_and_routing();

@@ -2414,7 +2414,9 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     if (hit_invalidate_policy !=
             CacheInstructionHitInvalidatePolicy::ContainingLine01g &&
         hit_invalidate_policy !=
-            CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g) {
+            CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g &&
+        hit_invalidate_policy !=
+            CacheInstructionHitInvalidatePolicy::SourceEnabledLatchContainingOffsets01g) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE instruction hit-invalidate policy is unsupported"};
       return cpu::MemoryCapabilityStatus::Rejected;
@@ -2434,9 +2436,19 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                "CACHE interaction with a live LL reservation is unqualified"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+    const bool source_enabled_latch =
+        hit_invalidate_policy == CacheInstructionHitInvalidatePolicy::
+                                     SourceEnabledLatchContainingOffsets01g;
+    if (!state.interrupt_control_valid ||
+        (state.interrupt_control_enabled && !source_enabled_latch)) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE instruction hit-invalidate requires an explicit disabled interrupt-control latch"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (source_enabled_latch &&
+        state.interrupt_control_enabled != ((state.cop0.status & 1U) != 0U)) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate requires the explicit latch to agree with Status.IE"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
     if (!state.cop0.config_valid || state.cop0.config != 0x00000480U) {
@@ -2466,8 +2478,9 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                "CACHE instruction hit-invalidate effective address must be line aligned"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    if (hit_invalidate_policy ==
-            CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g &&
+    if ((hit_invalidate_policy ==
+             CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g ||
+         source_enabled_latch) &&
         line_offset != 0U && line_offset != 0x28U && line_offset != 0x3cU) {
       fault = {cpu::MemoryFaultKind::AddressError, effective_address,
                "CACHE instruction hit-invalidate effective address offset is outside the measured 01g set"};

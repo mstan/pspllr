@@ -199,6 +199,10 @@ enum class CacheInstructionHitInvalidatePolicy : std::uint8_t {
   Unsupported,
   ContainingLine01g,
   MeasuredContainingOffsets01g,
+  // Same measured offsets and cache effects, with enabled-latch admission
+  // inferred from the firmware's short range helper. The latch must be valid
+  // and agree with Status.IE. This does not qualify interrupt delivery/timing.
+  SourceEnabledLatchContainingOffsets01g,
 };
 
 struct CacheProfile final {

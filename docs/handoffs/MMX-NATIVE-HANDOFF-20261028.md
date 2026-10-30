@@ -66,9 +66,40 @@ b6eab2c3; two v2 reports exactf1826cc0 advance1,865,250 original instructions
 to22,540,435/23,179,875cycles. Actual next CACHE8 reject88000f60/88067ac0 needs
 disabled latch; actual latch valid/enabled. No kernel/XMB/family completion.
 Fresh independent6 production-library groups/3CLI methods and root ALL pass
-byte-identically; original source-lookup failure reproduced. Final doc/exact
-same-reviewer PR gate pending; do not advance yet.
+byte-identically; original source-lookup failure reproduced. PR12 OPEN/UNMERGED
+40443f49/basebb6ac3af passes ALL12 actual remote blobs; root remote receipt exact
+f41e11c8, SAME final848794ff/root ALL22 final pins pass. Root final schema
+checker initially assumed a findings list instead of the pinned no-finding
+string; retained/reproduced and corrected, no runtime/source defect.
+ONE next: CACHE8 enabled-latch caller contract at88000f60/88067ac0 using retained
+cache/interrupt evidence; correct only supported behavior or record unresolved
+gap. No bypass or new hardware probe. Earlier closed `.20`/`.18`/`.15` scopes
+preserved; current owner `.30.17.7`. Fresh independent review/PR gate required.
+Next evidence: `mmx-native-20261028/xmb-reference-cache8-03`.
 [Cache-prefix result](../PSPLLR_XMB_REFERENCE_CACHE_RESULTS.md).
+
+CACHE8 source-backed enabled-latch candidate now builds as1b26d260. Memory/KIRK
+suites and CLI65methods64pass/1unchangedlegacy skip pass. Old measured profile
+report stays byte-exactf1826cc0; two new-profile reports matchc594de7c and
+reach30,000,000instructions/31,385,936cycles, budget/exit3 at880088e8, no first
+failure and boot_completefalse. Initial runner expected rejection/exit2; actual
+exit/report retained, assertion reproduced and postprocessing corrected without
+source/binary change or repeated suites/first replay. Enabled CACHE8 admission
+is a firmware-source inference, not new hardware evidence; pending IRQ delivery,
+timing and guest6.61 hardware correspondence remain unqualified. All62images
+match, onlyCACHE8profilechanges; all9WIP/4heldtools/35cache remain exact.
+Independent review and root ALL pass; frozen-index review and the exact PR gate
+remain pending. Do not advance,
+raise the boot budget or claim a new frontier before the reviewer's disposition.
+No kernel/XMB/family/HLE agreement/optimization closes. [CACHE8 evidence](../PSPLLR_XMB_REFERENCE_CACHE8_RESULTS.md).
+
+Independent CACHE8 review passes11 production-library authority/guard cases,
+three new CLI methods and complete source/artifact/input/report/preservation
+checks. Root reproduces ALL controls and byte-identical deterministic receipt,
+fixture output and three retained harness failures. No production finding,
+source change, new canonical replay or hardware probe. Actual12-path source
+policy/diffcheck pass. Four-doc rollup/exact frozen-index review and SAME remote
+PR/root gate remain; no next item yet. Q1/F01 remains open,0families qualified.
 
 Hold all A5 work, including linking52 (`beads-tud.30.16.14`). Preserve its four
 uncommitted helper/pipeline edits, sources, fixtures, receipts and cache state;

@@ -25,7 +25,7 @@ param(
     [string]$IcacheIndexProfile = "",
     [ValidateSet("", "psp-1000-hw-cache4-20260907")]
     [string]$Cache4Profile = "",
-    [ValidateSet("", "psp-1000-hw-cache8-20260907", "psp-1000-hw-cache8-unaligned-20260907")]
+    [ValidateSet("", "psp-1000-hw-cache8-20260907", "psp-1000-hw-cache8-unaligned-20260907", "psp-1000-src-cache8-enabled-latch-20261029")]
     [string]$Cache8Profile = "",
     [ValidateSet("", "psp-1000-hw-cache1a-20260907")]
     [string]$Cache1aProfile = "",
@@ -192,6 +192,10 @@ if (-not [string]::IsNullOrWhiteSpace($Cache4Profile)) {
     $argsList += @("--cache4-profile", $Cache4Profile)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache8Profile)) {
+    if ($Cache8Profile -eq "psp-1000-src-cache8-enabled-latch-20261029" -and
+        [string]::IsNullOrWhiteSpace($MticStatusIeProfile)) {
+        throw "Cache8Profile enabled-latch model requires MticStatusIeProfile."
+    }
     $argsList += @("--cache8-profile", $Cache8Profile)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache1aProfile)) {

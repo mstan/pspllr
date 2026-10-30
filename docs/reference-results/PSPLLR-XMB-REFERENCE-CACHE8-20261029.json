@@ -1,0 +1,315 @@
+{
+  "schema": "pspllr.xmb-reference-cache8.v1",
+  "date": "2026-10-29",
+  "owning_issue": "beads-tud.30.17.7",
+  "source_base": "40443f49efceda74786a767e667071f9d9c9a138",
+  "previous_pr": 12,
+  "status": "independent-and-root-functional-pass-exact-remote-pr-gate-pending",
+  "scope": "Explicit source-backed enabled-latch CACHE8 containing-line model in maintained interpreter-first reference",
+  "profiles": {
+    "previous": "psp-1000-hw-cache8-unaligned-20260907",
+    "candidate": "psp-1000-src-cache8-enabled-latch-20261029",
+    "required_mtic_status_ie": "psp-1000-hw-mtic-status-ie-20260912",
+    "offsets": [
+      "0x0",
+      "0x28",
+      "0x3c"
+    ],
+    "requires_latch_status_ie_agreement": true,
+    "old_profiles_unchanged": true
+  },
+  "evidence_basis": {
+    "uofw_git": "5e192e75a83d043d5a65db21128d62758e5741f5",
+    "sysmem_start_sha256": "8c2ef1e27d16989f9d7caf7b767c8049d4147dd77924b7b71bafccfdea394cdd",
+    "short_range_path": "src/kd/sysmem/start.S:1190-1218; CACHE8 without disabling interrupts",
+    "long_indexed_path": "src/kd/sysmem/start.S:1221-1223; saves/disables latch",
+    "aligned_hardware_raw_sha256": "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73",
+    "offsets_hardware_raw_sha256": "00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56",
+    "physical_cache8_effects_measured_with_interrupts_disabled_only": true,
+    "enabled_latch_admission_is_source_inference": true,
+    "mtic_status_ie_hardware_record": "docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md",
+    "pending_irq_delivery_exact_timing_guest661_hardware_correspondence_qualified": false,
+    "new_hardware_capture": false
+  },
+  "source_files": [
+    {
+      "relative": "runtime/src/memory/machine_memory.hpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\memory\\machine_memory.hpp",
+      "bytes": 21657,
+      "sha256": "56d15eadb2329d2ed657f30092a973805bcdcdb0dc6ed027c05bd140799870dc"
+    },
+    {
+      "relative": "runtime/src/memory/machine_memory.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\memory\\machine_memory.cpp",
+      "bytes": 174074,
+      "sha256": "a213ce06b69495ec395c3494039ded0b376069e9ce6d538277deadb5e20af29d"
+    },
+    {
+      "relative": "runtime/src/boot/boot_main.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\runtime\\src\\boot\\boot_main.cpp",
+      "bytes": 145622,
+      "sha256": "b2a3921ee32081b9248708a94ef4df785468b3261603c158bc7fda798a080dcf"
+    },
+    {
+      "relative": "tools/boot/run_boot.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\boot\\run_boot.py",
+      "bytes": 118699,
+      "sha256": "3064662ef7679d823f139fd5988924affbe47f7b4e0789c52b24a812de1204bd"
+    },
+    {
+      "relative": "tools/boot/run_boot.ps1",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\boot\\run_boot.ps1",
+      "bytes": 14456,
+      "sha256": "1f6d020828c7d33219da36093d2f92875e4846c47c0411f6663f209f988c240b"
+    },
+    {
+      "relative": "tests/m0/machine_memory_test.cpp",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\machine_memory_test.cpp",
+      "bytes": 268129,
+      "sha256": "cec6f697c544c5290705971e658cc614036dd1c75076545f302b40121ec95aa8"
+    },
+    {
+      "relative": "tests/m0/boot_runtime_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_runtime_test.py",
+      "bytes": 211856,
+      "sha256": "9966cefe5b8f9d390e010e8fe0e2d6b0c9204089e4e78556570e134b2f9102d6"
+    },
+    {
+      "relative": "tests/m0/boot_layout_derivation_test.py",
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tests\\m0\\boot_layout_derivation_test.py",
+      "bytes": 129827,
+      "sha256": "647c6da444fa09ffeda8010e02129174ec20c66cf5858dff5d1421016ab50910"
+    }
+  ],
+  "candidate_runtime": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\build-candidate\\runtime\\psp-runtime.exe",
+    "bytes": 1053900,
+    "sha256": "1b26d260070e6dac8c77c106dfeee425088d6470a3b0d6d42650f8a6d4e8144d"
+  },
+  "canonical_images_verified": 62,
+  "only_cache8_profile_changed": true,
+  "manifest_old_sha256": "501a621b3d34712120aa7a286358cc7b50f3cd75238690e48d5f5d1b6d278365",
+  "manifest_new_sha256": "83868fcd51756cbcb7adf18890710885496f21187a4b58d681c278ad897e97cd",
+  "functional": {
+    "status": "root-functional-pass-independent-review-pending",
+    "candidate_runtime": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\build-candidate\\runtime\\psp-runtime.exe",
+      "bytes": 1053900,
+      "sha256": "1b26d260070e6dac8c77c106dfeee425088d6470a3b0d6d42650f8a6d4e8144d"
+    },
+    "stages": [
+      {
+        "name": "memory-kirk-suites",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 60.592423300025985
+      },
+      {
+        "name": "cli-suite",
+        "exit": 0,
+        "expected": 0,
+        "seconds": 32.57498609996401
+      },
+      {
+        "name": "canonical-off",
+        "exit": 2,
+        "expected": 2,
+        "seconds": 35.2583385000471
+      },
+      {
+        "name": "canonical-on-01",
+        "exit": 3,
+        "expected": 2,
+        "seconds": 43.39374179998413
+      },
+      {
+        "name": "canonical-on-02",
+        "exit": 3,
+        "expected": 3,
+        "seconds": 40.83791839994956
+      }
+    ],
+    "initial_runner_expected_rejection_instead_of_budget": true,
+    "actual_child_exits_retained": true,
+    "original_expectation_assertion_reproduced": true,
+    "old_profile_report_byte_exact_previous": true,
+    "old_profile_report_sha256": "f1826cc00ae2270eb6c663ab06dd6fc0ab6f53f14e0d9f7b8f6da623b9f1f904",
+    "two_new_profile_reports_byte_exact": true,
+    "new_profile_report_sha256": "c594de7c1d3560e85689da3c2c5b7d34a3798c2c6687727a7d2977ef1329b852",
+    "retired_instructions": 30000000,
+    "cycle": 31385936,
+    "additional_original_instructions": 7459565,
+    "stop_reason": "instruction_budget",
+    "first_failure": null,
+    "main_pc": "0x880088e8",
+    "boot_complete_reported": false,
+    "kernel_qualified": false,
+    "xmb_frame_qualified": false,
+    "family_closed": false,
+    "hle_lle_agreement": false,
+    "new_hardware_probe": false,
+    "visible_launch": false
+  },
+  "tests": {
+    "registered_memory_kirk_suites": "2 PASS",
+    "cli_methods": 65,
+    "cli_pass": 64,
+    "cli_skip": 1,
+    "skip": "unchanged unavailable legacy raw-producer fixture",
+    "new_cpp_contract": "hit/miss offsets0/28/3c, peers/dirty-D/CPU preservation, caller/alias rejects, old profiles and identity",
+    "new_cli_methods": 3,
+    "launcher": "real Python argparse/prepare; only producer preparation stubbed; PowerShell checks static",
+    "full_raw_producer_regeneration_qualified": false
+  },
+  "preservation": {
+    "status": "passed",
+    "source_base": "40443f49efceda74786a767e667071f9d9c9a138",
+    "parked_9_exact": true,
+    "held_tools_4_exact": true,
+    "sourcecache_35_exact": true,
+    "strategy_remote": "b18b39a5d7ed023a1f0cca673177df0eac3a144b",
+    "index_empty": true
+  },
+  "artifacts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\context-before.json",
+      "bytes": 2777,
+      "sha256": "195399f27cf8d62020d090f492e5fcbacfdbdc9b2cb92d48654e1ffa1d100eb3"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\input-readiness.json",
+      "bytes": 15473,
+      "sha256": "1714b029baa90ffeadd9fc72cb4767c540bc6c6ac483c03cb3d81c4db6281ffb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\build.py",
+      "bytes": 2502,
+      "sha256": "6dc6b71adfb1fab6b8ad829c372a3a4875db14beb0baaa14bd79407913d794b0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\build-result.json",
+      "bytes": 1484,
+      "sha256": "c0faee450370704714ed280bd6207765f3efbe50c8e68607879e1afb3c14fbe0"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\verify.py",
+      "bytes": 3369,
+      "sha256": "9b3388ea01211bb16da62a96dd3396b7d7384a82fcfb6f6977822e0ed1d57455"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\verification-stages.json",
+      "bytes": 426,
+      "sha256": "9c0ddd5407fceba898364ccbe621eeb7f16069f7ec2a3a0bab12a4f70c31e9da"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\verify-budget-continuation.py",
+      "bytes": 3526,
+      "sha256": "a1ca9cfeeee68d58ae8ee59fb8fe0de04ffa84fb3e43ff27308ae1ef3b013557"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\budget-continuation-stage.json",
+      "bytes": 94,
+      "sha256": "75eed6c532b8c2682eef1d11de1edf10c2b0f882549757edc4bdf37a278ebf91"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\verification-result.json",
+      "bytes": 1792,
+      "sha256": "6376ecf71b9abeed94e8fd9a44881aa816192db864e8931bc8f40b0ea8300277"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\preservation.py",
+      "bytes": 2080,
+      "sha256": "23c6f23da6e1e060751be791e9cca78f00899cdd75cfe8871820fede9e00454b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\preservation-result.json",
+      "bytes": 2789,
+      "sha256": "a1a654779b9f7eaf64638a435be6ea3ba8deee3c40f47aeb47c1efa79be44646"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\pool-build-01.json",
+      "bytes": 1736,
+      "sha256": "dcd93be1f546b1e0c9154e7182bf687b04f72d6630b565cf34034af625645e1a"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\pool-verify-01.json",
+      "bytes": 1729,
+      "sha256": "e2ed6d3f53d70e485e0db266b596ec3eb272cb7ceb07b1edf4ee8e2645e1b221"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\pool-budget-continuation-01.json",
+      "bytes": 1774,
+      "sha256": "c38247d2414d0cf8cb6fa8f416f1b52267818b70e790ef11beea977849a39fdb"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\memory-kirk-suites.stdout",
+      "bytes": 393,
+      "sha256": "3db5af4f869fa2abbf153ef37666faf90d73bd131785bd84288485093be9eb17"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\cli-suite.stderr",
+      "bytes": 182,
+      "sha256": "dc0af9d0df06b2986e52a630a26945481565a5a6433a7bb472a4ad8bafca92d6"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\canonical-off\\last_run_report.json",
+      "bytes": 1235383,
+      "sha256": "f1826cc00ae2270eb6c663ab06dd6fc0ab6f53f14e0d9f7b8f6da623b9f1f904"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\canonical-on-01\\last_run_report.json",
+      "bytes": 1242709,
+      "sha256": "c594de7c1d3560e85689da3c2c5b7d34a3798c2c6687727a7d2977ef1329b852"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\canonical-on-02\\last_run_report.json",
+      "bytes": 1242709,
+      "sha256": "c594de7c1d3560e85689da3c2c5b7d34a3798c2c6687727a7d2977ef1329b852"
+    }
+  ],
+  "completion": {
+    "kernel": false,
+    "owned_xmb_frame": false,
+    "family": false,
+    "hle_lle_agreement": false,
+    "performance": false,
+    "optimization": false
+  },
+  "independent_review": {
+    "review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\validator\\review.json",
+      "bytes": 4271,
+      "sha256": "6dc5e367ee6f1c9a39295d9b9831916614af59b83c88c0971bad422c8fb0dd61"
+    },
+    "root_proof": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\root-review-proof.json",
+      "bytes": 778,
+      "sha256": "7fc6f184ff60076da90e7732ad72ea3de69a676d5edcc1b54ddb7b253caf787d"
+    },
+    "all_controls_reproduced": true,
+    "production_fixture_cases": 11,
+    "new_cli_methods": 3,
+    "retained_harness_failures": 3,
+    "full_receipt_byte_exact": true,
+    "findings": []
+  },
+  "source_policy": {
+    "actual_exact12_owned_index": true,
+    "gates": [
+      {
+        "mode": "stubs",
+        "exit": 0
+      },
+      {
+        "mode": "purity",
+        "exit": 0
+      }
+    ],
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\xmb-reference-cache8-03\\policy-result.json",
+      "bytes": 92,
+      "sha256": "8f982137d5ca7cc189cd811a2f18848cbb12603d5c6a691bd2affa64049b6eec"
+    },
+    "git_diff_check": "passed"
+  }
+}

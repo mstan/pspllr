@@ -110,6 +110,22 @@ constexpr const char* kMticStatusIeProfile = "psp-1000-hw-mtic-status-ie-2026091
 constexpr const char* kMticStatusIeEvidence = "HW-MTIC-STATUS-IE-001; record docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md; raw SHA256 219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc; probe PRX SHA256 8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9; PSP-1000 6.60 ME Main kernel at a PSPLink idle prompt, Config 0x480, entry Status 0x00088601, Cause 0x90000020, latch 1, 12 rows (three operation classes x two sample orders x two repetitions), zero anomalies, all gating hypotheses true, clean unload with identical preflight/postflight modlist and meminfo. Measured: mtic $zero moved Status to 0x00088600 and mtic 1 back to 0x00088601, with mfic 0/1 agreeing; with the latch never written by mtic, mtc0 Status 0x00088600 made mfic read 0 and mtc0 Status 0x00088601 made it read 1; under a suspended latch, mtc0 Status setting bit 0 made mfic read 1 and clearing it made mfic read 0; every value was identical in the read immediately after the operation word and eight NOPs later, in both Status-first and MFIC-first read orders, in both reads of each sample and in both repetitions (108/108 Status.IE == MFIC pairs). This disproves the separate interrupt-control latch model: MFIC/MTIC rd=0 is CP0 Status bit 0. Model: mtic rt,$0 writes Status bit 0 with rt & 1, mfic reads Status bit 0, an admitted MTC0 Status keeps the latch mirror equal to bit 0, and no readback hazard applies to these three paths. Limits: mtic inputs 0/1 and Status writes differing from the read value in bit 0 only; EXL = ERL = 0 and Cause.IP = 0 throughout; delivery, dispatcher, EBase entry, eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open";
 constexpr const char* kCache1bMemlmdBuffersProfile =
     "memlmd-01g-bfc-buffers-checked-miss-v1";
+constexpr const char* kCache8EnabledLatchProfile =
+    "psp-1000-src-cache8-enabled-latch-20261029";
+constexpr const char* kCache8EnabledLatchEvidence =
+    "Source-backed enabled-latch inference, not a new physical measurement: "
+    "uOFW sysmem/start.S:1190-1218 short I-cache range path executes CACHE8 "
+    "without disabling interrupts; only its long indexed path :1221-1223 "
+    "saves and disables the latch. Existing HW-CACHE-008-20260907 and "
+    "HW-CACHE8-UNALIGNED-20260907 establish hit invalidation/miss no-fill "
+    "with same-index/off-index and dirty-D controls under disabled IRQ. "
+    "This model retains measured offsets0/0x28/0x3c and all core, privilege, "
+    "LL, Config, zero-tag, geometry, mapping and protection guards. "
+    "Explicit latch must agree with Status.IE; no latch or Status change, "
+    "no fabricated IRQ acknowledgement or suppressed delivery. Enabled "
+    "CACHE8 effects are inferred from firmware usage; pending interrupt "
+    "delivery, exact timing and guest6.61 hardware correspondence remain "
+    "unqualified. No new hardware capture is claimed";
 constexpr const char* kCache1bMemlmdScratchTailProfile =
     "memlmd-01g-bfc-buffers-and-scratch-tail-checked-miss-v2";
 constexpr const char* kCache1bMemlmdScratchTailEvidence =
@@ -501,7 +517,8 @@ void read_handoff(const fs::path& path, Handoff& result) {
     } else if (key == "cache8_profile" && result.cache8_profile.empty()) {
       fields >> std::quoted(result.cache8_profile);
       if (result.cache8_profile != "psp-1000-hw-cache8-20260907" &&
-          result.cache8_profile != "psp-1000-hw-cache8-unaligned-20260907") {
+          result.cache8_profile != "psp-1000-hw-cache8-unaligned-20260907" &&
+          result.cache8_profile != kCache8EnabledLatchProfile) {
         throw std::runtime_error("unsupported CACHE8 hardware profile");
       }
     } else if (key == "cache1a_profile" && result.cache1a_profile.empty()) {
@@ -789,6 +806,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
   if (!result.cache1b_bfc_profile.empty() && result.cache1b_profile.empty()) {
     throw std::runtime_error(
         "CACHE1B boot-data scratch miss profile requires the base CACHE1B hardware profile");
+  }
+  if (result.cache8_profile == kCache8EnabledLatchProfile &&
+      result.mtic_status_ie_profile.empty()) {
+    throw std::runtime_error(
+        "CACHE8 enabled-latch source profile requires the measured MTIC/Status.IE profile");
   }
   if (!result.cache1b_memlmd_buffers_profile.empty() &&
       result.cache1b_profile.empty()) {
@@ -1521,9 +1543,11 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.cache8_profile.empty()) {
     cache_profile.main_instruction_hit_invalidate_policy =
-        handoff.cache8_profile == "psp-1000-hw-cache8-unaligned-20260907"
-            ? mem::CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g
-            : mem::CacheInstructionHitInvalidatePolicy::ContainingLine01g;
+        handoff.cache8_profile == kCache8EnabledLatchProfile
+            ? mem::CacheInstructionHitInvalidatePolicy::SourceEnabledLatchContainingOffsets01g
+            : (handoff.cache8_profile == "psp-1000-hw-cache8-unaligned-20260907"
+                   ? mem::CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g
+                   : mem::CacheInstructionHitInvalidatePolicy::ContainingLine01g);
   }
   if (!handoff.cache1a_profile.empty()) {
     cache_profile.main_data_writeback =
@@ -1871,7 +1895,11 @@ int run(Handoff handoff, const fs::path& output,
               "selector4 drains both resident ways; off-index state preserved; unmeasured tag/data/lock "
               "operations and K0/K1 operands remain unsupported\"";
   }
-  if (handoff.cache8_profile == "psp-1000-hw-cache8-unaligned-20260907") {
+  if (handoff.cache8_profile == kCache8EnabledLatchProfile) {
+    report << ",\"cache8_profile\":" << json_string(handoff.cache8_profile)
+           << ",\"cache8_raw_sha256\":" << json_string("00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56")
+           << ",\"cache8_evidence\":" << json_string(kCache8EnabledLatchEvidence);
+  } else if (handoff.cache8_profile == "psp-1000-hw-cache8-unaligned-20260907") {
     report << ",\"cache8_profile\":" << json_string(handoff.cache8_profile)
            << ",\"cache8_raw_sha256\":" << json_string("00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56")
            << ",\"cache8_evidence\":"

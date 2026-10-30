@@ -52,6 +52,22 @@ CACHE8_OFFSETS_PROFILE = 'psp-1000-hw-cache8-unaligned-20260907'
 CACHE8_OFFSETS_RAW_SHA256 = '00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56'
 CACHE8_OFFSETS_EVIDENCE = 'HW-CACHE8-UNALIGNED-20260907; Main kernel K0 measured offsets0/0x28/0x3c containing-line hit invalidate; docs/CACHE8_UNALIGNED_RESULTS.md; explicit disabled IRQ latch, exact Config0x480 I-cache span0x4000 and zero TagLo/TagHi: resident A changes stale16 to new32; cold M miss does not fill; same-index B, off-index C and dirty D/backing controls unchanged; other offsets, non-K0 operands, replacement-age changes, invalid-line tag/data, lock state and timing remain unqualified'
 CACHE8_PROFILE = "psp-1000-hw-cache8-20260907"
+CACHE8_ENABLED_LATCH_PROFILE = "psp-1000-src-cache8-enabled-latch-20261029"
+CACHE8_ENABLED_LATCH_EVIDENCE = (
+    "Source-backed enabled-latch inference, not a new physical measurement: "
+    "uOFW sysmem/start.S:1190-1218 short I-cache range path executes CACHE8 "
+    "without disabling interrupts; only its long indexed path :1221-1223 "
+    "saves and disables the latch. Existing HW-CACHE-008-20260907 and "
+    "HW-CACHE8-UNALIGNED-20260907 establish hit invalidation/miss no-fill "
+    "with same-index/off-index and dirty-D controls under disabled IRQ. "
+    "This model retains measured offsets0/0x28/0x3c and all core, privilege, "
+    "LL, Config, zero-tag, geometry, mapping and protection guards. "
+    "Explicit latch must agree with Status.IE; no latch or Status change, "
+    "no fabricated IRQ acknowledgement or suppressed delivery. Enabled "
+    "CACHE8 effects are inferred from firmware usage; pending interrupt "
+    "delivery, exact timing and guest6.61 hardware correspondence remain "
+    "unqualified. No new hardware capture is claimed"
+)
 CACHE8_RAW_SHA256 = "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73"
 CACHE8_EVIDENCE = (
     "HW-CACHE-008-20260907; Main kernel aligned K0 containing-line hit invalidate; "
@@ -997,7 +1013,7 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     if cache4_profile not in (None, "psp-1000-hw-cache4-20260907"):
         raise ValueError("unsupported CACHE4 hardware profile")
     cache8_profile = getattr(args, "cache8_profile", None)
-    if cache8_profile not in (None, CACHE8_PROFILE, CACHE8_OFFSETS_PROFILE):
+    if cache8_profile not in (None, CACHE8_PROFILE, CACHE8_OFFSETS_PROFILE, CACHE8_ENABLED_LATCH_PROFILE):
         raise ValueError("unsupported CACHE8 hardware profile")
     cache1a_profile = getattr(args, "cache1a_profile", None)
     if cache1a_profile not in (None, "psp-1000-hw-cache1a-20260907"):
@@ -1048,6 +1064,8 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     mtic_status_ie_profile = getattr(args, "mtic_status_ie_profile", None)
     if mtic_status_ie_profile not in (None, MTIC_STATUS_IE_PROFILE):
         raise ValueError("unsupported MTIC/Status.IE latch profile")
+    if cache8_profile == CACHE8_ENABLED_LATCH_PROFILE and mtic_status_ie_profile is None:
+        raise ValueError("--cache8-profile enabled-latch model requires --mtic-status-ie-profile")
     interrupt_dispatch_profile = getattr(args, "interrupt_dispatch_profile", None)
     if interrupt_dispatch_profile not in (None, INTERRUPT_DISPATCH_PROFILE):
         raise ValueError("unsupported interrupt dispatch profile")
@@ -1193,11 +1211,12 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record["cache8_profile"] = cache8_profile
         record["cache8_raw_sha256"] = (CACHE8_OFFSETS_RAW_SHA256
-                                         if cache8_profile == CACHE8_OFFSETS_PROFILE
+                                         if cache8_profile in (CACHE8_OFFSETS_PROFILE, CACHE8_ENABLED_LATCH_PROFILE)
                                          else CACHE8_RAW_SHA256)
-        record["cache8_evidence"] = (CACHE8_OFFSETS_EVIDENCE
-                                    if cache8_profile == CACHE8_OFFSETS_PROFILE
-                                    else CACHE8_EVIDENCE)
+        record["cache8_evidence"] = (CACHE8_ENABLED_LATCH_EVIDENCE
+                                      if cache8_profile == CACHE8_ENABLED_LATCH_PROFILE
+                                      else CACHE8_OFFSETS_EVIDENCE
+                                      if cache8_profile == CACHE8_OFFSETS_PROFILE else CACHE8_EVIDENCE)
         write_json(evidence_path, record)
     if cache1a_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1535,8 +1554,8 @@ def main() -> int:
                         help="opt in to the measured zero-tag bare-index I-cache policy")
     parser.add_argument("--cache4-profile", choices=["psp-1000-hw-cache4-20260907"],
                         help="opt in to the measured zero-tag bare-index CACHE4 I-cache policy")
-    parser.add_argument("--cache8-profile", choices=[CACHE8_PROFILE, CACHE8_OFFSETS_PROFILE],
-                        help="opt in to measured Main K0 CACHE8 containing-line I-cache hit invalidation")
+    parser.add_argument("--cache8-profile", choices=[CACHE8_PROFILE, CACHE8_OFFSETS_PROFILE, CACHE8_ENABLED_LATCH_PROFILE],
+                        help="select measured CACHE8 behavior or its explicit source-backed enabled-latch extension")
     parser.add_argument("--cache1a-profile", choices=["psp-1000-hw-cache1a-20260907"],
                         help="opt in to measured Main K0 CACHE1A containing-line writeback")
     parser.add_argument("--cache1b-profile", choices=[CACHE1B_PROFILE],

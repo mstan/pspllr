@@ -1392,6 +1392,123 @@ class BootRuntimeTests(unittest.TestCase):
 
 
 
+    def test_cache8_source_enabled_latch_runs_guest_hit_and_preserves_irq(self) -> None:
+        words = [
+            0x3C088800, 0x35081000, 0x3C09A800, 0x35291000,
+            0x00001025, 0x0100F809, 0x00000000, 0x00408025,
+            0x3C0A2442, 0x354A0002,
+        ]
+        words.extend(0xAD2A0000 + offset for offset in range(0, 64, 4))
+        words.extend([
+            0x0000000F, 0x00001025, 0x0100F809, 0x00000000,
+            0x00408825, 0x4080E000, 0x4080E800, 0x25040040,
+            0x24850000, 0x14850001, 0xBC88FFC0, 0x00001025,
+            0x0100F809, 0x00000000, 0x00409025, 0x00000000,
+        ])
+        target = [0x24420001] * 16 + [0x03E00008, 0]
+        payload = bytearray(0x1000 + len(target) * 4)
+        payload[:len(words) * 4] = guest_words(*words)
+        payload[0x1000:] = guest_words(*target)
+        source_profile = "psp-1000-src-cache8-enabled-latch-20261029"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", bytes(payload))
+            image = self.image_record(RAM_BASE, size, digest)
+            for profile in ("psp-1000-hw-cache8-20260907",
+                            "psp-1000-hw-cache8-unaligned-20260907", source_profile):
+                with self.subTest(profile=profile):
+                    extra = [
+                        'config 0x480 "explicit observed Main Config"',
+                        'interrupt_control 1 "explicit enabled latch, consistent with Status.IE"',
+                        'mtic_status_ie_profile "psp-1000-hw-mtic-status-ie-20260912"',
+                        f'cache8_profile "{profile}"',
+                        'stop_before 0x080000a4 "after CACHE8 source-model check"',
+                    ]
+                    completed, output = self.invoke(root, self.manifest([image], extra=extra, status=1), 120)
+                    self.assertEqual(completed.returncode, 2, completed.stderr)
+                    report = json.loads((output / "last_run_report.json").read_bytes())
+                    self.assertEqual(report["main"]["gpr"][16:18], ["0x00000010"] * 2)
+                    self.assertTrue(report["main"]["interrupt_control_valid"])
+                    self.assertTrue(report["main"]["interrupt_control_enabled"])
+                    self.assertEqual(report["main"]["cop0"]["status"], "0x00000001")
+                    self.assertEqual(report["cache8_profile"], profile)
+                    if profile == source_profile:
+                        self.assertEqual(report["stop_reason"], "stop_before")
+                        self.assertEqual(report["retired_instructions"], 95)
+                        self.assertEqual(report["main"]["gpr"][18], "0x00000020")
+                        for caveat in ("Source-backed", "not a new physical measurement",
+                                       "under disabled IRQ", "pending interrupt delivery",
+                                       "remain unqualified", "No new hardware capture"):
+                            self.assertIn(caveat, report["cache8_evidence"])
+                        accesses = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                        self.assertEqual(len(accesses), 1)
+                        self.assertTrue(accesses[0]["accepted"])
+                    else:
+                        self.assertEqual(report["first_failure"]["pc"], "0x08000090")
+                        self.assertIn("explicit disabled", report["first_failure"]["detail"])
+
+    def test_cache8_source_profile_requires_mtic_status_ie_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            completed, _ = self.invoke(root, self.manifest([
+                self.image_record(RAM_BASE, size, digest)], extra=[
+                    'cache8_profile "psp-1000-src-cache8-enabled-latch-20261029"']), 1)
+            self.assertEqual(completed.returncode, 1)
+            self.assertIn("requires the measured MTIC/Status.IE profile", completed.stderr)
+
+    def test_cache8_source_python_launcher_contract(self) -> None:
+        # Real argparse and preparation wrapper; only legacy producer setup is
+        # stubbed. This is not raw firmware-producer regeneration evidence.
+        from contextlib import redirect_stderr, redirect_stdout
+        import importlib.util
+        import io
+        from unittest.mock import patch
+        source = REPO_ROOT / "tools/boot/run_boot.py"
+        spec = importlib.util.spec_from_file_location("cache8_source_launcher_contract", source)
+        launcher = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", sys.path[:]):
+            spec.loader.exec_module(launcher)
+        calls = []
+        def producer_stub(target, args):
+            calls.append(target)
+            target.mkdir(exist_ok=False)
+            manifest = target / "handoff.txt"
+            manifest.write_text("# explicit isolated producer-preparation stub\n", encoding="utf-8")
+            (target / "handoff-evidence.json").write_text("{}\n", encoding="utf-8")
+            return manifest
+        def run(argv):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", [str(source), "--prepare-only", *argv]), redirect_stdout(stdout), redirect_stderr(stderr):
+                try:
+                    code = launcher.main()
+                except SystemExit as error:
+                    code = error.code
+            return code, stderr.getvalue()
+        with tempfile.TemporaryDirectory() as directory, patch.object(launcher, "prepare_producer", producer_stub):
+            output = Path(directory) / "output"
+            args = ["--output-dir", str(output), "--recipe", "reboot-producer",
+                    "--cache8-profile", launcher.CACHE8_ENABLED_LATCH_PROFILE,
+                    "--mtic-status-ie-profile", launcher.MTIC_STATUS_IE_PROFILE]
+            code, error = run(args)
+            self.assertEqual(code, 0, error)
+            manifest = (output / "handoff.txt").read_bytes()
+            evidence = (output / "handoff-evidence.json").read_bytes()
+            self.assertEqual(sum(line.startswith(b"cache8_profile ") for line in manifest.splitlines()), 1)
+            record = json.loads(evidence)
+            self.assertEqual(record["cache8_profile"], launcher.CACHE8_ENABLED_LATCH_PROFILE)
+            self.assertEqual(record["cache8_raw_sha256"], launcher.CACHE8_OFFSETS_RAW_SHA256)
+            self.assertEqual(record["cache8_evidence"], launcher.CACHE8_ENABLED_LATCH_EVIDENCE)
+            code, error = run(args[:-2])
+            self.assertEqual(code, 1)
+            self.assertIn("requires --mtic-status-ie-profile", error)
+            self.assertEqual((output / "handoff.txt").read_bytes(), manifest)
+            self.assertEqual((output / "handoff-evidence.json").read_bytes(), evidence)
+            self.assertEqual(len(calls), 1)
+        ps1 = source.with_suffix(".ps1").read_text(encoding="utf-8")
+        self.assertIn(launcher.CACHE8_ENABLED_LATCH_PROFILE, ps1)
+        self.assertIn('throw "Cache8Profile enabled-latch model requires MticStatusIeProfile."', ps1)
+
     def test_status_im_profile_runs_firmware_mask_sequence_and_requires_disabled_latch(self) -> None:
         # Miniature of the reached InterruptMan Status path: read Status, apply
         # (old & 0xffff00ff) | 0x400, read back immediately, then set IM7 with

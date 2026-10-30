@@ -248,7 +248,7 @@ game RGB equality fails; the full software GE and extracted coverage reference
 also disagree. No tolerance is admitted and no renderer/product gate closes.
 Preserve both references, original rejection probes and the portable route.
 
-**Strict research stop:** PC `0x88059670` writes zero to KIRK's destination register
+**Historical strict research stop, before Q1 repairs:** PC `0x88059670` writes zero to KIRK's destination register
 `0xBDE00030` for command 17, whose 100-byte input is at `0x1FC00340` and which
 produces no output buffer. The DMA pointer qualifier rejects zero; the report's
 final PC is consequently the exception entry `0x88021440`.
@@ -257,7 +257,7 @@ SHA-256 `cea89cc103e7c52ed2e8e102f5c774a7f1bec66db7f9fb7812670874cd57a1fb`.
 The new BFC buffer cache profile passes the 0x340/0x380 operations, while its
 profile-off control preserves report `4e202e7f...` at the old cache stop.
 [Buffer results](docs/MEMLMD_BFC_BUFFERS_RESULTS.md) record this separate slice.
-The next demonstrated dependency is Step 9 `beads-tud.25.11`, KIRK command-17
+The next demonstrated dependency at that historical checkpoint was Step 9 `beads-tud.25.11`, KIRK command-17
 null destination programming; it is not SystemTime yet. Audit existing capture
 evidence before changing KIRK semantics or commissioning a probe.
 
@@ -283,7 +283,7 @@ supporting research. New canonical dependencies take precedence over predictions
 | A: KIRK asynchronous interface and IRQ 24 | Qualified reached subset | `beads-tud.25.8` closed | Phase 2/error paths and boot bus-clock state remain unmeasured |
 | B: INTC delivery, firmware handler and return | Closed; gates 2 and 4 passed | `beads-tud.23.3` | No timer-deadline claim |
 | BFC: memlmd 0x280/0x340 buffers | Checked-miss class replayed | `beads-tud.25.10` | Six source-bounded lines; mapped-byte knownness and old profile rejection preserved |
-| KIRK command 17 destination programming | Current canonical blocker | `beads-tud.25.11` | Qualify null unused destination without weakening output-command DMA bounds |
+| KIRK command 17 destination programming | Bounded repair reviewed in PR11; Q1 remains open | `beads-tud.25.11` | Qualify null unused destination without weakening output-command DMA bounds |
 | C: SystemTime clock read | Enumerated, not current stop | `beads-tud.23.4` | Epoch/startup-write effects; rate evidence already held |
 | D: CPU/bus frequency device 0xBC200000 | Enumerated | `beads-tud.25.9` | Reached source-backed programming model and required capture |
 | E: further CACHE selectors | Deferred until reached | `beads-tud.29.1` | Explain any reopening of Step 6's denominator |
@@ -519,11 +519,40 @@ scratch. Fresh runtime1cf9617f builds; memory/KIRK suites and CLI62methods
 61pass/1legacy skip pass. Original v1 report stays byte-exactb6eab2c3; two v2
 reports matchf1826cc0 and advance1,865,250original instructions to22,540,435/
 23,179,875cycles. Next observed rejection is CACHE8 at88000f60/88067ac0 with
-valid enabled interrupt latch; do not advance there yet. Fresh independent
-six production-library groups/three CLI methods and root ALL reproduction
-pass byte-identically, including bounded DMA/unknownness and extra CPU guards.
-Exact same-reviewer remote PR gate remains pending for this slice.
+valid enabled interrupt latch. [PR12](https://github.com/mstan/psprecomp/pull/12)
+is OPEN/UNMERGED at40443f49/basebb6ac3af. Independent six production-library
+groups/three CLI methods, root ALL and all12 actual remote blobs pass; remote
+receiptf41e11c8 and SAME final848794ff/root ALL22 final pins are exact.
+ONE next: continue Q1/F01 at that observed CACHE8 enabled-latch rejection,
+using retained cache/interrupt evidence to establish the caller contract and
+support a correction, or document an unresolved gap. No unsupported bypass,
+new hardware work or new XMB/kernel/family claim. Earlier `.20`/`.18`/`.15`
+CACHE8 scopes remain closed and supply evidence; `.30.17.7` remains active.
+Fresh independent validation/root ALL/PR gate is required for the next slice.
 [Cache-prefix evidence](docs/PSPLLR_XMB_REFERENCE_CACHE_RESULTS.md).
+
+CACHE8 source-backed enabled-latch candidate now builds as1b26d260. Memory/KIRK
+suites and CLI65methods64pass/1unchangedlegacy skip pass. Old measured profile
+report stays byte-exactf1826cc0; two new-profile reports matchc594de7c and
+reach30,000,000instructions/31,385,936cycles, budget/exit3 at880088e8, no first
+failure and boot_completefalse. Initial runner expected rejection/exit2; actual
+exit/report retained, assertion reproduced and postprocessing corrected without
+source/binary change or repeated suites/first replay. Enabled CACHE8 admission
+is a firmware-source inference, not new hardware evidence; pending IRQ delivery,
+timing and guest6.61 hardware correspondence remain unqualified. All62images
+match, onlyCACHE8profilechanges; all9WIP/4heldtools/35cache remain exact.
+Independent review and root ALL pass; frozen-index review and the exact PR gate
+remain pending. Do not advance,
+raise the boot budget or claim a new frontier before the reviewer's disposition.
+No kernel/XMB/family/HLE agreement/optimization closes. [CACHE8 evidence](docs/PSPLLR_XMB_REFERENCE_CACHE8_RESULTS.md).
+
+Independent CACHE8 review passes11 production-library authority/guard cases,
+three new CLI methods and complete source/artifact/input/report/preservation
+checks. Root reproduces ALL controls and byte-identical deterministic receipt,
+fixture output and three retained harness failures. No production finding,
+source change, new canonical replay or hardware probe. Actual12-path source
+policy/diffcheck pass. Four-doc rollup/exact frozen-index review and SAME remote
+PR/root gate remain; no next item yet. Q1/F01 remains open,0families qualified.
 
 | Order | Required bounded outcome | Closing condition |
 |---|---|---|
