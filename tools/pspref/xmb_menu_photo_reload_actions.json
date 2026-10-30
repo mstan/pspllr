@@ -20,8 +20,22 @@
       "repeat": 3,
       "settle_guest_us": 250000,
       "capture": "photo-parent",
-      "expect_text": [
-        "Photo Settings"
+      "expect_regions": [
+        {
+          "box": [
+            140,
+            124,
+            330,
+            148
+          ],
+          "text": "Photo Settings",
+          "choices": [
+            "Photo Settings",
+            "Video Settings",
+            "System Settings",
+            "Theme Settings"
+          ]
+        }
       ]
     },
     {

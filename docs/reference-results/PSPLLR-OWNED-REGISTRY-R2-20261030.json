@@ -1,0 +1,664 @@
+{
+  "schema": "pspllr.owned-registry-persistence.v1",
+  "status": "bounded_original_pairs_and_owned_UI_pass",
+  "owning_issue": "beads-tud.30.17.10",
+  "base_PR20": "8103f6f6af4ce24c9745478aff82919fbe1ea3ac",
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-xmb-r1-20261030\\headless-03\\receipt.json",
+    "sha256": "4dea5e713e357610d5843b52d5f8f563ebf7e20b54e41f7cddb24b98d9e2d48b",
+    "bytes": 18091
+  },
+  "sources": [
+    {
+      "relative": "tools/pspref/registry/run_adopted_write.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\current-source\\tools\\pspref\\registry\\run_adopted_write.py",
+      "sha256": "1014fd8fe67d339712ddf76dd27009fbef036222aadbb77cd911158bee0157a7",
+      "bytes": 17992
+    },
+    {
+      "relative": "tools/pspref/xmb_debug_validate.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\current-source\\tools\\pspref\\xmb_debug_validate.py",
+      "sha256": "4ad128af11db69e6ad6e74fea78992ef35809898ac48d22742438a809c13dbbd",
+      "bytes": 30723
+    },
+    {
+      "relative": "tools/pspref/xmb_debug_server.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\current-source\\tools\\pspref\\xmb_debug_server.py",
+      "sha256": "dd4f331a81436cbfe0a88aa4e8d11ed61d6cb70327d9cbce4f7ef7c07f2dceec",
+      "bytes": 29323
+    },
+    {
+      "relative": "tools/pspref/xmb_menu_photo_reload_actions.json",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\current-source\\tools\\pspref\\xmb_menu_photo_reload_actions.json",
+      "sha256": "e9248d963c6bf323cf292d135b97165d4cf1cdb0a8e4fcb24d4180c26a11414d",
+      "bytes": 1300
+    }
+  ],
+  "registry_source_bridge": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\registry-source-bridge.json",
+    "sha256": "7569f379fd502bad7689dac3f1fbc6dd33c43ec547a6239ea3ad92bfd3c022c3",
+    "bytes": 1635
+  },
+  "used_gateway_source_bridge": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\gateway-source-bridge.json",
+    "sha256": "5f74b990abd0b91bd7b1d7eb616db562cc7d2e897a37201cd255eed2bcc3c923",
+    "bytes": 1182
+  },
+  "pairs": [
+    {
+      "writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\pair-01-writer\\receipt.json",
+        "sha256": "cb2331ddfcf1035c4a6612998df6b8080efc1ae51cbfec848ebb508b92473447",
+        "bytes": 62456
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\pair-01-reload\\receipt.json",
+        "sha256": "5348a68a154e62807eb1403193eb9f3a55750068cf37530c4d0314af499beb1c",
+        "bytes": 46912
+      },
+      "original_writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-08\\reference.json",
+        "sha256": "e849f785d7b5fbd7273391137f4f245d1b6a2a7d6316f2c374aa60b3d6a6a321",
+        "bytes": 2960794
+      },
+      "original_reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-04\\reference.json",
+        "sha256": "5869aef578d99a78740c8758af558d04d0aa245a015526aa08339f2f65460339",
+        "bytes": 2487308
+      },
+      "original_writer_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-08\\receipt.json",
+        "sha256": "68c2076718f23260f3ef10d59298d4a4e1d0e0beca66b2d06f8d8a2e7eb728eb",
+        "bytes": 119010
+      },
+      "original_reload_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-04\\receipt.json",
+        "sha256": "3769a6044863a108d5c6ac69d7fd18abdc1e5b4b55349f08be8481e3f15c175c",
+        "bytes": 86789
+      },
+      "calls": [
+        14,
+        9
+      ],
+      "caller_window_bytes": 328,
+      "per_call_files_match": true,
+      "fresh_process_file_only_reload": true,
+      "authored_guest_interpreter_residual_not_new_CPU_coverage": true
+    },
+    {
+      "writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\pair-02-writer\\receipt.json",
+        "sha256": "6ec2864adbbe7148ad109a1374a2981beb648a41e3c09d90e70fc94ed8a375e1",
+        "bytes": 62455
+      },
+      "reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\pair-02-reload\\receipt.json",
+        "sha256": "dc467970941b73ed7e3da2d9629607f0b70fbd4be201b4267a2959bcf28257ae",
+        "bytes": 46918
+      },
+      "original_writer": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-07\\reference.json",
+        "sha256": "b79ccf78f6793c8628cf0ce248d5cac2e3985faa8384b761cbd17c8b0463e73a",
+        "bytes": 2963199
+      },
+      "original_reload": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-03\\reference.json",
+        "sha256": "0d0a1ff01c8b74fd68ff24103e462c3686a86b6fb0f31d54c0411164476c1478",
+        "bytes": 2487308
+      },
+      "original_writer_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-original-07\\receipt.json",
+        "sha256": "28f5a1339056cc93d000d7f3312597cd654011a757bd5823c9b90ac8fc06ef66",
+        "bytes": 119122
+      },
+      "original_reload_run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\xmb-native-hle-20261024\\registry-write-reload-03\\receipt.json",
+        "sha256": "883169cf828fb9d2cde4b34fd89846a532ed71d6dd045d19679815c313c53a04",
+        "bytes": 86789
+      },
+      "calls": [
+        14,
+        9
+      ],
+      "caller_window_bytes": 328,
+      "per_call_files_match": true,
+      "fresh_process_file_only_reload": true,
+      "authored_guest_interpreter_residual_not_new_CPU_coverage": true
+    }
+  ],
+  "original_reference_runs_reused_not_rerun": true,
+  "ui": [
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03\\receipt.json",
+        "sha256": "8861016c06ae690ba266b502c28cb236f3c03c37d66d14337c84ce815b508972",
+        "bytes": 526028
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\receipt.json",
+        "sha256": "8d4b5d91e0ffe763595a3f902106be69fc999477a5d3ed7da3236239baed62b7",
+        "bytes": 198172
+      },
+      "native_pid": 57428,
+      "visible_value_checks": [
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "expected": "normal",
+          "observed": "normal",
+          "passed": true,
+          "classification": {
+            "label": "Normal",
+            "raw": [
+              "Normal"
+            ],
+            "distances": [
+              {
+                "label": "Normal",
+                "distance": 0
+              },
+              {
+                "label": "Fast",
+                "distance": 6
+              },
+              {
+                "label": "Slow",
+                "distance": 6
+              }
+            ],
+            "rule": "unique minimum edit distance <=2 over reviewed vocabulary"
+          },
+          "ocr": {
+            "words": [
+              {
+                "text": "Normal",
+                "confidence": 61.534431,
+                "box": [
+                  16.0,
+                  10.0,
+                  44.0,
+                  9.0
+                ]
+              }
+            ],
+            "lines": [
+              "Normal"
+            ],
+            "tsv": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\photo-submenu-region-0.ocr.tsv",
+              "sha256": "91079e5a17c98ad572ca7766d08be7a3aa76166b579776393d988e88851ed704",
+              "bytes": 245
+            },
+            "stderr": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\photo-submenu-region-0.ocr.stderr",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "expected": "fast",
+          "observed": "fast",
+          "passed": true,
+          "classification": {
+            "label": "Fast",
+            "raw": [
+              "Fast"
+            ],
+            "distances": [
+              {
+                "label": "Fast",
+                "distance": 0
+              },
+              {
+                "label": "Slow",
+                "distance": 4
+              },
+              {
+                "label": "Normal",
+                "distance": 6
+              }
+            ],
+            "rule": "unique minimum edit distance <=2 over reviewed vocabulary"
+          },
+          "ocr": {
+            "words": [
+              {
+                "text": "Fast",
+                "confidence": 95.414894,
+                "box": [
+                  16.0,
+                  10.0,
+                  28.0,
+                  9.0
+                ]
+              }
+            ],
+            "lines": [
+              "Fast"
+            ],
+            "tsv": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\fast-applied-region-0.ocr.tsv",
+              "sha256": "80e22ffac1d54dea3c3f2ba8d5c0e555d8a5d3e972e0d08e884a1f00326cfe9c",
+              "bytes": 243
+            },
+            "stderr": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\fast-applied-region-0.ocr.stderr",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "expected": "fast",
+          "observed": "fast",
+          "passed": true,
+          "classification": {
+            "label": "Fast",
+            "raw": [
+              "Fast"
+            ],
+            "distances": [
+              {
+                "label": "Fast",
+                "distance": 0
+              },
+              {
+                "label": "Slow",
+                "distance": 4
+              },
+              {
+                "label": "Normal",
+                "distance": 6
+              }
+            ],
+            "rule": "unique minimum edit distance <=2 over reviewed vocabulary"
+          },
+          "ocr": {
+            "words": [
+              {
+                "text": "Fast",
+                "confidence": 95.414894,
+                "box": [
+                  16.0,
+                  10.0,
+                  28.0,
+                  9.0
+                ]
+              }
+            ],
+            "lines": [
+              "Fast"
+            ],
+            "tsv": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\fast-reopened-region-0.ocr.tsv",
+              "sha256": "80e22ffac1d54dea3c3f2ba8d5c0e555d8a5d3e972e0d08e884a1f00326cfe9c",
+              "bytes": 243
+            },
+            "stderr": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\fast-reopened-region-0.ocr.stderr",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "expected": "fast",
+          "observed": "fast",
+          "passed": true,
+          "classification": {
+            "label": "Fast",
+            "raw": [
+              "Fast"
+            ],
+            "distances": [
+              {
+                "label": "Fast",
+                "distance": 0
+              },
+              {
+                "label": "Slow",
+                "distance": 4
+              },
+              {
+                "label": "Normal",
+                "distance": 6
+              }
+            ],
+            "rule": "unique minimum edit distance <=2 over reviewed vocabulary"
+          },
+          "ocr": {
+            "words": [
+              {
+                "text": "Fast",
+                "confidence": 95.414894,
+                "box": [
+                  16.0,
+                  10.0,
+                  28.0,
+                  9.0
+                ]
+              }
+            ],
+            "lines": [
+              "Fast"
+            ],
+            "tsv": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\fast-picker-cancelled-region-0.ocr.tsv",
+              "sha256": "80e22ffac1d54dea3c3f2ba8d5c0e555d8a5d3e972e0d08e884a1f00326cfe9c",
+              "bytes": 243
+            },
+            "stderr": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03-menu\\fast-picker-cancelled-region-0.ocr.stderr",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0
+            }
+          }
+        }
+      ],
+      "entry": {
+        "schema": "pspllr.entry-report.v1",
+        "owner": "PSPLLR",
+        "entry": "pspllr-session-v1",
+        "domain": "adopted-single-domain-v1",
+        "services": "native-adopted",
+        "hleOptOutAvailable": false,
+        "presentation": "headless-no-application-navigation",
+        "bootTarget": "vsh",
+        "status": "started",
+        "exitCode": 0
+      }
+    },
+    {
+      "session": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-04\\receipt.json",
+        "sha256": "c39525b4250217453a180e4922dcd3fe2bbaf6590e35a4f0d82be2e6849a76ac",
+        "bytes": 456126
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-04-menu\\receipt.json",
+        "sha256": "b690608e9189a57fe03f276ddb48a676f7db38311912291323b37c4bd6397cf2",
+        "bytes": 104166
+      },
+      "native_pid": 52220,
+      "visible_value_checks": [
+        {
+          "box": [
+            140,
+            124,
+            330,
+            148
+          ],
+          "expected": "photo settings",
+          "observed": "phate settings",
+          "passed": true,
+          "classification": {
+            "label": "Photo Settings",
+            "raw": [
+              "Phate Settings"
+            ],
+            "distances": [
+              {
+                "label": "Photo Settings",
+                "distance": 2
+              },
+              {
+                "label": "Theme Settings",
+                "distance": 3
+              },
+              {
+                "label": "System Settings",
+                "distance": 4
+              },
+              {
+                "label": "Video Settings",
+                "distance": 5
+              }
+            ],
+            "rule": "unique minimum edit distance <=2 over reviewed vocabulary"
+          },
+          "ocr": {
+            "words": [
+              {
+                "text": "Phate",
+                "confidence": 68.910446,
+                "box": [
+                  10.0,
+                  6.0,
+                  48.0,
+                  12.0
+                ]
+              },
+              {
+                "text": "Settings",
+                "confidence": 5.620361,
+                "box": [
+                  65.0,
+                  6.0,
+                  68.0,
+                  14.0
+                ]
+              }
+            ],
+            "lines": [
+              "Phate Settings"
+            ],
+            "tsv": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-04-menu\\photo-parent-region-0.ocr.tsv",
+              "sha256": "651e584f1eb8a98ed4d05bb4c6ba5e68126ade92ebc26e39efb26b26d52c9b7e",
+              "bytes": 289
+            },
+            "stderr": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-04-menu\\photo-parent-region-0.ocr.stderr",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0
+            }
+          }
+        },
+        {
+          "box": [
+            365,
+            124,
+            470,
+            146
+          ],
+          "expected": "fast",
+          "observed": "fast",
+          "passed": true,
+          "classification": {
+            "label": "Fast",
+            "raw": [
+              "Fast"
+            ],
+            "distances": [
+              {
+                "label": "Fast",
+                "distance": 0
+              },
+              {
+                "label": "Slow",
+                "distance": 4
+              },
+              {
+                "label": "Normal",
+                "distance": 6
+              }
+            ],
+            "rule": "unique minimum edit distance <=2 over reviewed vocabulary"
+          },
+          "ocr": {
+            "words": [
+              {
+                "text": "Fast",
+                "confidence": 95.639198,
+                "box": [
+                  16.0,
+                  10.0,
+                  28.0,
+                  9.0
+                ]
+              }
+            ],
+            "lines": [
+              "Fast"
+            ],
+            "tsv": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-04-menu\\photo-submenu-region-0.ocr.tsv",
+              "sha256": "570ad4f0cee335b32b41f8ffe9f5eb9777b6d6ecf0f770828ad1e495352915a5",
+              "bytes": 243
+            },
+            "stderr": {
+              "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-04-menu\\photo-submenu-region-0.ocr.stderr",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0
+            }
+          }
+        }
+      ],
+      "entry": {
+        "schema": "pspllr.entry-report.v1",
+        "owner": "PSPLLR",
+        "entry": "pspllr-session-v1",
+        "domain": "adopted-single-domain-v1",
+        "services": "native-adopted",
+        "hleOptOutAvailable": false,
+        "presentation": "headless-no-application-navigation",
+        "bootTarget": "vsh",
+        "status": "started",
+        "exitCode": 0
+      }
+    }
+  ],
+  "UI_persistent_seed": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03\\receipt.json",
+      "sha256": "8861016c06ae690ba266b502c28cb236f3c03c37d66d14337c84ce815b508972",
+      "bytes": 526028
+    },
+    "root": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03",
+    "directories": [
+      "nand\\flash1",
+      "nand\\flash1\\registry",
+      "memstick",
+      "memstick\\PSP",
+      "memstick\\PSP\\TEXTURES",
+      "memstick\\PSP\\SYSTEM",
+      "memstick\\PSP\\SYSTEM\\CACHE",
+      "memstick\\PSP\\SAVEDATA",
+      "memstick\\PSP\\PPSSPP_STATE",
+      "memstick\\PSP\\PLUGINS",
+      "memstick\\PSP\\GAME",
+      "memstick\\PSP\\Cheats",
+      "appdata",
+      "localappdata",
+      "home",
+      "home\\appdata",
+      "home\\appdata\\locallow",
+      "home\\appdata\\locallow\\NVIDIA",
+      "home\\appdata\\locallow\\NVIDIA\\DXCache"
+    ],
+    "files": [
+      {
+        "relative": "nand\\flash1\\registry\\system.dreg",
+        "source": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03\\nand\\flash1\\registry\\system.dreg",
+          "sha256": "277f009e5dacf38481d24827e53291c1bde731c6d135657d9788546becf8c810",
+          "bytes": 131072
+        }
+      },
+      {
+        "relative": "nand\\flash1\\registry\\system.ireg",
+        "source": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-03\\nand\\flash1\\registry\\system.ireg",
+          "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9",
+          "bytes": 14940
+        }
+      }
+    ],
+    "bytes": 146012,
+    "roots": [
+      "nand/flash1",
+      "memstick",
+      "appdata",
+      "localappdata",
+      "home"
+    ],
+    "save_state_or_guest_memory_used": false,
+    "scope": "Same-build fresh process with prior private persistent files; temporary files and capture/debug outputs excluded"
+  },
+  "controls": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\comparison-controls-02\\receipt.json",
+    "sha256": "dafab5f866da1bd95962e45a6010dd076a96b12a33d65ce69aba6620c27532ba",
+    "bytes": 2757
+  },
+  "CPU_caps": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\cap-ui-03.json",
+      "sha256": "0a116d3b7480575012aa854d667cf2d8ddafba173432ba4ecc52055cf927b191",
+      "bytes": 365
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\cap-ui-reload-04.json",
+      "sha256": "1f985754ece84244a025e4cafc33d96fa3b330fa305c58e223a8c15ffd07868c",
+      "bytes": 372
+    }
+  ],
+  "positive_edit_and_original_failed_reload": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\root-ui-03.json",
+    "sha256": "42428eb3cb6d2fd279b06e5ec936c39d90d7f1d24172e130c5f65d10f2ac0984",
+    "bytes": 2066
+  },
+  "initial_reload_OCR_failure": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-reload-03-menu\\receipt.json",
+    "sha256": "d423914155d5fbbb281e47d471fda147e97a59a15e364dcf52aa58ce18122b50",
+    "bytes": 147202
+  },
+  "functional_CPU_reservation": 0.5,
+  "performance_qualified": false,
+  "initial_gateway_failure": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-01\\server-stderr",
+    "sha256": "d4c4116b95ee5bdeb631ff98f4ffa8177d53307b4840d67bee532f2c69237a6d",
+    "bytes": 776
+  },
+  "initial_observer_dependency_failure": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\ui-edit-02\\menu-console",
+    "sha256": "2b0e3dbbc63013887640099d821b5623e564e28a778ad671a3bb5263b1663544",
+    "bytes": 235
+  },
+  "preservation": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-registry-r2-20261030\\preservation.json",
+    "sha256": "870583f737e30893400459f24191c0938027c2750c1f3ede7d809810e07a1714",
+    "bytes": 11300
+  },
+  "full_families_closed": 0,
+  "maintained_own_LLE_XMB_selection_available": false,
+  "reference_scope": "Original Registry guest instructions with disclosed pinned Jpcsp HLE ThreadMan/Sysclib/I/O and provider bridge. Not strict cold boot, original lower-provider or hardware qualification.",
+  "remaining": [
+    "Maintained own build-selected LLE consumer selection and broader Registry/file behavior",
+    "Other types/new keys/categories, invalid pointers/flush handles/permissions, concurrency/callback/wakeup order, exact elapsed time and physical flash durability",
+    "Interactive presentation/input, audio/A-V, cadence and matched per-consumer performance"
+  ],
+  "review_PR_remote_status": "Tracked separately in Beads; this receipt records functional evidence"
+}

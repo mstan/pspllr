@@ -484,8 +484,14 @@ def run(args):
     wheel=checked(args.websocket_wheel,WHEEL_SHA);sys.path.insert(0,str(wheel))
     import websocket
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    selection=overlay
+    if overlay['schema']=='pspllr.xmb-owned-overlay.v1':
+        # Build validation has regenerated the owned composition and its pinned
+        # base. The compiled-site inventory belongs to that unchanged CPU base.
+        base=overlay['base_overlay']
+        selection=json.loads(checked(Path(base['path']),base['sha256']).read_bytes())
     identity={'build':pin(args.build_receipt),'executable':build['executable'],
-              'native_selected':not overlay['reference'],'compiled_instruction_sites':overlay['summary']['compiled_instructions'],
+              'native_selected':not overlay['reference'],'compiled_instruction_sites':selection['summary']['compiled_instructions'],
               'expected_pid':args.expected_pid,'expected_vsh':str(args.expected_vsh.resolve(strict=True)),
               'live_debug':build['kind']=='xmb-live',
               'service_history':overlay.get('service_history',False),

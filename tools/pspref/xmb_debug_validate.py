@@ -139,8 +139,15 @@ def run(args):
     producer_names=['xmb_debug_server.py','xmb_debug_client.py','xmb_debug_validate.py',
         'xmb_build.py','xmb_foundation.py','xmb_aot.py','xmb_live_overlay.py',
         'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py','xmb_profile_seed.py']
+    producer_names.extend(('pspllr_entry.py','pspllr_xmb.py'))
     if args.menu_actions:
         if not args.session_seconds:raise ValueError('--menu-actions requires --session-seconds')
+        # Verify the optional observer before creating a profile or starting a
+        # core. The installed benchmark Python need not carry OCR dependencies.
+        from xmb_menu_driver import Image, TESSERACT
+        if (not hasattr(Image.Image,'get_flattened_data') or not TESSERACT.is_file() or
+                not (TESSERACT.parent/'tessdata/eng.traineddata').is_file()):
+            raise ValueError('Menu observation requires compatible Pillow and the installed English OCR tools')
         producer_names.append('xmb_menu_driver.py')
         menu_bytes=args.menu_actions.read_bytes()
     producer_bytes={name:Path(__file__).with_name(name).read_bytes() for name in producer_names}
@@ -150,6 +157,9 @@ def run(args):
     if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
         raise ValueError('Require final non-fault native headless build')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    owned=bool(overlay.get('runtime',{}).get('owned_entry'))
+    if owned and args.session_seconds and args.session_seconds>780:
+        raise ValueError('Owned sessions require wall limit <=900 seconds including the120-second shutdown allowance')
     if overlay['reference']:raise ValueError('This validation must exercise static native CPU execution')
     if args.service_history and not overlay.get('service_history'):
         raise ValueError('Service recording requires its explicit build capability')
@@ -197,6 +207,13 @@ def run(args):
         '--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),'--appendconfig='+str(config),
         '--debugger='+str(upstream),'--timeout-wall='+str(core_limit),
         '--timeout-emulated='+str(20000 if session_seconds else 300)]
+    if owned:
+        from pspllr_entry import session_command
+        command=session_command(build['executable']['path'],out,
+            boot_target='vsh',image=str(out/'nand/flash0/vsh/module/vshmain.prx'),
+            config=str(config),nand=str(out/'nand'),memstick=str(out/'memstick'),
+            graphics=overlay['native_frame_backend'],debugger_port=upstream,
+            wall_seconds=core_limit,guest_seconds=661 if session_seconds else 300)
     record={'schema':'psprecomp.xmb-tcp-validation.v1','status':'started','build':pin(args.build_receipt),
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
         'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
@@ -252,6 +269,16 @@ def run(args):
         # Explicitly release the initial debugger boot stop. No RAM/register seed
         # or repeated pause is used to steer the route.
         bootstrap=WebSocketBackend(upstream,core.pid,vsh,websocket,Ring(16))
+        if owned:
+            record['cpu_policy']=bootstrap.request('pspllr.cpu.policy')
+            entry=json.loads((out/'entry-report.json').read_bytes())
+            if (entry.get('owner')!='PSPLLR' or entry.get('status')!='started' or
+                    entry.get('domain')!='adopted-single-domain-v1' or
+                    entry.get('bootTarget')!='vsh' or entry.get('services')!='native-adopted' or
+                    record['cpu_policy'].get('owner')!='PSPLLR' or
+                    record['cpu_policy'].get('cpuPolicy')!='aot-with-residual'):
+                raise ValueError('Owned XMB entered wrong domain/policy')
+            record['entry_at_guest_start']=entry
         if overlay.get('service_history'):
             record['initial_native_services']=bootstrap.request('native.xmb.services.read',count=1,after=0)
             if record['initial_native_services']['enabled'] or record['initial_native_services']['rows']:
@@ -391,6 +418,11 @@ def run(args):
                 record.update(status='failed',error='Owned '+name+' child did not terminate',remaining_pid=child.pid)
             record[name+'_process_cpu']=cpu_times(child)
         for stream in opened:stream.close()
+        if owned and (out/'entry-report.json').exists():
+            # Session supervision deliberately terminates its own fixture after
+            # menu completion. Preserve the actual started entry state honestly.
+            record['entry_report']=pin(out/'entry-report.json')
+            record['entry_at_harness_stop']=json.loads((out/'entry-report.json').read_bytes())
         record['wall_seconds']=time.monotonic()-started
         record['raw_outputs']=[pin(out/name) for name in ['core-stdout','core-stderr','server-stdout','server-stderr'] if (out/name).exists()]
         record['sources']=[pin(tools/name) for name in producer_names]

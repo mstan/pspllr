@@ -450,5 +450,29 @@
     "own_lle_consumer_complete": false,
     "performance_qualified": false,
     "new_full_families_closed": 0
+  },
+  "owned_registry_r2_20261030": {
+    "status": "functional_pass_review_pending",
+    "issue": "beads-tud.30.17.10",
+    "evidence": "docs/reference-results/PSPLLR-OWNED-REGISTRY-R2-20261030.json",
+    "owned_original_comparisons": "Two14-call writer/nine-call fresh-process reload pairs; per-call memory/ABI/handle/files match retained original contexts",
+    "actual_consumer": "Owned final03 genuine XMB Normal-to-Fast/reopen/cancel then fresh-process Fast with terminal private files only",
+    "native_core_rebuilt": false,
+    "original_contexts_rerun": false,
+    "full_family_closed": false,
+    "maintained_own_LLE_consumer_selection": false,
+    "performance_qualified": false,
+    "accepted_MMX_CPU_residual_unchanged": true,
+    "review_and_remote": "Pending same reviewer/root reproduction/PR, no next item before gate"
+  },
+  "owned_xmb_r1_review_20261030": {
+    "status": "bounded_item_complete",
+    "pr": "https://github.com/mstan/psprecomp/pull/20",
+    "head": "8103f6f6af4ce24c9745478aff82919fbe1ea3ac",
+    "base": "3453b560418bdf9ce7902cbb723254f2ffc50fcb",
+    "open_unmerged": true,
+    "root_entire_remote_receipt_sha256": "924859268e5c461a94c826cff92ca8550395b728014599c15d72b3cd5649ae0a",
+    "next_instruction": "R2 Registry persistence only",
+    "broad_LLE_or_performance_gate_closed": false
   }
 }

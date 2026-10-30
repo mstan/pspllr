@@ -40,12 +40,16 @@ def run(args):
     # change the producer snapshot associated with this process's execution.
     producers={n:(toolroot/n).read_bytes() for n in names}
     producers['registry/'+Path(__file__).name]=Path(__file__).read_bytes()
+    for name in ('pspllr_entry.py','pspllr_xmb.py'):
+        producers[name]=(toolroot/name).read_bytes()
     producers['threadman/run_adopted_lwmutex.py']=(toolroot/'threadman/run_adopted_lwmutex.py').read_bytes()
     producers['registry/write_compare.py']=(toolroot/'registry/write_compare.py').read_bytes()
     build=validate_build(args.build_receipt,'headless')
     if build['kind']!='xmb-live' or build['injected_wrong_return'] or build['injected_wrong_store']:
         raise ValueError('Use non-injected actual native XMB build')
-    if json.loads(Path(build['overlay']['path']).read_bytes())['reference']:
+    overlay=json.loads(Path(build['overlay']['path']).read_bytes())
+    owned=bool(overlay.get('runtime',{}).get('owned_entry'))
+    if overlay['reference']:
         raise ValueError('Use the working static native selection')
     guest=json.loads(args.guest_receipt.read_text(encoding='utf-8-sig'))
     if guest['schema']!='psprecomp.adopted-registry-guest-build.v1' or guest['exit_code']:
@@ -103,6 +107,12 @@ def run(args):
     command=[build['executable']['path'],'--cpu=interpreter','--graphics=software','--debugger='+str(port),
              '--appendconfig='+str(config),'--memstick='+str(out/'memstick'),'--nand='+str(out/'nand'),
              '--timeout-wall=30','--timeout-emulated=300',str(elf)]
+    if owned:
+        from pspllr_entry import session_command
+        command=session_command(build['executable']['path'],out,
+            boot_target='image',image=str(elf),config=str(config),nand=str(out/'nand'),
+            memstick=str(out/'memstick'),graphics=overlay['native_frame_backend'],
+            debugger_port=port,wall_seconds=30,guest_seconds=300)
     record={'schema':'psprecomp.adopted-registry-comparison.v1','status':'started','build':pin(args.build_receipt),
         'guest':pin(args.guest_receipt),'reference':pin(args.reference),'reference_run':pin(args.reference_run),'files_before':files_before,
         'from_comparison':pin(args.from_comparison) if args.from_comparison else None,
@@ -129,6 +139,16 @@ def run(args):
                     time.sleep(.05)
             if not initial['stepping']:raise ValueError('Expected initial debugger boot stop')
             record['identity']=backend.identity;record['initial_status']=initial
+            if owned:
+                record['cpu_policy']=backend.request('pspllr.cpu.policy')
+                entry=json.loads((out/'entry-report.json').read_bytes())
+                if (entry.get('owner')!='PSPLLR' or entry.get('status')!='started' or
+                        entry.get('domain')!='adopted-single-domain-v1' or
+                        entry.get('bootTarget')!='image' or entry.get('services')!='native-adopted' or
+                        record['cpu_policy'].get('owner')!='PSPLLR' or
+                        record['cpu_policy'].get('cpuPolicy')!='aot-with-residual'):
+                    raise ValueError('Owned Registry caller entered wrong domain/policy')
+                record['entry_at_guest_start']=entry
             record['initial_profile']=backend.request('native.xmb.profile.read')
             if record['initial_profile']['enabled']:raise ValueError('Do not profile instructions in this contract run')
             backend.request('cpu.breakpoint.add',address=addresses['contract_finished'])
@@ -216,6 +236,11 @@ def run(args):
         if core:
             if core.poll() is None:core.terminate()
             core.wait(timeout=10);record['process_cpu']=cpu_times(core);record['exit_code']=core.returncode
+            if owned and (out/'entry-report.json').exists():
+                # Natural caller completion is observed above. The harness then
+                # terminates its own idle fixture; this is no completed host exit.
+                record['entry_report']=pin(out/'entry-report.json')
+                record['entry_at_harness_stop']=json.loads((out/'entry-report.json').read_bytes())
         record['events']=events.read();record['wall_seconds']=time.perf_counter()-started
         record['raw_outputs']=[pin(out/n) for n in ('stdout','stderr') if (out/n).exists()]
         write(out/'receipt.json',record)

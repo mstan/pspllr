@@ -27,6 +27,14 @@ records four separate evidence dimensions and the new owned-XMB next slice.
 No family changes to complete because the strategy changed. The historical
 October29 JSON remains an immutable inventory snapshot, not the current queue.
 
+Current owned-consumer evidence advances independently of that inventory:
+[R1](PSPLLR_OWNED_XMB_RESULTS.md) passes the genuine headless XMB route and two
+allocator pairs in open, unmerged PR20, including same-reviewer/root remote
+verification. [R2](PSPLLR_OWNED_REGISTRY_RESULTS.md) functionally passes the owned
+Registry writer/reload pairs and genuine Slideshow Speed persistence through a
+fresh process; its review/publication gate is separate. Maintained own LLE
+consumer selections and performance remain open; no full family closes.
+
 The historical October29 closing standard follows XboxLLR `NORTH-STAR.md` and Blinx qualification
 closure, with the shared recomp-template HLE policy. Substantial PPSSPP adoption
 is permitted. Every required replaced family needs a maintained buildable,

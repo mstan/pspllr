@@ -11,18 +11,31 @@ comparison and prompt actual-consumer validation. Complete our maintained
 build-selected LLE route alongside native delivery; external evidence alone is
 not the final opt-out. Full own firmware boot is not a universal prerequisite.
 
-Next implementation is an owned genuine-XMB slice using the retained working
-adopted XMB foundation and existing bounded original-firmware SysMem reference,
-then the next reached contract and MMX serially. See the
+The owned genuine-XMB slice using the retained working adopted foundation and
+bounded original-firmware SysMem reference passes in open, unmerged PR20,
+head8103f6f6/base3453b560. Same-reviewer remote verification and root reproduction
+match the entire receipt924859268e5c. Next is R2 owned Registry write/flush/fresh-
+process reload and actual Slideshow Speed persistence, using the retained14-call
+writer/nine-call original reload references and isolated files; then MMX serially. See the
 [current assessment/matrix](../reference-results/PSPLLR-XBOX-METHOD-RESET-20261030.json).
+R2 functional checks now pass both14/9 owned API pairs and actual genuine XMB
+Normal-to-Fast, reopen/cancel and fresh-process Fast persistence. Retained
+original references are reused; final03 actually runs this new owned route.
+Independent/root/PR/remote gates remain pending;
+[R2 evidence](../PSPLLR_OWNED_REGISTRY_RESULTS.md). Initial gateway metadata,
+missing observer dependency and literal full-screen OCR failures are retained;
+the successful edit03 is reused for a fresh reload04, without repeating passed
+API/edit routes. No new performance or broad LLE-family claim.
 No family or runtime gate closes from this documentation. Native AOT/HLE and
 ownership requirements remain. Execution resumed October30: the owned headless XMB24second/four-capture
-route and two actual allocator callers pass root checks. Independent review/PR/
-remote verification remain pending; [R1 evidence](../PSPLLR_OWNED_XMB_RESULTS.md).
+route and two actual allocator callers pass all bounded review/PR/remote gates;
+[R1 functional evidence](../PSPLLR_OWNED_XMB_RESULTS.md). No broad family or
+maintained LLE consumer/performance qualification closes.
 
 P10's exact nine staged paths, tests, unchanged d7fef1ae runtime and matching
 30million reports are preserved as a held candidate. The reviewer's read-only
-frozen gate finished; root reproduction/publication remain held, no PR20 filed. Do not
+frozen gate finished; root reproduction/publication remain held, no P10 PR filed
+(PR20 instead contains the owned XMB item). Do not
 follow its old next-frontier instructions, grow its budget or publish it
 automatically. Nine WIP/four held helpers/35cache sources, GoW, native saves,
 owner sessions and unopened window13 remain protected. No visible/device work.

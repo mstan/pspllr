@@ -491,15 +491,22 @@ routine prerequisite for source-backed functional API work.
 
 Owner correction October30; `beads-tud.30.17.8` records the strategy review.
 Work serially, XMB first and Maverick Hunter X next. Execution resumed October30
-under the corrected owner goal. R1 implementation and root functional checks
-pass; independent review, PR and same-reviewer remote verification are pending.
+under the corrected owner goal. R1 implementation, independent review, root
+reproduction and same-reviewer remote verification pass in open, unmerged
+[PR20](https://github.com/mstan/psprecomp/pull/20), head8103f6f6/base3453b560.
+Root reproduces the entire remote receipt (924859268e5c); the reviewer directs
+R2 Registry persistence next. R2 now passes two owned14-call writer/nine-call
+fresh reload comparisons and actual owned XMB Normal-to-Fast/reopen/fresh-process
+persistence. Independent review/root reproduction/PR/remote remain pending;
+[R2 evidence](docs/PSPLLR_OWNED_REGISTRY_RESULTS.md). Full families, maintained
+LLE consumer selections and performance remain open.
 [Owned XMB evidence](docs/PSPLLR_OWNED_XMB_RESULTS.md).
 
 | Order | Useful bounded outcome | Evidence and closing scope |
 |---|---|---|
 | R0 | Correct the strict-boot bottleneck and persist the north star | XboxLLR source review, current PLAN/map/checklist and durable memory agree; preserve pending P10 and all protected work. This is a policy decision, not runtime qualification |
-| R1, next implementation | PSPLLR-owned genuine XMB slice using the existing working adopted foundation and bounded reference package | Reuse the frozen accelerated/native XMB lifecycle and owned session host. Admit existing original-firmware/Jpcsp evidence at its actual scope; compare the reached SysMem partition2 contract using the retained real allocator caller. Run the existing24guest-second/four-capture XMB route headlessly through the owned entry. Record real input/return/output and selected CPU/services. Missing build-selected original processing stays explicit; do not require full independent firmware boot first |
-| R2 | Close the next demonstrated XMB consumer contract as a coherent boundary | Use an existing original/reference runner or adopt useful lower-level implementation into the maintained scaffold. Compare returns, memory, errors, ownership, completion/order and relevant guest time; run the actual consumer promptly. Extend only missing reached behavior. Final family closure still requires its maintained build-selected LLE route and consumer evidence; external agreement alone cannot close that requirement |
+| R1, bounded complete | PSPLLR-owned genuine XMB slice using the existing working adopted foundation and bounded reference package | Actual24guest-second/four-capture owned route and two35-call/seven-payload allocator pairs pass. PR20 initial/root/remote gates pass; no merge. Final03 admission repair reuses immutable02 consumer witnesses through the documented source bridge, without binary/performance equality. Missing maintained build-selected original processing stays explicit |
+| R2, current | Owned XMB Registry integer write/flush/fresh-process reload and Slideshow Speed persistence | Use the retained14-call writer/nine-call original reload references, isolated files and actual owned consumer. Preserve declared dependency substitutions; compare results, caller memory and persistent files. Extend only reached missing behavior. Final family closure still requires its maintained build-selected LLE route and consumer/performance evidence; external agreement alone cannot close that requirement |
 | R3 | Advance the bounded MMX New Game/highway consumer after the useful XMB slice | Reuse owned entry, accepted AOT residual and qualified shared contracts. Complete the named MMX movie/audio/input/save and reference gaps serially. Do not wait for unrelated XMB settings, whole-machine cold boot or all ten broad families to become perfect before useful MMX work |
 | R4 | Applicable optimization and delivery | Resume the held catalog after the bounded consumer foundations and each proposed replacement's required contract gate; keep per-game matched behavior/performance and maintained reference opt-outs. No new optimization is authorized by this policy review |
 
