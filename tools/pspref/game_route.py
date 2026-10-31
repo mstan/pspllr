@@ -242,6 +242,8 @@ def run(args):
             screenshots=','.join(str(t) + ':' + str(out / ('screen-' + str(t) + '.png')) for t in checkpoints))
         if 'atrac_streaming_backend' in runtime:
             session['atrac_backend'] = runtime['atrac_streaming_backend']
+        if 'movie_backend' in (runtime or {}):
+            session['movie_backend'] = runtime['movie_backend']
         if args.press and not args.debug_input:
             session['press'] = args.press
         if args.dump_audio:

@@ -46,7 +46,7 @@ class CompiledReferenceTests(unittest.TestCase):
                 text = files['headless/Headless.cpp'].decode()
                 source = ('#include <cstdio>\n#define PPSSPP_PLATFORM(x) 0\n'
                     'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
-                    'namespace PspllrWindow { void Shutdown() {} }\n'
+                    'namespace PspllrWindow { void Shutdown() {} bool Unattended() { return false; } }\n'
                     'static int PspllrAdoptedHostMain(int,const char *[]) '
                     '{ std::puts("adopted-host-entered"); return 0; }\n'+
                     text[text.index('// PSPLLR session entry.'):])

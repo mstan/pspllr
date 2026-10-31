@@ -31,6 +31,8 @@ def runtime_helpers(runtime):
         names.append('pspllr_window.py')
     if 'atrac_streaming_backend' in runtime:
         names.append('pspllr_services.py')
+    if 'movie_backend' in runtime:
+        names.append('pspllr_movie.py')
     if 'reference_inventory' in runtime:
         names.append('pspllr_references.py')
     if 'production_diagnostics' in runtime:
@@ -102,10 +104,16 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             if not runtime.get('owned_entry') or runtime['atrac_streaming_backend'] not in BACKENDS:
                 raise ValueError('ATRAC selection requires an owned entry and supported counterpart')
             expected['atrac_streaming_backend'] = runtime['atrac_streaming_backend']
+        if 'movie_backend' in runtime:
+            from pspllr_movie import BACKENDS
+            if ('atrac_streaming_backend' not in runtime or
+                    runtime['movie_backend'] not in BACKENDS):
+                raise ValueError('Movie selection requires the owned selected-service entry')
+            expected['movie_backend'] = runtime['movie_backend']
         if 'reference_inventory' in runtime:
             from pspllr_references import selection
             if (not runtime.get('owned_entry') or 'atrac_streaming_backend' not in runtime or
-                    runtime['reference_inventory'] != selection(runtime['atrac_streaming_backend'])):
+                    runtime['reference_inventory'] != selection(runtime['atrac_streaming_backend'], runtime.get('movie_backend'))):
                 raise ValueError('Reference inventory requires the owned selected-service entry')
             expected['reference_inventory'] = runtime['reference_inventory']
         if 'production_diagnostics' in runtime:
@@ -151,7 +159,7 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             files = apply(files, root, runtime['atrac_streaming_backend'], bool(runtime.get('owned_window')))
         if 'reference_inventory' in runtime:
             from pspllr_references import apply
-            files = apply(files, runtime['atrac_streaming_backend'])
+            files = apply(files, runtime['atrac_streaming_backend'], runtime.get('movie_backend'))
         if 'production_diagnostics' in runtime:
             from pspllr_diagnostics import apply
             files = apply(files)
@@ -164,6 +172,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
         if 'instruction_diagnostics' in runtime:
             from pspllr_diagnostics import apply_instruction_calls
             files = apply_instruction_calls(files, summary['compiled_instructions'])
+        if 'movie_backend' in runtime:
+            from pspllr_movie import apply
+            files = apply(files, root, runtime['movie_backend'], runtime['atrac_streaming_backend'])
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -183,6 +194,9 @@ def main():
     from pspllr_services import BACKENDS
     parser.add_argument('--atrac-backend', choices=BACKENDS,
                         help='Fixed ATRAC frontend for an owned entry; native is the default')
+    from pspllr_movie import BACKENDS as MOVIE_BACKENDS
+    parser.add_argument('--movie-backend', choices=MOVIE_BACKENDS,
+                        help='Fixed MPEG/PSMF frontend; native is the normal owned-entry selection')
     from game_runtime_policy import POLICIES
     parser.add_argument('--cpu-policy', choices=POLICIES, default='aot-with-residual',
                         help='Explicit measured residual policy; aot-only rejects every fallback; capture/reference are development modes')
@@ -195,6 +209,8 @@ def main():
         raise ValueError('PSPLLR session entry requires a static AOT profile')
     if args.atrac_backend and not args.owned_entry:
         raise ValueError('ATRAC selection requires the PSPLLR owned entry')
+    if args.movie_backend and not args.owned_entry:
+        raise ValueError('Movie selection requires the PSPLLR owned entry')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -207,7 +223,8 @@ def main():
         from pspllr_diagnostics import POLICY
         runtime['owned_entry'] = 'pspllr-session-v1'
         runtime['atrac_streaming_backend'] = args.atrac_backend or 'native'
-        runtime['reference_inventory'] = selection(runtime['atrac_streaming_backend'])
+        runtime['movie_backend'] = args.movie_backend or 'native'
+        runtime['reference_inventory'] = selection(runtime['atrac_streaming_backend'], runtime['movie_backend'])
         runtime['production_diagnostics'] = POLICY
         from pspllr_transfers import POLICY as TRANSFER_POLICY
         runtime['transfer_uploads'] = TRANSFER_POLICY

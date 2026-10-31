@@ -49,10 +49,10 @@ EVIDENCE = {'native-atrac-build': {'artifact': 'pspllr-headless-services-19-nati
                       'sha256': 'e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052'}]}
 
 
-def inventory(backend):
+def inventory(backend, movie_backend=None):
     if backend not in BACKENDS:
         raise ValueError('Reference inventory requires an implemented ATRAC selection')
-    return dict(schema=SCHEMA, domain='adopted-single-domain-v1',
+    catalog = dict(schema=SCHEMA, domain='adopted-single-domain-v1',
         wholeGameLleAvailable=False, finalComparison='required-deferred',
         evidenceScope='MMX ULUS10068 v1.01 bounded prefixes; not current-image qualification',
         evidence=EVIDENCE,
@@ -79,10 +79,26 @@ def inventory(backend):
                                  'sceMeMemory_driver::C86500E3',
                                  'sceMeMemory_driver::5AD660FA'],
                 comparison='required-deferred')})
+    if movie_backend is not None:
+        if movie_backend not in BACKENDS:
+            raise ValueError('Reference inventory requires an implemented movie selection')
+        catalog['finalComparison'] = 'required-open'
+        catalog['boundaries']['movie'].update(
+            selected=movie_backend, selectable=list(BACKENDS), enforcedSelection=True,
+            nativeViability='bounded-movie-menu-highway-and-active-state-passed',
+            coherentSelection='build-selected-fixed', comparison='required-open',
+            originalAssetAdmission='original-modules-from-owned-image-or-firmware; missing imports fail',
+            stateScope='native component active-movie load and continuation; original counterpart states, flush/rewind/rollback unqualified')
+        catalog['evidence'] = dict(EVIDENCE, **{
+            'native-movie-active-state': dict(
+                artifact='owned-mmx-movie-r3-20261030/source19-active-state/active-state-route-01/receipt.json',
+                executableSha256='0f99bf75523b93a4eae3398ca372abdbd276f9326f246c45997e4514d72a9f7f',
+                scope='Reviewed bounded component evidence, not this newly built selection, A/V quality or full LLE')})
+    return catalog
 
 
-def selection(backend):
-    catalog = json.dumps(inventory(backend), sort_keys=True, separators=(',', ':'))
+def selection(backend, movie_backend=None):
+    catalog = json.dumps(inventory(backend, movie_backend), sort_keys=True, separators=(',', ':'))
     return dict(schema=SCHEMA, sha256=hashlib.sha256(catalog.encode()).hexdigest())
 
 
@@ -103,8 +119,8 @@ static bool ReferenceSelections(const JsonValue &root) {
 '''
 
 
-def apply(files, backend):
-    catalog = json.dumps(inventory(backend), sort_keys=True, separators=(',', ':'))
+def apply(files, backend, movie_backend=None):
+    catalog = json.dumps(inventory(backend, movie_backend), sort_keys=True, separators=(',', ':'))
     digest = hashlib.sha256(catalog.encode()).hexdigest()
     files = dict(files)
     files[HEADER] = ('''// SPDX-License-Identifier: GPL-3.0-only
@@ -120,6 +136,14 @@ inline bool Admit(const char *group, const char *backend) {
 }
 }
 '''.replace('@@ATRAC@@', backend)).encode()
+    if movie_backend is not None:
+        text = files[HEADER].decode()
+        text = replace_once(text, '    // A working original movie prefix',
+            '    if (!std::strcmp(group, "movie")) return !std::strcmp(backend, "' + movie_backend + '");\n'
+            '    // A working original movie prefix')
+        text = text.replace('A working original movie prefix is not an implemented coherent selector.',
+            'The movie frontend is fixed; the original selection still shares native lower layers.')
+        files[HEADER] = text.encode()
     name = 'headless/Headless.cpp'
     text = files[name].decode()
     text = replace_once(text, '#include "ext/gason/gason.h"',

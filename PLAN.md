@@ -487,6 +487,9 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
+
+R3 production integration (October31): the qualified source19 native movie/state component is now carried into the normal owned-entry build selection, with explicit `--movie-backend original-library` and fixed MPEG/PSMF/PSMFPlayer flags. Component evidence includes native movie/menu/highway output and actual18s verify/save/load/verify with DISPLAY continuation through36s. Current production source/admission review passes; canonical native/original builds and consumer gates are pending. Native component state does not qualify original-library states, rewind/rollback, full cinematic drain, A/V quality/performance or final LLE. The reference shares native kernel/codecs and PSMFPlayer is absent/unreached in MMX. Scripted death is sufficient gameplay coverage; human stage completion/progress-save comes later. Keep the accepted CPU residual, held optimizations and owner data; no new capture/parser tooling or full firmware-boot prerequisite.
+
 ### Current queue: owned consumers with bounded reference scaffolds
 
 Owner correction October30; `beads-tud.30.17.8` records the strategy review.

@@ -578,5 +578,17 @@
       "root_reproduction": "Review source bytes equal tested root; private runtime API and WINDOW body equal current generator, and extracted EndDrawFrame equals current transformed function.",
       "scope": "Private binary retains frozen13 legacy MMX entry with the identical unattended script predicate. No complete entry or binary equality is claimed."
     }
+  },
+  "native_movie_selection_20261031": {
+    "status": "IMPLEMENTED_SOURCE_REVIEW_PASS_PRODUCTION_BUILDS_PENDING",
+    "default": "native",
+    "counterpart": "original-library",
+    "fixed_flags": 28,
+    "save_start_version": 7,
+    "component_executable_sha256": "0f99bf75523b93a4eae3398ca372abdbd276f9326f246c45997e4514d72a9f7f",
+    "component_route": "owned-mmx-movie-r3-20261030/source19-active-state/active-state-route-01/receipt.json",
+    "scope": "Bounded native active movie state load and continuation; not original-library state, bit-identical runtime, rewind/rollback, cinematic drain, A/V quality/performance or full LLE.",
+    "source_review": "Same reused validation-only reviewer/root pass, including frozen asset pins and NAND hardlink/input protection.",
+    "next": "Serial canonical native/original builds and actual consumers, then PR/same-reviewer remote gate."
   }
 }

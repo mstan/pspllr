@@ -163,6 +163,8 @@ def owned_library(path, backend):
 def validate_report(report, exit_code, runtime):
     from pspllr_entry import validate_report as legacy_report
     expected = {'atrac-streaming': runtime['atrac_streaming_backend']}
+    if 'movie_backend' in runtime:
+        expected['movie'] = runtime['movie_backend']
     plain = dict(report)
     if plain.pop('serviceGroups', None) != expected:
         raise ValueError('PSPLLR service group report differs from the selected build')

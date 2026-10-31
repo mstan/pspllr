@@ -53,7 +53,7 @@ class CompiledServiceTests(unittest.TestCase):
             api.write_bytes(window['headless/PspllrWindow.h'])
             text = window['headless/Headless.cpp'].decode()
             source = source[:source.index('// PSPLLR session entry.')] + \
-                'namespace PspllrWindow { void Shutdown() {} }\n' + text[text.index('// PSPLLR session entry.'):]
+                'namespace PspllrWindow { void Shutdown() {} bool Unattended() { return false; } }\n' + text[text.index('// PSPLLR session entry.'):]
             cls.compile(folder, 'window-entry', source,
                         [cls.donor/'ext/gason/gason.cpp', cls.donor/'Common/Crypto/sha256.cpp'])
             state = files['Core/SaveState.cpp'].decode()

@@ -60,8 +60,10 @@ class OverlayCliTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 receipt, runtime, helpers = self.invoke(True, ['--owned-entry', *extra])
                 self.assertEqual(runtime['atrac_streaming_backend'], expected)
+                self.assertEqual(runtime['movie_backend'], 'native')
                 self.assertEqual(receipt['runtime'], runtime)
                 self.assertIn('pspllr_services.py', helpers)
+                self.assertIn('pspllr_movie.py', helpers)
                 self.assertIn('pspllr_entry.py', helpers)
                 self.assertIn('pspllr_references.py', helpers)
                 self.assertIn('pspllr_diagnostics.py', helpers)
@@ -76,7 +78,15 @@ class OverlayCliTests(unittest.TestCase):
                 from pspllr_memory import POLICY as MEMORY_POLICY
                 self.assertEqual(runtime['ram_code_guard'], MEMORY_POLICY)
                 from pspllr_references import selection
-                self.assertEqual(runtime['reference_inventory'], selection(expected))
+                self.assertEqual(runtime['reference_inventory'], selection(expected, 'native'))
+
+    def test_movie_counterpart_is_explicit_and_requires_owned_entry(self):
+        receipt, runtime, helpers = self.invoke(True,
+            ['--owned-entry', '--movie-backend', 'original-library'])
+        self.assertEqual(runtime['movie_backend'], 'original-library')
+        self.assertIn('pspllr_movie.py', helpers)
+        with self.assertRaisesRegex(ValueError, 'owned entry'):
+            self.invoke(True, ['--movie-backend', 'native'])
 
     def test_service_selection_requires_owned_entry_before_output_publication(self):
         with self.assertRaisesRegex(ValueError, 'owned entry'):
