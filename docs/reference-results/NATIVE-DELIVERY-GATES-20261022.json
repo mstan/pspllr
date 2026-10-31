@@ -474,5 +474,109 @@
     "root_entire_remote_receipt_sha256": "924859268e5c461a94c826cff92ca8550395b728014599c15d72b3cd5649ae0a",
     "next_instruction": "R2 Registry persistence only",
     "broad_LLE_or_performance_gate_closed": false
+  },
+  "usable_baseline_20261031": {
+    "owner_boot_menu_visual_checks": {
+      "XMB": "passed_owner_feedback",
+      "MMX": "passed_owner_feedback",
+      "repeat_visible_handoff": false
+    },
+    "MMX_pacing": {
+      "status": "startup_bounded_only_stage_cadence_failed_under_affinity1",
+      "evidence": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-baseline-run-01\\pacing.txt",
+      "guest_us": [
+        17199898,
+        27126329
+      ],
+      "wall_seconds": 10.000914799995371,
+      "speed_percent": 99.2552301315935,
+      "render_fps": 60,
+      "scope": "Hidden muted owned-window build; one-logical-CPU affinity; not a gameplay performance qualification.",
+      "binary": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-baseline\\PSPLLR.exe",
+        "sha256": "6bf902b631ef5204c54af3bb911a308f696909093436d03e017b90136d52bf56"
+      }
+    },
+    "host_controls": {
+      "actual_source_tests": 14,
+      "pool_exit_code": 0,
+      "log": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\usable-baseline-20261031\\window-tests-06.log",
+      "scope": "Current actual-source fixtures verify computed mode/EndFrame/PostSubmit/selected present ordering, real mix/consumption boundary, normal audio/admission and unattended silence/input. All14 pass; no physical-device probe.",
+      "source_variant": "Candidate03 computed mode/EndFrame/PostSubmit/selected present and explicit normal-env controls; actual-source fixtures pass.",
+      "pool": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\usable-baseline-20261031\\pool-window-tests-06.json"
+    },
+    "gameplay_01": {
+      "status": "captured",
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\usable-baseline-20261031\\gameplay-01\\receipt.json",
+      "guest_seconds": 105.02385487528345,
+      "wall_seconds_including_observer": 31.53200000000652,
+      "images": 7,
+      "scope": "Retained headless51/original-MPEG working path; later highway, firing, hovering enemies and gaps viewed. No opening completion, native progress-save reload or five-minute-active pass."
+    },
+    "baseline_complete": false,
+    "next": "Same-reviewer coherent source/evidence review, isolated success PR, root/source and same-reviewer remote gates, then eligible candidate52 implementation/measurement.",
+    "owner_scope_clarification": "Scripted deaths are valid runtime coverage. Agent stage completion not required; progress-save prerequisite deferred to later human playtesting.",
+    "gameplay_02": {
+      "status": "captured_exit0",
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\usable-baseline-20261031\\gameplay-02\\receipt.json",
+      "guest_limit": 300,
+      "wall_seconds_including_observer": 96.5,
+      "images": 10,
+      "observed": "Continued highway/hovering enemies, repeated deaths/retry and eventual empty Load screen; no engine crash. No stage-clear or progress-save claim."
+    },
+    "stage_paced_01": {
+      "status": "failed_cadence",
+      "fps_actual": 26,
+      "vblank_hz_actual": 25.5684757232666,
+      "wall_limit": 180,
+      "guest_limit": 150,
+      "last_capture_guest": 104,
+      "scope": "Single logicalCPU; no passing gameplay-speed inference. Exit0 included wall TIMEOUT."
+    },
+    "present_mode_candidate03": {
+      "built": true,
+      "source_controls_tested": true,
+      "runtime_tested": true,
+      "accepted": false,
+      "binary": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-baseline-03\\PSPLLR.exe",
+      "build_pool": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\pool-build-mmx-baseline-09.json",
+      "same_reviewer_source": "No objective defect; normal affinity required for baseline. No causal attribution to FIFO alone."
+    },
+    "MMX_stage_pacing": {
+      "status": "bounded_pass",
+      "binary": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-baseline-03\\PSPLLR.exe",
+        "sha256": "21001d43f0b3185bc95f7999a9f24714e08323a218e2a3bfa6746a171706bb13"
+      },
+      "session": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-stage-paced-02\\session.json",
+      "pool": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-stage-paced-02\\pool.json",
+      "pacing": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owner-window-preview-20261031\\mmx-stage-paced-02\\pacing.txt",
+      "guest_seconds": 150,
+      "pool_interval_seconds": 154.2558319568634,
+      "wall_result": "TIMEOUT (emulated); expected guest-time terminal",
+      "entry_exit": 0,
+      "fps_actual": 60,
+      "guest_speed_percent": 99.93749001594192,
+      "sample_wall_seconds": 10.01600000000326,
+      "sample_guest_us": [
+        84967705,
+        94977444
+      ],
+      "affinity": "normal all16 logical CPUs; CPU2 reservation, no process CPU cap",
+      "captures_guest_seconds": [
+        44,
+        75,
+        104,
+        135
+      ],
+      "observed": "Actual highway combat, firing, explosion, jumping and hovering enemies; no engine failure. Death/retry stability separately retained from headless gameplay02.",
+      "scope": "Repeatable usable baseline only, not stage completion, progress-save, native-MPEG, full LLE qualification or per-game optimization win. Both source presentation and affinity changed; no isolated causal attribution."
+    },
+    "runtime_source_bridge": {
+      "generator_sha256": "8208ef24f048b71239df778f241af22b403be91c0d55ea1bf509573652e8121e",
+      "test_sha256": "762c5af45bc8c4d94985c1a118abc8d247dcc82318aad9a4abe8d049a0853ac2",
+      "root_reproduction": "Review source bytes equal tested root; private runtime API and WINDOW body equal current generator, and extracted EndDrawFrame equals current transformed function.",
+      "scope": "Private binary retains frozen13 legacy MMX entry with the identical unattended script predicate. No complete entry or binary equality is claimed."
+    }
   }
 }

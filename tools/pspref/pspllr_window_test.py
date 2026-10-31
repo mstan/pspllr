@@ -94,7 +94,9 @@ class CompiledWindowTests(unittest.TestCase):
         cls.transformed = files['headless/Headless.cpp'].decode()
         cls.compile('entry', '#include <cstdio>\n#define PPSSPP_PLATFORM(x) 0\n'
             'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
-            'namespace PspllrWindow { void Shutdown() { std::puts("host-cleanup"); } }\n'
+            '#include <cstdlib>\nnamespace PspllrWindow { void Shutdown() { std::puts("host-cleanup"); }\n'
+            +definition(WINDOW, 'static const bool unattended =')+'();\n'
+            +definition(WINDOW, 'bool Unattended()')+'\n}\n'
             'static int PspllrAdoptedHostMain(int argc,const char *argv[]) {\n'
             'std::puts("adopted-host-entered"); for(int i=0;i<argc;++i) std::puts(argv[i]); return 0; }\n'
             +session_cpp(), [cls.donor/'ext/gason/gason.cpp'])
@@ -131,32 +133,39 @@ struct Actions { RPAction a,b,c; };
 struct Config { int GetDisplayLayoutConfig(DeviceOrientation) { return 0; } } g_Config;
 struct GPU { void PrepareCopyDisplayToOutput(int) { assert(order++==0); }
 void CopyDisplayToOutput(int) { assert(order++==2); } } gpuValue,*gpu=&gpuValue;
-namespace Draw { enum class PresentMode { FIFO }; struct DrawContext {
+namespace Draw { enum class PresentMode { FIFO,IMMEDIATE }; struct DrawContext {
 int GetPrimarySwapchain() { return 0; }
 void BindFramebufferAsRenderTarget(int,Actions,const char *) { assert(order++==1); }
-void EndFrame() { assert(order++==3); }
-void Present(PresentMode) { assert(order++==4); } }; }
+void EndFrame() { assert(order++==4); }
+void Present(PresentMode mode) { assert(mode==PresentMode::IMMEDIATE && order++==6); } }; }
+struct FrameTiming {
+void ComputePresentMode(Draw::DrawContext *,bool fast) { assert(!fast && order++==3); }
+void PostSubmit() { assert(order++==5); }
+Draw::PresentMode PresentMode() const { return Draw::PresentMode::IMMEDIATE; }
+} g_frameTiming;
 '''+definition(cls.transformed, 'static void EndDrawFrame(')+
             '\nint main() { Draw::DrawContext value; auto *draw=&value;\n'+per_frame+
-            '\nassert(order==5); return 0; }\n')
+            '\nassert(order==7); return 0; }\n')
         cls.compile('audio', r'''
 #include <cassert>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <vector>
 using s16=int16_t;
 struct StereoResampler {
-int pushes=0,clears=0,resets=0;
+int pushes=0,clears=0,resets=0,mixes=0;
 void PushSamples(const int32_t *p,int n,float v) { assert(p[0]==123 && n==1 && v==0.5f); ++pushes; }
 void Clear() { ++clears; }
-void Mix(s16 *p,int n,bool limit,int rate) { assert(n==1 && !limit && rate==48000); p[0]=-32768; p[1]=32767; }
+void Mix(s16 *p,int n,bool limit,int rate) { ++mixes; assert(n==1 && !limit && rate==48000); p[0]=-32768; p[1]=32767; }
 void GetAudioDebugStats(char *p,size_t n) { assert(n==8); p[0]='a'; }
 void ResetStatCounters() { ++resets; }
 };
 static std::unique_ptr<StereoResampler> resampler;
 static std::mutex audioMutex;
-'''+definition(WINDOW, 'static void Mix(')+'\n'+
+'''+definition(WINDOW, 'static const bool unattended =')+'();\n'+
+            definition(WINDOW, 'static void Mix(')+'\n'+
             definition(WINDOW, 'void AudioSamples(')+'\n'+
             definition(WINDOW, 'void ClearAudio(')+'\n'+
             definition(WINDOW, 'void AudioStats(')+r'''
@@ -165,7 +174,9 @@ AudioSamples(nullptr,0,0); resampler=std::make_unique<StereoResampler>();
 int32_t samples[]={123,456}; AudioSamples(samples,1,0.5f);
 assert(resampler->pushes==1); ClearAudio(); assert(resampler->clears==1);
 float out[2]={}; Mix(out,1,48000,nullptr);
-assert(out[0]==-1 && out[1]>0.999f && out[1]<1);
+assert(resampler->mixes==1);
+if (unattended) assert(out[0]==0 && out[1]==0);
+else assert(out[0]==-1 && out[1]>0.999f && out[1]<1);
 char stats[8]{}; AudioStats(stats,8); assert(stats[0]=='a');
 AudioStats(nullptr,0); assert(resampler->resets==1); return 0;
 }
@@ -236,9 +247,9 @@ int main() {
         if result.returncode:
             raise AssertionError(result.stdout+result.stderr)
 
-    def run_binary(self, name, *args):
+    def run_binary(self, name, *args, env=None):
         return subprocess.run([str(self.folder/(name+'.exe')), *args], cwd=self.folder,
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, timeout=10, env=env,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def session(self):
@@ -251,10 +262,17 @@ int main() {
             cpu_report=str(self.folder/'cpu.json'), entry_report=str(self.folder/'entry.json'),
             graphics='d3d11', debugger_port=0, wall_seconds=0, guest_seconds=0)
 
-    def run_session(self, data):
+    def run_session(self, data, env=None):
         path = self.folder/'session.json'
         path.write_text(json.dumps(data), encoding='utf-8')
-        return self.run_binary('entry', '--session', str(path))
+        return self.run_binary('entry', '--session', str(path),
+                               env=env if env is not None else {**os.environ, 'PSPLLR_UNATTENDED': '0'})
+
+    def test_unattended_session_reuses_existing_bounded_input_script(self):
+        result = self.run_session(dict(self.session(), press='3:0x2000:0.15'),
+                                  env={**os.environ, 'PSPLLR_UNATTENDED': '1'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--press=3:0x2000:0.15', result.stdout)
 
     def test_normal_session_runs_once_without_script_timeouts_or_debugger_stop(self):
         result = self.run_session(self.session())
@@ -304,7 +322,11 @@ int main() {
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_audio_boundary_forwards_samples_volume_resampling_and_clear(self):
-        result = self.run_binary('audio')
+        result = self.run_binary('audio', env={**os.environ, 'PSPLLR_UNATTENDED': '0'})
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_unattended_output_is_silent_while_audio_mix_and_consumption_continue(self):
+        result = self.run_binary('audio', env={**os.environ, 'PSPLLR_UNATTENDED': '1'})
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_actual_window_events_release_on_focus_loss_and_alt_key_release(self):

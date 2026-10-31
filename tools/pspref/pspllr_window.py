@@ -19,6 +19,7 @@ namespace PspllrWindow {
 inline bool Supported() { return true; }
 bool Events();
 bool Poll();
+bool Unattended();
 void Show();
 void Shutdown();
 void AudioSamples(const int32_t *samples, int frames, float volume);
@@ -30,6 +31,7 @@ int AudioPeriod();
 inline bool Supported() { return false; }
 inline bool Events() { return false; }
 inline bool Poll() { return false; }
+inline bool Unattended() { return false; }
 inline void Show() {}
 inline void Shutdown() {}
 inline void AudioSamples(const int32_t *, int, float) {}
@@ -115,6 +117,7 @@ WINDOW = r'''
 #include "Core/HW/StereoResampler.h"
 #include "Windows/WASAPIContext.h"
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -122,6 +125,13 @@ WINDOW = r'''
 namespace PspllrWindow {
 static HWND window = nullptr;
 static bool closing = false, comOwned = false;
+// Process-local launch policy for unattended QA; normal owner windows retain
+// their normal presentation and audio. Audio emulation and mixing still run.
+static const bool unattended = [] {
+    const char *value = std::getenv("PSPLLR_UNATTENDED");
+    return value && value[0] == '1' && value[1] == '\0';
+}();
+bool Unattended() { return unattended; }
 static Input input;
 static u32 previous = 0;
 static HMODULE xinput = nullptr;
@@ -153,7 +163,7 @@ static void Mix(float *dest, int frames, int rate, void *) {
     samples.resize(size_t(frames) * 2);
     std::lock_guard<std::mutex> lock(audioMutex);
     resampler->Mix(samples.data(), frames, false, rate);
-    for (size_t i = 0; i < samples.size(); ++i) dest[i] = samples[i] * (1.0f / 32768.0f);
+    for (size_t i = 0; i < samples.size(); ++i) dest[i] = unattended ? 0.0f : samples[i] * (1.0f / 32768.0f);
 }
 void AudioSamples(const int32_t *samples, int frames, float volume) {
     std::lock_guard<std::mutex> lock(audioMutex);
@@ -192,7 +202,7 @@ bool Poll() {
     if (audio) audio->FrameUpdate(true);
     return true;
 }
-void Show() { if (window) ShowWindow(window, SW_SHOWNORMAL); }
+void Show() { if (window && !unattended) ShowWindow(window, SW_SHOWNORMAL); }
 void Shutdown() {
     // Backend destruction joins the callback thread before resampler release.
     audio.reset();
@@ -257,7 +267,7 @@ def session_cpp():
     text = replace_once(text, 'port < 1', 'port < 0')
     text = text.replace('s.wall < 1', 's.wall < 0').replace('s.guest < 1', 's.guest < 0')
     text = replace_once(text, 'if (s.graphics != "d3d11" && s.graphics != "software") return false;',
-                        'if (s.graphics != "d3d11" || !s.press.empty()) return false;')
+                        'if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;')
     text = replace_once(text, '    std::ifstream file(',
         '    if (!PspllrWindow::Supported()) {\n'
         '        std::fprintf(stderr, "PSPLLR: this window host requires Windows\\n"); return 2;\n'
@@ -285,7 +295,14 @@ def apply(files, root):
         raise ValueError('Window host requires the exact owned session entry')
     text = text[:-len(CPP)] + session_cpp()
     # The same interface has explicit unsupported/no-op definitions off Windows.
-    text = replace_once(text, '#include "Compare.h"', '#include "headless/PspllrWindow.h"\n#include "Compare.h"')
+    text = replace_once(text, '#include "Compare.h"', '#include "Core/FrameTiming.h"\n#include "headless/PspllrWindow.h"\n#include "Compare.h"')
+    # The core defers the normal-speed wait until submission. The owned host
+    # must perform it just as NativeApp does between EndFrame and Present.
+    text = replace_once(text, '\tdraw->EndFrame();',
+                        '\tg_frameTiming.ComputePresentMode(draw, false);\n'
+                        '\tdraw->EndFrame();\n\tg_frameTiming.PostSubmit();')
+    text = replace_once(text, 'draw->Present(Draw::PresentMode::FIFO);',
+                        'draw->Present(g_frameTiming.PresentMode());')
     text = replace_once(text, 'void System_AudioGetDebugStats(char *buf, size_t bufSize) { if (buf) buf[0] = \'\\0\'; }',
                         'void System_AudioGetDebugStats(char *buf, size_t bufSize) { PspllrWindow::AudioStats(buf, bufSize); }')
     text = replace_once(text, 'void System_AudioClear() {}', 'void System_AudioClear() { PspllrWindow::ClearAudio(); }')
