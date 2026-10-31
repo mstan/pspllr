@@ -580,7 +580,7 @@
     }
   },
   "native_movie_selection_20261031": {
-    "status": "IMPLEMENTED_SOURCE_REVIEW_PASS_PRODUCTION_BUILDS_PENDING",
+    "status": "SAME_REVIEWER_ROOT_BOUNDED_PASS_PR_REMOTE_PENDING",
     "default": "native",
     "counterpart": "original-library",
     "fixed_flags": 28,
@@ -589,6 +589,172 @@
     "component_route": "owned-mmx-movie-r3-20261030/source19-active-state/active-state-route-01/receipt.json",
     "scope": "Bounded native active movie state load and continuation; not original-library state, bit-identical runtime, rewind/rollback, cinematic drain, A/V quality/performance or full LLE.",
     "source_review": "Same reused validation-only reviewer/root pass, including frozen asset pins and NAND hardlink/input protection.",
-    "next": "Serial canonical native/original builds and actual consumers, then PR/same-reviewer remote gate."
+    "next": "Publish stacked review PR and complete exact remote gate; then existing original-library active movie state route.",
+    "code_commit": "0c229db0689d4b67760de4c00fe3c80741a32b05",
+    "production_evidence": {
+      "status": "SAME_REVIEWER_ROOT_BOUNDED_PASS_PR_REMOTE_PENDING",
+      "branch": "review/pspllr-native-movie-state-20261031",
+      "commit": "0c229db0689d4b67760de4c00fe3c80741a32b05",
+      "base": "1a8764d2ccf79b65ecdb737a52bc28c4b548b9b5",
+      "worktree": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\review-tree",
+      "native_default": true,
+      "original_counterpart": "explicit build-selected original-library",
+      "controls": "20 admission/reference checks plus targeted frozen-asset and firmware/hardlink protection controls pass; same-reviewer/root source clearance.",
+      "cpu_scope": "PR22 baseline CPU generation inputs unchanged,68550 compiled instructions,aot-with-residual; no held linking candidate52. Canonical CPU40806904 differs from the older source19 private profile; no new CPU conversion or percentage claim.",
+      "next": "Publish stacked review PR and complete exact remote gate; then qualify current-build original-library active movie state with the existing route.",
+      "retained_temporary": [
+        "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production",
+        "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source-owned20-production"
+      ],
+      "builds": {
+        "headless-native-02": {
+          "receipt": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\headless-native-02\\receipt.json",
+            "sha256": "74161c5309191313f2337a94c3a72c90616f0c47bc79f87f3e8116b2dff6f341",
+            "bytes": 36293
+          },
+          "executable": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\headless-native-02\\installation\\PSPLLR.exe",
+            "sha256": "84c31f50781a696575e23f48d10ce529c7aae33f027efa0b0abbef0700ebbab9",
+            "bytes": 37742592
+          },
+          "exit_code": 0
+        },
+        "headless-original-library-02": {
+          "receipt": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\headless-original-library-02\\receipt.json",
+            "sha256": "b3a6e2b1b98d5ebb33c688607444f3d61aebb92c3b001e6475d69b0023721347",
+            "bytes": 36833
+          },
+          "executable": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\headless-original-library-02\\installation\\PSPLLR.exe",
+            "sha256": "8e593c8e413b1be5060a8896f9f8bc29ba001e3ebe6c836274a6e03ee88d794f",
+            "bytes": 37743104
+          },
+          "exit_code": 0
+        },
+        "window-native": {
+          "receipt": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\window-native\\receipt.json",
+            "sha256": "c67c40312890e150dcf81d2f39fbfd7be29ebbbae191fc5fb9e9f28f2f25b38f",
+            "bytes": 40414
+          },
+          "executable": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\window-native\\installation\\PSPLLR.exe",
+            "sha256": "c53a31b0515021da319cf0fb798c2a2f1ee15e6aeaf5615309f88e4e45170210",
+            "bytes": 37772800
+          },
+          "exit_code": 0
+        }
+      },
+      "native_active_state": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\route-native-state-03\\receipt.json",
+          "sha256": "06416a98bbdb939c854e201ffc38c1697f58c15c1654a6397c4688fa82953fd7",
+          "bytes": 251507
+        },
+        "status": "captured_exit0",
+        "observed": "Actual verify/save/load/verify around18guest seconds; MODE_READ then scheduled DISPLAY18/20/22/28/36 with movie continuation; no frontend errors.",
+        "state_sha256": "19be47d6c4c2bdca0db8fe52e084346a42a57155421dcd25950789b72a4d5631",
+        "scope": "Native current-build active movie roundtrip/continuation, not bit-identical runtime restore or original-library states."
+      },
+      "original_counterpart_consumer": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\route-original-02\\receipt.json",
+          "sha256": "b9bc5b1696f6db97c6ab4713062f05a1895b4c3d449ee0a56af8f98683387145",
+          "bytes": 7882456
+        },
+        "status": "captured_exit0",
+        "observed": "Scheduled DISPLAY18/22/28/36 shows CAPCOM and animated movie;4293 reached MPEG PCs/1101 PSMF PCs, no native MPEG/PSMF calls.",
+        "mpeg_module_pc": "0x08a39700",
+        "psmf_module_pc": "0x08a42e00",
+        "shared_native": [
+          "memory",
+          "kernel",
+          "UIDs",
+          "scheduler",
+          "sceVideocodec",
+          "sceMpegbase",
+          "sceAudiocodec"
+        ],
+        "absent_unreached": "PSMFPlayer",
+        "scope": "Build-selected original MPEG/PSMF prefix; unequal native-state/original-profile workloads cannot establish performance or pixel agreement."
+      },
+      "native_paced_stage": {
+        "session": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\session.json",
+          "sha256": "a41c1638a56a2f4dfd4aabfa9f627766e8d098c01fc609598f6c85554811be57",
+          "bytes": 7313
+        },
+        "pool": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\pool.json",
+          "sha256": "25857fdcac9b414be1904559e10caf95401fe1a13db71d9d10426c2abf836589",
+          "bytes": 3548
+        },
+        "pacing": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\pacing.txt",
+          "sha256": "0539baccc5029217e671e1d06a9f6c7a8c95670762ee621e8170be1e92321ff6",
+          "bytes": 2754
+        },
+        "console": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\pool.stdout",
+          "sha256": "49cfddf1dfa36ed0117abc99dbbf1a5285696cf66a50cac1394139d20b1c7aa7",
+          "bytes": 7688
+        },
+        "entry_report": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\entry-report.json",
+          "sha256": "5e38b5810994d470b4d460f5b11a4ba2b5a1d18b99181a18550067e1ff3b93e5",
+          "bytes": 4649
+        },
+        "cpu_terminal": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\cpu-terminal.json",
+          "sha256": "5d14c90710b9c7c2ea13656f054958dc8488fa39c6a96d4224627f8695cdd022",
+          "bytes": 191
+        },
+        "guest_seconds": 150,
+        "wall_limit_seconds": 180,
+        "pool_interval_seconds": 154.6427183151245,
+        "sample_guest_us": [
+          85953785,
+          95978444
+        ],
+        "sample_wall_seconds": 10.02427290000196,
+        "sample_speed_percent": 100.00385165090667,
+        "fps_actual": [
+          60,
+          60
+        ],
+        "affinity_mask": "0xffff",
+        "cpu_reservation": 2,
+        "cpu_cap": "none",
+        "terminal": "TIMEOUT(emulated); childexit0/entrycompleted0; both CPU rejection flags false",
+        "captures": [
+          {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\screen-44.png",
+            "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb",
+            "bytes": 88004
+          },
+          {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\screen-75.png",
+            "sha256": "0fd5d9f29a2d51fd5d91f9d3bb3d51f30e934979a1a8ab1e62b0c5d8cb8cef0b",
+            "bytes": 164722
+          },
+          {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\screen-104.png",
+            "sha256": "bf3a05863189c98505d63af1157d10bfdd008ea0af08f054ebfa7fe127d69ae2",
+            "bytes": 198509
+          },
+          {
+            "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source20-production\\stage-paced-01\\screen-135.png",
+            "sha256": "1881f87b4006e3f184500cf780a28aa9dad87fb63654639fafc1b0b28261134d",
+            "bytes": 197771
+          }
+        ],
+        "observed": "Real highway combat, shots, jump/gap and continued combat after death. Scripted death is sufficient; stage clear/progress-save later human validation.",
+        "scope": "One bounded native-default gameplay cadence/stability run; not a per-game optimization win or whole-game performance claim."
+      },
+      "retained_failures": "Native01 old retained runner rejected updated reference metadata after all runtime state ops passed; fixed existing private runner validator only. Original01 missing NAND startup fixed in0c229db for image+originalMovie ENOENT only. Initial private builds and raw failures retained; no firmware/game bytes published.",
+      "same_reviewer": "PR readiness pass: native movie/state continuation, explicit original MPEG/PSMF and canonical native stage cadence. Remaining full drain/A-V/original states/rewind/rollback/final LLE open."
+    }
   }
 }
