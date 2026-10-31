@@ -102,6 +102,15 @@ def apply(files, root, backend, atrac_backend):
         '        inputs.push_back(path);\n    }\n    if (s.bootTarget == "vsh") {',
         '        inputs.push_back(path);\n    }\n'
         '    if (s.bootTarget == "vsh" || PspllrServices::originalMovie) {')
+    text = replace_once(text,
+        'std::filesystem::recursive_directory_iterator it(std::filesystem::u8path(s.nand), error), end;\n'
+        '        if (error) return false;',
+        'std::filesystem::recursive_directory_iterator it(std::filesystem::u8path(s.nand), error), end;\n'
+        '        // Image-only reference modules need no pre-existing NAND.\n'
+        '        // A failed iterator is end; only missing image NAND is empty.\n'
+        '        if (PspllrServices::originalMovie && s.bootTarget != "vsh" &&\n'
+        '            error == std::errc::no_such_file_or_directory) error.clear();\n'
+        '        if (error) return false;')
     old = '\\"atrac-streaming\\":\\"' + atrac_backend + '\\"}'
     if text.count(old) != 2:
         raise ValueError('Movie report/description anchors changed')

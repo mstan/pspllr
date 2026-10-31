@@ -154,6 +154,15 @@ int main(){
                 self.assertNotIn('adopted-host-entered', result.stdout)
                 self.assertEqual(firmware.read_bytes(), content)
 
+    def test_image_only_original_movie_accepts_missing_nand(self):
+        data = self.session('original-library')
+        nand = self.folder / 'image-only-nand'
+        self.assertFalse(nand.exists())
+        data['nand'] = str(nand)
+        result = self.probe('original-library', data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('adopted-host-entered'), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
