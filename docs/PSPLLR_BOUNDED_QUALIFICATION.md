@@ -38,6 +38,15 @@ lower providers, alongside the native default. Both pass the bounded caller and
 persistence routes; [scope and evidence](PSPLLR_OWNED_REGISTRY_RESULTS.md#build-selected-original-registry-consumer-source25).
 Broader maintained LLE selections and performance remain open; no full family closes.
 
+R4 now retains separate private [MMX](PSPLLR_MMX_DELIVERY_CANDIDATE_RESULTS.md)
+and [XMB](PSPLLR_XMB_DELIVERY_CANDIDATE_RESULTS.md) native window candidates.
+Source26's XMB passes hidden menu/fresh-process persistence, bounded normal
+pacing, relocated-launch/profile preservation, matching-source rebuild and full
+archive readback. It reuses the maintained PR28 Registry counterpart and owner
+visual acceptance. This advances private delivery preparation, with the exact
+review-head remote gate required separately; it closes no whole family or
+catalogue row.
+
 The historical October29 closing standard follows XboxLLR `NORTH-STAR.md` and Blinx qualification
 closure, with the shared recomp-template HLE policy. Substantial PPSSPP adoption
 is permitted. Every required replaced family needs a maintained buildable,
