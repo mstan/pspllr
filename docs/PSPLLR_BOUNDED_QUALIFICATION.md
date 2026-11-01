@@ -47,6 +47,14 @@ visual acceptance. This advances private delivery preparation, with the exact
 review-head remote gate required separately; it closes no whole family or
 catalogue row.
 
+[Source27](PSPLLR_AUDIOCODEC_STATE_RESULTS.md) restores reached ATRAC decoder
+history at the shared native `sceAudiocodec` provider. The populated AudioList
+state fixture preserves exact continued PCM and rejects three real defect
+controls; the built original-MPEG route passes same-process and cold current
+snapshot continuation. This is bounded provider-state correctness over native
+lower services, with remaining codec/frontend/ME/A-V and full LLE obligations
+explicit. It closes no whole family or catalogue row.
+
 The historical October29 closing standard follows XboxLLR `NORTH-STAR.md` and Blinx qualification
 closure, with the shared recomp-template HLE policy. Substantial PPSSPP adoption
 is permitted. Every required replaced family needs a maintained buildable,

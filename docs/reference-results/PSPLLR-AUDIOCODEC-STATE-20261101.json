@@ -1,0 +1,358 @@
+{
+  "schema": "pspllr.audiocodec-state-candidate.v1",
+  "owner": "beads-tud.30.17.15",
+  "base": "6a292f238e01847c9852b108bfdacf2a4dbc75a2",
+  "status": "BOUNDED_INDEPENDENT_AND_ROOT_PASS_REMOTE_PENDING",
+  "policy": "pspllr-audiocodec-state-v1",
+  "normal_cli_default": true,
+  "shared_native_provider": "sceAudiocodec ATRAC decoder state; original MPEG/PSMF frontend remains build-selected over explicit native lower providers",
+  "baseline": {
+    "status": "FRESH_DECODER_NEGATIVE_REJECTED_REPLAY_PREFIX_EXACT",
+    "cut_audio_units": 21,
+    "continued_audio_units": 89,
+    "fresh_mismatched_units": 2,
+    "retained_compressed_bytes": 15624,
+    "continued_PCM_bytes": 729088,
+    "scope": "Production standalone decoder/wrapper; not yet actual sceAudiocodec DoState or audible-defect proof"
+  },
+  "actual_state": {
+    "checks": 127,
+    "cut_units": 21,
+    "continued_units": 89,
+    "PCM_bytes_exact": 729088,
+    "snapshot_bytes": 16229,
+    "compressed_history_bytes": 15624,
+    "actual_serializer_and_state_and_cache_bodies": true,
+    "guest_context_setup_and_memory_and_unrelated_factory_paths_doubled": true,
+    "controls": [
+      {
+        "name": "candidate",
+        "exit_code": 0
+      },
+      {
+        "name": "old-audiolist3",
+        "exit_code": 1
+      },
+      {
+        "name": "omit-replay",
+        "exit_code": 1
+      },
+      {
+        "name": "omit-late-size",
+        "exit_code": 1
+      }
+    ],
+    "empty_audio_list": {
+      "total_checks": 130,
+      "added_checks": 3,
+      "save_measure_write_verify_and_restore": true,
+      "empty_state_clears_live_populated_decoder_cache_priming_history": true,
+      "root_entire_output_exact": true,
+      "scope": "Common native-default empty AudioList only, not a native runtime or other-codec gate"
+    }
+  },
+  "build": {
+    "executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\headless-original-01\\installation\\PSPLLR.exe",
+      "sha256": "996e8314f3826b465ec03bcd2c3668e63bc41df2499ff2ead794980e82111043",
+      "bytes": 37762560
+    },
+    "wall_seconds": 735.4379999999946,
+    "exit_code": 0,
+    "frontend": "headless"
+  },
+  "accepted_cpu": {
+    "static_instructions": 68550,
+    "source_sha256": "40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7",
+    "residual_policy": "Owner-accepted residual unchanged; no CPU coverage campaign"
+  },
+  "consumer": {
+    "status": "ACTUAL_ORIGINAL_MOVIE_CURRENT_SAVE_AND_COLD_LOAD_PASS",
+    "snapshot_sha256": "14791371d9ad77a8d936007b18cbaa97b5f0250d3ffba67619310eb73d33b150",
+    "results": [
+      {
+        "name": "route-original-state-01",
+        "status": "captured",
+        "exit_code": 0,
+        "images": 5,
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\route-original-state-01\\group-current-build.ppst",
+          "sha256": "14791371d9ad77a8d936007b18cbaa97b5f0250d3ffba67619310eb73d33b150",
+          "bytes": 7026870
+        },
+        "state_operations": [
+          "verify",
+          "save",
+          "load",
+          "verify"
+        ]
+      },
+      {
+        "name": "route-original-cold-state-01",
+        "status": "captured",
+        "exit_code": 0,
+        "images": 4,
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\route-original-state-01\\group-current-build.ppst",
+          "sha256": "14791371d9ad77a8d936007b18cbaa97b5f0250d3ffba67619310eb73d33b150",
+          "bytes": 7026870
+        },
+        "state_operations": [
+          "load",
+          "verify"
+        ]
+      }
+    ],
+    "scope": "Current-build18s save/load/verify and fresh0 load/verify, existing20/22/28/36 continuation; WAV format/length only, PCM fidelity is qualified separately at the actual AudioList fixture"
+  },
+  "runtime_results": [
+    {
+      "name": "route-original-state-01",
+      "exit_code": 0,
+      "entry_status": "completed",
+      "state_operations": [
+        "verify",
+        "save",
+        "load",
+        "verify"
+      ],
+      "images": 5,
+      "audio": {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\route-original-state-01\\audio.wav",
+          "sha256": "1fb870e37d28b7d72d517216876590104fbe33a682a49633633bc5e624ca4f7b",
+          "bytes": 6542124
+        },
+        "frames": 1635520,
+        "rate": 44100,
+        "channels": 2,
+        "sample_bytes": 2,
+        "seconds": 37.086621315192744,
+        "audible_quality_or_av_qualified": false
+      },
+      "cold_guest_zero_before_load": null
+    },
+    {
+      "name": "route-original-cold-state-01",
+      "exit_code": 0,
+      "entry_status": "completed",
+      "state_operations": [
+        "load",
+        "verify"
+      ],
+      "images": 4,
+      "audio": {
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\route-original-cold-state-01\\audio.wav",
+          "sha256": "22c02a496e9264468ec27d744ca510922d273edad29421d8a1bd43be65564229",
+          "bytes": 3363628
+        },
+        "frames": 840896,
+        "rate": 44100,
+        "channels": 2,
+        "sample_bytes": 2,
+        "seconds": 19.06793650793651,
+        "audible_quality_or_av_qualified": false
+      },
+      "cold_guest_zero_before_load": true
+    }
+  ],
+  "source_files": [
+    {
+      "path": "tools/pspref/game_overlay.py",
+      "sha256": "8c545c807d3ec1e5df6aab0de926ab13d39e60bbd662eece0a145860cb860ef5",
+      "bytes": 15499
+    },
+    {
+      "path": "tools/pspref/pspllr_audiocodec_state.py",
+      "sha256": "9df122b64f69e70f1c800684e23f5951b6aa79050bd20c55d36c5f972afc0583",
+      "bytes": 8095
+    }
+  ],
+  "evidence": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\baseline-midstream-01\\receipt.json",
+      "sha256": "45926fb619c0f1354d371dc8ba427888e8812887bf6c286073bc46e8e31b7c26",
+      "bytes": 27313
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\baseline-midstream-01\\run.stdout",
+      "sha256": "9f433684f0e31e07de6a2bec4f09c1fc05248a3310bca642c8d11b15485eaf91",
+      "bytes": 16613
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\baseline-midstream-01\\fixture.cpp",
+      "sha256": "da342ec679e2fd590d614e91bb3bbde1e13127ca1f236ab29d2c30f509833606",
+      "bytes": 2474
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\run-baseline-midstream.py",
+      "sha256": "90d330090218d5f6c3a5a69e9f5cadf784839db5e38b4a279db0812221a403be",
+      "bytes": 4901
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\midstream-fixture.cpp",
+      "sha256": "da342ec679e2fd590d614e91bb3bbde1e13127ca1f236ab29d2c30f509833606",
+      "bytes": 2474
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-03\\receipt.json",
+      "sha256": "2ea4f16fdf10d516ed6a4f68dcd9b6ef2acb0d9fcc6ed4b2537253166f55aeff",
+      "bytes": 13093
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-03\\candidate.stdout",
+      "sha256": "3bbb62f6c4019bc6fc57a5a0bc87edf990c660375a0ec566cffac34c393f7c62",
+      "bytes": 265
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-03\\old-audiolist3.stderr",
+      "sha256": "768462bbb26716dedbd535e7664cfdd098e426ac1c4a652da0b6677008fecaba",
+      "bytes": 86
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-03\\omit-replay.stderr",
+      "sha256": "2b7d228f7c555d18fbacd76653f8881b71c42037a855965de9ae6e05ccfa5909",
+      "bytes": 86
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-03\\omit-late-size.stderr",
+      "sha256": "2b7d228f7c555d18fbacd76653f8881b71c42037a855965de9ae6e05ccfa5909",
+      "bytes": 86
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\run-state-fixture.py",
+      "sha256": "31c22ee77a1df0cf35610a0d9cbb86c5f967d6bb450377837167ebef3d73a0d1",
+      "bytes": 5868
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture.cpp",
+      "sha256": "71298c5607905c0c775614ad544d72cbc804c7e2a23fefff74850f6e3f25085e",
+      "bytes": 6076
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-01.stdout",
+      "sha256": "6d767baba5db746d8003401eeb06945ed7a7ffbe1d0a11f53e3b77573780289e",
+      "bytes": 3856
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-fixture-02.stdout",
+      "sha256": "a0f7de8face8253519874d86abb43b27768862aa06c5358832bcfa1dff57c5eb",
+      "bytes": 5416
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\headless-original-01\\receipt.json",
+      "sha256": "188403dd82d927341458a849e0069d18a09236ad3be494f67454d272acb459f7",
+      "bytes": 40645
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\overlay-original-01\\receipt.json",
+      "sha256": "d24a898372bf9baef9ab11a977bc16d3fdba2c5d690a738d0fefc4195345c4e5",
+      "bytes": 75732
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\build-original-01.py",
+      "sha256": "f5a2af64974053d173447778ae9feaf9747e4899559585f86703ad4f057eb892",
+      "bytes": 2510
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\prepared-source.json",
+      "sha256": "a868e737f07ede6defec922700c3f43d95325b4bd5cac44613bfbe135e3ed467",
+      "bytes": 4773
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\original-state-results.json",
+      "sha256": "c34bf37969fff28add853cfd70ff2e60456a8f2dcc066d0856f20d472ddd78ef",
+      "bytes": 1424
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\route-original-state-01\\receipt.json",
+      "sha256": "fbe14b31d378158f22dffcebf07c95e1c15d0f5aba0800c710becc78c7d6bf18",
+      "bytes": 252830
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\route-original-cold-state-01\\receipt.json",
+      "sha256": "0dedeb4f5f635bbabd002afb5a22bd40d1725ca77265ea4b3f5f6be93dfb7fe7",
+      "bytes": 190044
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\run-original-state-pair.py",
+      "sha256": "51ea4e7162da9edb2fc00d71d0a9e841ade3d4997cd92a5f31d5db88fd2545ae",
+      "bytes": 2039
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-route.py",
+      "sha256": "ce2b9bfd4c9683192d2b015463c17b4ea012f7f5c51f598a5507c86c68a8083f",
+      "bytes": 30557
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\state-route-original-cold.py",
+      "sha256": "e7aea124c3f9196a21d44c904059d4f30b177d01a090dfae05637ca99ce2786f",
+      "bytes": 30810
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\pool-build-original-01.json",
+      "sha256": "739a594c5a6c0cf8e134d8af70bbabc4a5bfa19ca074decdcc07796f5d27fff9",
+      "bytes": 3486
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\pool-original-state-pair.json",
+      "sha256": "eed72f81b7655d803437dde51e4e91662f3b94d78dd95911cb6d59dc560b27f2",
+      "bytes": 3781
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\original-state-pair-cap.json",
+      "sha256": "76975a925b39edad7694c3297231edca5a5958186baeb45b3144a51dc6f62e46",
+      "bytes": 407
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\validator-review-01\\receipt.json",
+      "sha256": "a4f547840b77a378af765c381d9edd984491fe2b35e44e4c1c37c2628617df4a",
+      "bytes": 14108
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\reproduce-review-controls.py",
+      "sha256": "20eb8073bb70598750289293a161aa2d09d199415e78662bdf31ffbccb491ce9",
+      "bytes": 5195
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\review-controls-cap.json",
+      "sha256": "ee6b9af531b86056fa694a3aba54174375860f815ef133261c7718dce8d12adf",
+      "bytes": 409
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\root-empty-review-01\\receipt.json",
+      "sha256": "3acb4a41e0ec8069389081d1f57c871667822c02780739f4d06fc29052764e5e",
+      "bytes": 614
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\root-empty-review.py",
+      "sha256": "ac7425bda29bedcd7b1d34acfbd69b8d1ed0e23e0388436a3c7f5d1f390ac578",
+      "bytes": 1251
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source27-audiocodec-state\\root-empty-review-cap.json",
+      "sha256": "5dc984c9562db36f0304db34a9381e6a7555ea9510b2ee1041f235bdd477119b",
+      "bytes": 401
+    }
+  ],
+  "limits": [
+    "No audible-defect or audio-quality/cadence-accuracy claim",
+    "No independent codec LLE or full family/catalogue closure",
+    "Real original-movie WAV checks format/length; full suffix equality not inferred",
+    "Exact same-build PCM proof uses actual populated AudioList/codec fixture, with documented context/Memory doubles",
+    "History storage/restore work scales with decoder lifetime; release/reinit clears it",
+    "Other codecs and broader ATRAC frontend/ME/state obligations remain open",
+    "Old snapshots are disposable; new current-build18s snapshot only",
+    "No comparative performance or native-default regression-matrix claim; CPU-capped functional runs",
+    "Owner visuals, held work/cache/GoW/saves/builds/sessions and accepted CPU residual preserved",
+    "No visible launch, hardware/desktop probe, merge or strategy push"
+  ],
+  "catalogue_counts_unchanged": {
+    "historical": 1,
+    "Partial": 20,
+    "Open": 12,
+    "Parked": 4
+  },
+  "source_commit": "2037c37f0cc1dc7a05d4ee924f2cbe7b4f04c9a6"
+}
