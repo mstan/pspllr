@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -190,6 +191,18 @@ def run(args):
         copies.append((registry_library,selected,LIBRARY_SHA256))
     elif registry_library is not None:raise ValueError('Registry module input requires original-library build')
 
+    controller_backend=overlay.get('runtime',{}).get('controller_backend','native')
+    controller_library=getattr(args,'controller_library',None)
+    if controller_backend=='original-library':
+        from pspllr_controller import LIBRARY_BYTES,LIBRARY_SHA256
+        if controller_library is None:raise ValueError('Original controller requires --controller-library')
+        controller_library=checked(controller_library,LIBRARY_SHA256)
+        if controller_library.stat().st_size!=LIBRARY_BYTES:raise ValueError('Controller module length differs')
+        selected=Path('nand/flash0/kd/ctrl.prx')
+        copies=[row for row in copies if row[1]!=selected]
+        copies.append((controller_library,selected,LIBRARY_SHA256))
+    elif controller_library is not None:raise ValueError('Controller module input requires original-library build')
+
     seed=freeze_seed(args.profile_from_session,pin(args.build_receipt),pin(args.foundation_receipt)) if args.profile_from_session else None
     protected=[Path(build['source_root']),Path(build['executable']['path']).parent,args.foundation_receipt.resolve().parent,
                *[p.parent for p,_,_ in copies],*([Path(seed['root'])] if seed else [])]
@@ -245,6 +258,7 @@ def run(args):
         'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
         'service_recording_requested':args.service_history,
         'registry_library_override':pin(registry_library) if registry_library else None,
+        'controller_library_override':pin(controller_library) if controller_library else None,
         'python_host_clocks':{name:vars(time.get_clock_info(name)) for name in ('monotonic','perf_counter')},
         'normal_cadence_or_performance_or_lle_qualified':False,'checks':[],'images':[]}
     core=None;server=None;client=None;bootstrap=None
@@ -303,6 +317,8 @@ def run(args):
             entry=json.loads((out/'entry-report.json').read_bytes())
             if 'registry_backend' in overlay.get('runtime',{}) and entry.get('registryBackend')!=registry_backend:
                 raise ValueError('Registry report differs from fixed build selection')
+            if 'controller_backend' in overlay.get('runtime',{}) and entry.get('controllerBackend')!=controller_backend:
+                raise ValueError('Controller report differs from fixed build selection')
             if (entry.get('owner')!='PSPLLR' or entry.get('status')!='started' or
                     entry.get('domain')!='adopted-single-domain-v1' or
                     entry.get('bootTarget')!='vsh' or entry.get('services')!='native-adopted' or
@@ -310,6 +326,19 @@ def run(args):
                     record['cpu_policy'].get('cpuPolicy')!='aot-with-residual'):
                 raise ValueError('Owned XMB entered wrong domain/policy')
             record['entry_at_guest_start']=entry
+            if controller_backend=='original-library':
+                modules=bootstrap.request('hle.module.list')['modules']
+                owner=next(m for m in modules if m['name']=='sceController_Service')
+                functions=bootstrap.request('hle.func.list')['functions']
+                aliases=[f for f in functions if f['name'].casefold()=='zz_scevshbridge_c6395c03']
+                if not 1<=len(aliases)<=8:raise ValueError('Missing/ambiguous actual XMB controller bridge import')
+                target=owner['address']+0x1b20
+                record['original_controller_bridge_bindings']=[]
+                for alias in aliases:
+                    raw=base64.b64decode(bootstrap.request('memory.read',address=alias['address'],size=8)['base64'],validate=True)
+                    record['original_controller_bridge_bindings'].append(dict(import_symbol=alias,target=target,stub_hex=raw.hex(),owner=owner))
+                    if len(raw)!=8 or struct.unpack('<2I',raw)!=(0x08000000|((target>>2)&0x03ffffff),0):
+                        raise ValueError('XMB bridge import is not bound to the admitted original Ctrl body')
         if overlay.get('service_history'):
             record['initial_native_services']=bootstrap.request('native.xmb.services.read',count=1,after=0)
             if record['initial_native_services']['enabled'] or record['initial_native_services']['rows']:
@@ -470,6 +499,7 @@ def main():
     for name in ('build-receipt','foundation-receipt','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--session-seconds',type=int,choices=range(60,1801),help='Supervise an isolated menu session; session-ready.json exposes its local TCP port')
     p.add_argument('--menu-actions',type=Path,help='Run frozen bounded menu actions and stop after they complete')
+    p.add_argument('--controller-library',type=Path,help='Exact owned Ctrl ELF for the fixed original-library build')
     p.add_argument('--registry-library',type=Path,help='Exact owned Registry ELF for the fixed original-library build')
     p.add_argument('--profile-from-session',type=Path,help='Copy persistent files from a terminal isolated same-build session into this fresh profile; never reuse its live process or save state')
     p.add_argument('--verify-state-serializer',action='store_true',help='Check current-build measure/write/verify consistency before the route; VSH save/load remains refused')

@@ -16,7 +16,7 @@ from xmb_foundation import checked, pin, write
 
 SCHEMA = 'pspllr.xmb-owned-overlay.v1'
 HELPERS = ('game_runtime_policy.py', 'pspllr_entry.py', 'pspllr_registry.py',
-           'pspllr_sysevent.py', 'pspllr_registry_io.py')
+           'pspllr_sysevent.py', 'pspllr_registry_io.py', 'pspllr_controller.py')
 RUNTIME = dict(owned_entry='pspllr-session-v1', cpu_policy='aot-with-residual')
 WINDOW = 'pspllr-win32-session-v1'
 
@@ -29,9 +29,11 @@ def render(root, overlay):
     from xmb_build import git, overlay_material
     runtime = dict(overlay.get('runtime', {}))
     backend = runtime.pop('registry_backend', 'native')
+    controller = runtime.pop('controller_backend', 'native')
     window = runtime.pop('owned_window', None)
     if (overlay.get('schema') != SCHEMA or runtime != RUNTIME or
             backend not in ('native', 'original-library') or
+            controller not in ('native', 'original-library') or
             window not in (None, WINDOW) or
             overlay.get('injected_wrong_return') is not False or
             overlay.get('injected_wrong_store') is not False):
@@ -80,8 +82,19 @@ def render(root, overlay):
         from pspllr_registry import apply as apply_registry
         from pspllr_sysevent import apply as apply_sysevent
         from pspllr_registry_io import apply as apply_registry_io
+        from pspllr_controller import apply as apply_controller, TEMPLATES
         from game_overlay import tracked_changes
         files = apply_registry_io(apply_sysevent(apply_registry(files, root, backend), root), root)
+        template_rows = overlay.get('controller_templates', [])
+        if len(template_rows) != len(TEMPLATES) or {Path(row['path']).name for row in template_rows} != set(TEMPLATES):
+            raise ValueError('Missing controller template closure')
+        templates = {}
+        for row in template_rows:
+            path = checked(Path(row['path']), row['sha256'])
+            if path.parent != folder / 'controller':
+                raise ValueError('Controller template outside frozen overlay')
+            templates[path.name] = path.read_bytes()
+        files = apply_controller(files, root, controller, templates)
         return files, tracked_changes(root, files)
     finally:
         for name, module in saved.items():
@@ -98,6 +111,7 @@ def main():
     parser.add_argument('--base-overlay', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--registry-backend', choices=('native', 'original-library'), default='native')
+    parser.add_argument('--controller-backend', choices=('native', 'original-library'), default='native')
     parser.add_argument('--owned-window', action='store_true',
                         help='Build the existing PSPLLR Windows session host; never launches it')
     parser.add_argument('--update-overlay', type=Path,
@@ -119,15 +133,20 @@ def main():
     out.mkdir(parents=True)
     here = Path(__file__).resolve().parent
     helpers = runtime_helpers(args.owned_window)
-    runtime = dict(RUNTIME, registry_backend=args.registry_backend)
+    runtime = dict(RUNTIME, registry_backend=args.registry_backend, controller_backend=args.controller_backend)
     if args.owned_window:
         runtime['owned_window'] = WINDOW
     for name in ('pspllr_xmb.py', *helpers):
         (out / name).write_bytes((here / name).read_bytes())
+    from pspllr_controller import TEMPLATES
+    (out / 'controller').mkdir()
+    for name in TEMPLATES:
+        (out / 'controller' / name).write_bytes((here / 'controller' / name).read_bytes())
     base = json.loads(args.base_overlay.read_bytes())
     overlay = dict(schema=SCHEMA, generator=pin(out / 'pspllr_xmb.py'),
         base_overlay=pin(args.base_overlay), runtime=runtime,
         runtime_generators=[pin(out / n) for n in helpers],
+        controller_templates=[pin(out / 'controller' / n) for n in TEMPLATES],
         injected_wrong_return=False, injected_wrong_store=False)
     if args.update_overlay:
         overlay['updated_from'] = pin(args.update_overlay)

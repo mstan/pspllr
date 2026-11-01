@@ -1,0 +1,157 @@
+{
+  "schema": "pspllr.controller-counterpart.v1",
+  "issue": "beads-tud.30.17.17",
+  "review_base": "a589075798b36b6691577c48dd37111a68beed00",
+  "status": "bounded-functional-pass",
+  "selection": {
+    "default": "native",
+    "other": "original-library",
+    "fixed_at_build": true,
+    "live_switch": false
+  },
+  "library": {
+    "bytes": 11706,
+    "sha256": "db368fd34a5ccdcdf64a4f233a8fd8892dbe53af2c3e931656af044c44d81459",
+    "private": true
+  },
+  "sources": [
+    {
+      "relative": "tools/pspref/pspllr_xmb.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\pspllr_xmb.py",
+        "bytes": 8815,
+        "sha256": "a8f174f9dadf0a23f11e080fb2101d8fd4d69fd5c11b3f3f3b52468846936298"
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_controller.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\pspllr_controller.py",
+        "bytes": 15939,
+        "sha256": "e9120b5f71d749654cdff0c42497a563b8f6263d9b626afb216e2bc272b2c446"
+      }
+    },
+    {
+      "relative": "tools/pspref/controller/ControllerBackend.h",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\controller\\ControllerBackend.h",
+        "bytes": 2407,
+        "sha256": "1837a3624b1cfb0f151f414f6f3e68852c680e11ec359a10cc1aed21feecaa61"
+      }
+    },
+    {
+      "relative": "tools/pspref/controller/ControllerRuntime.inl",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\controller\\ControllerRuntime.inl",
+        "bytes": 15352,
+        "sha256": "714d290cc8453282d6bee839ddcef31f82eb2c67ec6ca5015d07024e9e21ab2f"
+      }
+    },
+    {
+      "relative": "tools/pspref/controller/ControllerSyscon.h",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\controller\\ControllerSyscon.h",
+        "bytes": 1947,
+        "sha256": "dbbd4a17a1b87c8503b4304862eb3fa6b3de75e7cd9743afbf82dc14a580c205"
+      }
+    },
+    {
+      "relative": "tools/pspref/controller/input_guest.c",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\controller\\input_guest.c",
+        "bytes": 2371,
+        "sha256": "39d90a240b4ff3983aa3e1ccb32002a53ce3b5414b8fb0521f7d81109b656ed9"
+      }
+    },
+    {
+      "relative": "tools/pspref/xmb_debug_validate.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\review-tree\\tools\\pspref\\xmb_debug_validate.py",
+        "bytes": 35528,
+        "sha256": "8460fd6f23c925c0d7262dcc195bd565a0c130d27397eda31c79b1f31137343e"
+      }
+    }
+  ],
+  "builds": [
+    {
+      "backend": "native",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\headless-native-03\\receipt.json",
+        "bytes": 34964,
+        "sha256": "3208b95d0fb74037860afeedb60c1e836380771d1d4c2ff55e398f74f19215ac"
+      }
+    },
+    {
+      "backend": "original-library",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\headless-original-06\\receipt.json",
+        "bytes": 35080,
+        "sha256": "54bd1fdcae657c736416c127975b42e5a04a3dd921092db8bb6eabf47995d815"
+      }
+    }
+  ],
+  "caller": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\input-guest-01\\receipt.json",
+    "bytes": 3183,
+    "sha256": "5f99abbb34f1f0999dcf2cccfa51bcb8f4a7e8dfbd3411f0fe789569e3b3b2be"
+  },
+  "input_pair": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\final-input-consumer-result.json",
+    "bytes": 10599,
+    "sha256": "d899420c512dbd59ac339075fe42cc4c25d40587d2c9e54b208be03e66260047"
+  },
+  "callers": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\input-original-06\\receipt.json",
+      "bytes": 222017,
+      "sha256": "869bf0b12d23c2a618cd951018fba2bdeedb196c15529552b0a692016fa40ee9"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\input-native-03\\receipt.json",
+      "bytes": 163276,
+      "sha256": "52d73773c57293e662769ae57b3be7c41b2b05d2ad107add3b06179cdab4eec4"
+    }
+  ],
+  "consumer": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\xmb-original-04\\receipt.json",
+    "bytes": 395481,
+    "sha256": "a3982c57ed6bd64ef33563dec0ee4a9c5b81006cfbdb581aa71ee2f51500dd69"
+  },
+  "rejection_controls": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\rejection-controls-01\\results.json",
+    "bytes": 2604,
+    "sha256": "665b8bdd5cce37a6cd370760844e517d7d506f1134be31a28a79fc55c5bb6e2a"
+  },
+  "prior_overwrite_control": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source34-controller-counterpart\\xmb-original-02\\receipt.json",
+    "bytes": 26277,
+    "sha256": "bbc179028e2992f2be7044be1232f88dc53521d1ceefdde4c0dff3ccaf188839"
+  },
+  "scope": {
+    "input_phases": 6,
+    "native_ctrl_calls": 24,
+    "original_native_ctrl_calls": 0,
+    "original_vblank_callbacks": 119,
+    "original_timer_callbacks": 179,
+    "original_sampler_calls": 298,
+    "original_positive_reads": 6,
+    "xmb_input_pulses": 4,
+    "xmb_images": 5,
+    "serializer": "measure/write/verify only; VSH state restoration refused"
+  },
+  "limits": [
+    "neutral axes only; analog movement unqualified",
+    "no exact timestamp/padding or hardware timing parity",
+    "functional Syscon100us/fixed0x13status and SysTimer1/48 profile; native lower providers explicit",
+    "no queued-state restoration or module unload/UID reuse qualification",
+    "no independent full hardware/kernel/reference, full family closure or performance claim",
+    "fixtures deliberately terminated by harness; not natural process-exit evidence"
+  ],
+  "catalog_counts_unchanged": {
+    "historical": 1,
+    "Partial": 20,
+    "Open": 12,
+    "Parked": 4
+  },
+  "review_publication_gate": "Tracked separately in the owning Beads issue and PLAN; this result does not certify the remote gate."
+}
