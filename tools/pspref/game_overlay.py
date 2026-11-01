@@ -33,6 +33,8 @@ def runtime_helpers(runtime):
         names.append('pspllr_services.py')
     if 'movie_backend' in runtime:
         names.append('pspllr_movie.py')
+    if 'audiocodec_state' in runtime:
+        names.append('pspllr_audiocodec_state.py')
     if 'reference_inventory' in runtime:
         names.append('pspllr_references.py')
     if 'production_diagnostics' in runtime:
@@ -110,6 +112,12 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
                     runtime['movie_backend'] not in BACKENDS):
                 raise ValueError('Movie selection requires the owned selected-service entry')
             expected['movie_backend'] = runtime['movie_backend']
+        if 'audiocodec_state' in runtime:
+            from pspllr_audiocodec_state import POLICY
+            if (not runtime.get('owned_entry') or 'movie_backend' not in runtime or
+                    runtime['audiocodec_state'] != POLICY):
+                raise ValueError('Audio state requires the owned selected-service entry')
+            expected['audiocodec_state'] = POLICY
         if 'reference_inventory' in runtime:
             from pspllr_references import selection
             if (not runtime.get('owned_entry') or 'atrac_streaming_backend' not in runtime or
@@ -175,6 +183,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
         if 'movie_backend' in runtime:
             from pspllr_movie import apply
             files = apply(files, root, runtime['movie_backend'], runtime['atrac_streaming_backend'])
+        if 'audiocodec_state' in runtime:
+            from pspllr_audiocodec_state import apply
+            files = apply(files, root)
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -224,6 +235,8 @@ def main():
         runtime['owned_entry'] = 'pspllr-session-v1'
         runtime['atrac_streaming_backend'] = args.atrac_backend or 'native'
         runtime['movie_backend'] = args.movie_backend or 'native'
+        from pspllr_audiocodec_state import POLICY as AUDIO_STATE_POLICY
+        runtime['audiocodec_state'] = AUDIO_STATE_POLICY
         runtime['reference_inventory'] = selection(runtime['atrac_streaming_backend'], runtime['movie_backend'])
         runtime['production_diagnostics'] = POLICY
         from pspllr_transfers import POLICY as TRANSFER_POLICY
