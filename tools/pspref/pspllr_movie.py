@@ -17,7 +17,8 @@ FILES = (
     'Core/HW/AvcDecoder.h', 'Core/HW/AvcDecoder.cpp',
     'Core/HW/MediaEngine.h', 'Core/HW/MediaEngine.cpp',
     'Core/HLE/PspllrMpegRingOwnership.h', 'Core/HLE/sceMpeg.h',
-    'Core/HLE/sceMpeg.cpp', 'Common/Serialize/Serializer.h',
+    'Core/HLE/sceMpeg.cpp', 'Core/HLE/sceVideocodec.cpp',
+    'Core/HLE/PspllrVideocodecReplay.h', 'Common/Serialize/Serializer.h',
 )
 
 
@@ -72,7 +73,7 @@ def apply(files, root, backend, atrac_backend):
         '    return (flags & atracFlag) == (original ? atracFlag : 0);',
         '    return (flags & atracFlag) == (original ? atracFlag : 0) &&\n'
         '        (flags & movieFlags) == (originalMovie ? movieFlags : 0);')
-    text = replace_once(text, 'sectionVersion < 6', 'sectionVersion < 7')
+    text = replace_once(text, 'sectionVersion < 6', 'sectionVersion < 8')
     text = replace_once(text, '    return true;\n}\n}',
         '    int movie = originalMovie ? 1 : 0;\n'
         '    Do(p, movie);\n'
@@ -84,7 +85,7 @@ def apply(files, root, backend, atrac_backend):
 
     name = 'Core/SaveState.cpp'
     files[name] = replace_once(files[name].decode(),
-        'p.Section("SaveStart", 1, 6)', 'p.Section("SaveStart", 1, 7)').encode()
+        'p.Section("SaveStart", 1, 6)', 'p.Section("SaveStart", 1, 8)').encode()
 
     name = 'headless/Headless.cpp'
     text = files[name].decode()
