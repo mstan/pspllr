@@ -1,0 +1,161 @@
+{
+  "schema": "pspllr.private-delivery-refresh.v1",
+  "owner": "beads-tud.30.17.12",
+  "source_commit": "dd698c7e571a05f21c3e69846a71ed869a8a43d2",
+  "base": "129cf5bc9c04eb4839c8073c76e3a9c31ea5f29a",
+  "status": "BOUNDED_PRIVATE_CANDIDATE_INDEPENDENT_AND_ROOT_PASS",
+  "archive": {
+    "status": "ARCHIVED_AND_FULL_CONTENT_READBACK_PASS",
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\private-delivery\\Mega Man - Maverick Hunter X - PSPLLR.zip",
+    "sha256": "e5579db344491603fcb556c06758242e78d9b08d69bd446774577bf48237640d",
+    "bytes": 107082419,
+    "file_count": 20333,
+    "uncompressed_bytes": 373182359,
+    "content_tree_sha256": "a4e4887d4c8195010e322dd141213765b449015cb9bc8adffaa0c05a89d75703",
+    "critical_files": {
+      "PSPLLR.exe": "67b1d1e432cb0d7223edd9e0f6d7677f61954642bc5d0154d8f9d101248ace7d",
+      "Play.cmd": "08201d045bbf9bd469afdfec85b1e486ba14cf8cd108ef294dc354b50e6802ce",
+      "README.txt": "0c874287daff2e01e0d6ba5f65c035a015e77ef51ddc5d5216451639e38d215a",
+      "Source/Build.cmd": "9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9",
+      "Source/build-identity.json": "5fa6b32a78f2f8a15aad34361561e9b6a07e101506d1f976ba5efb54601f4aba",
+      "Licenses/fonts/FONT-LICENSES.txt": "6dd4b9addf07fbba705dc84694753cbe8a0daa39b79da12564edaa381d0c6fc6",
+      "Licenses/dependencies/ext/freetype/docs/FTL.TXT": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+      "Licenses/FFmpeg-COPYING.LGPLv2.1": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe",
+      "Source/runtime/Core/MIPS/NativeXmbAot.inl": "40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7"
+    },
+    "limits": "One private candidate; not final delivery/family/LLE closure. No ISO/firmware/user data/QA outputs."
+  },
+  "source_rebuild": {
+    "exit_code": 0,
+    "seconds": 262.2249262332916,
+    "source": "G:\\Temp\\Codex\\psprecomp\\s31-rebuild\\Source",
+    "command": "\"C:\\Windows\\System32\\cmd.exe\" /d /s /c \"\"G:\\Temp\\Codex\\psprecomp\\s31-rebuild\\Source\\Build.cmd\"\"",
+    "executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\s31-rebuild\\Source\\runtime\\Windows\\x64\\Release\\PPSSPPHeadless.exe",
+      "sha256": "b6efabe54f1ea80e61568a7db2d5c63780b33e8eb276553a6e8124ecaf1ab5c8",
+      "bytes": 37777408,
+      "PE_subsystem": 2
+    }
+  },
+  "retirement": {
+    "current_sha256": "e5579db344491603fcb556c06758242e78d9b08d69bd446774577bf48237640d",
+    "previous_original_path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\private-delivery\\Mega Man - Maverick Hunter X - PSPLLR.zip",
+    "previous_historical_path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\archive-history\\MMX-Source24-PR27-d2a217ca.zip",
+    "current_bytes": 107082419,
+    "current_path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\private-delivery\\Mega Man - Maverick Hunter X - PSPLLR.zip",
+    "scope": "Only one known verified prior ZIP moved, no build/cache/save/settings/session deleted. Historical old-path receipts are retained; this mapping identifies preserved historical bytes.",
+    "previous_bytes": 107076907,
+    "status": "VERIFIED_REPLACEMENT_PRIOR_ARCHIVE_RETIRED_WITH_BYTES_PRESERVED",
+    "current_delivery_ZIPs": 1,
+    "previous_sha256": "d2a217ca3982b85efb39f6d775c34773c0fdd79af13b5549453a64c8894cd44e"
+  },
+  "source_identity": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\package-stage\\Source\\build-identity.json",
+    "bytes": 13285,
+    "sha256": "5fa6b32a78f2f8a15aad34361561e9b6a07e101506d1f976ba5efb54601f4aba"
+  },
+  "cpu": {
+    "static_sites": 68550,
+    "source_sha256": "40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7",
+    "accepted_prior_route_aot_percent": 99.839769,
+    "accepted_prior_route_residual_percent": 0.160231,
+    "current_route_coverage_not_recomputed": true,
+    "jit_ir": false
+  },
+  "launcher": {
+    "controls_pass": 10,
+    "original_junction_control_rejected": true,
+    "actual_hidden_muted_launches": 2,
+    "seconds_each": 12,
+    "harness_terminated": true,
+    "native_file_preservation": true,
+    "external_iso_preserved": true
+  },
+  "reused_acceptance": [
+    "Source24 normal-affinity highway/cadence; historical, not rerun",
+    "Owner XMB/MMX visual approval",
+    "Source28 native active warm/cold state continuation",
+    "Source30 SYSTEM DATA fresh-process option persistence"
+  ],
+  "limits": [
+    "One private native Windows candidate, not final delivery",
+    "Original MPEG/PSMF shares native lower services; not final LLE",
+    "No new gameplay, cadence, performance or coverage result",
+    "Stage clear and dependent progress-slot saves await later human QA",
+    "Broader family, A/V quality/timing, rewind/rollback, portability and whole-game remain open",
+    "No catalog count change, merge or strategy push"
+  ],
+  "evidence": {
+    "window-native-01/receipt.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\window-native-01\\receipt.json",
+      "bytes": 45127,
+      "sha256": "e041a299395bc737ddc4faef3cc935bd580d4a0af011a349b2ebb81ae8f0a2c2"
+    },
+    "initial-source-review.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\initial-source-review.json",
+      "bytes": 2702,
+      "sha256": "53d936814d946b8348b12474eff0cae4eaf3c21be3a1a62f4190ff9a7ea2ea2a"
+    },
+    "launcher-original-control.txt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\launcher-original-control.txt",
+      "bytes": 2242,
+      "sha256": "5d673fcf2d4cd88cd6c018675c4b9341438c849c8af8c80c43c300a2f9e483b3"
+    },
+    "launcher-fixed-tests.txt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\launcher-fixed-tests.txt",
+      "bytes": 1046,
+      "sha256": "5ab67a7c05e4228dae7ecb5681c7b567118cfc1ed3f5d24eb9468f4241301a79"
+    },
+    "source-stage.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\source-stage.json",
+      "bytes": 6756,
+      "sha256": "f4abef30569f0f5f31dadcbe2921192b74779195078e2df3f81213a152665d1c"
+    },
+    "rebuild-source.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\rebuild-source.json",
+      "bytes": 520,
+      "sha256": "3c82e752c57cf3ab8ace9bb94cc715070502393f497e47c4a8eeb78b0fcd2737"
+    },
+    "pool-rebuild-source.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\pool-rebuild-source.json",
+      "bytes": 3513,
+      "sha256": "6e8a243aa40a56ded896af011538343bfda5f3464720e33de55841fa2b902017"
+    },
+    "launcher-smoke.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\launcher-smoke.json",
+      "bytes": 17660,
+      "sha256": "e0c6435f0c02f9c2a17044bd8e9574e9b3b26e33ba3d81808f3518fd08de39ea"
+    },
+    "launcher-cap.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\launcher-cap.json",
+      "bytes": 402,
+      "sha256": "361ab9e7b5cf232998429c2691156e6803f9416e20736be13b25c4edea36d156"
+    },
+    "pool-launcher-smoke.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\pool-launcher-smoke.json",
+      "bytes": 3757,
+      "sha256": "a0aa33e185fbb8baf0cb5f425316a553782e17a000941b6f5f53de6b095f49a6"
+    },
+    "archive-candidate.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\archive-candidate.json",
+      "bytes": 1561,
+      "sha256": "4433503ec536bd35ddfd82ab5b161475dd5ebafaf4d43521b177db42a241b6d1"
+    },
+    "artifact-review.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\artifact-review.json",
+      "bytes": 10513,
+      "sha256": "474f9979acbac99311a577ab021ca5ba0d94bb7f20b0d6dc69925544b7b80f62"
+    },
+    "root-artifact-readback.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\root-artifact-readback.json",
+      "bytes": 407,
+      "sha256": "64cab73c94d1321a31c0c9e1a772f4f67be0c2fcf7ea11b68889c950147446f9"
+    },
+    "retired-previous-archive.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source31-mmx-delivery-refresh\\retired-previous-archive.json",
+      "bytes": 1163,
+      "sha256": "a506793d2566f2084cf0d6d01a35215aa2af31fef04f30d6055210e996e90a9d"
+    }
+  },
+  "remote_gate": "Required on published final head; recorded separately to avoid self-referential commit identities."
+}
