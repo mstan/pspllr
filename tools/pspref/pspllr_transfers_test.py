@@ -164,6 +164,109 @@ int main(int argc,char **argv) {try {
 }catch(const std::exception &e){std::cerr<<e.what()<<"\n";return 1;}}
 '''
 
+# Reuse the recording texture API above. These are explicit interface/driver
+# doubles; actual D3D11 execution and cost remain separate built-consumer gates.
+FRAMEBUFFER_PREAMBLE = r'''
+using UINT=unsigned;enum {DXGI_FORMAT_UNKNOWN,DXGI_FORMAT_R8G8B8A8_UNORM};
+struct D3D11_BOX {UINT left,top,front,right,bottom,back;};
+namespace Draw {
+enum class InvalidationFlags {CACHED_RENDER_STATE};
+enum class TextureBindFlags {VULKAN_BIND_ARRAY};
+enum class RPAction {KEEP};struct RenderPassInfo {RPAction a,b,c;};
+struct Framebuffer {int w=7,h=3,samples=0,layers=1;bool swapchain=false;std::vector<u8> bytes=std::vector<u8>(84,0xcd);
+ int Width(){return w;}int Height(){return h;}int MultiSampleLevel(){return samples;}int Layers(){return layers;}bool IsSwapchain(){return swapchain;}};
+struct Resource {Framebuffer *fb;};
+struct ResourcePtr {std::shared_ptr<Resource> p;Resource *Get(){return p.get();}operator bool(){return bool(p);}};
+struct D3D11Framebuffer:Framebuffer {ResourcePtr colorTex;int colorFormat=DXGI_FORMAT_R8G8B8A8_UNORM;
+ D3D11Framebuffer(){colorTex.p=std::make_shared<Resource>(Resource{this});}};
+struct RecordingGPU {int uploads=0;void UpdateSubresource(Resource *r,UINT level,const D3D11_BOX *b,const void *p,UINT pitch,UINT depth){
+ Require(level==0&&depth==0&&b->left==0&&b->top==0&&b->front==0&&b->back==1,"device region");++uploads;
+ auto &f=*r->fb;for(UINT y=0;y<b->bottom;++y)std::memcpy(f.bytes.data()+y*f.w*4,(const u8*)p+y*pitch,b->right*4);
+}};
+struct FBContext:Context {
+ Framebuffer *target=nullptr;Texture *bound=nullptr;int invalidates=0,draws=0;
+ virtual bool UpdateFramebuffer(Framebuffer *framebuffer,DataFormat format,const TextureRegionUpdate &region) DEFAULT_UPDATE
+ void BindFramebufferAsRenderTarget(Framebuffer *f,RenderPassInfo,const char*){target=f;}
+ void SetScissorRect(int,int,int,int){}
+ void BindTextures(int,int,Texture **t,TextureBindFlags){bound=*t;}
+ void Invalidate(InvalidationFlags){++invalidates;}
+};
+struct D3D11DrawContext:FBContext {std::unique_ptr<RecordingGPU> context_=std::make_unique<RecordingGPU>();
+ bool UpdateFramebuffer(Framebuffer*,DataFormat,const TextureRegionUpdate&) override;};
+}
+using Draw::InvalidationFlags;
+enum RasterChannel {RASTER_COLOR,RASTER_DEPTH};
+enum DrawTextureFlags {DRAWTEX_DEFAULT=0,DRAWTEX_NEAREST=1,DRAWTEX_LINEAR=2,DRAWTEX_TO_BACKBUFFER=4,DRAWTEX_DEPTH=8};
+DrawTextureFlags operator|(DrawTextureFlags a,DrawTextureFlags b){return (DrawTextureFlags)((int)a|(int)b);}
+enum {SCALE_LINEAR,ROTATION_LOCKED_HORIZONTAL,DIRTY_ALL_RENDER_STATE};
+struct GlobalState {int dirty=0;void Dirty(int){++dirty;}} gstate_c;
+struct FRect {float x=0,y=0,w=480,h=272;};
+struct Layout {int iDisplayFilter=0;bool bIgnoreScreenInsets=false;};
+struct Config {Layout GetDisplayLayoutConfig(int){return {};}} g_Config;
+struct Display {int pixel_xres=480,pixel_yres=272;int GetDeviceOrientation(){return 0;}} g_display;
+FRect GetScreenFrame(bool,int,int){return {};}
+void CalculateDisplayOutputRect(Layout,FRect *r,float,float,FRect,int){*r={};}
+struct TextureCache {int forgets=0;void ForgetLastTexture(){++forgets;}};
+#define _dbg_assert_(...) ((void)0)
+'''
+
+FRAMEBUFFER_CLASS = CLASS.replace('Draw::Context *draw_;', '''Draw::FBContext *draw_;
+    bool useBufferedRendering_=true,needBackBufferYSwap_=false;int pixelWidth_=480,pixelHeight_=272;
+    TextureCache cache;TextureCache *textureCache_=&cache;
+    void SetViewport2D(float,float,float,float){}
+    void DrawPixels(struct VirtualFramebuffer*,int,int,const u8*,GEBufferFormat,int,int,int,RasterChannel,const char*);
+    void DrawActiveTexture(float,float,float,float,float,float,float,float,float,float,int,int){
+        ++draw_->draws;
+        if(draw_->target&&draw_->bound&&draw_->target->bytes.size()==draw_->bound->bytes.size())
+            draw_->target->bytes=draw_->bound->bytes;
+    }''').replace('Draw::Context *d', 'Draw::FBContext *d')
+FRAMEBUFFER_STRUCT = r'''
+struct VirtualFramebuffer {Draw::Framebuffer *fbo;u32 fb_address=0;GEBufferFormat fb_format=GE_FORMAT_8888;
+ int bufferWidth=7,bufferHeight=3,renderWidth=7,renderHeight=3,usageFlags=0;};
+enum {FB_USAGE_COLOR_MIXED_DEPTH};
+'''
+
+FRAMEBUFFER_CASES = r'''
+int main(){try {
+ std::vector<u8> src(11*3*4);for(size_t i=0;i<src.size();++i)src[i]=(u8)(i*17+13);
+ Draw::D3D11Framebuffer a,b;Draw::D3D11DrawContext da,db;
+ Original::FramebufferManagerCommon old(&da);Candidate::FramebufferManagerCommon now(&db);
+ Original::VirtualFramebuffer va{&a};Candidate::VirtualFramebuffer vb{&b};
+ old.DrawPixels(&va,0,0,src.data(),GE_FORMAT_8888,11,7,3,RASTER_COLOR,"test");
+ now.DrawPixels(&vb,0,0,src.data(),GE_FORMAT_8888,11,7,3,RASTER_COLOR,"test");
+ Require(a.bytes==b.bytes,"direct RGBA/alpha/row pitch");Require(db.context_->uploads==1&&db.creates==0&&db.draws==0,"whole intermediate job removed");
+ Require(da.draws==1&&da.creates==1,"original control reaches intermediate job");
+ auto saved=b.bytes;std::fill(src.begin(),src.end(),0);Require(b.bytes==saved,"source snapshot ownership");
+ Require(da.invalidates==db.invalidates&&old.cache.forgets==now.cache.forgets,"cache invalidation");
+ // Every changed eligibility boundary must fall through to the real old body.
+ for(int which=0;which<14;++which){
+  Draw::D3D11Framebuffer fa,fb;Draw::D3D11DrawContext xa,xb;
+  Original::FramebufferManagerCommon oa(&xa);Candidate::FramebufferManagerCommon ob(&xb);
+  Original::VirtualFramebuffer v1{&fa};Candidate::VirtualFramebuffer v2{&fb};
+  int x=0,y=0,w=7,h=3,pitch=11;auto fmt=GE_FORMAT_8888;auto channel=RASTER_COLOR;
+  switch(which){case 0:v1.renderWidth=v2.renderWidth=14;break;case 1:v1.renderHeight=v2.renderHeight=6;break;
+   case 2:x=1;break;case 3:y=1;break;case 4:w=6;break;case 5:h=2;break;
+   case 6:fmt=GE_FORMAT_5551;break;case 7:v1.fb_format=v2.fb_format=GE_FORMAT_5551;break;
+   case 8:fa.samples=fb.samples=1;break;case 9:fa.colorFormat=fb.colorFormat=DXGI_FORMAT_UNKNOWN;break;
+   case 10:oa.useBufferedRendering_=ob.useBufferedRendering_=false;break;
+   case 11:fmt=GE_FORMAT_DEPTH16;channel=RASTER_DEPTH;break;
+   case 12:fa.colorTex.p.reset();fb.colorTex.p.reset();break;case 13:pitch=6;break;}
+  oa.DrawPixels(&v1,x,y,src.data(),fmt,pitch,w,h,channel,"fallback");ob.DrawPixels(&v2,x,y,src.data(),fmt,pitch,w,h,channel,"fallback");
+  Require(xb.context_->uploads==0&&xa.draws==xb.draws&&xa.creates==xb.creates&&fa.bytes==fb.bytes,"portable/geometry/format fallback");
+ }
+ Draw::FBContext portable;Draw::D3D11Framebuffer fp;Candidate::FramebufferManagerCommon mp(&portable);Candidate::VirtualFramebuffer vp{&fp};
+ mp.DrawPixels(&vp,0,0,src.data(),GE_FORMAT_8888,11,7,3,RASTER_COLOR,"portable");Require(portable.draws==1,"universal default fallback");
+ Draw::D3D11DrawContext low;Draw::D3D11Framebuffer fl;Draw::TextureRegionUpdate r{0,0,7,3,src.data(),44};
+ for(int i=0;i<8;++i){auto bad=r;switch(i){case 0:bad.x=1;break;case 1:bad.y=1;break;case 2:bad.w=0;break;case 3:bad.h=0;break;case 4:bad.byteStride=27;break;case 5:bad.data=nullptr;break;case 6:bad.w=0x7fffffff;break;case 7:bad.h=4;break;}
+  Require(!low.UpdateFramebuffer(&fl,Draw::DataFormat::R8G8B8A8_UNORM,bad),"backend range rejection");}
+ Require(!low.UpdateFramebuffer(nullptr,Draw::DataFormat::R8G8B8A8_UNORM,r),"null framebuffer");
+ Require(!low.UpdateFramebuffer(&fl,Draw::DataFormat::R16_UNORM,r)&&low.context_->uploads==0,"unsupported format no effects");
+ fl.swapchain=true;Require(!low.UpdateFramebuffer(&fl,Draw::DataFormat::R8G8B8A8_UNORM,r),"swapchain rejected before cast");
+ fl.swapchain=false;fl.layers=2;Require(!low.UpdateFramebuffer(&fl,Draw::DataFormat::R8G8B8A8_UNORM,r)&&low.context_->uploads==0,"array layers rejected");
+ std::cout<<"direct RGBA,source lifetime,14 caller fallbacks,portable default,12 backend rejections PASS\n";return 0;
+}catch(const std::exception &e){std::cerr<<e.what()<<"\n";return 1;}}
+'''
+
 
 class CompiledTransferTests(unittest.TestCase):
     @classmethod
@@ -184,12 +287,36 @@ class CompiledTransferTests(unittest.TestCase):
         if bad == new:
             raise AssertionError('Missing rejection-control anchor')
         cls.compile('bad-pitch', old, bad)
+        # Compile actual caller, backend and universal-default bodies. Keep the
+        # already-qualified MakePixelTexture body identical in both callers.
+        header = apply({}, root)['Common/GPU/thin3d.h'].decode()
+        backend = apply({}, root)['Common/GPU/D3D11/thin3d_d3d11.cpp'].decode()
+        fallback = definition(header, '\tvirtual bool UpdateFramebuffer(')
+        fallback = fallback[fallback.index('{'):]
+        preamble = PREAMBLE.replace('struct Parameter {GPUCore gpuCore=GPUCORE_DIRECTX11;}',
+            'struct Compat {struct Flags {struct {u32 address=0;} FixedFramebuffer;bool NearestFilteringOnFramebufferCreate=false;} f;Flags &flags(){return f;}};struct Parameter {GPUCore gpuCore=GPUCORE_DIRECTX11;Compat compat;}')
+        preamble += FRAMEBUFFER_PREAMBLE.replace('DEFAULT_UPDATE', fallback)
+        preamble += '\nnamespace Draw {\n' + definition(backend, 'bool D3D11DrawContext::UpdateFramebuffer(') + '\n}\n'
+        start = 'void FramebufferManagerCommon::DrawPixels('
+        for name, candidate in [('framebuffer', new), ('framebuffer-bad-pitch', new)]:
+            text = preamble
+            if name.endswith('bad-pitch'):
+                text = text.replace('region.data, region.byteStride, 0);', 'region.data, region.w * 4, 0);')
+            for namespace, source in [('Original', old), ('Candidate', candidate)]:
+                text += '\nnamespace ' + namespace + ' {\n' + FRAMEBUFFER_STRUCT + FRAMEBUFFER_CLASS
+                text += definition(new, 'Draw::Texture *FramebufferManagerCommon::MakePixelTexture(')
+                text += definition(source, start) + '\n}\n'
+            cls.compile_text(name, text + FRAMEBUFFER_CASES)
 
     @classmethod
     def compile(cls, name, old, new):
         start = 'Draw::Texture *FramebufferManagerCommon::MakePixelTexture('
         text = PREAMBLE + '\nnamespace Original {\n' + CLASS + definition(old, start) + '\n}\n'
         text += 'namespace Candidate {\n' + CLASS + definition(new, start) + '\n}\n' + CASES
+        cls.compile_text(name, text)
+
+    @classmethod
+    def compile_text(cls, name, text):
         cpp = cls.folder/(name+'.cpp')
         cpp.write_text(text, encoding='utf-8')
         result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc', '/Od',
@@ -217,6 +344,16 @@ class CompiledTransferTests(unittest.TestCase):
         result = self.run_case('bad-pitch', 'raw')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('image bytes/padding', result.stderr)
+
+    def test_direct_framebuffer_and_universal_fallback(self):
+        result = self.run_case('framebuffer', 'normal')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('14 caller fallbacks', result.stdout)
+
+    def test_direct_framebuffer_wrong_pitch_is_rejected(self):
+        result = self.run_case('framebuffer-bad-pitch', 'normal')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('direct RGBA/alpha/row pitch', result.stderr)
 
 
 if __name__ == '__main__':
