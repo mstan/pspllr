@@ -84,6 +84,9 @@ public:
  bool ownsPspllrAvcAu(u32,u32) const;
  void discardPspllrAvcAu(u32 es=0);
  void flushPspllrAvc();
+ int drainPspllrAvc();
+ bool takeStoppedPspllrAvc(int videoPixelMode);
+ void discardStoppedPspllrAvc();
 	bool seekTo(s64 timestamp, int videoPixelMode);
 
 	bool setVideoStream(int streamNum, bool force = false);

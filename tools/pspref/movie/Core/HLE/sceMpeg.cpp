@@ -1304,18 +1304,42 @@ static u32 sceMpegAvcDecode(u32 mpeg, u32 auAddr, u32 frameWidth, u32 bufferAddr
 }
 
 static u32 sceMpegAvcDecodeStop(u32 mpeg, u32 frameWidth, u32 bufferAddr, u32 statusAddr) {
-	if (!Memory::IsValidAddress(bufferAddr) || !Memory::IsValidAddress(statusAddr)) {
-		return hleLogError(Log::Mpeg, -1, "invalid addresses");
-	}
-
-	MpegContext *ctx = getMpegCtx(mpeg);
-	if (!ctx) {
-		return hleLogWarning(Log::Mpeg, -1, "bad mpeg handle");
-	}
-
-	// No last frame generated
-	Memory::WriteOrException_U32(0, statusAddr);
-	return hleLogDebug(Log::Mpeg, 0);
+ if(!Memory::IsValidRange(statusAddr,4))
+  return hleLogError(Log::Mpeg,-1,"invalid stop addresses");
+ MpegContext *ctx=getMpegCtx(mpeg);
+ if(!ctx) return hleLogWarning(Log::Mpeg,-1,"bad mpeg handle");
+ const int frames=ctx->mediaengine->drainPspllrAvc();
+ // The admitted decoder/ME frontend publishes at most four pictures per call.
+ if(frames<0 || frames>4) {
+  ctx->mediaengine->discardStoppedPspllrAvc();
+  return hleLogError(Log::Mpeg,SCE_MPEG_ERROR_AVC_DECODE_FATAL,"unsupported stop output");
+ }
+ // Original MPEG stores TOTAL drained count before conversion. Each output
+ // pointer is read when used; errors can follow already-written earlier frames.
+ Memory::WriteUnchecked_U32(frames,statusAddr);
+ int result=0;
+ if(frames && !Memory::IsValidRange(bufferAddr,frames*4)) result=SCE_MPEG_ERROR_INVALID_VALUE;
+ for(int i=0;i<frames && result==0;++i) {
+  const u32 buffer=Memory::ReadUnchecked_U32(bufferAddr+i*4);
+  if(!buffer || frameWidth<1 || frameWidth>2048 ||
+     !ctx->mediaengine->takeStoppedPspllrAvc(ctx->videoPixelMode)) {
+   result=SCE_MPEG_ERROR_INVALID_VALUE;break;
+  }
+  const int height=ctx->mediaengine->VideoHeight();
+  const s64 extent=(s64)frameWidth*height*(ctx->videoPixelMode==GE_CMODE_32BIT_ABGR8888?4:2);
+  if(height<1 || height>272 || extent<=0 || extent>0x7fffffff ||
+     !Memory::IsValidRange(buffer,(u32)extent)) {
+   result=SCE_MPEG_ERROR_INVALID_VALUE;break;
+  }
+  const int size=ctx->mediaengine->writeVideoImage(buffer,frameWidth,ctx->videoPixelMode);
+  if(size<=0) {result=SCE_MPEG_ERROR_INVALID_VALUE;break;}
+  gpu->PerformWriteFormattedFromMemory(buffer,size,frameWidth,(GEBufferFormat)ctx->videoPixelMode);
+  ++ctx->videoFrameCount;
+ }
+ ctx->avc.avcFrameStatus=frames;
+ // Decoder work was drained even if a target failed, as in the original caller.
+ ctx->mediaengine->discardStoppedPspllrAvc();
+ return result ? hleLogWarning(Log::Mpeg,result,"stop output conversion failed") : hleLogDebug(Log::Mpeg,0);
 }
 
 static u32 sceMpegUnRegistStream(u32 mpeg, int streamUid) {

@@ -399,7 +399,7 @@ public:
  // state commands, not diagnostics: retain AU acquisition/discard and picture
  // delivery order, including a currently acquired but unsubmitted AU.
  enum class StateOp : u32 {Append,VideoAcquire,VideoSubmit,VideoDiscard,
-  AudioAcquire,AudioSubmit,AudioDiscard,Take,FlushTail,Stop};
+  AudioAcquire,AudioSubmit,AudioDiscard,Take,FlushTail,Stop,DrainDecoder};
  struct ReplayOp {StateOp kind;u32 a=0,b=0;};
  static constexpr size_t kMaxReplayOps=262144;
  struct Snapshot {std::vector<u8> history;std::vector<ReplayOp> replay;
@@ -519,6 +519,14 @@ public:
   return parser.ready_bytes()+ready.size()*2048+audioParser.queued_units()*psp_native_mpeg::kAtracAccessUnitBytes+
     (active?active->elementary_stream.size():0)+(activeAudio?activeAudio->header.size()+activeAudio->coded.size():0);
  }
+ bool DrainDecoder() {
+  if(failed) return false;
+  // Stop only submitted decoder work. Never flush the PES parser, acquire a
+  // queued AU, consume an outstanding caller AU or declare the source ended.
+  decoder.StopPictures();CopyPictures();decoder.Flush();
+  timestamps.clear();epochUnits=0;Record(StateOp::DrainDecoder);
+  return !failed;
+ }
  void Finish() {
   // Only an explicit guest stop calls this; an empty ring is never EOS.
 
@@ -554,6 +562,7 @@ public:
    case StateOp::Stop:
     if(op.a || next->finished) return nullptr;
     next->decoder.StopPictures();next->CopyPictures();next->finished=true;next->Record(op.kind);break;
+   case StateOp::DrainDecoder:if(op.a || !next->DrainDecoder()) return nullptr;break;
    default:return nullptr;
    }
    if(next->failed || !next->stateReplayable) return nullptr;

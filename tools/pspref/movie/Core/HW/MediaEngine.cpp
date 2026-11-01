@@ -167,7 +167,7 @@ void MediaEngine::closeMedia() {
 
 
 void MediaEngine::DoState(PointerWrap &p) {
- auto section=p.Section("PspllrOwnedMovieMediaEngine",5,5);
+ auto section=p.Section("PspllrOwnedMovieMediaEngine",6,6);
  if(!section) return;
 #ifdef USE_FFMPEG
  if(p.mode!=p.MODE_READ && m_pspllrMovie && (m_pspllrMovie->failed || !m_pspllrMovie->stateReplayable)) {p.SetError(p.ERROR_FAILURE);return;}
@@ -841,6 +841,37 @@ void MediaEngine::discardPspllrAvcAu(u32 es) {
 void MediaEngine::flushPspllrAvc() {
 #ifdef USE_FFMPEG
  if(m_pspllrMovie) m_pspllrMovie->FlushDecoder();
+#endif
+}
+
+int MediaEngine::drainPspllrAvc() {
+#ifdef USE_FFMPEG
+ if(!m_pspllrMovie) return 0;
+ if(!m_pspllrMovie->DrainDecoder()) return -1;
+ return (int)m_pspllrMovie->ready.size();
+#else
+ return 0;
+#endif
+}
+
+bool MediaEngine::takeStoppedPspllrAvc(int videoPixelMode) {
+#ifdef USE_FFMPEG
+ if(!m_pspllrMovie || !m_pspllrMovie->Take()) return false;
+ auto &movie=*m_pspllrMovie;
+ movie.pixelMode=videoPixelMode;
+ if(!presentPspllrMovieFrame(videoPixelMode,false)) return false;
+ if(movie.current.pts>=0) m_videopts=movie.current.pts-m_firstTimeStamp;
+ else m_videopts+=3003;
+ m_lastPts=m_videopts;
+ return true;
+#else
+ return false;
+#endif
+}
+
+void MediaEngine::discardStoppedPspllrAvc() {
+#ifdef USE_FFMPEG
+ if(m_pspllrMovie) while(m_pspllrMovie->Take()) {}
 #endif
 }
 

@@ -97,13 +97,13 @@ int main(){
         assert((actual&30)==expectedMovie);assert((actual&~30)==(flags&~30));
         assert(PspllrServices::AdmittedFlags(actual));
         assert(!PspllrServices::AdmittedFlags(actual^4));}
-    Wrap old;assert(!PspllrServices::StateSelection(old,7)&&old.reads==0);
+    Wrap old;assert(!PspllrServices::StateSelection(old,8)&&old.reads==0);
     Wrap good;good.values[1]=PspllrServices::originalMovie?1:0;
-    assert(PspllrServices::StateSelection(good,8)&&good.reads==2);
+    assert(PspllrServices::StateSelection(good,9)&&good.reads==2);
     Wrap wrong;wrong.values[1]=PspllrServices::originalMovie?0:1;
-    assert(!PspllrServices::StateSelection(wrong,8)&&wrong.Failed());
+    assert(!PspllrServices::StateSelection(wrong,9)&&wrong.Failed());
     Wrap write;write.mode=Wrap::MODE_WRITE;
-    assert(PspllrServices::StateSelection(write,8)&&write.values[0]==0&&write.values[1]==(PspllrServices::originalMovie?1:0));
+    assert(PspllrServices::StateSelection(write,9)&&write.values[0]==0&&write.values[1]==(PspllrServices::originalMovie?1:0));
 }
 ''')
 
