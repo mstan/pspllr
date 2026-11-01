@@ -514,5 +514,236 @@
     "source_lifetime": "Source contents captured before return; caller may subsequently reuse/free its source buffer.",
     "row_pitch": "API accepts source row pitch; existing backend forwards the actual stride.",
     "copy_limit": "Removal concerns explicit adopted staging operations. Driver may still make internal copies, particularly under resource contention; no physical zero-copy or speedup claim."
+  },
+  "direct_framebuffer_20261031": {
+    "status": "SAME_REVIEWER_ROOT_BOUNDED_PASS_PUBLICATION_REMOTE_REQUIRED",
+    "issue": "beads-tud.30.16.15",
+    "campaign": "beads-2wy8.1",
+    "code_commit": "285b5024dc46059c4640351de564a4901fb677de",
+    "base": "bbd258db787be14be0b870294ffaa6bb7d4c2589",
+    "branch": "review/pspllr-framebuffer-upload-20261031",
+    "package": "direct full unscaled RGBA framebuffer upload; v1 intermediate upload remains fallback",
+    "source_scope": "Three materialized files:GPU/Common/FramebufferManagerCommon.cpp,Common/GPU/thin3d.h,Common/GPU/D3D11/thin3d_d3d11.cpp. Generic optional method returns false; D3D11 rejects swapchain,multilayer,MSAA,wrongformat/geometry/pitch. CPU/VRAM copies,guesttiming,flush/dirty behavior preserved.",
+    "tests": {
+      "admission_and_transfer_methods": 28,
+      "focused_transfer_retest": 5,
+      "caller_fallback_cases": 14,
+      "backend_rejections": 12,
+      "wrong_pitch_mutants_rejected": true,
+      "scope": "Actual caller/backend/default bodies compiled against explicit Draw/driver/conversion doubles; driver execution separate."
+    },
+    "controls": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\pool-admission-tests-01.stdout",
+        "sha256": "541b6a04ca9feb4fd47c9ea79577af4f9d3e621859b1696e4c73a9a1dbd29c8d",
+        "bytes": 15098
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\pool-transfer-tests-02.stdout",
+        "sha256": "c25485d65edfba7295944ea3132d29886c8b630927427324c20038645a933aa5",
+        "bytes": 6680
+      }
+    ],
+    "builds": {
+      "native": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\headless-native-01\\receipt.json",
+          "sha256": "d15de466e6f0ec21a4b675367754cb4ab38a47491cab3f949b12ded739941448",
+          "bytes": 39044
+        },
+        "executable": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\headless-native-01\\installation\\PSPLLR.exe",
+          "sha256": "4109d2804d5bb561c98ee10eec9a8fda76dc415040ff88d0e9d21f534fe30d90",
+          "bytes": 37750272
+        }
+      },
+      "original-library": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\headless-original-library-01\\receipt.json",
+          "sha256": "17605b16217cedec809c4a7805db9c3d46f2d474ff483d7f9bd82b5c4bcd3266",
+          "bytes": 39623
+        },
+        "executable": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\headless-original-library-01\\installation\\PSPLLR.exe",
+          "sha256": "0935e412828abc45c08251520437aeac80b3639e779360ae67540667db60a846",
+          "bytes": 37750784
+        }
+      }
+    },
+    "samples": [
+      {
+        "sample": "a1",
+        "package": "baseline-source22",
+        "cpu_seconds": 2.078125,
+        "kernel_seconds": 0.921875,
+        "user_seconds": 1.15625,
+        "host_seconds_with_observer": 2.812000000005355,
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\mmx-a1\\receipt.json",
+          "sha256": "f0aaaa1ce31f3ceb32c900017b3d708c4696c14eb58e02a460523867523b5583",
+          "bytes": 195855
+        }
+      },
+      {
+        "sample": "b1",
+        "package": "candidate-direct-framebuffer-v2",
+        "cpu_seconds": 2.09375,
+        "kernel_seconds": 0.96875,
+        "user_seconds": 1.125,
+        "host_seconds_with_observer": 3.0320000000065193,
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\mmx-b1\\receipt.json",
+          "sha256": "3d0f119a5feb3815dce77f7d35efd3c875b0dd11b645ef14ff4a908feae933b6",
+          "bytes": 195862
+        }
+      },
+      {
+        "sample": "b2",
+        "package": "candidate-direct-framebuffer-v2",
+        "cpu_seconds": 2.265625,
+        "kernel_seconds": 1.390625,
+        "user_seconds": 0.875,
+        "host_seconds_with_observer": 3.01500000001397,
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\mmx-b2\\receipt.json",
+          "sha256": "a25c20c88ad28e5889ceb139c80227fe53c1d93355206db3d368def36cb33d7b",
+          "bytes": 195861
+        }
+      },
+      {
+        "sample": "a2",
+        "package": "baseline-source22",
+        "cpu_seconds": 2.609375,
+        "kernel_seconds": 1.390625,
+        "user_seconds": 1.21875,
+        "host_seconds_with_observer": 4.437000000005355,
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\mmx-a2\\receipt.json",
+          "sha256": "3b5e40f227b21c587dccc209a069ee6fe6e4a30e90c0e40f330c69ef3de1e8e9",
+          "bytes": 195853
+        }
+      }
+    ],
+    "pairs": [
+      {
+        "baseline": "a1",
+        "candidate": "b1",
+        "cpu_delta_percent": 0.7518796992481258,
+        "host_delta_percent": 7.823613086797487,
+        "all_four_png_full_pcm_snapshots_input_and_terminal_exact": true
+      },
+      {
+        "baseline": "a2",
+        "candidate": "b2",
+        "cpu_delta_percent": -13.173652694610782,
+        "host_delta_percent": -32.04868154134931,
+        "all_four_png_full_pcm_snapshots_input_and_terminal_exact": true
+      }
+    ],
+    "baseline_cpu_variation_percent": 25.563909774436098,
+    "performance_decision": "Neutral/inconclusive;no proven speedup or reproducible regression;no aggregate offset or FPS/memorywin claim. No additional pairs.",
+    "matched_settings": "ULUS10068v1.01 ISO SHAda9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27;native MPEG/ATRAC,D3D11,internalresolution1,affinity3,no CPUhardcap,no instructionprofiler,existing36s 4pulse/debugger/checkpoint/PCM runner;two same-host per-pair leases,muted/privateprofiles.",
+    "pair_jobs": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\pool-pair-a1-b1-01.json",
+        "sha256": "db6f7cdea6f567e8214404d2a9387b9999124bc38d5cfdc8d5ea72826fa69b6d",
+        "bytes": 3533
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\pool-pair-b2-a2-01.json",
+        "sha256": "85f42ce9fc3322c3ec77fa051bcc20a8de4d43fbbf7ec6f6899f5c4172e72781",
+        "bytes": 3482
+      }
+    ],
+    "reach_witness": {
+      "result": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\reach-witness-result.json",
+        "sha256": "e05c39d010c39986499375b7c0272ca3619956cf78bbbff52999b16e11a22603",
+        "bytes": 751
+      },
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\reach-witness-01\\receipt.json",
+        "sha256": "b7116b4065688fe71a5841cf262842110f5379ef1970f4416a2cd8a2cae80a55",
+        "bytes": 195992
+      },
+      "build": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\headless-witness-native-01\\receipt.json",
+        "sha256": "5a5d189bf5754fbdd5621d3457298686bffe05ff23ffb00ee5d287b55c1908f0",
+        "bytes": 39507
+      },
+      "console": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\reach-witness-01\\console.txt",
+        "sha256": "32c0256549304915f5be63910636ac4cc6199b1dd497a0314fed0f73556b9550",
+        "bytes": 66313
+      },
+      "requests": 566,
+      "accepted": 566,
+      "region": [
+        480,
+        272,
+        2048
+      ],
+      "source_stride_pixels": 512,
+      "scope": "Separate logging-only witness,not a performance sample. Every other compiled source exact and4PNG/fullPCM matchcanonicalB. Bypasses intermediate texture/hash/raster draw;does not promise physical zero-copy or measured RSS reduction."
+    },
+    "current_build_routes": {
+      "native-state-stage-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\native-state-stage-01\\receipt.json",
+          "sha256": "4cc56128dc34776b63b7645640b5eac181097617cce4d7cdd983ea3cd15b6315",
+          "bytes": 908834
+        },
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\native-state-stage-01\\group-current-build.ppst",
+          "sha256": "0432f4e2699427cb0cb8ec8e69f9481b1d7b352c9594a2a4fcc2f53984b7eb87",
+          "bytes": 5787417
+        },
+        "operations": [
+          "verify",
+          "save",
+          "load",
+          "verify"
+        ],
+        "capture_count": 7,
+        "exit_code": 0,
+        "input_readback_offsets_us": {
+          "nonzero": 12,
+          "total": 247,
+          "min": 0,
+          "max": 5
+        }
+      },
+      "route-original-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\route-original-state-01\\receipt.json",
+          "sha256": "825549e3cbfa752e6d8e19554606f64ca4fc03d1da7a50028b0dac4389a42c99",
+          "bytes": 209497
+        },
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload\\route-original-state-01\\group-current-build.ppst",
+          "sha256": "c2889f126a271641689b52a52fbc09d16db96a2cdf7d133370a9ff8cc84c3cc9",
+          "bytes": 4979623
+        },
+        "operations": [
+          "verify",
+          "save",
+          "load",
+          "verify"
+        ],
+        "capture_count": 4,
+        "exit_code": 0
+      }
+    },
+    "xmb": "Unaffected/not receiving this package. Frozen pspllr_xmb generator/runtime helpers/inputs unchanged and never apply pspllr_transfers; same reviewer source bridge permitsreuseacceptedchecks. No XMBperformanceclaim.",
+    "cpu": "Canonical NativeXmbAot.inl SHA40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7;68550 staticinstructions unchanged. Prefix terminal1934523 residualdispatches exact all4;no new coveragepercentage or52links.",
+    "scope_limits": "MMX bounded package;parkedGoW artifacts unmodified/unqualified;qualification applies to MMX only;no other-game or family closure. No fullRAM equality,hostmemorywin,interactivecadence/tails,otherbackend/OSruntime,fullLLE,A/Vquality or stageclearclaim. Existing normal-affinity cadence/ownerchecks retained.",
+    "retained_temporary": [
+      "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source23-direct-upload",
+      "Owned mutable source-owned20-production restored to canonical original-library candidate;privatewitness source/binary retained separately. Preserve Source22 passing artifacts,all heldcaches/candidates/GoW/ownersaves/sessions."
+    ],
+    "decision": "Accept bounded MMX whole-transfer work removal with neutral/inconclusive runtime cost;no proven speedup,reproducible regression,FPS or memorywin. Catalog14 remains Partial;no whole-row count advance.",
+    "review": "Same reused validation-only reviewer independently checks source/driver assumptions,28+focused5 methods,4A/B rawoutputs,566reachwitness/sourcebridge,native state/stage and original state continuation. Root reproduces all reported checks,includingrawimage/WAV hashes andcheckpoint_stops.",
+    "capture_clock_scope": "A/B common actual18.000008s and36.000001s snapshots equal between builds,not exact requestedticks. Native104s state/stage seven snapshotguesttimes exact;12inputreadbacks differ1-5us. No exacttargettiming or interactivecadenceclaim.",
+    "next": "Publish coherent scoped PR and complete same-reviewer/root exact remote gate;then prepare ONE private native-default MMX delivery candidate through existing packaging path,selected dependency notices and corresponding source/build materials. Preserve build-selected original-library and accuracy/qualification limits;no finalLLE,A/Vtiming,rewind/rollback or family closure."
   }
 }
