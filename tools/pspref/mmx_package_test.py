@@ -47,7 +47,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
         spy = json.loads(self.log.read_bytes())
         self.assertEqual(spy['style'], 'Hidden')
-        self.assertEqual(spy['directory'], str(self.root))
+        self.assertEqual(spy['directory'], str(self.root).replace('`', '``').replace('[', '`[').replace(']', '`]'))
         self.assertEqual(spy['arguments'][0], '--session')
         relative = spy['arguments'][1]
         self.assertTrue(relative.isascii())
