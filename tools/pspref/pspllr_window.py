@@ -362,6 +362,12 @@ def apply(files, root):
     # WASAPIContext's endpoint thread uses MMCSS. Default Windows COM libs are
     # retained; no app/NativeApp/screen manager is linked into the host.
     project = project.replace('<AdditionalDependencies>', '<AdditionalDependencies>avrt.lib;ole32.lib;')
+    # This host owns a normal game window. Keep the existing main/argv entry,
+    # but do not allocate a second console when the packaged game is launched.
+    if '<SubSystem>Console</SubSystem>' not in project:
+        raise ValueError('Missing owned window subsystem selection')
+    project = project.replace('<SubSystem>Console</SubSystem>',
+        '<SubSystem>Windows</SubSystem><EntryPointSymbol>mainCRTStartup</EntryPointSymbol>')
     files['headless/Headless.vcxproj'] = project.encode()
     # The renderer's original app error path offers a different backend and
     # restarts the donor app. This session has a fixed backend and no app UI.
