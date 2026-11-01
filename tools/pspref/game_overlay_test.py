@@ -92,6 +92,20 @@ class OverlayCliTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'owned entry'):
             self.invoke(True, ['--atrac-backend', 'original-library'])
 
+    def test_scalar_jobs_are_explicit_and_freeze_the_actual_compiler(self):
+        _, default, helpers = self.invoke(True, ['--owned-entry'])
+        self.assertNotIn('scalar_jobs', default)
+        self.assertNotIn('pspllr_scalar_jobs.py', helpers)
+        receipt, selected, helpers = self.invoke(True, ['--owned-entry', '--scalar-jobs'])
+        self.assertEqual(selected['scalar_jobs'], 'pspllr-scalar-jobs-v1')
+        self.assertEqual(receipt['runtime'], selected)
+        self.assertIn('pspllr_scalar_jobs.py', helpers)
+        self.assertIn('xmb_aot.py', helpers)
+        with self.assertRaisesRegex(ValueError, 'owned entry'):
+            self.invoke(True, ['--scalar-jobs'])
+        with self.assertRaisesRegex(ValueError, 'static AOT profile'):
+            self.invoke(False, ['--owned-entry', '--scalar-jobs'])
+
 
 if __name__ == '__main__':
     unittest.main()

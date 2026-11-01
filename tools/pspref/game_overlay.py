@@ -35,6 +35,8 @@ def runtime_helpers(runtime):
         names.append('pspllr_movie.py')
     if 'audiocodec_state' in runtime:
         names.append('pspllr_audiocodec_state.py')
+    if 'scalar_jobs' in runtime:
+        names.extend(('pspllr_scalar_jobs.py', 'xmb_aot.py'))
     if 'reference_inventory' in runtime:
         names.append('pspllr_references.py')
     if 'production_diagnostics' in runtime:
@@ -77,7 +79,8 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
                 xmb_aot.extended_expression = lambda i, e: (syscall_expression(i)
                     if runtime.get('static_syscalls') and i.op == 'syscall' else expression(i, e, scalar))
             cpu, summary = cpu_render(root, aot_profile, aot_profile, compiler_donor,
-                limit=1, scope='whole', module_capture=aot_profile, reached_blocks=True)
+                limit=1, scope='whole', module_capture=aot_profile, reached_blocks=True,
+                **({'scalar_jobs': True} if runtime and 'scalar_jobs' in runtime else {}))
         finally:
             xmb_aot.extended_expression = scalar
         cpu[HEADER], index = index_dispatch(cpu[HEADER])
@@ -118,6 +121,11 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
                     runtime['audiocodec_state'] != POLICY):
                 raise ValueError('Audio state requires the owned selected-service entry')
             expected['audiocodec_state'] = POLICY
+        if 'scalar_jobs' in runtime:
+            from pspllr_scalar_jobs import POLICY
+            if not runtime.get('owned_entry') or runtime['scalar_jobs'] != POLICY:
+                raise ValueError('Scalar jobs require the owned native entry')
+            expected['scalar_jobs'] = POLICY
         if 'reference_inventory' in runtime:
             from pspllr_references import selection
             if (not runtime.get('owned_entry') or 'atrac_streaming_backend' not in runtime or
@@ -186,6 +194,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
         if 'audiocodec_state' in runtime:
             from pspllr_audiocodec_state import apply
             files = apply(files, root)
+        if 'scalar_jobs' in runtime:
+            from pspllr_scalar_jobs import apply
+            files = apply(files)
     name = 'Core/Util/PPGeDraw.cpp'
     text = git(root, 'show', 'HEAD:' + name) + '\n'
     files[name] = replace_once(text,
@@ -202,6 +213,8 @@ def main():
     parser.add_argument('--compiler-donor', type=Path)
     parser.add_argument('--owned-entry', action='store_true', help='Emit the PSPLLR native headless session entry')
     parser.add_argument('--owned-window', action='store_true', help='Build the PSPLLR Windows session host; never launches it')
+    parser.add_argument('--scalar-jobs', action='store_true',
+                        help='Build-select experimental pure scalar jobs; unqualified consumers retain the original path')
     from pspllr_services import BACKENDS
     parser.add_argument('--atrac-backend', choices=BACKENDS,
                         help='Fixed ATRAC frontend for an owned entry; native is the default')
@@ -222,6 +235,8 @@ def main():
         raise ValueError('ATRAC selection requires the PSPLLR owned entry')
     if args.movie_backend and not args.owned_entry:
         raise ValueError('Movie selection requires the PSPLLR owned entry')
+    if args.scalar_jobs and not args.owned_entry:
+        raise ValueError('Scalar jobs require the PSPLLR owned entry')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -247,6 +262,9 @@ def main():
         runtime['instruction_diagnostics'] = INSTRUCTION_POLICY
     if args.owned_window:
         runtime['owned_window'] = 'pspllr-win32-session-v1'
+    if args.scalar_jobs:
+        from pspllr_scalar_jobs import POLICY
+        runtime['scalar_jobs'] = POLICY
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)
     out.mkdir(parents=True)
     shutil.copyfile(__file__, out / 'generator.py')

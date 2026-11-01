@@ -1,0 +1,81 @@
+{
+  "schema": "pspllr.scalar-jobs-qualification.v1",
+  "issue": "beads-tud.30.16.2",
+  "campaign": "beads-2wy8.1",
+  "status": "bounded-measurements",
+  "source_base": "69658f0d4062d6282a50955a7e0bf95f8016a847",
+  "selection": {
+    "flag": "--scalar-jobs",
+    "fixed_at_build": true,
+    "default_for_unqualified_consumers": false,
+    "counterpart": "unchanged per-instruction path; no duplicate production execution"
+  },
+  "runtime_inputs": {
+    "unselected53_exact": true,
+    "selected_only_changes": [
+      "Core/MIPS/NativeXmbAot.inl",
+      "Core/Debugger/WebSocket/CPUCoreSubscriber.cpp"
+    ],
+    "static_sites": 68550,
+    "static_jobs": 377
+  },
+  "consumer": "MMX/ULUS10068, Windows x64, fixed110s route/affinity3",
+  "CPU_seconds_ABBA": [
+    13.140625,
+    12.6875,
+    13.015625,
+    13.828125
+  ],
+  "CPU_pair_percent": [
+    -3.4482758620689613,
+    -5.875706214689269
+  ],
+  "CPU_mean_percent": -4.692931633835462,
+  "wall_pair_percent": [
+    -2.5262732417118072,
+    0.19780500229058529
+  ],
+  "wall_scope": "observer-inclusive, mixed/neutral; notFPS",
+  "binary_growth_bytes": 404480,
+  "quality": "All14status/GPR/FPU/VFPU and fullPCM exact; onlyA2savedata minute text varies. Sticky admission bit read withprofilingdisabled.",
+  "controls": "24actual-donor differential+18admission, decoded-wordportablex64compile/selection, wrong-charge/wrong-tailguard mutants, CLI and exactdefault53-source controls pass.",
+  "limits": [
+    "One consumer/workload/host; no universal performance claim.",
+    "Portable macro test on x64, not actual other-target execution.",
+    "Shared adopted-core arithmetic reference, not independent PSP hardware/fullLLE oracle.",
+    "No whole-game/audioquality/currentpackages/delivery or fullH2 closure."
+  ],
+  "evidence": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source36-scalar-jobs\\results.json",
+      "sha256": "5453b1ef06292450193076e3ff72eec48271e20301cab187109f892dcf81434a",
+      "bytes": 6347
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source36-scalar-jobs\\scalar-controls-01\\receipt.json",
+      "sha256": "0d4b94c5907e0ed52fb6df677b8dff3c8b760fb2dddae7a3d9895664ccc837e8",
+      "bytes": 4933
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source36-scalar-jobs\\headless-native-01\\receipt.json",
+      "sha256": "c6c5b21a9403f1b9d204ce7c4a1a5296ef4ca89e9c000a8de59cf15843fbdbbe",
+      "bytes": 40223
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source36-scalar-jobs\\overlay-native-01\\receipt.json",
+      "sha256": "a268bfd2fea02ed60edfcc11c203f6a95d240d25db8911005311f410c9806d66",
+      "bytes": 75875
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source36-scalar-jobs\\abba.json",
+      "sha256": "cfe19d8fc76e2a139ae3adbd9b8f48260a9a115ada54f68839cd394186011334",
+      "bytes": 14047
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source36-scalar-jobs\\image-differences.json",
+      "sha256": "3508b30380bfafd81c4cbf01d2052c9e8c779f8900636606c15f0553df44131a",
+      "bytes": 255
+    }
+  ],
+  "admission_scope": "Sticky per-process status bit: true before2s in each fresh candidate and atall14reads. Proves at leastone admission perprocess, not counts/eachinterval/hot-site coverage/CPUshare; profiling disabled."
+}

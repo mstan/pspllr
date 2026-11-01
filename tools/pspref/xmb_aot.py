@@ -359,14 +359,19 @@ def extended_expression(i,emitter):
     return expression(i,emitter)
 
 
-def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False):
+def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False,scalar_jobs=False):
     if not 1<=limit<=2048 or fault_kind not in ('register','store') or (reference and fault_pc is not None):
         raise ValueError('Invalid bounded AOT selection')
+    if scalar_jobs and (scope!='whole' or not predecode or reference or fault_pc is not None):
+        raise ValueError('Scalar jobs require the normal predecoded whole-route native selection')
     decoder,emitter,_=donor(donor_root)
     module,targets=selection(profile_path,discovery_path,limit,excluded,scope,module_capture,reached_blocks)
     pruned=reference and module_capture is not None
-    generated=RUNTIME;addresses=set();unsupported=[];groups=[];indexed_words=[]
+    generated=RUNTIME;addresses=set();unsupported=[];groups=[];indexed_words=[];scalar_parts=[]
     if scope=='whole':generated+=SCALAR_RUNTIME
+    if scalar_jobs:
+        import pspllr_scalar_jobs
+        generated+=pspllr_scalar_jobs.RUNTIME
     if word_stores:
         # Preserve the reference's single aligned read/modify/write transaction,
         # including observers sharing RAM, rather than splitting it into bytes.
@@ -388,7 +393,7 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
         # This marker is filled once the statically compiled instruction set is known.
         generated+='\n// NATIVE_METADATA_CACHE\n'
     for group,target in enumerate(targets):
-        statements=[]
+        statements=[];scalar_items=[]
         for index,w in enumerate(target['words']):
             pc=target['address']+4*index;i=decoder.decode(w,pc)
             if pc in addresses:continue
@@ -433,8 +438,21 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
             cache=f',cycleCache[{len(indexed_words)}],linearCache[{len(indexed_words)}]' if predecode else ''
             statement+=f'if (!Advance(mips,block,result,pc,word,wasDelay{cache})) return result;\n'
             statement+=f'if (mips->pc!=pc+4) return result;\n}}\n'
-            statements.append((pc,statement));addresses.add(pc);indexed_words.append(w)
+            statements.append((pc,statement));addresses.add(pc)
+            if scalar_jobs:
+                scalar_items.append(dict(pc=pc,word=w,slot=len(indexed_words),op=i.op,body=body))
+            indexed_words.append(w)
         if not statements:continue
+        if scalar_jobs:
+            positions={pc:index for index,(pc,_) in enumerate(statements)}
+            for part in pspllr_scalar_jobs.chunks(scalar_items):
+                number=len(scalar_parts);scalar_parts.append(part)
+                first=positions[part[0]['pc']];last=positions[part[-1]['pc']]
+                next_pc=statements[last+1][0] if last+1<len(statements) else None
+                pc,statement=statements[first]
+                marker=f' L_{pc:x}: {{\n'
+                statement=replace_once(statement,marker,marker+pspllr_scalar_jobs.emit(part,number,next_pc))
+                statements[first]=(pc,statement)
         # A missing/uncompiled instruction must return to the existing interpreter,
         # not fall through to the next supported label and omit its effects.
         function=f'static Result Group{group}(MIPSState *mips,IRBlockState &block,bool checks) {{\nResult result;\nswitch(mips->pc) {{\n'
@@ -449,10 +467,16 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
     if fault_pc is not None and fault_pc not in addresses:raise ValueError('Fault PC is not compiled')
     if predecode and not pruned:
         metadata=f'static int cycleCache[{len(indexed_words)}];\nstatic bool linearCache[{len(indexed_words)}];\nstatic bool metadataReady=false;\n'
+        if scalar_parts:
+            metadata+=f'static int scalarCycles[{len(scalar_parts)}];\nstatic bool scalarLinear[{len(scalar_parts)}];\n'
         metadata+='static void PrepareMetadata() {\nstatic const u32 words[]={'+','.join(str(w)+'u' for w in indexed_words)+'};\n'
         metadata+=f'for (int i=0;i<{len(indexed_words)};++i) {{\n'
         metadata+='cycleCache[i]=MIPSGetInstructionCycleEstimate(MIPSOpcode(words[i]));\n'
-        metadata+='linearCache[i]=GetIRBlockEnd(MIPSOpcode(words[i]))==IRBlockEnd::NONE;\n}\nmetadataReady=true;\n}\n'
+        metadata+='linearCache[i]=GetIRBlockEnd(MIPSOpcode(words[i]))==IRBlockEnd::NONE;\n}\n'
+        for number,part in enumerate(scalar_parts):
+            metadata+=f'scalarCycles[{number}]='+'+'.join(f'cycleCache[{x["slot"]}]' for x in part)+';\n'
+            metadata+=f'scalarLinear[{number}]='+'&&'.join(f'linearCache[{x["slot"]}]' for x in part)+';\n'
+        metadata+='metadataReady=true;\n}\n'
         generated=replace_once(generated,'// NATIVE_METADATA_CACHE',metadata)
     generated+='static Result Run(MIPSState *mips,IRBlockState &block,bool checks) {\n'
     if reference:generated+='return {}; // Build-selected original interpreter counterpart.\n'
@@ -549,6 +573,7 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
                   'unsupported':unsupported,'selected_function_addresses':[t['address'] for t in targets],
                   'excluded_function_addresses':sorted(set(excluded))}
     if reached_blocks:summary['reached_pc_blocks']=sum(t.get('origin')=='reached_pc_block' for t in targets)
+    if scalar_jobs:summary['scalar_jobs']=len(scalar_parts)
     return files,summary
 
 
