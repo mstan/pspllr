@@ -15,13 +15,17 @@ import sys
 from xmb_foundation import checked, pin, write
 
 SCHEMA = 'pspllr.xmb-owned-overlay.v1'
-HELPERS = ('game_runtime_policy.py', 'pspllr_entry.py')
+HELPERS = ('game_runtime_policy.py', 'pspllr_entry.py', 'pspllr_registry.py',
+           'pspllr_sysevent.py', 'pspllr_registry_io.py')
 RUNTIME = dict(owned_entry='pspllr-session-v1', cpu_policy='aot-with-residual')
 
 
 def render(root, overlay):
     from xmb_build import git, overlay_material
-    if (overlay.get('schema') != SCHEMA or overlay.get('runtime') != RUNTIME or
+    runtime = dict(overlay.get('runtime', {}))
+    backend = runtime.pop('registry_backend', 'native')
+    if (overlay.get('schema') != SCHEMA or runtime != RUNTIME or
+            backend not in ('native', 'original-library') or
             overlay.get('injected_wrong_return') is not False or
             overlay.get('injected_wrong_store') is not False):
         raise ValueError('Unsupported owned XMB selection')
@@ -60,7 +64,12 @@ def render(root, overlay):
         from pspllr_entry import apply
         files = apply(apply_headless_report(apply_presentation(
             apply_cpu_policy(files, RUNTIME['cpu_policy']))))
-        return files, tracked
+        from pspllr_registry import apply as apply_registry
+        from pspllr_sysevent import apply as apply_sysevent
+        from pspllr_registry_io import apply as apply_registry_io
+        from game_overlay import tracked_changes
+        files = apply_registry_io(apply_sysevent(apply_registry(files, root, backend), root), root)
+        return files, tracked_changes(root, files)
     finally:
         for name, module in saved.items():
             if module is None:
@@ -75,6 +84,7 @@ def main():
     parser.add_argument('--source-root', type=Path, required=True)
     parser.add_argument('--base-overlay', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--registry-backend', choices=('native', 'original-library'), default='native')
     parser.add_argument('--update-overlay', type=Path,
                         help='Validate an applied owned overlay before an incremental update')
     args = parser.parse_args()
@@ -97,7 +107,7 @@ def main():
         (out / name).write_bytes((here / name).read_bytes())
     base = json.loads(args.base_overlay.read_bytes())
     overlay = dict(schema=SCHEMA, generator=pin(out / 'pspllr_xmb.py'),
-        base_overlay=pin(args.base_overlay), runtime=dict(RUNTIME),
+        base_overlay=pin(args.base_overlay), runtime=dict(RUNTIME, registry_backend=args.registry_backend),
         runtime_generators=[pin(out / n) for n in HELPERS],
         injected_wrong_return=False, injected_wrong_store=False)
     if args.update_overlay:

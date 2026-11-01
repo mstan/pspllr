@@ -40,7 +40,7 @@ def run(args):
     # change the producer snapshot associated with this process's execution.
     producers={n:(toolroot/n).read_bytes() for n in names}
     producers['registry/'+Path(__file__).name]=Path(__file__).read_bytes()
-    for name in ('pspllr_entry.py','pspllr_xmb.py'):
+    for name in ('pspllr_entry.py','pspllr_xmb.py','game_overlay.py'):
         producers[name]=(toolroot/name).read_bytes()
     producers['threadman/run_adopted_lwmutex.py']=(toolroot/'threadman/run_adopted_lwmutex.py').read_bytes()
     producers['registry/write_compare.py']=(toolroot/'registry/write_compare.py').read_bytes()
@@ -49,6 +49,15 @@ def run(args):
         raise ValueError('Use non-injected actual native XMB build')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
     owned=bool(overlay.get('runtime',{}).get('owned_entry'))
+    registry_backend=overlay.get('runtime',{}).get('registry_backend','native')
+    registry_library=None
+    if registry_backend=='original-library':
+        from pspllr_registry import LIBRARY_BYTES,LIBRARY_SHA256
+        if args.registry_library is None:raise ValueError('Original Registry requires --registry-library')
+        registry_library=checked(args.registry_library,LIBRARY_SHA256)
+        if registry_library.stat().st_size!=LIBRARY_BYTES:raise ValueError('Registry module length differs')
+    elif args.registry_library is not None:raise ValueError('Registry module input requires original-library build')
+
     if overlay['reference']:
         raise ValueError('Use the working static native selection')
     guest=json.loads(args.guest_receipt.read_text(encoding='utf-8-sig'))
@@ -90,6 +99,10 @@ def run(args):
     for n,data in producers.items():
         p=out/'tools'/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
     (out/'nand/flash0').mkdir(parents=True)
+    if registry_library is not None:
+        target=out/'nand/flash0/kd/registry.prx';target.parent.mkdir(parents=True)
+        shutil.copyfile(registry_library,target);checked(target,LIBRARY_SHA256)
+
     files_before=[]
     for relative in ('registry/system.ireg','registry/system.dreg'):
         source=input_root/relative;source_pin=pin(source)
@@ -113,6 +126,9 @@ def run(args):
             boot_target='image',image=str(elf),config=str(config),nand=str(out/'nand'),
             memstick=str(out/'memstick'),graphics=overlay['native_frame_backend'],
             debugger_port=port,wall_seconds=30,guest_seconds=300)
+        if 'registry_backend' in overlay.get('runtime',{}):
+            session=Path(command[-1]);data=json.loads(session.read_bytes())
+            data['registry_backend']=registry_backend;write(session,data)
     record={'schema':'psprecomp.adopted-registry-comparison.v1','status':'started','build':pin(args.build_receipt),
         'guest':pin(args.guest_receipt),'reference':pin(args.reference),'reference_run':pin(args.reference_run),'files_before':files_before,
         'from_comparison':pin(args.from_comparison) if args.from_comparison else None,
@@ -148,7 +164,33 @@ def run(args):
                         record['cpu_policy'].get('owner')!='PSPLLR' or
                         record['cpu_policy'].get('cpuPolicy')!='aot-with-residual'):
                     raise ValueError('Owned Registry caller entered wrong domain/policy')
+                if 'registry_backend' in overlay.get('runtime',{}) and entry.get('registryBackend')!=registry_backend:
+                    raise ValueError('Registry report differs from fixed build selection')
                 record['entry_at_guest_start']=entry
+
+            proof_pc=None
+            if registry_library is not None:
+                modules=backend.request('hle.module.list')
+                candidates=[m for m in modules['modules'] if m['name']=='sceRegistry_Service' and m['isActive']]
+                if len(candidates)!=1:raise ValueError('Require one actual original Registry module')
+                module=candidates[0];expected={int(e['nid'],16):int(e['address'],16)-0x08000000 for e in reference['original_exports']}
+                bindings=[];bases=set()
+                for imp in imports:
+                    if imp['library']!='sceReg':continue
+                    data=base64.b64decode(backend.request('memory.read',address=imp['stubs'],size=len(imp['nids'])*8)['base64'],validate=True)
+                    for i,nid in enumerate(imp['nids']):
+                        word,delay=struct.unpack_from('<II',data,i*8);stub=imp['stubs']+i*8
+                        if word>>26!=2 or delay!=0:raise ValueError('Registry import still uses native/unknown dispatch')
+                        target=((stub+4)&0xf0000000)|((word&0x03ffffff)<<2)
+                        physical=target&0x1fffffff;start=module['address']&0x1fffffff
+                        if not start<=physical<start+module['size']:raise ValueError('Registry import target outside original module')
+                        if nid not in expected:raise ValueError('Registry import has no original export witness')
+                        bases.add(physical-expected[nid]);bindings.append(dict(nid=nid,stub=stub,target=target))
+                        if nid==0x92e41280:proof_pc=target+4
+                if len(bases)!=1 or proof_pc is None:raise ValueError('Original Registry binding/base is inconsistent')
+                record['original_registry_module']=module;record['original_registry_bindings']=bindings
+                backend.request('cpu.breakpoint.add',address=proof_pc)
+                backend.request('native.xmb.services.configure',enabled=True)
             record['initial_profile']=backend.request('native.xmb.profile.read')
             if record['initial_profile']['enabled']:raise ValueError('Do not profile instructions in this contract run')
             backend.request('cpu.breakpoint.add',address=addresses['contract_finished'])
@@ -158,6 +200,14 @@ def run(args):
             deadline=time.perf_counter()+15
             while True:
                 status=backend.request('cpu.status')
+                if proof_pc is not None and status['stepping'] and status['pc']==proof_pc:
+                    record['original_registry_body_execution']=status
+                    record['original_registry_start_services']=backend.request('native.xmb.services.read',after=0,count=256)
+                    record['original_registry_body_registers']=backend.request('cpu.getAllRegs')
+                    record['original_registry_data']=backend.request('memory.read',address=next(iter(bases))+0x7000,size=128)
+                    backend.request('cpu.breakpoint.remove',address=proof_pc);proof_pc=None
+                    backend.ws.send(json.dumps({'event':'cpu.resume'}));continue
+
                 if status['stepping'] and status['pc']==addresses['contract_finished']:break
                 if status['stepping'] and status['pc']==addresses['contract_call_finished']:
                     head=base64.b64decode(backend.request('memory.read',address=addresses['contract_report'],size=32)['base64'],validate=True)
@@ -172,6 +222,12 @@ def run(args):
                 if core.poll() is not None or time.perf_counter()>deadline:raise ValueError('Guest completion marker not reached')
                 time.sleep(.01)
             record['completion_status']=status
+            if registry_library is not None:
+                # after=0 intentionally returns a bounded recent tail. The
+                # separate first-export snapshot records startup dependencies.
+                record['original_registry_services_tail']=backend.request('native.xmb.services.read',after=0,count=256)
+                backend.request('native.xmb.services.configure',enabled=False)
+            if registry_library is not None and not record.get('original_registry_body_execution'):raise ValueError('Original Registry export body was not observed executing')
             raw=base64.b64decode(backend.request('memory.read',address=addresses['contract_report'],size=10064)['base64'],validate=True)
             (out/'report.bin').write_bytes(raw);header=list(struct.unpack_from('<8I',raw))
             record['header']=header;record['report']=pin(out/'report.bin')
@@ -234,6 +290,12 @@ def run(args):
     finally:
         if backend:backend.close()
         if core:
+            if record['status']=='failed' and core.poll() is None:
+                # A required-module failure can close the debugger before the
+                # host returns its own error. Preserve that natural exit rather
+                # than immediately replacing it with harness termination.
+                try:core.wait(timeout=3)
+                except subprocess.TimeoutExpired:pass
             if core.poll() is None:core.terminate()
             core.wait(timeout=10);record['process_cpu']=cpu_times(core);record['exit_code']=core.returncode
             if owned and (out/'entry-report.json').exists():
@@ -251,6 +313,7 @@ def run(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['build-receipt','guest-receipt','reference','reference-run','websocket-wheel','output']:p.add_argument('--'+name,type=Path,required=True)
+    p.add_argument('--registry-library',type=Path,help='Exact owned Registry ELF for an original-library build')
     p.add_argument('--from-comparison',type=Path)
     p.add_argument('--state-roundtrip',action='store_true',help='Check current-build SDK-caller save/load after natural completion; VSH save/load is not enabled')
     raise SystemExit(run(p.parse_args()))

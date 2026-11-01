@@ -54,7 +54,7 @@ they establish no runtime performance or cadence result.
 
 ## Qualification still required
 
-The original Registry guest instructions execute over the disclosed pinned
+At R2, the original Registry guest instructions execute over the disclosed pinned
 Jpcsp HLE ThreadMan/Sysclib/I/O providers and scheduling bridge. This is useful
 bounded original-code evidence, with the maintained runnable reference recipe;
 it does not provide the final own build-selected LLE XMB consumer selection or
@@ -72,3 +72,66 @@ one PSPLLR-owned runtime domain.
 All held P10 staging, nine parked WIP files, four held helpers, 35 shared-cache
 sources, GoW, saves/builds and owner sessions remain preserved. Private evidence
 is under `mmx-native-20261028/owned-registry-r2-20261030` on G:.
+
+## Build-selected original Registry consumer (Source25)
+
+November1,2026; PLAN R4/F04, `beads-tud.30.17.13`.
+[Source25 evidence](reference-results/PSPLLR-OWNED-REGISTRY-COUNTERPART-20261101.json).
+Both fixed selections pass the bounded consumer and rejection checks below;
+review/publication milestones are tracked separately in Beads. No full family closes.
+
+`pspllr_xmb.py` defaults to `--registry-backend native`. A separate
+`original-library` build loads the exact owned30,572-byte Registry ELF
+(SHA256 `ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff`)
+before its consumer. The compiled selection overrides INI attempts to change it;
+typed sessions and entry reports must agree. Native Registry initialization,
+serialization and shutdown are excluded in the original build, so it cannot
+overwrite the original implementation's files. No proprietary bytes are included.
+
+Both builds retain one adopted memory, UID, scheduler and filesystem domain.
+The original frontend shares native ThreadMan, Sysclib and I/O providers. Its
+four reached kernel mutex imports bind to the existing implementations using
+the admitted module's actual kernel UID, captured before import resolution.
+The private host lookup table cannot be imported directly by guests. Reimports
+and current-build snapshots preserve ownership; previous binding profiles are
+rejected. Other kernel drivers keep their explicit unsupported imports.
+
+The rejected global mutex-alias prototype activated original IdStorage's known
+unsupported NAND-controller loop. The scoped binding restores genuine XMB
+progress without inventing NAND reads or starting another kernel. Two reached
+sync commands now flush the selected host-file provider and propagate errors;
+SysEvent registration uses one kernel-owned list without starting the ME.
+Event dispatch/suspend, physical flash durability, exact timing and independent
+qualification of these shared lower providers remain open.
+
+Final original08 passes both existing14-call writers and their own9-call fresh
+reloads against the retained original-firmware contexts. Returns, ABI, guarded
+caller bytes, per-call file effects and terminal files match. Writers/reloads
+have nine/six direct original-export bindings and observe actual OpenRegistry
+body execution. Existing SDK save/load completes with the caller report
+unchanged; this is the completed caller's idle loop, not persistent-file rollback.
+The default-native build passes the same two pairs and SDK save/load. Its build
+command omits the backend option, its reports select native and it loads no
+original Registry module. Native/original frozen sources differ only in the
+selection header and owned entry; no MMX code or accepted CPU policy changes.
+
+Each selection passes genuine XMB Normal-to-Fast, reopen/picker-cancel and a
+fresh process displaying Fast. Only the two terminal Registry files carry over;
+there are no RAM/register seeds, save-state input or owner profiles. Actual VSH
+serializer verification checks measure/write/verify consistency; VSH load stays
+refused. Positive fixtures are harness-terminated with entry status `started`,
+not normal completed host exits. Muted, capped runs establish no performance win.
+
+Removing only Registry's required CreateMutex binding stops the actual host
+before the SDK consumer, with a natural exit2 and completed entry error2. The
+initial observer terminated too early; failed-observer cleanup now allows a
+bounded3-second natural exit before termination. Positive fixtures are unchanged.
+Root reproduces the10 final resolver/startup/state/admission controls, plus the
+existing5 SysEvent and4 I/O controls. The private-name guard mutant must actually
+reach the generic HLE branch and fail its rejection assertion. Other-target I/O
+branches use labelled API doubles, not target-runtime qualification.
+
+The earlier full-image OCR false rejection of visible Photo Settings is retained.
+Edit now reuses reload's existing reviewed region/vocabulary check; Normal/Fast
+and persistence assertions are unchanged. Private Source25 evidence is under
+`owned-mmx-movie-r3-20261030/source25-registry-counterpart` on G:.

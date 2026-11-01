@@ -1,0 +1,438 @@
+{
+  "schema": "psprecomp.owned-registry-counterpart.v1",
+  "issue": "beads-tud.30.17.13",
+  "utc": "2026-11-01T07:29:29.075017+00:00",
+  "review_base": "4f41738ad7a948f59e04b8f532ac3164d7147309",
+  "donor_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "scope": "Registry integer/caller/file contract and genuine XMB Slideshow Speed over explicit shared native lower providers",
+  "selection": {
+    "default": "native",
+    "other": "original-library",
+    "fixed_at_build": true,
+    "live_switch": false
+  },
+  "original_asset": {
+    "bytes": 30572,
+    "sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff",
+    "included_in_git": false
+  },
+  "domain": "one adopted memory/kernel/UID/scheduler/filesystem domain; no second kernel",
+  "builds": [
+    {
+      "backend": "original-library",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\headless-original-08\\receipt.json",
+        "sha256": "fda32111ed2a4d9a1efbed7c576039b0e0cf7a7fd06870425ede205754c4dc34",
+        "bytes": 31338
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\headless-original-08\\installation\\PSPLLR.exe",
+        "sha256": "c5f848890c29692aced27848826de4bf25bfee248dfb063b293fb6cb27611a68",
+        "bytes": 51385344
+      }
+    },
+    {
+      "backend": "native",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\headless-native-01\\receipt.json",
+        "sha256": "46071d725bf79e26036a4f4a495d310428293e8a188be2dea425b85928a04d83",
+        "bytes": 31244
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\headless-native-01\\installation\\PSPLLR.exe",
+        "sha256": "abdcbcbc90c09bab4514fba1cbf3a753293cbfce18e230086b698898760d866d",
+        "bytes": 51388928
+      }
+    }
+  ],
+  "callers": [
+    {
+      "backend": "original-library",
+      "pair": 1,
+      "kind": "writer",
+      "calls": 14,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-01-writer\\receipt.json",
+        "sha256": "cbce5b18a82b4a7a83b33e32199acf8b62af71c39409eefe8c50372349b1e5f9",
+        "bytes": 373295
+      },
+      "from_comparison": null,
+      "original_bindings": 9,
+      "observed_original_pc": 134352988,
+      "sdk_current_build_state": {
+        "scope": "Completed SDK caller idle loop; current build, no persistent-file rollback",
+        "save": {
+          "message": "Saved State",
+          "metadata": ""
+        },
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-01-writer\\current-build.ppst",
+          "sha256": "56615c4a7e9c51f8a216d05fe3c09b258e279b606844159f69162d879cc94a90",
+          "bytes": 95536
+        },
+        "load": {
+          "message": "Loaded State",
+          "metadata": ""
+        },
+        "caller_report_unchanged": true
+      }
+    },
+    {
+      "backend": "original-library",
+      "pair": 1,
+      "kind": "reload",
+      "calls": 9,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-01-reload\\receipt.json",
+        "sha256": "b1ba078fa2829da900df2839eef39c3b04cead829f8f76fbb49c93a16f615264",
+        "bytes": 356347
+      },
+      "from_comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-01-writer\\receipt.json",
+        "sha256": "cbce5b18a82b4a7a83b33e32199acf8b62af71c39409eefe8c50372349b1e5f9",
+        "bytes": 373295
+      },
+      "original_bindings": 6,
+      "observed_original_pc": 134352988
+    },
+    {
+      "backend": "original-library",
+      "pair": 2,
+      "kind": "writer",
+      "calls": 14,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-02-writer\\receipt.json",
+        "sha256": "b06353a8b59f658cb5683d6dfa5815d3f5c6a95f88dcbeca7c5d0d814bfe7bf9",
+        "bytes": 372507
+      },
+      "from_comparison": null,
+      "original_bindings": 9,
+      "observed_original_pc": 134352988
+    },
+    {
+      "backend": "original-library",
+      "pair": 2,
+      "kind": "reload",
+      "calls": 9,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-02-reload\\receipt.json",
+        "sha256": "b4cfab13cda2a905ed07976b1aeaa192a2ec25c11a543b6e2dd4265ec839e2a3",
+        "bytes": 356351
+      },
+      "from_comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\original-08-pair-02-writer\\receipt.json",
+        "sha256": "b06353a8b59f658cb5683d6dfa5815d3f5c6a95f88dcbeca7c5d0d814bfe7bf9",
+        "bytes": 372507
+      },
+      "original_bindings": 6,
+      "observed_original_pc": 134352988
+    },
+    {
+      "backend": "native",
+      "pair": 1,
+      "kind": "writer",
+      "calls": 14,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-01-writer\\receipt.json",
+        "sha256": "6a1b62c740d34ea4051a47087dfda3303708f76b489c95eaf1be0d2bc52f91b4",
+        "bytes": 65811
+      },
+      "from_comparison": null,
+      "sdk_current_build_state": {
+        "scope": "Completed SDK caller idle loop; current build, no persistent-file rollback",
+        "save": {
+          "message": "Saved State",
+          "metadata": ""
+        },
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-01-writer\\current-build.ppst",
+          "sha256": "6491e8071545c591c678b05afcc1e845662942bd218d3631527aa07aec77b99a",
+          "bytes": 79946
+        },
+        "load": {
+          "message": "Loaded State",
+          "metadata": ""
+        },
+        "caller_report_unchanged": true
+      }
+    },
+    {
+      "backend": "native",
+      "pair": 1,
+      "kind": "reload",
+      "calls": 9,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-01-reload\\receipt.json",
+        "sha256": "395d7b09a5471e5376fed4d6aa4c285482ac68db329fa4cada5c9f4a3e210193",
+        "bytes": 49182
+      },
+      "from_comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-01-writer\\receipt.json",
+        "sha256": "6a1b62c740d34ea4051a47087dfda3303708f76b489c95eaf1be0d2bc52f91b4",
+        "bytes": 65811
+      }
+    },
+    {
+      "backend": "native",
+      "pair": 2,
+      "kind": "writer",
+      "calls": 14,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-02-writer\\receipt.json",
+        "sha256": "1873f8e99ed1755609f77b65eb640a2143d46b1590673340ba15cc9d402a60d7",
+        "bytes": 65021
+      },
+      "from_comparison": null
+    },
+    {
+      "backend": "native",
+      "pair": 2,
+      "kind": "reload",
+      "calls": 9,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-02-reload\\receipt.json",
+        "sha256": "1234806231688efc9a726912cb130c1b0f48052f50345c0291be53630814a805",
+        "bytes": 49185
+      },
+      "from_comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\native-01-pair-02-writer\\receipt.json",
+        "sha256": "1873f8e99ed1755609f77b65eb640a2143d46b1590673340ba15cc9d402a60d7",
+        "bytes": 65021
+      }
+    }
+  ],
+  "consumers": [
+    {
+      "backend": "original-library",
+      "action": "edit",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-original-09-edit\\receipt.json",
+        "sha256": "f1b9a13d08698f275caf0edabd20673593c4c6537f6650a1d41b9d4c19c94bc6",
+        "bytes": 661488
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-original-09-edit-menu\\receipt.json",
+        "sha256": "913bad62959a71e9933a0e04c47dab20e5509cdda8e44e4e3a3069a6f9590ead",
+        "bytes": 203466
+      },
+      "images": 9,
+      "persistent_files_only": false
+    },
+    {
+      "backend": "original-library",
+      "action": "reload",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-original-09-reload\\receipt.json",
+        "sha256": "9dd641f081cd91adfebb700a8f44958625e7a8fd6dff9b42b91575fe5be25a51",
+        "bytes": 488414
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-original-09-reload-menu\\receipt.json",
+        "sha256": "8165601bcbaef45b10259bf33d83ec1b7178b7dcf061970a62cb8f521bbcd684",
+        "bytes": 104858
+      },
+      "images": 2,
+      "persistent_files_only": true
+    },
+    {
+      "backend": "native",
+      "action": "edit",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-native-01-edit\\receipt.json",
+        "sha256": "088d1437725a744331044ec9498b84c3053f317278b3697fd8ca7ef60af6b299",
+        "bytes": 533142
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-native-01-edit-menu\\receipt.json",
+        "sha256": "56102e1d93f7f6285c8fdfa9c5b2b3c1127280390f32e75cc4151f8d7911a717",
+        "bytes": 205033
+      },
+      "images": 9,
+      "persistent_files_only": false
+    },
+    {
+      "backend": "native",
+      "action": "reload",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-native-01-reload\\receipt.json",
+        "sha256": "c23a94c51975db0eecd3edb968f4cd91a78d5c427d7765137d6789852273fc20",
+        "bytes": 462222
+      },
+      "menu": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-native-01-reload-menu\\receipt.json",
+        "sha256": "2eae2c68c12868a779f22e3535c6255e0c6c98c45acc440f509f384d1cc24a10",
+        "bytes": 105046
+      },
+      "images": 2,
+      "persistent_files_only": true
+    }
+  ],
+  "controls": [
+    {
+      "name": "registry-resolver-startup-state-admission",
+      "tests": 10,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\controls\\root-pool-private-final.json",
+        "sha256": "7ab46ada303c0298feea9909f605e7f48538291791af5f282748fbd468b9a3be",
+        "bytes": 3535
+      }
+    },
+    {
+      "name": "SysEvent-list-state",
+      "tests": 5,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\sysevent-controls\\root-pool.json",
+        "sha256": "bedba9d0cd906b5f89964877546e136cf7cd1a401fdebad69d7829c9fbc2bee9",
+        "bytes": 3578
+      }
+    },
+    {
+      "name": "host-file-sync",
+      "tests": 4,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\io-controls\\root-pool.json",
+        "sha256": "4509cb3cab1bd7ac3682073ec1eb18899d0f66679d8c898e35deb8e443135a7e",
+        "bytes": 3542
+      }
+    }
+  ],
+  "startup_rejection": {
+    "outcome": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\actual-start-failure-02.json",
+      "sha256": "2650aedae6dd7210ede942db51638ac2ed21b1ae68d69e7ad91b3c5764900e83",
+      "bytes": 755
+    },
+    "build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\headless-start-failure-01\\receipt.json",
+      "sha256": "4c89226e229e28dd94e459f72649eeb624adb3c8800bdb414f36cbeacc7ac491",
+      "bytes": 31573
+    },
+    "fixture": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\writer-start-failure-02\\receipt.json",
+      "sha256": "05b7b485f388c8bfdbaf01da4fbf0de45f68968f0210d4502f869a8592fdd587",
+      "bytes": 15254
+    }
+  },
+  "default_generator": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\build-native-01.py",
+    "sha256": "3f4ce41921a04cd3fd9e8a31a8ba1dd8ac6ac47f4b3fd1a425e25d52614788eb",
+    "bytes": 1029
+  },
+  "decisions": [
+    {
+      "candidate": "global kernel mutex aliases",
+      "disposition": "rejected",
+      "reason": "activates unsupported NAND/IdStorage initialization",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\ui-original-05-edit\\receipt.json",
+        "sha256": "4313f22b5a1b47c4e341c7fefe3afbd2e05da64402bfeb2736f2a469eb9cd6d6",
+        "bytes": 304572
+      }
+    },
+    {
+      "candidate": "Registry UID-scoped native mutex dependency",
+      "disposition": "bounded consumer/control pass"
+    }
+  ],
+  "sources": [
+    {
+      "relative": "tools/pspref/pspllr_xmb.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_xmb.py",
+        "sha256": "27a6a551cac62c189dd7ae760eaaa43defb9e8812c6a8686f44f7f15ca5dc2ac",
+        "bytes": 6704
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_registry.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_registry.py",
+        "sha256": "936d28c0a17bff0af8cff17fdb086b7d3acae710bd3b86fddc87998a2a70afe1",
+        "bytes": 16793
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_registry_test.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_registry_test.py",
+        "sha256": "8248d79486fb6e8a5f4a4a079c314c7d778415edee40f1021c90ac7be1d1be8b",
+        "bytes": 26989
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_registry_io.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_registry_io.py",
+        "sha256": "a544ad75fcf284fa99f8d350352aad4de1a13dceca3dc289a21cb2d068ef9357",
+        "bytes": 5918
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_registry_io_test.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_registry_io_test.py",
+        "sha256": "d0667bd111e3f08c54f6f0fe84d0e6efa2f5998639997fdd9aa9a81c8be190a9",
+        "bytes": 11590
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_sysevent.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_sysevent.py",
+        "sha256": "8735947d9df3fbebd6c99de41801939f0c645e251f75db62fcf39af7446ea92b",
+        "bytes": 6663
+      }
+    },
+    {
+      "relative": "tools/pspref/pspllr_sysevent_test.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\pspllr_sysevent_test.py",
+        "sha256": "792de56c55fb3763714db5f1fc2a157e8bd7862205b78fd1f959cf5c3d081df0",
+        "bytes": 9087
+      }
+    },
+    {
+      "relative": "tools/pspref/registry/run_adopted_write.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\registry\\run_adopted_write.py",
+        "sha256": "4e664b866d9d5506e2fc2810512b93ce7c3ede0c924ff0fadaf09fa33effb24e",
+        "bytes": 23003
+      }
+    },
+    {
+      "relative": "tools/pspref/xmb_debug_validate.py",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\xmb_debug_validate.py",
+        "sha256": "ad47ff692d79347430d06447a63c6e7a2f043652080eeb678039456f642344c7",
+        "bytes": 32179
+      }
+    },
+    {
+      "relative": "tools/pspref/xmb_menu_photo_edit_actions.json",
+      "file": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source25-registry-counterpart\\review-tree\\tools\\pspref\\xmb_menu_photo_edit_actions.json",
+        "sha256": "0c57dc24950251191d13a624617c70fb7695305368a32407c77edb89d894e157",
+        "bytes": 2666
+      }
+    }
+  ],
+  "limits": [
+    "shared native ThreadMan/Sysclib/I/O are not independent whole-kernel LLE",
+    "no NAND/controller, SysEvent dispatch/physical suspend, physical flash durability or exact timing qualification",
+    "SDK state at completed idle loop; no persistent-file rollback; VSH load remains refused",
+    "positive fixtures are harness-terminated with entry started; only required-start negative proves natural host exit2",
+    "other-target I/O controls use labelled API doubles, not target-runtime qualification",
+    "no performance/cadence win, whole-game or full family closure; MMX/accepted CPU residual unchanged"
+  ],
+  "retained_observer_corrections": [
+    "missing copied game_overlay dependency before guest execution",
+    "existing reload-region Photo Settings guard reused for edit; value/persistence assertions unchanged",
+    "failed-observer cleanup allows3seconds for natural error exit; first killed-exit attempt retained"
+  ],
+  "catalog_counts_unchanged": {
+    "historical": 1,
+    "Partial": 20,
+    "Open": 12,
+    "Parked": 4
+  }
+}

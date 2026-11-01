@@ -139,7 +139,7 @@ def run(args):
     producer_names=['xmb_debug_server.py','xmb_debug_client.py','xmb_debug_validate.py',
         'xmb_build.py','xmb_foundation.py','xmb_aot.py','xmb_live_overlay.py',
         'xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py','xmb_profile_seed.py']
-    producer_names.extend(('pspllr_entry.py','pspllr_xmb.py'))
+    producer_names.extend(('pspllr_entry.py','pspllr_xmb.py','game_overlay.py'))
     if args.menu_actions:
         if not args.session_seconds:raise ValueError('--menu-actions requires --session-seconds')
         # Verify the optional observer before creating a profile or starting a
@@ -172,6 +172,18 @@ def run(args):
             raise ValueError('Invalid owned input destination')
         copies.append((checked(Path(row['source']['path']),row['source']['sha256']),relative,row['source']['sha256']))
     if len(copies)!=409 or len({r for _,r,_ in copies})!=409:raise ValueError('Incomplete owned inputs')
+    registry_backend=overlay.get('runtime',{}).get('registry_backend','native')
+    registry_library=getattr(args,'registry_library',None)
+    if registry_backend=='original-library':
+        from pspllr_registry import LIBRARY_BYTES,LIBRARY_SHA256
+        if registry_library is None:raise ValueError('Original Registry requires --registry-library')
+        registry_library=checked(registry_library,LIBRARY_SHA256)
+        if registry_library.stat().st_size!=LIBRARY_BYTES:raise ValueError('Registry module length differs')
+        selected=Path('nand/flash0/kd/registry.prx')
+        copies=[row for row in copies if row[1]!=selected]
+        copies.append((registry_library,selected,LIBRARY_SHA256))
+    elif registry_library is not None:raise ValueError('Registry module input requires original-library build')
+
     seed=freeze_seed(args.profile_from_session,pin(args.build_receipt),pin(args.foundation_receipt)) if args.profile_from_session else None
     protected=[Path(build['source_root']),Path(build['executable']['path']).parent,args.foundation_receipt.resolve().parent,
                *[p.parent for p,_,_ in copies],*([Path(seed['root'])] if seed else [])]
@@ -214,6 +226,9 @@ def run(args):
             config=str(config),nand=str(out/'nand'),memstick=str(out/'memstick'),
             graphics=overlay['native_frame_backend'],debugger_port=upstream,
             wall_seconds=core_limit,guest_seconds=661 if session_seconds else 300)
+        if 'registry_backend' in overlay.get('runtime',{}):
+            session=Path(command[-1]);data=json.loads(session.read_bytes())
+            data['registry_backend']=registry_backend;write(session,data)
     record={'schema':'psprecomp.xmb-tcp-validation.v1','status':'started','build':pin(args.build_receipt),
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
         'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
@@ -221,6 +236,7 @@ def run(args):
         'configured_model':model,
         'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
         'service_recording_requested':args.service_history,
+        'registry_library_override':pin(registry_library) if registry_library else None,
         'python_host_clocks':{name:vars(time.get_clock_info(name)) for name in ('monotonic','perf_counter')},
         'normal_cadence_or_performance_or_lle_qualified':False,'checks':[],'images':[]}
     core=None;server=None;client=None;bootstrap=None
@@ -272,6 +288,8 @@ def run(args):
         if owned:
             record['cpu_policy']=bootstrap.request('pspllr.cpu.policy')
             entry=json.loads((out/'entry-report.json').read_bytes())
+            if 'registry_backend' in overlay.get('runtime',{}) and entry.get('registryBackend')!=registry_backend:
+                raise ValueError('Registry report differs from fixed build selection')
             if (entry.get('owner')!='PSPLLR' or entry.get('status')!='started' or
                     entry.get('domain')!='adopted-single-domain-v1' or
                     entry.get('bootTarget')!='vsh' or entry.get('services')!='native-adopted' or
@@ -438,6 +456,7 @@ def main():
     for name in ('build-receipt','foundation-receipt','websocket-wheel','output'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--session-seconds',type=int,choices=range(60,1801),help='Supervise an isolated menu session; session-ready.json exposes its local TCP port')
     p.add_argument('--menu-actions',type=Path,help='Run frozen bounded menu actions and stop after they complete')
+    p.add_argument('--registry-library',type=Path,help='Exact owned Registry ELF for the fixed original-library build')
     p.add_argument('--profile-from-session',type=Path,help='Copy persistent files from a terminal isolated same-build session into this fresh profile; never reuse its live process or save state')
     p.add_argument('--verify-state-serializer',action='store_true',help='Check current-build measure/write/verify consistency before the route; VSH save/load remains refused')
     p.add_argument('--service-history',action='store_true',help='Explicitly enable bounded dispatch recording before releasing the initial boot stop')
