@@ -1,0 +1,224 @@
+{
+  "schema": "pspllr.private-delivery-candidate.v1",
+  "owner": "beads-tud.30.17.12",
+  "source_commit": "ae2ec0f2009643120fe8519d3719cdee365d1cb5",
+  "base": "c5a6f03c94ad4195968fcdad0b76d691d231a87f",
+  "status": "BOUNDED_PRIVATE_CANDIDATE_INDEPENDENT_AND_ROOT_PASS",
+  "archive": {
+    "status": "ARCHIVED_AND_FULL_CONTENT_READBACK_PASS",
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\private-delivery\\Mega Man - Maverick Hunter X - PSPLLR.zip",
+    "sha256": "d2a217ca3982b85efb39f6d775c34773c0fdd79af13b5549453a64c8894cd44e",
+    "bytes": 107076907,
+    "file_count": 20332,
+    "uncompressed_bytes": 373166846,
+    "content_tree_sha256": "236497ed6e83000d75998453e117bce0bf427b9e5f5278d5f0fabedb26b84cf7",
+    "critical_files": {
+      "PSPLLR.exe": "0ba7e4fad6a1cceed59bba16720f757eddf1a504908b23e73f1b1da093139ae9",
+      "Play.cmd": "81aaadcf921821e262752dad78fa5ee8cfaee7d081b3848a702b109e90437323",
+      "README.txt": "0c874287daff2e01e0d6ba5f65c035a015e77ef51ddc5d5216451639e38d215a",
+      "Source/Build.cmd": "9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9",
+      "Source/build-identity.json": "5097e5cd481a874039f43df6afdcb6cd6393baee8cbf1f9f852d44c05dd9f637",
+      "Licenses/fonts/FONT-LICENSES.txt": "6dd4b9addf07fbba705dc84694753cbe8a0daa39b79da12564edaa381d0c6fc6",
+      "Licenses/dependencies/ext/freetype/docs/FTL.TXT": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+      "Licenses/FFmpeg-COPYING.LGPLv2.1": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe",
+      "Source/runtime/Core/MIPS/NativeXmbAot.inl": "40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7"
+    },
+    "limits": "One private candidate; not final delivery/family/LLE closure. No ISO/firmware/user data/QA outputs."
+  },
+  "stage": {
+    "guest_limit": 150,
+    "entry_exit": 0,
+    "pool_child_exit": 0,
+    "wrapper_shell_exit": 1,
+    "wrapper_note": "Queue stderr became PowerShell NativeCommandError; authoritative pool result and completed entry exit0. No rerun to change wrapper bookkeeping.",
+    "speed_percent": 99.8711300539355,
+    "wall_seconds": 10.006212000007508,
+    "guest_start_us": 85067544,
+    "guest_end_us": 95060861,
+    "fps": {
+      "actual": 60,
+      "target": 60
+    },
+    "stage_clear_required": false,
+    "human_stage_progress_save": "later",
+    "no_speedup_claim": true,
+    "fps_start": {
+      "actual": 61,
+      "target": 60
+    },
+    "fps_end": {
+      "actual": 60,
+      "target": 60
+    }
+  },
+  "source_rebuild": {
+    "exit_code": 0,
+    "seconds": 310.16874146461487,
+    "source": "G:\\Temp\\Codex\\psprecomp\\s24-rebuild\\Source",
+    "command": "\"C:\\Windows\\System32\\cmd.exe\" /d /s /c \"\"G:\\Temp\\Codex\\psprecomp\\s24-rebuild\\Source\\Build.cmd\"\"",
+    "executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\s24-rebuild\\Source\\runtime\\Windows\\x64\\Release\\PPSSPPHeadless.exe",
+      "sha256": "fd4fbc54c68a6b9229982b18e1763d20d02ca4daee056e542e1b065093b56546",
+      "bytes": 37765120,
+      "PE_subsystem": 2
+    }
+  },
+  "cpu": {
+    "static_sites": 68550,
+    "source_sha256": "40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7",
+    "accepted_prior_route_aot_percent": 99.839769,
+    "accepted_prior_route_residual_percent": 0.160231,
+    "current_route_coverage_not_recomputed": true,
+    "jit_ir": false
+  },
+  "limits": [
+    "Private native candidate only; not final delivery",
+    "Original MPEG/PSMF counterpart preserved separately; shared native lower services, not final LLE",
+    "Broader service/family comparisons, A/V quality/timing, rewind/rollback and whole-game remain open",
+    "XMB accepted unchanged; GoW parked; no row-count change",
+    "No merge or strategy push"
+  ],
+  "evidence": {
+    "window-native-02/receipt.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\window-native-02\\receipt.json",
+      "sha256": "5e33ac4187115701ffce55e55bcb4f445730c15008b5cd0dd6b0db11c037eb45",
+      "bytes": 43687
+    },
+    "build-clearance.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\build-clearance.json",
+      "sha256": "0a8d02043a75ef2341675ca5b80e3743019dc39383f11a516b250e2819dcea59",
+      "bytes": 918
+    },
+    "pool-window-tests-01.stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-window-tests-01.stdout",
+      "sha256": "4da9becb5408c9a828bb5992cec0fde6a089dd7c7dea7e45d169147446fd1ce0",
+      "bytes": 13560
+    },
+    "pool-package-tests-01.stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-package-tests-01.stdout",
+      "sha256": "9ade35ccf512ef62d7483aaaa0ac0543c773673c05d2ff985596b7ce39c761cf",
+      "bytes": 12076
+    },
+    "package-tests-02.stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\package-tests-02.stdout",
+      "sha256": "21e988bf512725cb2293fe21c3cdb8bc4fe4c5184072e142dd33c808d7cbbcdb",
+      "bytes": 3624
+    },
+    "rebuild-source.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\rebuild-source.json",
+      "sha256": "8cc1b582ad09a1eafd83e8b30834bc7a8d23dd54e7b79d0a87279cc8eb9cfca7",
+      "bytes": 521
+    },
+    "rebuild-source.stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\rebuild-source.stdout",
+      "sha256": "e165b0b108cfd0a786874aa2f6a04a552a61d935187011d791fdd70aded14799",
+      "bytes": 50548
+    },
+    "pool-rebuild-source.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-rebuild-source.json",
+      "sha256": "e64356957100e81ef0fc381bd78bca172ba3651e8d69c193f6754857d6df4281",
+      "bytes": 3490
+    },
+    "pool-launcher-smoke.stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-launcher-smoke.stdout",
+      "sha256": "d60c77a062d287b6e69a12471c907e5040027cc7c9eaaa1d2c9c771713500c39",
+      "bytes": 6442
+    },
+    "qa/launcher.stderr": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa\\launcher.stderr",
+      "sha256": "e7cd59a96decbaf36164d0d5292a57b7431ed188e661aafb784e28a8107fa523",
+      "bytes": 628
+    },
+    "qa-02/launcher-smoke.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\launcher-smoke.json",
+      "sha256": "8677559ffe9f7e2214cdbde0cda44062e0cac2a1e1267e4bc49343b6e8cbe122",
+      "bytes": 8065
+    },
+    "pool-launcher-smoke-02.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-launcher-smoke-02.json",
+      "sha256": "001279e9aba26fd15ac0c0ef9c7e2ed5dd8c5541de51cadc659b720379a93bdf",
+      "bytes": 3505
+    },
+    "qa-02/stage-paced/session.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\session.json",
+      "sha256": "25daaa7c0c98e66f132bfd1cf493aeea85ce53cc16b20e3d724a2283ff8fffb9",
+      "bytes": 7440
+    },
+    "qa-02/stage-paced/entry-report.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\entry-report.json",
+      "sha256": "5e38b5810994d470b4d460f5b11a4ba2b5a1d18b99181a18550067e1ff3b93e5",
+      "bytes": 4649
+    },
+    "qa-02/stage-paced/cpu-terminal.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\cpu-terminal.json",
+      "sha256": "d24edf270b276fa671c3ab5f80849f069e93a652b05e7230b5bde89047aafb93",
+      "bytes": 191
+    },
+    "qa-02/stage-paced/pacing.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\pacing.json",
+      "sha256": "8870c202c87374689b0160a2d3874cb57e1e4b8eb89881ff47982079d2fd6b6a",
+      "bytes": 2565
+    },
+    "pool-stage-paced.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-stage-paced.json",
+      "sha256": "d0693cbafeb3329601ecfe6c17259071f7f585ce5c3d3a30afa7eb76f268d1a4",
+      "bytes": 3546
+    },
+    "pool-stage-paced.stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\pool-stage-paced.stdout",
+      "sha256": "7b0851090ee46cd8d2f278b699d452952c93d7ed30e683654d2026318e8bdac8",
+      "bytes": 7934
+    },
+    "archive-candidate.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\archive-candidate.json",
+      "sha256": "15218fe6d5a72df7420b933627cc5d6b05b7dc723e72d75ce5eb46c7a910d62a",
+      "bytes": 1559
+    },
+    "source-stage.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\source-stage.json",
+      "sha256": "73cf777c8c23d8a8c00b02fa793b641950fdfd7c553164f9437056c46cde8708",
+      "bytes": 6754
+    },
+    "font-license-source.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\font-license-source.json",
+      "sha256": "b899c8d1694a8d018674aed371afb6312447995bf4dbca2f558918d9c8fdcbea",
+      "bytes": 163
+    },
+    "ffmpeg-source.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\ffmpeg-source.json",
+      "sha256": "4ed783c59d29399fbfc0b007b8ce71b7f824e50e9c88d1837a4600436edc126f",
+      "bytes": 701
+    },
+    "qa-02/stage-paced/screen-44.png": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\screen-44.png",
+      "sha256": "45f0f888e82b581155e47c7712f7fb639bb149a1035611ef77224195f20c66bb",
+      "bytes": 88004
+    },
+    "qa-02/stage-paced/screen-75.png": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\screen-75.png",
+      "sha256": "0fd5d9f29a2d51fd5d91f9d3bb3d51f30e934979a1a8ab1e62b0c5d8cb8cef0b",
+      "bytes": 164722
+    },
+    "qa-02/stage-paced/screen-104.png": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\screen-104.png",
+      "sha256": "bf3a05863189c98505d63af1157d10bfdd008ea0af08f054ebfa7fe127d69ae2",
+      "bytes": 198509
+    },
+    "qa-02/stage-paced/screen-135.png": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\qa-02\\stage-paced\\screen-135.png",
+      "sha256": "1881f87b4006e3f184500cf780a28aa9dad87fb63654639fafc1b0b28261134d",
+      "bytes": 197771
+    },
+    "root-artifact-readback.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\root-artifact-readback.json",
+      "sha256": "4ebfc3a73c80e4b251974497ef51c84b54e2bd3b99ab82d8b8db12fa3782a00d",
+      "bytes": 440
+    },
+    "artifact-review.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source24-delivery-candidate\\artifact-review.json",
+      "sha256": "7ae1fc03e717570aeefc479351891b9bacf9a6ce3f4f3fc67954c74551e43ee9",
+      "bytes": 5121
+    }
+  },
+  "remote_gate": "Required on published final head before handoff; recorded separately to avoid self-referential commit identities."
+}
