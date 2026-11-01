@@ -35,5 +35,6 @@ live contexts; state sections admit64contexts. Playback continues if history
 recording exceeds its bounds, but state measurement rejects incomplete history.
 SaveStart8 rejects older snapshots before guest restoration. FFmpeg-free builds
 retain their existing unavailable-video behavior and reject present decoder states.
-This candidate has source/admission clearance; codec progression and actual
-current-build qualification are still pending.
+Bounded source/admission, codec progression, portable link and both current-build
+warm/cold movie-state routes pass. Full runtime equality,A/V quality/timing,
+natural drain,rewind/rollback and final LLE remain unqualified.

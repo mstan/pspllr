@@ -756,5 +756,243 @@
       "retained_failures": "Native01 old retained runner rejected updated reference metadata after all runtime state ops passed; fixed existing private runner validator only. Original01 missing NAND startup fixed in0c229db for image+originalMovie ENOENT only. Initial private builds and raw failures retained; no firmware/game bytes published.",
       "same_reviewer": "PR readiness pass: native movie/state continuation, explicit original MPEG/PSMF and canonical native stage cadence. Remaining full drain/A-V/original states/rewind/rollback/final LLE open."
     }
+  },
+  "videocodec_state_replay_20261031": {
+    "status": "SAME_REVIEWER_ROOT_BOUNDED_PASS_PR_REMOTE_PENDING",
+    "branch": "review/pspllr-videocodec-state-20261031",
+    "code_commit": "f46c0d423589e9c98a1899004072225580d50c39",
+    "base": "8bf15e791ceb17309cc39bd88f8b4ad9075d2b07",
+    "worktree": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\review-tree",
+    "repair": "Bounded adopted AVC decode/pictures/stop/flush replay restores codec progression with no guest/ME publication; preserves frame-store position,ME bytes/allocator and locally validated deadline.",
+    "source_guards": "NoFFmpeg dependency guard; move-only128MiB aggregate retained-byte accounting with64MiB/16384commands perctx; state64ctx cap; safe timestamp/int-delay headroom for qualified service jobs. SaveStart8 rejects previous snapshots before guest restore.",
+    "cpu": "Canonical PR22 generation remains68550 static instructions,CPU SHA40806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7; no held52links/newcoverage percentage.",
+    "admission": {
+      "checks": 23,
+      "raw": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\pool-admission-tests-01.stdout",
+        "sha256": "21f8237a3827c6790e406b553476bb055fe5253d6b6b5b4304bf6e6537abfbce",
+        "bytes": 13710
+      }
+    },
+    "codec": {
+      "cases": 10,
+      "checks": 2061,
+      "meaning": "Decode/DecodePictures at cuts0/1/47/80/149 preserve current/continued YUV and Stop/Flush; original fresh-decoder control differs. Invalid op/size/budget and incomplete measure reject.",
+      "source": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\state-fixture.cpp",
+        "sha256": "84712245837cfb2f5b0f2c8cfe2cd743cc23ee33f7a2098105be61fc2d9eae60",
+        "bytes": 7670
+      },
+      "compiler": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\compiler.json",
+        "sha256": "d391e8de102088df29cfef7d778cc56a9f984d8502be279f1d18e09b4effb7a8",
+        "bytes": 4891
+      },
+      "raw": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\state.stdout",
+        "sha256": "af8f2dded68cbced3465a2ae45884665c2a238341120a00bdbc2d7c1f7754e8f",
+        "bytes": 778
+      },
+      "stderr": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\state.stderr",
+        "sha256": "8525d9a9e840f561d57af0530b37027215b94748797252b55e3a15428a450c01",
+        "bytes": 1755
+      },
+      "negative_control": "nonexistingPPS/no-frame stderr belongs to deliberate fresh-decoder reset control, not candidate failure.",
+      "codec_source_bridge": "Actual retained AVC cpp/header equal candidate assets after newline/trailing-space normalization; actual PointerWrap header plus exact pinned production SetError/DoVoid methods.",
+      "earlier_setup": "Four compile-only fixture include/type failures retained; no engine/runtime defect inferred. Restored existing include layout/direct actual replay header; no general harness."
+    },
+    "portable": {
+      "source": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\portable-fixture.cpp",
+        "sha256": "2ddbc22eabfc71e1ff314c8a41de7a37650dbd0c69278a18bd34a7f7c0a18521",
+        "bytes": 4556
+      },
+      "compiler": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\portable-compiler.json",
+        "sha256": "060316ae5f49c5980b4120f2b74f2490cdcc7c2ef5412ab219b200533bc028fe",
+        "bytes": 2959
+      },
+      "raw": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\portable.stdout",
+        "sha256": "5ea261c6f35857c35d7d0a49bb1d0b0fdf4e4e543a36721de8007f4a76206205",
+        "bytes": 116
+      },
+      "meaning": "No USE_FFMPEG define,FFmpeg objects/libs or InitFFmpeg definition; empty state works,present decoder rejects. Actual fallback decoder exercises128MiB aggregate cap/move/reset/measure admission; deadline negative/past/INT64_MAX/currenttimeINT64_MAX/intdebt guards pass.",
+      "scope": "Representative no-FFmpeg codec/replay link, not a whole-platform portability matrix."
+    },
+    "builds": {
+      "native": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\headless-native-01\\receipt.json",
+          "sha256": "14cd57e12d36c4dfcb8be1e0d8b02ca448215ad46a449e9d2ecbf0f0f2213a82",
+          "bytes": 37925
+        },
+        "executable": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\headless-native-01\\installation\\PSPLLR.exe",
+          "sha256": "b3dce1a221570fe58260da1ba4d088d54c8514ec4f53dcea71cad91528b28f5a",
+          "bytes": 37748224
+        },
+        "exit_code": 0
+      },
+      "original-library": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\headless-original-library-01\\receipt.json",
+          "sha256": "2e773dc2a79774c1302f822316252a286c1d9c776e875f4b6aa05eaf4e1060b0",
+          "bytes": 38486
+        },
+        "executable": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\headless-original-library-01\\installation\\PSPLLR.exe",
+          "sha256": "a69aab3699eaf4896f0894a92d672968e48410e746093209dc25b3104ee23b7f",
+          "bytes": 37748736
+        },
+        "exit_code": 0
+      }
+    },
+    "routes": {
+      "route-native-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-native-state-01\\receipt.json",
+          "sha256": "a90b63c0417c5ad4d482267b9de6f5bcec567ff2a0613841f25179914c2e570f",
+          "bytes": 251607
+        },
+        "status": "captured",
+        "exit_code": 0,
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-native-state-01\\group-current-build.ppst",
+          "sha256": "4d0261cec1ed2bd99ddd691a7e2807d76bb7a3e834a74f392c7425f66c465c3b",
+          "bytes": 7667006
+        },
+        "operations": [
+          [
+            "verify",
+            18000008,
+            18000555
+          ],
+          [
+            "save",
+            18000560,
+            18200567
+          ],
+          [
+            "load",
+            18200567,
+            18020609
+          ],
+          [
+            "verify",
+            18020614,
+            18026349
+          ]
+        ],
+        "captures": 5,
+        "observed": "CAPCOM and continued animation; actual group/terminal admission pass,CPUrejectsfalse.",
+        "scope": "In-process verify/save/load/verify or freshguest0 load/verify with aligned elapsed/global20/22/28/36 captures; no exact runtime phase/quality claim."
+      },
+      "route-native-cold-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-native-cold-state-01\\receipt.json",
+          "sha256": "23a4e3bdf2772bbe11e8cf3c32eceb6dec381f1752630d2de577bcdc2b267f3f",
+          "bytes": 190574
+        },
+        "status": "captured",
+        "exit_code": 0,
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-native-state-01\\group-current-build.ppst",
+          "sha256": "4d0261cec1ed2bd99ddd691a7e2807d76bb7a3e834a74f392c7425f66c465c3b",
+          "bytes": 7667006
+        },
+        "operations": [
+          [
+            "load",
+            0,
+            18001266
+          ],
+          [
+            "verify",
+            18001266,
+            18002922
+          ]
+        ],
+        "captures": 4,
+        "observed": "CAPCOM and continued animation; actual group/terminal admission pass,CPUrejectsfalse.",
+        "scope": "In-process verify/save/load/verify or freshguest0 load/verify with aligned elapsed/global20/22/28/36 captures; no exact runtime phase/quality claim."
+      },
+      "route-original-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-original-state-01\\receipt.json",
+          "sha256": "3af500e2ab386a1b3b26abb426b37abdca6bc4bea282e2689ee663f8bf9ba007",
+          "bytes": 252797
+        },
+        "status": "captured",
+        "exit_code": 0,
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-original-state-01\\group-current-build.ppst",
+          "sha256": "81101dd8239f14323678e02f1eaab169a85eaebe3bc0fdb4477c543588da8fc3",
+          "bytes": 7006449
+        },
+        "operations": [
+          [
+            "verify",
+            18000000,
+            18000725
+          ],
+          [
+            "save",
+            18000730,
+            18200730
+          ],
+          [
+            "load",
+            18200730,
+            18003766
+          ],
+          [
+            "verify",
+            18003772,
+            18007176
+          ]
+        ],
+        "captures": 5,
+        "observed": "CAPCOM and continued animation; actual group/terminal admission pass,CPUrejectsfalse.",
+        "scope": "In-process verify/save/load/verify or freshguest0 load/verify with aligned elapsed/global20/22/28/36 captures; no exact runtime phase/quality claim."
+      },
+      "route-original-cold-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-original-cold-state-01\\receipt.json",
+          "sha256": "f7ca42fe9095f37e8175e00d5e1287799a580e25494eb36fdcf3c6b792f9e098",
+          "bytes": 189663
+        },
+        "status": "captured",
+        "exit_code": 0,
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state\\route-original-state-01\\group-current-build.ppst",
+          "sha256": "81101dd8239f14323678e02f1eaab169a85eaebe3bc0fdb4477c543588da8fc3",
+          "bytes": 7006449
+        },
+        "operations": [
+          [
+            "load",
+            0,
+            18001266
+          ],
+          [
+            "verify",
+            18001266,
+            18003742
+          ]
+        ],
+        "captures": 4,
+        "observed": "CAPCOM and continued animation; actual group/terminal admission pass,CPUrejectsfalse.",
+        "scope": "In-process verify/save/load/verify or freshguest0 load/verify with aligned elapsed/global20/22/28/36 captures; no exact runtime phase/quality claim."
+      }
+    },
+    "review": "Same reused validation-only reviewer/root source,component/portable and all4 actual current-build routes bounded PASS; no further stage/owner visual replay.",
+    "limits": "No full runtime equality,A/Vquality/timing,natural drain,rewind/rollback,fullgame or finalLLE closure. Original MPEG/PSMF shares native kernel/memory/scheduling/codecs; PSMFPlayer absent/unreached.",
+    "next": "Publish one coherent stacked PR on PR23 and complete same-reviewer/root exact remote gate; then reconcile native natural-end/DecodeStop against retained original caller evidence/existing Stop/Flush controls, fixing only demonstrated mismatch; no parser/frame-count tuning or new tooling.",
+    "retained_temporary": [
+      "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state",
+      "owned mutable source-owned20-production; preserve passing source20/source21 binaries/states/raw controls and all held caches/candidates/GoW/owner data."
+    ]
   }
 }
