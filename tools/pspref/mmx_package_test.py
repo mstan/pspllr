@@ -100,6 +100,30 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse((self.root/'UserData/settings.ini').exists())
         self.assertFalse(self.log.exists())
 
+    def test_launches_junction_rejects_before_writes(self):
+        data = self.root/'UserData'
+        data.mkdir()
+        outside = self.base/'redirected-session-target'
+        outside.mkdir()
+        link = data/'Launches'
+        env = dict(os.environ, PSPLLR_LINK=str(link), PSPLLR_TARGET=str(outside))
+        made = subprocess.run([PS, '-NoProfile', '-NonInteractive', '-Command',
+            "New-Item -ItemType Junction -Path $env:PSPLLR_LINK -Target $env:PSPLLR_TARGET | Out-Null"],
+            env=env, capture_output=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+        self.assertEqual(made.returncode, 0, made.stderr.decode(errors='replace'))
+        try:
+            result = self.run_launcher()
+            redirected = list(outside.glob('*/session.json'))
+            print(json.dumps(dict(launcher_exit=result.returncode,
+                redirected_sessions=len(redirected), launch_spy_recorded=self.log.exists())), flush=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(redirected, [])
+            self.assertFalse(self.log.exists())
+            self.assertFalse((data/'settings.ini').exists())
+        finally:
+            # Remove this known fixture junction itself, never its target tree.
+            os.rmdir(link)
+
     def collision(self, target, unsafe=False):
         data = self.root/'UserData'
         run = data/'Launches'/NONCE
