@@ -259,8 +259,10 @@ def run(args):
     selected_box=spec.get('selected_box',[135,116,475,151])
     validate_regions([{'box':selected_box,'text':'selected label'}])
     ready=json.loads(args.session.read_bytes())
-    if ready.get('schema')!='psprecomp.xmb-debug-session-ready.v1' or not ready.get('muted') or not ready.get('headless'):
-        raise ValueError('Require isolated muted headless session')
+    if (ready.get('schema')!='psprecomp.xmb-debug-session-ready.v1' or ready.get('muted') is not True or
+            not (ready.get('headless') is True or
+                (ready.get('headless') is False and ready.get('unattended_window') is True))):
+        raise ValueError('Require isolated muted headless or unattended owned-window session')
     validate_model_selection(spec,ready)
     out=args.output.resolve()
     if out.exists():raise ValueError('Use fresh evidence output')

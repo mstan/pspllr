@@ -39,7 +39,8 @@ def freeze_seed(receipt,build,foundation):
     receipt=Path(receipt).resolve(strict=True)
     data=json.loads(receipt.read_bytes());root=receipt.parent
     if (data.get('schema')!='psprecomp.xmb-debug-session.v1' or data.get('status')!='captured' or
-        data.get('muted') is not True or data.get('headless') is not True or
+        data.get('muted') is not True or not (data.get('headless') is True or
+            (data.get('headless') is False and data.get('unattended_window') is True)) or
         data.get('games_hardware_or_owner_profile_used') is not False or
         data.get('native_terminated_by_harness') is not True or
         type(data.get('native_exit_code')) is not int or data.get('server_exit_code')!=0):

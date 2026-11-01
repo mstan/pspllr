@@ -62,7 +62,8 @@ def supervise_session(args,out,record,core,server,client,ready):
     write(out/'session-ready.json',dict(schema='psprecomp.xmb-debug-session-ready.v1',
         native_pid=core.pid,server_pid=server.pid,tcp_port=ready['port'],build=record['build'],
         configured_model=args.psp_model,
-        profile_root=str(out),stop_request=str(out/'stop-request.json'),muted=True,headless=True))
+        profile_root=str(out),stop_request=str(out/'stop-request.json'),muted=True,
+        headless=record['headless'],unattended_window=record['unattended_window']))
     driver=None
     if args.menu_actions:
         command=[sys.executable,'-X','utf8','-B',str(out/'tools/xmb_menu_driver.py'),
@@ -153,11 +154,16 @@ def run(args):
     producer_bytes={name:Path(__file__).with_name(name).read_bytes() for name in producer_names}
     out=args.output.resolve()
     if out.exists():raise ValueError('Preserve prior evidence; use fresh output')
-    build=validate_build(args.build_receipt,'headless')
+    frontend=json.loads(args.build_receipt.read_bytes()).get('frontend','headless')
+    if frontend not in ('headless','windowed'):raise ValueError('Require headless or owned-window build')
+    build=validate_build(args.build_receipt,frontend)
     if build['kind'] not in ('xmb-aot','xmb-live') or build['injected_wrong_return'] or build['injected_wrong_store']:
-        raise ValueError('Require final non-fault native headless build')
+        raise ValueError('Require final non-fault native build')
     overlay=json.loads(Path(build['overlay']['path']).read_bytes())
     owned=bool(overlay.get('runtime',{}).get('owned_entry'))
+    windowed=frontend=='windowed'
+    if windowed and (not owned or overlay.get('runtime',{}).get('owned_window')!='pspllr-win32-session-v1'):
+        raise ValueError('Window validation requires the owned PSPLLR adapter')
     if owned and args.session_seconds and args.session_seconds>780:
         raise ValueError('Owned sessions require wall limit <=900 seconds including the120-second shutdown allowance')
     if overlay['reference']:raise ValueError('This validation must exercise static native CPU execution')
@@ -204,6 +210,7 @@ def run(args):
             source=checked(Path(row['source']['path']),row['source']['sha256'])
             target=out/row['relative'];shutil.copyfile(source,target);checked(target,row['source']['sha256'])
     env=os.environ.copy()
+    if windowed:env['PSPLLR_UNATTENDED']='1'
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
         (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
     config=out/'fixture.ini'
@@ -231,7 +238,8 @@ def run(args):
             data['registry_backend']=registry_backend;write(session,data)
     record={'schema':'psprecomp.xmb-tcp-validation.v1','status':'started','build':pin(args.build_receipt),
         'foundation':pin(args.foundation_receipt),'producer':pin(tools/Path(__file__).name),'command':command,
-        'muted':True,'headless':True,'games_hardware_or_owner_profile_used':False,
+        'muted':True,'headless':not windowed,'unattended_window':windowed,
+        'games_hardware_or_owner_profile_used':False,
         'persistent_profile_seed':seed,
         'configured_model':model,
         'cpu_ram_register_overrides':False,'instruction_profile_enabled':False,
@@ -267,12 +275,17 @@ def run(args):
             h=client.call('status')
             return h if h['latest'] is not None else None
         initial=wait_until(observed,10)
-        if not initial['latest']['status']['stepping']:raise ValueError('Expected unchanged first paused boot entry')
-        profile=client.call('native_profile')
-        if profile['enabled'] or profile['instructions'] or profile['nativeInstructions']:
-            raise ValueError('Instruction counters were enabled before this run')
+        if bool(initial['latest']['status']['stepping'])==windowed:
+            raise ValueError('Expected running owned window or unchanged first paused headless boot entry')
+        profile=None
+        if not windowed:
+            profile=client.call('native_profile')
+            if profile['enabled'] or profile['instructions'] or profile['nativeInstructions']:
+                raise ValueError('Instruction counters were enabled before this run')
         record['initial_status']=initial;record['initial_native_profile']=profile
-        record['checks'].append('Exact native PID/VSH identity and disabled counters verified through actual CLI gateway')
+        record['checks'].append('Exact native PID/VSH identity verified through actual CLI gateway')
+        record['instruction_profile_observation']=('Paused-only query skipped for running window; frozen disabled defaults retained'
+            if windowed else 'Disabled counters verified at first paused boot through actual CLI gateway')
         wrong=WebSocketBackend(upstream,core.pid+1,vsh,websocket,Ring(8))
         try:
             wrong.request('cpu.status')
@@ -311,7 +324,8 @@ def run(args):
                 raise ValueError('Rejected filters changed native recorder state')
         if args.service_history:
             record['service_configuration']=client.call('services_config',enabled=True,exclude_nids=excluded)
-        bootstrap.request('cpu.status');bootstrap.ws.send(json.dumps({'event':'cpu.resume'}))
+        if not windowed:
+            bootstrap.request('cpu.status');bootstrap.ws.send(json.dumps({'event':'cpu.resume'}))
         wait_until(lambda:not bootstrap.request('cpu.status')['stepping'],5)
         bootstrap.close();bootstrap=None
         def guest_time():

@@ -18,22 +18,30 @@ SCHEMA = 'pspllr.xmb-owned-overlay.v1'
 HELPERS = ('game_runtime_policy.py', 'pspllr_entry.py', 'pspllr_registry.py',
            'pspllr_sysevent.py', 'pspllr_registry_io.py')
 RUNTIME = dict(owned_entry='pspllr-session-v1', cpu_policy='aot-with-residual')
+WINDOW = 'pspllr-win32-session-v1'
+
+
+def runtime_helpers(window):
+    return HELPERS + (('pspllr_window.py',) if window else ())
 
 
 def render(root, overlay):
     from xmb_build import git, overlay_material
     runtime = dict(overlay.get('runtime', {}))
     backend = runtime.pop('registry_backend', 'native')
+    window = runtime.pop('owned_window', None)
     if (overlay.get('schema') != SCHEMA or runtime != RUNTIME or
             backend not in ('native', 'original-library') or
+            window not in (None, WINDOW) or
             overlay.get('injected_wrong_return') is not False or
             overlay.get('injected_wrong_store') is not False):
         raise ValueError('Unsupported owned XMB selection')
     rows = overlay['runtime_generators']
-    if len(rows) != len(HELPERS) or {Path(r['path']).name for r in rows} != set(HELPERS):
+    helpers = runtime_helpers(window)
+    if len(rows) != len(helpers) or {Path(r['path']).name for r in rows} != set(helpers):
         raise ValueError('Missing owned XMB generator closure')
     folder = Path(overlay['generator']['path']).resolve().parent
-    saved = {Path(n).stem: sys.modules.get(Path(n).stem) for n in HELPERS}
+    saved = {Path(n).stem: sys.modules.get(Path(n).stem) for n in helpers}
     try:
         for row in rows:
             path = checked(Path(row['path']), row['sha256'])
@@ -64,6 +72,11 @@ def render(root, overlay):
         from pspllr_entry import apply
         files = apply(apply_headless_report(apply_presentation(
             apply_cpu_policy(files, RUNTIME['cpu_policy']))))
+        if window:
+            # The existing adapter consumes the exact owned entry. Service
+            # selections extend that entry only after the window host is applied.
+            from pspllr_window import apply as apply_window
+            files = apply_window(files, root)
         from pspllr_registry import apply as apply_registry
         from pspllr_sysevent import apply as apply_sysevent
         from pspllr_registry_io import apply as apply_registry_io
@@ -85,6 +98,8 @@ def main():
     parser.add_argument('--base-overlay', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--registry-backend', choices=('native', 'original-library'), default='native')
+    parser.add_argument('--owned-window', action='store_true',
+                        help='Build the existing PSPLLR Windows session host; never launches it')
     parser.add_argument('--update-overlay', type=Path,
                         help='Validate an applied owned overlay before an incremental update')
     args = parser.parse_args()
@@ -103,12 +118,16 @@ def main():
         raise ValueError('Use fresh overlay output separate from checkout')
     out.mkdir(parents=True)
     here = Path(__file__).resolve().parent
-    for name in ('pspllr_xmb.py', *HELPERS):
+    helpers = runtime_helpers(args.owned_window)
+    runtime = dict(RUNTIME, registry_backend=args.registry_backend)
+    if args.owned_window:
+        runtime['owned_window'] = WINDOW
+    for name in ('pspllr_xmb.py', *helpers):
         (out / name).write_bytes((here / name).read_bytes())
     base = json.loads(args.base_overlay.read_bytes())
     overlay = dict(schema=SCHEMA, generator=pin(out / 'pspllr_xmb.py'),
-        base_overlay=pin(args.base_overlay), runtime=dict(RUNTIME, registry_backend=args.registry_backend),
-        runtime_generators=[pin(out / n) for n in HELPERS],
+        base_overlay=pin(args.base_overlay), runtime=runtime,
+        runtime_generators=[pin(out / n) for n in helpers],
         injected_wrong_return=False, injected_wrong_store=False)
     if args.update_overlay:
         overlay['updated_from'] = pin(args.update_overlay)
