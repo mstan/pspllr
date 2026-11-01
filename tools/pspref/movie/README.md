@@ -33,8 +33,20 @@ retains the frame-store index, ME bytes/allocator and a validated pending deadli
 Journals are limited to64MiB/16384commands per context and128MiB retained across
 live contexts; state sections admit64contexts. Playback continues if history
 recording exceeds its bounds, but state measurement rejects incomplete history.
-SaveStart8 rejects older snapshots before guest restoration. FFmpeg-free builds
+Source21 used SaveStart8 to reject older snapshots before guest restoration. FFmpeg-free builds
 retain their existing unavailable-video behavior and reject present decoder states.
 Bounded source/admission, codec progression, portable link and both current-build
 warm/cold movie-state routes pass. Full runtime equality,A/V quality/timing,
 natural drain,rewind/rollback and final LLE remain unqualified.
+
+Source22 repairs the RGB Stop caller contract: drain submitted decoder work only,
+then store total count and convert the output-pointer array. Queued/acquired AUs
+remain caller-owned; repeat Stop returns zero, including a null array. Conversion
+errors may follow earlier writes. New replay commands preserve decoder-only drain;
+SaveStart9 and movie section6 reject older disposable states. Real codec/state
+controls and production-body ABI controls pass separately; both canonical builds
+and native warm/cold plus original warm consumer routes continue through36s.
+The runtime Take counter includes discarded pictures and is not proof of returned
+status, output-array contents or displayed final-frame parity. Immediate HLE
+timing, YCbCr and full natural EOS/drain remain unqualified. These bounded gaps
+do not hold independent eligible optimization work.

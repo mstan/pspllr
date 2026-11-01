@@ -1,6 +1,6 @@
 {
   "schema": "psprecomp-native-delivery-gates.v1",
-  "updated": "2026-10-29",
+  "updated": "2026-10-31",
   "plan_file": "PLAN.md",
   "supporting_inventory_only": true,
   "owner_requirements": [
@@ -993,6 +993,263 @@
     "retained_temporary": [
       "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source21-videocodec-state",
       "owned mutable source-owned20-production; preserve passing source20/source21 binaries/states/raw controls and all held caches/candidates/GoW/owner data."
+    ]
+  },
+  "native_rgb_stop_20261031": {
+    "status": "SAME_REVIEWER_ROOT_BOUNDED_PASS_PUBLICATION_REMOTE_REQUIRED",
+    "code_commit": "ad7f2d97041d2419a252b7f17975007f32b59348",
+    "base": "33afdf24585690afa851f9c14ba51fd03ae42476",
+    "branch": "review/pspllr-mpeg-stop-20261031",
+    "contract": "RGB sceMpegAvcDecodeStop drains only already-submitted decoder work, stores TOTAL count then converts a pointer array, preserves queued/acquired unsubmitted AUs, and repeats with zero. Output errors can follow partial writes.",
+    "original_caller": {
+      "module": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\route-services-19-native\\module-1-08a39700.bin",
+        "sha256": "0dbcd388384082dac83f5e453fd4548ea7be38f60bba480afbeb769828c81ac7",
+        "bytes": 38656
+      },
+      "nid": "0x740fccd1",
+      "pc": "0x08a3a4cc",
+      "count_read_pc": "0x08a3a518",
+      "total_status_store_pc": "0x08a3a51c",
+      "null_target_error_pc": "0x08a3a564",
+      "evidence": "Retained original MPEG binary export/disassembly; array semantics come from caller code, not the SDK declaration. Lower original frontend still uses adopted native codec/ME dependencies.",
+      "sdk_count_reference": "https://raw.githubusercontent.com/pspdev/pspsdk/master/src/mpeg/pspmpeg.h",
+      "csc_target": "0x08a424c8"
+    },
+    "controls": {
+      "state-fixture.cpp": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\state-fixture.cpp",
+        "sha256": "48c6df5ada900cde10a95089bb29283d761b723e87b3c79d741c365937a8f803",
+        "bytes": 7842
+      },
+      "compiler.json": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\compiler.json",
+        "sha256": "f16cd2b4616a4e017d71aa87f898c3d1424dcdef5291428fb28c8b6f72e4424b",
+        "bytes": 4733
+      },
+      "state.stdout": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\state.stdout",
+        "sha256": "ab53146b45283e7bc845f763820860ffb58d0195e45c66a4be6ae714e2b75725",
+        "bytes": 771
+      },
+      "state.stderr": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\state.stderr",
+        "sha256": "82dc9a1beb5463edb6f3ff06c27dfc5a6a7cfa439d2a44b39c55f4a97ca0447c",
+        "bytes": 2580
+      },
+      "stop-fixture.cpp": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\stop-fixture.cpp",
+        "sha256": "01e31a268eb538f44554f8cb4d92778695453dcbdfc8d2eda40ef1d7a08f1bd1",
+        "bytes": 8102
+      },
+      "stop-compiler.json": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\stop-compiler.json",
+        "sha256": "dbfd851b6104959c39fc2409c9f2a0b08da76bcdcea1f117f57aebea059c03fb",
+        "bytes": 1706
+      },
+      "stop.stdout": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\stop.stdout",
+        "sha256": "6f875a80dbdfaf9cdfd696caf7e0f52ccb37138fd9a0fdb922ca5a094a4d1223",
+        "bytes": 118
+      },
+      "pool-admission-tests-01.stdout": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\pool-admission-tests-01.stdout",
+        "sha256": "1ebfa2d83906bfee2319de708adbd25ac39267507625a3893df76a14bc22ac64",
+        "bytes": 13704
+      }
+    },
+    "control_results": {
+      "admission": 23,
+      "real_codec_and_state": 7542,
+      "production_body_abi": 177,
+      "positive_real_drain_pictures": 1,
+      "wrong_Finish_negative_decodes_future_AUs": 7,
+      "scope": "ABI harness uses real function bodies with interface adapters; real-codec/state control is separate. Old zero-output and whole-source Finish controls fail. All4 pixel modes, repeat/null-array zero output, aliasing/partial errors and source ownership covered."
+    },
+    "state_format": {
+      "save_start": 9,
+      "movie_media_engine_section": 6,
+      "older_states": "safely rejected; no migration required",
+      "replay": "New decoder-only drain command; queued/acquired AUs, pending/current pictures and codec continuation checked."
+    },
+    "builds": {
+      "native": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\headless-native-01\\receipt.json",
+          "sha256": "ef173616b02b23dde202e582c1cb29228332020b689103cf2dd1dfc8c14dda81",
+          "bytes": 37758
+        },
+        "executable": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\headless-native-01\\installation\\PSPLLR.exe",
+          "sha256": "6b02e2076ec6a5773b95efba9e10cc8cf9201610893ecc9135a47529ac4f4472",
+          "bytes": 37749760
+        },
+        "exit_code": 0
+      },
+      "original-library": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\headless-original-library-01\\receipt.json",
+          "sha256": "35346072310378f18238a8125abea8e9bdf9c3857508788a5c6d571363b146ba",
+          "bytes": 38318
+        },
+        "executable": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\headless-original-library-01\\installation\\PSPLLR.exe",
+          "sha256": "e2b087fefa8a0f416b137d546762c84a60733fc4d30d846e50826df50fd54421",
+          "bytes": 37750272
+        },
+        "exit_code": 0
+      }
+    },
+    "routes": {
+      "route-native-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\route-native-state-01\\receipt.json",
+          "sha256": "f76be4192c23cb4b9046eab733182189b0a949eb6ba2c65aa109c1db4e6a72a6",
+          "bytes": 6532348
+        },
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\route-native-state-01\\group-current-build.ppst",
+          "sha256": "de88c6c23c2c072145b2b927b8dc451ab21dbf5a2726fd3a8877256eb230b2e7",
+          "bytes": 5787398
+        },
+        "exit_code": 0,
+        "operations": [
+          [
+            "verify",
+            22000000,
+            22001144
+          ],
+          [
+            "save",
+            22001144,
+            22201144
+          ],
+          [
+            "load",
+            22201144,
+            22084669
+          ],
+          [
+            "verify",
+            22084669,
+            22094755
+          ]
+        ],
+        "captures": 4,
+        "observed": "Actual movie/logo/animation continuation; no exact phase, final-frame or timing equivalence claim."
+      },
+      "route-native-cold-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\route-native-cold-state-01\\receipt.json",
+          "sha256": "fa65fc110560cde5df618262e1ab2c2b46210e6a3ddba4fbcb824086e5df59e5",
+          "bytes": 147132
+        },
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\route-native-state-01\\group-current-build.ppst",
+          "sha256": "de88c6c23c2c072145b2b927b8dc451ab21dbf5a2726fd3a8877256eb230b2e7",
+          "bytes": 5787398
+        },
+        "exit_code": 0,
+        "operations": [
+          [
+            "load",
+            0,
+            22001497
+          ],
+          [
+            "verify",
+            22001497,
+            22002948
+          ]
+        ],
+        "captures": 3,
+        "observed": "Actual movie/logo/animation continuation; no exact phase, final-frame or timing equivalence claim.",
+        "cold_capture_clock": {
+          "source_guest_seconds": 22,
+          "screenshot_elapsed_seconds": [
+            2.0,
+            6.0,
+            14.0
+          ],
+          "debugger_global_seconds": [
+            24.0,
+            28.0,
+            36.0
+          ],
+          "timeout_elapsed_seconds": 15.0
+        }
+      },
+      "route-original-state-01": {
+        "receipt": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\route-original-state-01\\receipt.json",
+          "sha256": "e6e31a282ddde0de6399f4c321e4f1d3baad1e7d540fb221793fac2fc0c2c0f2",
+          "bytes": 209494
+        },
+        "state": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract\\route-original-state-01\\group-current-build.ppst",
+          "sha256": "ac952f4351d60fb0302882867ce2b4c7f141780758146485788211d8b15bf68e",
+          "bytes": 4979588
+        },
+        "exit_code": 0,
+        "operations": [
+          [
+            "verify",
+            22000000,
+            22004675
+          ],
+          [
+            "save",
+            22004675,
+            22204675
+          ],
+          [
+            "load",
+            22204675,
+            22018068
+          ],
+          [
+            "verify",
+            22018068,
+            22029369
+          ]
+        ],
+        "captures": 4,
+        "observed": "Actual movie/logo/animation continuation; no exact phase, final-frame or timing equivalence claim."
+      }
+    },
+    "native_runtime": {
+      "stop_pc_calls_by_checkpoint": [
+        [
+          18,
+          0
+        ],
+        [
+          22,
+          1
+        ],
+        [
+          28,
+          1
+        ],
+        [
+          36,
+          1
+        ]
+      ],
+      "first_movie_submitted_units": 149,
+      "first_movie_take_count": 149,
+      "previous_first_movie_take_count": 148,
+      "first_movie_failed": false,
+      "scope": "Console outputs counter is Take calls, including discarded pictures. Runtime does not directly capture returned status, pointer-array memory or displayed final-frame parity. It proves reached Stop and useful continuation; source/codec/ABI controls establish the bounded repair."
+    },
+    "cpu_scope": "Canonical NativeXmbAot.inl SHA25640806904268ddaaef23aac24d5d48dcb7b53c80ab08448d6465e8418df85b9b7;68550 static instructions unchanged. Accepted residual retained, no candidate52 linking, no new coverage or performance claim.",
+    "review": "Same reused validation-only reviewer/root source, controls, canonical builds and all3 actual state/consumer routes bounded PASS.",
+    "limits": "HLE timing remains immediate/pre-existing and unqualified; no YCbCr, full natural EOS/drain, A/V quality, rewind/rollback, final-frame parity or final LLE/family equivalence. PSMFPlayer absent/unreached; original MPEG/PSMF still shares native lower services. None becomes a universal gate on eligible R4 work.",
+    "next": "Complete coherent PR/same-reviewer/root exact remote gate, then use existing optimization campaign beads-2wy8.1 and retained cost evidence to select ONE eligible held package against current native-default baseline. Leave52 unadopted/no more pairs. No new inventory or routine movie/stage replay; scripted death suffices and stage completion/progress-save requiring it awaits later human QA.",
+    "setup_failures": "Initial build wrapper used unsupported --result, failed before build. Initial automatic host selected SERVER without local fixture paths, failed before game launch; --out and compatible explicit local host pass. Raw failed logs retained, no engine-failure inference.",
+    "retained_temporary": [
+      "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source22-stop-contract",
+      "Owned mutable source-owned20-production; passing binaries/states/fixtures/raw evidence retained. Preserve held cache/candidates, GoW and owner data."
     ]
   }
 }
