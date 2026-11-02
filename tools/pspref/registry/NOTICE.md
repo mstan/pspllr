@@ -1,6 +1,6 @@
 # Adopted Registry write adapter provenance
 
-The existing-integer image adapter in `registry_integer_image.h` extends
+The existing-key typed image adapter in `registry_integer_image.h` extends
 PSPRecomp's separately compared read-only
 [`registry_image.hpp`](../../native_kernel/registry_image.hpp). The on-disk
 header, directory, key and folded-SHA-1 format derives from Jpcsp's
@@ -25,6 +25,18 @@ MIT notices. SDK headers and libraries retain the SDK's terms; their exact
 inputs are recorded by the caller builder. The private build receipts retain
 the upstream checkout, frozen changed sources, producers, dependencies and
 executable identities. These changes are outside strict runtime targets.
+
+PSPRecomp changes, November 1, 2026: checked reads and in-place updates of
+existing STRING/BINARY payload allocations, preserving their type, capacity,
+allocation addresses and unrelated/slack bytes. The adopted Registry's same
+overlay and filesystem carry typed values and pending writes. Key/category
+allocation, crash-atomic flash transactions and physical flash durability are
+not implemented by this extension.
+
+The reached original-firmware typed caller accepts exact declared STRING bytes,
+including padding after an early NUL and unterminated full-capacity payloads.
+The adapter does not append, trim or require a STRING terminator. BINARY values
+likewise retain their exact byte count, including embedded NUL bytes.
 
 Binary distribution of the combined component must carry the applicable
 notices, GPL text and complete corresponding source/build materials. Owned

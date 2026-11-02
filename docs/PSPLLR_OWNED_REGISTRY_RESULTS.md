@@ -135,3 +135,44 @@ The earlier full-image OCR false rejection of visible Photo Settings is retained
 Edit now reuses reload's existing reviewed region/vocabulary check; Normal/Fast
 and persistence assertions are unchanged. Private Source25 evidence is under
 `owned-mmx-movie-r3-20261030/source25-registry-counterpart` on G:.
+
+
+## Source39: native STRING/BINARY persistence (November 1)
+
+Existing STRING and BINARY values now load from the owned original-format image
+and persist through the native provider's existing flush path. Dirty state and
+physical capacity stay in the authoritative Registry overlay. Flush updates the
+existing payload, declared size and directory checksum while preserving other
+keys, allocations and slack. New key/category allocation remains unqualified;
+these scoped block writes do not promise crash-atomic flash durability.
+
+Actual original processing exposed a correctness bug in the inherited STRING
+setter: it appended a terminator. Sony's measured setter preserves exactly the
+caller-declared bytes, including early-NUL padding and full unterminated data.
+The native setter and image adapter now retain those exact bytes. The BINARY
+case grows from two to three bytes, then shrinks to two while retaining stale
+slack exactly as the original does.
+
+The current native and build-selected original providers agree on all 39 writer
+and 10 fresh-reader calls for one existing STRING and one BINARY key. Returns,
+arguments, all 328 before/after caller bytes, ABI/thread ordering and every complete
+per-call IREG/DREG phase agree. Each reader uses only its own provider's terminal
+writer files, in a distinct process. Three report-only return/padding/ABI mutants
+are rejected. Actual firmware imports/body execution are observed; the original
+frontend still shares native lower kernel/filesystem services.
+
+Updated compiled image checks pass for 91 STRING and 29 BINARY keys, original
+integer file effects, accepted raw-byte shapes, capacity/type/checksum rejection
+and unrelated-data preservation. Genuine native XMB repeats Normal-to-Fast,
+reopen/picker-cancel and fresh-process Fast persistence; root viewed the actual
+captures. Current-build measure/write/verify consistency passes. VSH save/load
+remains refused. SDK reports complete before intentional harness termination;
+exit 1 there is not a normal host exit. Muted/capped runs prove no speedup.
+
+Both current builds retain 45 runtime inputs and differ only in Registry selection
+and the owned entry. Relative to the qualified Source34 native build, only the
+Registry implementation and image header change. Exact identities and scoped
+limits are in the existing [Registry evidence](reference-results/PSPLLR-OWNED-REGISTRY-R2-20261030.json)
+under `source39_typed_persistence`; private raw evidence is retained under
+`source39-implementation-burndown`. Review/publication is tracked by
+`beads-tud.30.17.20`. Broader H6, independent full LLE and final release remain open.

@@ -660,5 +660,120 @@
     "Other types/new keys/categories, invalid pointers/flush handles/permissions, concurrency/callback/wakeup order, exact elapsed time and physical flash durability",
     "Interactive presentation/input, audio/A-V, cadence and matched per-consumer performance"
   ],
-  "review_PR_remote_status": "Tracked separately in Beads; this receipt records functional evidence"
+  "review_PR_remote_status": "Tracked separately in Beads; this receipt records functional evidence",
+  "source39_typed_persistence": {
+    "status": "BOUNDED_EXISTING_STRING_BINARY_PERSISTENCE_FUNCTIONAL_PASS",
+    "issue": "beads-tud.30.17.20",
+    "framework_base": "62bc2f22c1a3009572b8a535839922060f7369a6",
+    "default_native": true,
+    "maintained_build_selected_original": true,
+    "source_files": [
+      {
+        "relative": "tools/pspref/xmb_registry_store.py",
+        "bytes": 10721,
+        "sha256": "c45a25426bb668174a11136e48f09893f60aabc10a15f1d6dc072710eccd6399"
+      },
+      {
+        "relative": "tools/pspref/registry/registry_integer_image.h",
+        "bytes": 16855,
+        "sha256": "6b3947c87a0378aff5218aee3f10fdecbf62a367de7d645f39844e9a04da8bc8"
+      },
+      {
+        "relative": "tools/pspref/registry/integer_image_test.cpp",
+        "bytes": 9447,
+        "sha256": "03f93f391a0f66d27a9ff2863b10e6a278f2e4eefa85dc3080bb79a5ea5ce6b3"
+      },
+      {
+        "relative": "tools/pspref/registry/NOTICE.md",
+        "bytes": 2835,
+        "sha256": "b90d74abc9cce9ab60edb4b0b1b6b83fb7a417a211684118f641502c57950dbe"
+      }
+    ],
+    "keys": [
+      {
+        "category": "/CONFIG/INFOBOARD",
+        "key": "locale_lang",
+        "type": "STR",
+        "allocation_bytes": 32,
+        "original_declared_bytes": 14,
+        "observed_writes": "32B early NUL+nonzero padding;32B unterminated;31R+NUL"
+      },
+      {
+        "category": "/CONFIG/VIDEO",
+        "key": "menu_language",
+        "type": "BIN",
+        "allocation_bytes": 32,
+        "observed_writes": "3B 5a00e1 then2B 5a00; original stale e1 slack preserved"
+      }
+    ],
+    "actual_writer_operations_per_provider": 39,
+    "actual_fresh_reader_operations_per_provider": 10,
+    "comparison": {
+      "artifact": "registry-comparison-01.json",
+      "bytes": 6574,
+      "sha256": "baf0ab3c288e4c8e6fae466c480be08bfa6bc24df3a0209ea57cd5e4cc8c9607"
+    },
+    "same_provider_fresh_process_files_only": true,
+    "all328B_caller_windows_and_each_complete_file_phase_match": true,
+    "report_only_controls": [
+      "return",
+      "typed-padding",
+      "ABI"
+    ],
+    "image_tests": {
+      "existing_fixture_strings": 91,
+      "existing_fixture_binaries": 29,
+      "original_integer_effect_and_actual_typed_shapes_pass": true,
+      "receipt": {
+        "artifact": "registry-controls-02/receipt.json",
+        "bytes": 6396,
+        "sha256": "6d3347cb6ad48c45af0526c7dc998003985b6932106dc8823903fd53446c76d8"
+      }
+    },
+    "builds": [
+      {
+        "selection": "native",
+        "receipt": {
+          "artifact": "registry-headless-native-01/receipt.json",
+          "bytes": 35497,
+          "sha256": "9c0baecca187a3ce9868137661b3c181dee8d69402cea9c5941448dd314aac5e"
+        },
+        "executable": {
+          "bytes": 51395072,
+          "sha256": "175d8f6b0763e491c3b5fbcb54903e184737acd77370f5725a2e2616dbcd3c2e"
+        },
+        "frozen_runtime_inputs": 45
+      },
+      {
+        "selection": "original",
+        "receipt": {
+          "artifact": "registry-headless-original-01/receipt.json",
+          "bytes": 35587,
+          "sha256": "eae3ad2e9ef8d443f77022b2dda8769c1ec8171106f0a70ea0ac6f864673a68a"
+        },
+        "executable": {
+          "bytes": 51392000,
+          "sha256": "200364c4a984552dfc3ea9f91ec24d56c0a841d7f6b4a20d4c58ecdba5601032"
+        },
+        "frozen_runtime_inputs": 45
+      }
+    ],
+    "consumer": {
+      "native_xmb_edit_reopen_picker_cancel_fresh_reload_pass": true,
+      "root_actual_images_reviewed": [
+        "registry-ui-native-01-edit-menu/fast-applied.png",
+        "registry-ui-native-01-edit-menu/fast-picker-cancelled.png",
+        "registry-ui-native-01-reload-menu/photo-submenu.png"
+      ],
+      "serializer_scope": "Actual current-build measure/write/verify consistency; VSH save/load remains refused"
+    },
+    "limits": [
+      "One actual STR and one BIN API contract; broad errors/new allocation/Registry-family closure unqualified.",
+      "Original firmware frontend shares native lower kernel/filesystem providers; not independent full LLE or hardware.",
+      "Synchronous scoped block writes are not crash-atomic flash durability.",
+      "Muted/capped functional runs establish no performance win.",
+      "SDK fixtures naturally complete reports then idle; harness termination exit1 is expected, not normal host exit0.",
+      "Existing owner windows, saves, package delivery and strategy branch unchanged; release remains open."
+    ]
+  }
 }

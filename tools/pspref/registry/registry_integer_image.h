@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// PSP Registry existing-integer directory/key adapter. Format adapted from the GPL-3.0-or-
+// PSP Registry existing-key typed directory/key adapter. Format adapted from the GPL-3.0-or-
 // later RegistryHeader/RegistryDirectoryHeader/RegistryKeyEntry in the recorded external reference at
 // cd20cf312b358b4260f26f6754f9c62926c70ba6. No HLE defaults or Registry API
 // semantics are imported. See the final integration's provenance notice.
@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace native_registry {
@@ -46,7 +47,12 @@ inline RegistryDigest RegistryHash(const std::vector<std::uint8_t> &v){RegistryS
 class RegistryImage {
 #ifdef PSP_REGISTRY_KEY_FAMILY
 public:
-    struct Key { std::uint8_t type; std::uint32_t integer_value; };
+    struct Key {
+        std::uint8_t type = 0;
+        std::uint32_t integer_value = 0;
+        std::vector<std::uint8_t> payload;
+        std::size_t capacity = 0;
+    };
 #endif
 private:
     struct Directory {
@@ -197,6 +203,7 @@ public:
 
         std::optional<Key> result;
         std::set<std::string> key_names;
+        std::vector<std::pair<std::size_t, std::size_t>> value_spans;
         for (std::uint32_t entry = 1; entry <= occupied_rows; ++entry) {
             const auto offset = std::size_t(entry) * key_entry_size;
             const auto type = static_cast<std::uint8_t>(read(blocks, offset, 1));
@@ -207,13 +214,33 @@ public:
             if (key_name.empty()) throw std::runtime_error("empty Registry key name");
             if (!key_names.emplace(key_name).second)
                 throw std::runtime_error("duplicate Registry key name");
-            if (key_name != name) continue;
-            result = Key{type, type == 2 ? read(blocks, offset + 28, 4) : 0u};
+            Key key;
+            key.type = type;
+            if (type == 2) {
+                key.integer_value = read(blocks, offset + 28, 4);
+                key.capacity = 4;
+            } else if (type == 3 || type == 4) {
+                const auto size = read(blocks, offset + 28, 2);
+                key.capacity = std::size_t(blocks[offset + 30]) * key_entry_size;
+                const auto start = std::size_t(blocks[offset + 31]) * key_entry_size;
+                if (size > key.capacity || start > blocks.size() || key.capacity > blocks.size() - start ||
+                    (key.capacity && start < (occupied_rows + 1) * key_entry_size))
+                    throw std::runtime_error("Registry value outside owned allocation");
+                if (key.capacity) {
+                    const auto end = start + key.capacity;
+                    for (const auto &span : value_spans)
+                        if (start < span.second && span.first < end)
+                            throw std::runtime_error("overlapping Registry value allocations");
+                    value_spans.emplace_back(start, end);
+                }
+                key.payload.assign(blocks.begin() + start, blocks.begin() + start + size);
+            }
+            if (key_name == name) result = std::move(key);
         }
         return result;
     }
-    std::map<std::string,std::map<std::string,std::uint32_t>> integers(const std::vector<std::uint8_t> &data) const {
-        std::map<std::string,std::map<std::string,std::uint32_t>> result;
+    std::map<std::string,std::map<std::string,Key>> values(const std::vector<std::uint8_t> &data) const {
+        std::map<std::string,std::map<std::string,Key>> result;
         for(const auto &entry:directories_){
             // Validate this complete table/checksum before inspecting any rows.
             (void)find_key(entry.first,"__validate__",data);
@@ -223,21 +250,29 @@ public:
             for(auto b:entry.second.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(b)*512,data.begin()+(std::size_t(b)+1)*512);
             auto count=std::max<std::uint32_t>(entry.second.child_count,read(bytes,8,2)-1);
             for(std::size_t i=1;i<=count;++i){
-                auto offset=i*32;if(bytes[offset]!=2)continue;std::string name;
+                auto offset=i*32;if(bytes[offset]<2 || bytes[offset]>4)continue;std::string name;
                 for(unsigned j=0;j<27 && bytes[offset+1+j];++j)name.push_back(char(bytes[offset+1+j]));
-                result[path][name]=read(bytes,offset+28,4);
+                result[path][name]=*find_key(entry.first,name,data);
             }
         }
         return result;
     }
+    std::map<std::string,std::map<std::string,std::uint32_t>> integers(const std::vector<std::uint8_t> &data) const {
+        std::map<std::string,std::map<std::string,std::uint32_t>> result;
+        for (const auto &directory : values(data))
+            for (const auto &key : directory.second)
+                if (key.second.type == 2) result[directory.first][key.first] = key.second.integer_value;
+        return result;
+    }
     const std::vector<std::uint16_t> &blocks(std::uint16_t id) const {return directories_.at(id).blocks;}
 
-    // Mutate an existing type-2 key only. New categories/key allocation and
-    // other types retain their separately unqualified adopted implementation.
-    bool write_integer(std::uint16_t directory_id,std::string_view name,std::uint32_t value,
+    // Mutate only an existing key's value/size and checksum. Allocation, type,
+    // directory layout, slack bytes and unrelated keys remain unchanged.
+    bool write_value(std::uint16_t directory_id,std::string_view name,const Key &value,
                        std::vector<std::uint8_t> &data) const {
         const auto key=find_key(directory_id,name,data);
-        if(!key || key->type!=2)return false;
+        if(!key || key->type!=value.type || value.type<2 || value.type>4)return false;
+        if(value.type!=2 && value.payload.size()>key->capacity)return false;
         const auto &directory=directories_.at(directory_id);
         std::vector<std::uint8_t> bytes;
         for(auto block:directory.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(block)*512,data.begin()+(std::size_t(block)+1)*512);
@@ -246,7 +281,16 @@ public:
         for(std::size_t i=1;i<=count;++i){
             const auto offset=i*32;std::string actual;
             for(unsigned j=0;j<27 && bytes[offset+1+j];++j)actual.push_back(char(bytes[offset+1+j]));
-            if(actual==name){for(unsigned j=0;j<4;++j)bytes[offset+28+j]=std::uint8_t(value>>(j*8));found=true;break;}
+            if(actual==name){
+                if(value.type==2){
+                    for(unsigned j=0;j<4;++j)bytes[offset+28+j]=std::uint8_t(value.integer_value>>(j*8));
+                }else{
+                    const auto start=std::size_t(bytes[offset+31])*32;
+                    std::copy(value.payload.begin(),value.payload.end(),bytes.begin()+start);
+                    for(unsigned j=0;j<2;++j)bytes[offset+28+j]=std::uint8_t(value.payload.size()>>(j*8));
+                }
+                found=true;break;
+            }
         }
         if(!found)throw std::runtime_error("Validated Registry key disappeared");
         std::fill(bytes.begin()+14,bytes.begin()+18,std::uint8_t{});
@@ -256,6 +300,11 @@ public:
         for(std::size_t i=0;i<directory.blocks.size();++i)
             std::copy_n(bytes.begin()+i*512,512,data.begin()+std::size_t(directory.blocks[i])*512);
         return true;
+    }
+    bool write_integer(std::uint16_t directory_id,std::string_view name,std::uint32_t value,
+                       std::vector<std::uint8_t> &data) const {
+        Key key;key.type=2;key.integer_value=value;
+        return write_value(directory_id,name,key,data);
     }
 #endif
 };
