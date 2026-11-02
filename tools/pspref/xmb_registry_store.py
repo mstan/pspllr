@@ -285,6 +285,41 @@ def allocated_keys(text):
     return text[:a]+block+text[b:]
 
 
+def root_lifetime(text):
+    """Measured shared root references in the same adopted Registry state."""
+    a=text.index('int sceRegOpenRegistry(');b=text.index('\nint sceRegCloseRegistry(',a)
+    block=text[a:b]
+    anchor='\tif (!EnsureOwnedRegistryValues()) return hleLogError(Log::sceReg, -1, "Invalid owned Registry input");'
+    block=replace_once(block,anchor,anchor+r'''
+    // The original entry tests modes1 and2 before publishing its root handle.
+    // Preserve adopted owned-image admission order; combined image/mode errors
+    // and other RegParam names/types are outside the retained caller floor.
+    if (mode != 1 && mode != 2)
+        return hleLogError(Log::sceReg, (int)0x80084e27, "Invalid Registry open mode");
+    if (g_openRegistryCount < 0 || g_openRegistryCount == 0x7fffffff)
+        return hleLogError(Log::sceReg, -1, "Registry root reference overflow");''')
+    text=text[:a]+block+text[b:]
+    a=text.index('int sceRegCloseRegistry(');b=text.index('\nint sceRegFlushRegistry(',a)
+    block=text[a:b]
+    block=replace_once(block,'\tif (regHandle != 0) {',
+        '\tif (regHandle != 0 || g_openRegistryCount <= 0) {')
+    block=replace_once(block,'\tif (g_openRegistryCount > 0) {\n\t\tg_openRegistryCount--;\n\t}',
+        '\t--g_openRegistryCount;')
+    text=text[:a]+block+text[b:]
+    a=text.index('void __RegDoState(');b=text.index('// Registry level',a)
+    block=text[a:b]
+    anchor='        std::set<std::string> paths;'
+    block=replace_once(block,anchor,r'''
+        // No layout change or migration. Initial mode0 has no live references;
+        // successful opens use mode1/2 and a nonnegative existing counter.
+        if (g_openRegistryCount < 0 || g_openRegistryMode < 0 || g_openRegistryMode > 2 ||
+            (g_openRegistryCount > 0 && g_openRegistryMode == 0)) {
+            p.SetError(p.ERROR_FAILURE);return;
+        }
+'''+anchor)
+    return text[:a]+block+text[b:]
+
+
 def render(root,header=None):
     from xmb_build import GIT
     text=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+TRACKED]).decode()
@@ -349,5 +384,6 @@ def render(root,header=None):
         text=text[:a]+block+text[b:]
     text=category_lifetime(text)
     text=allocated_keys(text)
+    text=root_lifetime(text)
     header=header if header is not None else (Path(__file__).with_name('registry')/'registry_integer_image.h').read_bytes()
     return {TRACKED:text.encode(),HEADER:header}
