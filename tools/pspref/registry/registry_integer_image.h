@@ -52,6 +52,7 @@ public:
         std::uint32_t integer_value = 0;
         std::vector<std::uint8_t> payload;
         std::size_t capacity = 0;
+        std::uint32_t ordinal = 0;  // Stable descriptor position inside this category.
     };
 #endif
 private:
@@ -216,6 +217,7 @@ public:
                 throw std::runtime_error("duplicate Registry key name");
             Key key;
             key.type = type;
+            key.ordinal = entry;
             if (type == 2) {
                 key.integer_value = read(blocks, offset + 28, 4);
                 key.capacity = 4;
@@ -300,6 +302,68 @@ public:
         for(std::size_t i=0;i<directory.blocks.size();++i)
             std::copy_n(bytes.begin()+i*512,512,data.begin()+std::size_t(directory.blocks[i])*512);
         return true;
+    }
+    // Append within the existing directory's owned blocks. The actual original
+    // PRX allocation case changes DREG metadata only; IREG remains byte-identical.
+    // No new category, data-block growth, deletion/reuse or format conversion.
+    bool allocate_value(std::uint16_t directory_id,std::string_view name,const Key &value,
+                        std::vector<std::uint8_t> &data,Key *allocated=nullptr) const {
+        if(name.empty() || name.size()>27 || name.find('\0')!=std::string_view::npos ||
+           value.type<2 || value.type>4 || find_key(directory_id,name,data))return false;
+        const auto &directory=directories_.at(directory_id);
+        std::vector<std::uint8_t> bytes;
+        for(auto block:directory.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(block)*512,data.begin()+(std::size_t(block)+1)*512);
+        const std::size_t slots=bytes.size()/32;
+        const auto count=read(bytes,8,2),free_count=read(bytes,6,2),free_data=read(bytes,10,2),last=read(bytes,12,2);
+        if(!count || count>=slots || read(bytes,0,2)!=slots-1 || read(bytes,2,2)!=directory.blocks.size() ||
+           read(bytes,4,2)!=32 || last!=count-1 || directory.child_count>last || free_data>=slots)return false;
+        const std::size_t capacity=value.type==2?4:value.capacity;
+        if(value.type!=2 && (capacity%32 || capacity>bytes.size() || value.payload.size()>capacity || value.payload.size()>65535))return false;
+        const std::size_t value_slots=value.type==2?0:capacity/32;
+        if(value_slots>255 || free_count<value_slots+1 || value_slots>free_data+1)return false;
+        const std::size_t start=value_slots?free_data+1-value_slots:0;
+        const std::size_t row=count;
+        if(value_slots && start<=row)return false;
+        auto used=[&](std::size_t n){return (bytes[18+n/8]&(0x80u>>(n%8)))!=0;};
+        // Validate the allocation bitmap against all existing descriptors/value
+        // spans, so stale or inconsistent free metadata cannot overwrite a key.
+        std::vector<bool> occupied(slots,false);
+        for(std::size_t n=0;n<count;++n)occupied[n]=true;
+        for(std::size_t n=1;n<count;++n){
+            auto type=bytes[n*32];if(type!=3 && type!=4)continue;
+            const std::size_t first=bytes[n*32+31],length=bytes[n*32+30];
+            if(first>slots || length>slots-first)return false;
+            for(std::size_t j=first;j<first+length;++j){if(occupied[j])return false;occupied[j]=true;}
+        }
+        std::size_t observed_free=0;
+        for(std::size_t n=0;n<slots;++n){if(used(n)!=occupied[n])return false;observed_free+=!occupied[n];}
+        if(observed_free!=free_count || used(row))return false;
+        for(std::size_t n=start;value_slots && n<start+value_slots;++n)if(used(n))return false;
+        auto put=[&](std::size_t offset,std::uint32_t v,unsigned width){for(unsigned j=0;j<width;++j)bytes[offset+j]=std::uint8_t(v>>(j*8));};
+        auto mark=[&](std::size_t n){bytes[18+n/8]|=std::uint8_t(0x80u>>(n%8));};
+        std::fill_n(bytes.begin()+row*32,32,std::uint8_t{});
+        bytes[row*32]=value.type;std::copy(name.begin(),name.end(),bytes.begin()+row*32+1);
+        if(value.type==2)put(row*32+28,value.integer_value,4);
+        else {
+            put(row*32+28,(std::uint32_t)value.payload.size(),2);
+            bytes[row*32+30]=(std::uint8_t)value_slots;bytes[row*32+31]=(std::uint8_t)start;
+            std::copy(value.payload.begin(),value.payload.end(),bytes.begin()+start*32);
+        }
+        mark(row);for(std::size_t n=start;value_slots && n<start+value_slots;++n)mark(n);
+        put(6,free_count-(std::uint32_t)value_slots-1,2);put(8,count+1,2);
+        put(10,free_data-(std::uint32_t)value_slots,2);put(12,(std::uint32_t)row,2);
+        std::fill(bytes.begin()+14,bytes.begin()+18,std::uint8_t{});
+        const auto digest=RegistryHash(bytes);std::uint32_t folded=0;
+        for(unsigned j=0;j<20;++j)folded^=std::uint32_t(digest.bytes[j])<<((j/5)*8);
+        put(14,folded,4);
+        auto changed=data;
+        for(std::size_t n=0;n<directory.blocks.size();++n)
+            std::copy_n(bytes.begin()+n*512,512,changed.begin()+std::size_t(directory.blocks[n])*512);
+        auto checked=find_key(directory_id,name,changed);
+        if(!checked || checked->type!=value.type || checked->capacity!=capacity ||
+           (value.type==2?checked->integer_value!=value.integer_value:checked->payload!=value.payload))return false;
+        if(allocated)*allocated=std::move(*checked);
+        data.swap(changed);return true;
     }
     bool write_integer(std::uint16_t directory_id,std::string_view name,std::uint32_t value,
                        std::vector<std::uint8_t> &data) const {

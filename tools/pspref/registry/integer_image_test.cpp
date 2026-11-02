@@ -39,7 +39,7 @@ static void require_preserved(const std::vector<std::uint8_t> &index,const std::
 }
 int main(int argc,char **argv){
     try{
-        if(argc!=4)throw std::runtime_error("Use index, before-data and original after-data");
+        if(argc!=4 && argc!=5)throw std::runtime_error("Use index, before-data, original integer after-data and optional original allocation after-data");
         auto index=file(argv[1]),before=file(argv[2]),expected=file(argv[3]);
         native_registry::RegistryImage image(index,before);
         auto values=image.integers(before);auto id=image.find_directory("/CONFIG/PHOTO");
@@ -127,6 +127,39 @@ int main(int argc,char **argv){
             native_registry::RegistryImage fresh(index,raw);
             require(fresh.find_key(*binId,"menu_language",raw)->payload==payload,"Original BIN byte count differs");
             require_preserved(index,prior,raw,*binId,"menu_language",payload.size());
+        }
+        if(argc==5){
+            // The Source42 original caller created these in this order. Compare
+            // the complete DREG, including allocation metadata and slack bytes.
+            auto bytes=before;
+            const char *names[]={"__pspllr_i42","__pspllr_s42","__pspllr_b42"};
+            const std::vector<std::uint8_t> payloads[]={
+                {},{0x65,0x6e,0,0xa5,0xa5,0xa5,0xa5,0xa5},{0x5a,0,0xe1}};
+            for(unsigned i=0;i<3;++i){
+                native_registry::RegistryImage::Key value;
+                value.type=std::uint8_t(i+2);value.capacity=i?32:4;
+                if(i)value.payload.assign(i==1?8:3,0);
+                require(image.allocate_value(*id,names[i],value,bytes),"Original new-key allocation rejected");
+                const auto initial=image.find_key(*id,names[i],bytes);
+                require(initial && initial->type==value.type && initial->integer_value==0 &&
+                    initial->capacity==value.capacity && initial->payload==value.payload,"New key not zero initialized");
+                if(i)value.payload=payloads[i];else value.integer_value=0x13572468;
+                require(image.write_value(*id,names[i],value,bytes),"New-key value write rejected");
+            }
+            require(bytes==file(argv[4]),"Allocated complete image differs from original module");
+            native_registry::RegistryImage reload(index,bytes);
+            const auto all=reload.values(bytes);
+            for(const auto &directory:initial)for(const auto &entry:directory.second){
+                const auto &same=all.at(directory.first).at(entry.first);
+                require(same.type==entry.second.type && same.integer_value==entry.second.integer_value &&
+                    same.capacity==entry.second.capacity && same.payload==entry.second.payload,"Allocation changed existing key");
+            }
+            auto unchanged=bytes;
+            native_registry::RegistryImage::Key bad;bad.type=2;bad.capacity=4;
+            require(!image.allocate_value(*id,names[0],bad,bytes) && bytes==unchanged,"Duplicate allocation changed bytes");
+            bad.type=3;bad.capacity=1024;bad.payload.assign(8,0);
+            require(!image.allocate_value(*id,"__oversize__",bad,bytes) && bytes==unchanged,"Unsupported allocation changed bytes");
+            std::cout<<"Original complete allocated INT/STR/BIN image matched; fresh parse, existing values and atomic rejection passed\n";
         }
         std::cout<<"Original integer file effect matched; "<<strings<<" string and "<<binaries
             <<" binary keys: full-capacity/raw STR, shrink, fresh image read, preserved unrelated values/blocks; type/size/checksum errors rejected; original STR3/BIN2 accepted shapes exact\n";

@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 
 from xmb_foundation import checked, pin, write
@@ -156,6 +157,17 @@ def main():
         if key in base:
             overlay[key] = base[key]
     files, tracked = render(root, overlay)
+    if args.update_overlay:
+        # The previous selection was validated before any mutation. Restore
+        # tracked donor files owned only by that selection (e.g. window host
+        # project changes when selecting headless). Keep the closure check.
+        from xmb_build import GIT
+        donor_paths = set(git(root, 'ls-files').splitlines())
+        for row in previous['files']:
+            name = row['relative']
+            if name not in files and name in donor_paths:
+                (root / name).write_bytes(subprocess.check_output(
+                    [str(GIT), '-C', str(root), 'show', 'HEAD:' + name]))
     for name, data in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)

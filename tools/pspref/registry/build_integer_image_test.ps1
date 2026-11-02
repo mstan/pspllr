@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Before,
     [Parameter(Mandatory=$true)][string]$OriginalAfter,
     [Parameter(Mandatory=$true)][string]$Output,
-    [string]$Compiler='C:\msys64\mingw64\bin\g++.exe'
+    [string]$Compiler='C:\msys64\mingw64\bin\g++.exe',
+    [string]$AllocationAfter
 )
 $ErrorActionPreference='Stop'
 function Pin-File([string]$Path) {
@@ -30,17 +31,19 @@ if($LASTEXITCODE){throw 'Codec test compilation failed; diagnostics retained'}
 $taskPathBefore=$env:PATH
 try {
     $env:PATH=(Split-Path -Parent $Compiler)+';'+$taskPathBefore
-    & $taskExe $Index $Before $OriginalAfter *> (Join-Path $taskOut 'test.log')
+    $taskInputs=@($Index,$Before,$OriginalAfter)
+    if($AllocationAfter){$taskInputs+=$AllocationAfter}
+    & $taskExe @taskInputs *> (Join-Path $taskOut 'test.log')
     $taskExit=$LASTEXITCODE
 } finally {$env:PATH=$taskPathBefore}
 $taskReceipt=@{schema='psprecomp.registry-integer-codec-test.v1';exit_code=$taskExit;
-    command=@($Compiler)+$taskArgs;test_command=@($taskExe,$Index,$Before,$OriginalAfter);
+    command=@($Compiler)+$taskArgs;test_command=@($taskExe)+$taskInputs;
     sources=@('registry_integer_image.h','integer_image_test.cpp','build_integer_image_test.ps1')|ForEach-Object {Pin-File (Join-Path $taskOut $_)};
     dependencies=@('Common\Crypto\sha1.h','Common\Crypto\sha1.cpp')|ForEach-Object {Pin-File (Join-Path $taskRoot $_)};
     compiler=Pin-File $Compiler;executable=Pin-File $taskExe;
-    inputs=@($Index,$Before,$OriginalAfter)|ForEach-Object {Pin-File $_};
+    inputs=$taskInputs|ForEach-Object {Pin-File $_};
     outputs=@('build.log','test.log')|ForEach-Object {Pin-File (Join-Path $taskOut $_)};
-    scope='Actual original integer/checksum file effect; missing-key mutation and invalid checksums reject. Not an API or full Registry qualification.'}
+    scope='Actual original integer/checksum effect, existing typed writes and optional complete allocated-key image; atomic codec rejection and preserved unrelated values. Not an API or full Registry qualification.'}
 $taskReceipt|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $taskOut 'receipt.json') -Encoding utf8
 if($taskExit){throw 'Codec test failed; diagnostics retained'}
 Get-Content -LiteralPath (Join-Path $taskOut 'test.log')

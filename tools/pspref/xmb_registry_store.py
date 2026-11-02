@@ -51,6 +51,7 @@ static bool EnsureOwnedRegistryValues() {
                         value.intValue=(int)value.str.size();
                     }
                     value.ownedCapacity=(u32)key.second.capacity;
+                    value.ownedOrder=key.second.ordinal;
                     merged[path][key.first]=value;
                 }
             }
@@ -58,6 +59,45 @@ static bool EnsureOwnedRegistryValues() {
         } catch(const std::exception &) {return false;}
     }
     g_ownedValuesInitialized=true;InvalidateMergedCache();return true;
+}
+static native_registry::RegistryImage::Key OwnedImageValue(const OverlayValue &value) {
+    native_registry::RegistryImage::Key key;key.type=(u8)value.type;
+    key.integer_value=(u32)value.intValue;key.capacity=value.ownedCapacity;
+    if(key.type==3 || key.type==4)key.payload.assign(value.str.begin(),value.str.end());
+    return key;
+}
+static bool PrepareOwnedCreated(const native_registry::RegistryImage &image,std::vector<u8> &data,const std::string *selected) {
+    struct Pending {std::string path,name;OverlayValue *value;};std::vector<Pending> pending;
+    for(auto &directory:g_overlay){
+        if(selected && directory.first!=*selected)continue;
+        for(auto &key:directory.second)if(key.second.ownedCreated)pending.push_back({directory.first,key.first,&key.second});
+    }
+    std::sort(pending.begin(),pending.end(),[](const Pending &a,const Pending &b){
+        return a.path!=b.path ? a.path<b.path : a.value->ownedOrder<b.value->ownedOrder;
+    });
+    for(const auto &key:pending){
+        auto id=image.find_directory("/"+key.path);if(!id)return false;
+        auto value=OwnedImageValue(*key.value);auto prior=image.find_key(*id,key.name,data);
+        if(prior){ // Retry after an incomplete host write must not allocate twice.
+            if(prior->ordinal!=key.value->ownedOrder || prior->type!=value.type || prior->capacity!=value.capacity ||
+               !image.write_value(*id,key.name,value,data))return false;
+        }else{
+            native_registry::RegistryImage::Key allocated;
+            if(!image.allocate_value(*id,key.name,value,data,&allocated) || allocated.ordinal!=key.value->ownedOrder)return false;
+        }
+    }
+    return true;
+}
+static bool ReserveOwnedKey(const std::string &path,const std::string &name,OverlayValue &value) {
+    std::vector<u8> index,data;if(ReadOwnedRegistry(index,data)!=1)return false;
+    try{
+        native_registry::RegistryImage image(index,data);
+        if(!PrepareOwnedCreated(image,data,nullptr))return false;
+        auto id=image.find_directory("/"+path);if(!id)return false;
+        native_registry::RegistryImage::Key allocated;
+        if(!image.allocate_value(*id,name,OwnedImageValue(value),data,&allocated))return false;
+        value.ownedOrder=allocated.ordinal;value.ownedCapacity=(u32)allocated.capacity;return true;
+    }catch(const std::exception &){return false;}
 }
 static bool FlushOwnedRegistry(const std::string *selected) {
     std::string selectedPath=selected ? *selected : std::string();
@@ -69,18 +109,21 @@ static bool FlushOwnedRegistry(const std::string *selected) {
     if(!dirty)return true;
     std::vector<u8> index,data;int loaded=ReadOwnedRegistry(index,data);
     if(loaded<0)return false;
-    if(!loaded)return true;  // Existing no-NAND adopted mode; not a persistence qualification.
+    if(!loaded){
+        for(const auto &directory:g_overlay)if(!selected || selectedPath==directory.first)
+            for(const auto &key:directory.second)if(key.second.ownedDirty && key.second.ownedCapacity!=0xffffffffu)return false;
+        return true; // Legacy never-owned no-NAND mode; never allocated-key success.
+    }
     std::set<std::uint16_t> blocks;std::vector<OverlayValue *> committed;
     try {
         native_registry::RegistryImage image(index,data);
+        if(!PrepareOwnedCreated(image,data,selected ? &selectedPath : nullptr))return false;
         for(auto &directory:g_overlay){
             if(selected && selectedPath!=directory.first)continue;
             for(auto &key:directory.second){
                 if(!key.second.ownedDirty)continue;
                 auto id=image.find_directory("/"+directory.first);
-                native_registry::RegistryImage::Key value;value.type=(u8)key.second.type;
-                value.integer_value=(u32)key.second.intValue;
-                if(value.type==3 || value.type==4)value.payload.assign(key.second.str.begin(),key.second.str.end());
+                auto value=OwnedImageValue(key.second);
                 if(!id || !image.write_value(*id,key.first,value,data))return false;
                 for(auto block:image.blocks(*id))blocks.insert(block);
                 committed.push_back(&key.second);
@@ -96,7 +139,7 @@ static bool FlushOwnedRegistry(const std::string *selected) {
            pspFileSystem.WriteFile(fd,data.data()+offset,512)!=512){ok=false;break;}
     }
     pspFileSystem.CloseFile(fd);
-    if(ok)for(auto *value:committed)value->ownedDirty=false;
+    if(ok)for(auto *value:committed){value->ownedDirty=false;value->ownedCreated=false;}
     return ok;
 }
 '''
@@ -165,6 +208,83 @@ def category_lifetime(text):
     return text[:a]+block+text[b:]
 
 
+def allocated_keys(text):
+    """Measured existing-category INT/STR/BIN allocation, no new UID domain."""
+    text=replace_once(text,'\tbool ownedDirty = false;',
+        '\tbool ownedDirty = false;\n\tbool ownedCreated = false;\n\tu32 ownedOrder = 0;')
+    text=replace_once(text,'\t\tDo(p, ownedDirty);',
+        '\t\tDo(p, ownedDirty);\n\t\tDo(p, ownedCreated);\n\t\tDo(p, ownedOrder);')
+    text=replace_once(text,'p.Section("RegOverlayValue", 3, 3)','p.Section("RegOverlayValue", 4, 4)')
+    text=replace_once(text,'p.Section("sceReg", 7, 7)','p.Section("sceReg", 8, 8)')
+    # Physical descriptor order preserves existing live key indices as new keys
+    # are appended. A map's alphabetic order must not reorder earlier handles.
+    a=text.index('static const MergedCategory &GetMergedCategory(');b=text.index('static const KeyValue *LookupCategory(',a)
+    block=text[a:b]
+    block=replace_once(block,'\t\tfor (const auto &entry : overlayIter->second) {',r'''
+        std::vector<const std::pair<const std::string,OverlayValue> *> ordered;
+        for (const auto &entry : overlayIter->second) ordered.push_back(&entry);
+        std::stable_sort(ordered.begin(),ordered.end(),[](const auto *a,const auto *b){
+            if (!a->second.ownedOrder || !b->second.ownedOrder)
+                return bool(a->second.ownedOrder)>bool(b->second.ownedOrder);
+            return a->second.ownedOrder<b->second.ownedOrder;
+        });
+        for (const auto *entryPointer : ordered) {
+            const auto &entry=*entryPointer;''')
+    text=text[:a]+block+text[b:]
+    # Keep creation ownership/order when Set replaces the value object.
+    a=text.index('int sceRegSetKeyValue(');b=text.index('\nint sceRegCreateKey(',a)
+    block=text[a:b]
+    block=replace_once(block,'\tu32 ownedCapacity = 0xffffffffu;',
+        '\tu32 ownedCapacity = 0xffffffffu, ownedOrder = 0;\n\tbool ownedCreated = false;')
+    block=replace_once(block,'if (ownedKey != ownedDirectory->second.end()) ownedCapacity = ownedKey->second.ownedCapacity;',
+        'if (ownedKey != ownedDirectory->second.end()) {\n'
+        '\t\t\townedCapacity = ownedKey->second.ownedCapacity;ownedOrder = ownedKey->second.ownedOrder;ownedCreated = ownedKey->second.ownedCreated;\n\t\t}')
+    block=replace_once(block,'\tvalue.ownedCapacity = ownedCapacity;',
+        '\tvalue.ownedCapacity = ownedCapacity;value.ownedOrder = ownedOrder;value.ownedCreated = ownedCreated;')
+    text=text[:a]+block+text[b:]
+    a=text.index('int sceRegCreateKey(');b=text.index('// Speculated signature',a)
+    block=text[a:b]
+    block=replace_once(block,'return hleLogError(Log::sceReg, -1, "bad type %d", type);',
+        'return hleLogError(Log::sceReg, (int)0x8008271c, "bad type %d", type);')
+    block=replace_once(block,'\tg_overlay[path][name] = value;',r'''
+    if (value.type != ValueType::DIR) {
+        std::size_t length=0;while(length<28 && name[length])++length;
+        if (!length || length>27 || size>5*512)
+            return hleLogError(Log::sceReg, -1, "Unsupported Registry key bounds");
+        if (value.type==ValueType::INT) value.ownedCapacity=4;
+        else {
+            value.str.assign(size,'\0');value.intValue=(int)size;
+            value.ownedCapacity=(size+31u)/32u*32u;
+        }
+        value.ownedCreated=true;value.ownedDirty=true;
+        // Validate and reserve against all pending creations before publishing
+        // a successful persistent key. No-NAND cannot fabricate disk allocation.
+        if (!ReserveOwnedKey(path,std::string(name,length),value))
+            return hleLogError(Log::sceReg, -1, "Registry key allocation unavailable");
+    }
+    g_overlay[path][name] = value;''')
+    text=text[:a]+block+text[b:]
+    a=text.index('void __RegDoState(');b=text.index('// Registry level',a)
+    block=text[a:b]
+    marker='        InvalidateMergedCache();'
+    block=replace_once(block,marker,r'''
+        for (const auto &directory : g_overlay) {
+            std::set<u32> orders;
+            for (const auto &entry : directory.second) {
+                const auto &value=entry.second;
+                const bool typed=value.type==ValueType::INT || value.type==ValueType::STR || value.type==ValueType::BIN;
+                if ((value.ownedOrder && (!typed || !orders.insert(value.ownedOrder).second || value.ownedOrder>=80)) ||
+                    (value.ownedCreated && (!value.ownedDirty || !value.ownedOrder || !typed)) ||
+                    ((value.type==ValueType::STR || value.type==ValueType::BIN) && value.ownedCapacity!=0xffffffffu &&
+                     (value.ownedCapacity>5*512 || value.ownedCapacity%32 || value.str.size()>value.ownedCapacity))) {
+                    p.SetError(p.ERROR_FAILURE);return;
+                }
+            }
+        }
+        InvalidateMergedCache();''')
+    return text[:a]+block+text[b:]
+
+
 def render(root,header=None):
     from xmb_build import GIT
     text=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+TRACKED]).decode()
@@ -228,5 +348,6 @@ def render(root,header=None):
                 '\t\t\tif (size < sizeof(u32)) return hleLogWarning(Log::sceReg, (int)0x80082723);\n\t\t\tMemory::WriteUnchecked_U32(keyval.intValue, bufAddr);')
         text=text[:a]+block+text[b:]
     text=category_lifetime(text)
+    text=allocated_keys(text)
     header=header if header is not None else (Path(__file__).with_name('registry')/'registry_integer_image.h').read_bytes()
     return {TRACKED:text.encode(),HEADER:header}
