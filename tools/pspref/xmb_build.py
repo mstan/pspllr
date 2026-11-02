@@ -100,6 +100,16 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
                     spec=importlib.util.spec_from_file_location(name,row['path'])
                     module=importlib.util.module_from_spec(spec)
                     sys.modules[name]=module;spec.loader.exec_module(module)
+                if 'playtest_diagnostics' in overlay['runtime']:
+                    native = sys.modules['pspllr_playtest']
+                    templates = overlay.get('playtest_templates', [])
+                    if (len(templates) != len(native.TEMPLATES) or
+                            {Path(row['path']).name for row in templates} != set(native.TEMPLATES)):
+                        raise ValueError('Missing playtest implementation template closure')
+                    for row in templates:
+                        if Path(row['path']).resolve() != (path.parent/'playtest'/Path(row['path']).name).resolve():
+                            raise ValueError('Playtest template is outside its retained overlay')
+                        checked(Path(row['path']), row['sha256'])
                 files,summary=render(root,checked(Path(overlay['base']['path']),overlay['base']['sha256']),profile,compiler,overlay['runtime'])
             finally:
                 for name,module in saved_helpers.items():

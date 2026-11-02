@@ -37,6 +37,8 @@ def runtime_helpers(runtime):
         names.append('pspllr_audiocodec_state.py')
     if 'scalar_jobs' in runtime:
         names.extend(('pspllr_scalar_jobs.py', 'xmb_aot.py'))
+    if 'playtest_diagnostics' in runtime:
+        names.append('pspllr_playtest.py')
     if 'reference_inventory' in runtime:
         names.append('pspllr_references.py')
     if 'production_diagnostics' in runtime:
@@ -126,6 +128,15 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             if not runtime.get('owned_entry') or runtime['scalar_jobs'] != POLICY:
                 raise ValueError('Scalar jobs require the owned native entry')
             expected['scalar_jobs'] = POLICY
+        if 'playtest_diagnostics' in runtime:
+            from pspllr_playtest import POLICY
+            if (runtime.get('owned_window') != 'pspllr-win32-session-v1' or
+                    runtime['cpu_policy'] != 'aot-with-residual' or
+                    runtime.get('movie_backend') != 'native' or
+                    runtime.get('atrac_streaming_backend') != 'native' or
+                    runtime['playtest_diagnostics'] != POLICY):
+                raise ValueError('Playtest diagnostics require the qualified native window selection')
+            expected['playtest_diagnostics'] = POLICY
         if 'reference_inventory' in runtime:
             from pspllr_references import selection
             if (not runtime.get('owned_entry') or 'atrac_streaming_backend' not in runtime or
@@ -202,6 +213,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
     files[name] = replace_once(text,
         'const bool skipZIM = System_GetPropertyBool(SYSPROP_IS_HEADLESS);',
         'const bool skipZIM = false; // Game QA observes real utility-dialog text.').encode()
+    if runtime and 'playtest_diagnostics' in runtime:
+        from pspllr_playtest import apply
+        files = apply(files, root)
     return files, summary
 
 
@@ -215,6 +229,8 @@ def main():
     parser.add_argument('--owned-window', action='store_true', help='Build the PSPLLR Windows session host; never launches it')
     parser.add_argument('--scalar-jobs', action='store_true',
                         help='Build-select experimental pure scalar jobs; unqualified consumers retain the original path')
+    parser.add_argument('--playtest-diagnostics', action='store_true',
+                        help='Build the native MMX playtest recorder and isolated replay support')
     from pspllr_services import BACKENDS
     parser.add_argument('--atrac-backend', choices=BACKENDS,
                         help='Fixed ATRAC frontend for an owned entry; native is the default')
@@ -237,6 +253,8 @@ def main():
         raise ValueError('Movie selection requires the PSPLLR owned entry')
     if args.scalar_jobs and not args.owned_entry:
         raise ValueError('Scalar jobs require the PSPLLR owned entry')
+    if args.playtest_diagnostics and not args.owned_window:
+        raise ValueError('Playtest diagnostics require the owned window host')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -265,6 +283,9 @@ def main():
     if args.scalar_jobs:
         from pspllr_scalar_jobs import POLICY
         runtime['scalar_jobs'] = POLICY
+    if args.playtest_diagnostics:
+        from pspllr_playtest import POLICY
+        runtime['playtest_diagnostics'] = POLICY
     files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)
     out.mkdir(parents=True)
     shutil.copyfile(__file__, out / 'generator.py')
@@ -285,6 +306,16 @@ def main():
         for name in runtime_helpers(runtime):
             shutil.copyfile(Path(__file__).with_name(name), out / name)
             receipt['runtime_generators'].append(pin(out / name))
+        if 'playtest_diagnostics' in runtime:
+            from pspllr_playtest import TEMPLATES
+            (out / 'playtest').mkdir()
+            receipt['playtest_templates'] = []
+            for name in TEMPLATES:
+                if Path(name).name != name:
+                    raise ValueError('Playtest template must be one local filename')
+                dest = out / 'playtest' / name
+                shutil.copyfile(Path(__file__).parent / 'playtest' / name, dest)
+                receipt['playtest_templates'].append(pin(dest))
     if args.aot_profile:
         from xmb_aot import donor
         receipt.update(aot_profile=pin(args.aot_profile), compiler_donor=str(args.compiler_donor.resolve()),

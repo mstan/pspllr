@@ -1,0 +1,29 @@
+PSPLLR diagnostic playback uses the adopted PPSSPP Core/Replay event format
+and native controller/RTC/filesystem seams (PPSSPP Project, GPL-2.0-or-later).
+The bounded mutex/deque, two-stream background writer is an original PSPLLR
+implementation. PSXRecomp and SNESRecomp diagnostic user flows were behavioral
+references; no substantive writer code was copied from those projects. This
+notice does not attribute a GPL license to their separately licensed code.
+
+The v2 packed PPREPLAY stream adds a FILE_WRITE record containing the actual
+write result, disk-full flag and SHA-256 of the attempted data. No existing
+action values change. A FILE_READ_REQUEST event also binds the requested read
+buffer size before the existing read-data event. Playback supplies recorded
+external read/write results; it checks request sizes/write content and event
+ordering, rather than requiring replay storage to suffer the original fault.
+Diagnostic manifests identify this as PPREPLAY-2.
+
+The reached sceChnnlsv savedata CMD14 PRNG response is also captured as action
+0x82 with an independent replay cursor: requested20-byte size, actual native
+status, and only on success its defined20-byte output. The real native KIRK
+call runs first; recording does not change status or output. Playback supplies
+the recorded external entropy response before encryption. Failed calls never
+serialize undefined output bytes. This is not a deterministic global seed,
+independent cryptographic correctness check or general entropy implementation.
+
+The initial supported profile is a boot-origin, PSP-1000, native controller,
+native movie and native ATRAC MMX session. RAM digests sample 16 KiB per frame;
+they are not a checksum of the entire machine. The private state-segment patch
+adds exact-build restore baselines, with explicit held host input metadata;
+it remains unbuilt/unqualified until actual state and rewind replay checks.
+Original-controller recording remains unsupported.
