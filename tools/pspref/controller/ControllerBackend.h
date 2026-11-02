@@ -36,6 +36,8 @@ unsigned VblankDisable(unsigned intr, unsigned sub);
 RawInput ReadRawInput();
 void Init();
 void Shutdown();
+void UnloadModule(int uid);
+void ReleaseModuleInterrupts();
 void DoState(PointerWrap &p);
 void RegisterProviders();
 
@@ -49,7 +51,7 @@ template <typename Wrap> bool StateSelection(Wrap &p, int version) {
     }
     int savedModule = moduleId;
     Do(p, savedModule);
-    if (p.Failed() || (p.mode == p.MODE_READ && (original ? savedModule <= 0 : savedModule != 0))) {
+    if (p.Failed() || (p.mode == p.MODE_READ && (original ? savedModule < 0 : savedModule != 0))) {
         p.SetError(p.ERROR_FAILURE); return false;
     }
     if (p.mode == p.MODE_READ) moduleId = savedModule;

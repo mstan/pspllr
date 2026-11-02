@@ -82,6 +82,18 @@ unsigned VblankDisable(unsigned intr, unsigned sub) {
     intrHandlers[intr]->disable(sub);
     return 0;
 }
+// Retire only this selected provider's registrations and queued completions.
+// Keep the private GPIO handler itself and every unrelated GPIO registration.
+void ReleaseModuleInterrupts() {
+    if (!OwnerLive()) return;
+    VblankRelease(PSP_VBLANK_INTR, 19);
+    for (auto it = pendingInterrupts.begin(); it != pendingInterrupts.end(); ) {
+        if (it->intr == PSP_GPIO_INTR && it->subintr == 0x100)
+            it = pendingInterrupts.erase(it);
+        else
+            ++it;
+    }
+}
 }
 '''
     files[name] = text.encode()
@@ -112,7 +124,67 @@ unsigned VblankDisable(unsigned intr, unsigned sub) {
     files[name] = text.encode()
 
     name = 'Core/HLE/sceKernelModule.cpp'
-    text = '#include "Core/HLE/PspllrController.h"\n' + read(name)
+    text = '#include "Core/HLE/PspllrController.h"\n#include "Common/Crypto/sha256.h"\n' + read(name)
+    # Bind the real allocated UID before scoped import resolution, but only for
+    # the immutable admitted image at its supported firmware profile path.
+    digest = ','.join('0x' + LIBRARY_SHA256[i:i + 2] for i in range(0, 64, 2))
+    anchor = 'static PSPModule *__KernelLoadELFFromPtr('
+    image_guard = '''static bool ControllerReloadImage(const u8 *bytes, size_t size) {
+    if (size != BYTES) return false;
+    sha256_context c; uint8_t actual[32]; const uint8_t expected[32] = {DIGEST};
+    sha256_starts(&c); sha256_update(&c, bytes, uint32_t(size)); sha256_finish(&c, actual);
+    return !std::memcmp(actual, expected, sizeof(expected));
+}
+
+'''.replace('BYTES', str(LIBRARY_BYTES)).replace('DIGEST', digest)
+    text = replace_once(text, anchor, image_guard + anchor)
+    text = replace_once(text, '\t// The magic reads below need four bytes, and the ~SCE branch another four after that.',
+        '\t// Failed/truncated loads also return a defined magic to their caller.\n'
+        '\t*magic = 0;\n'
+        '\t// The magic reads below need four bytes, and the ~SCE branch another four after that.')
+    begin = text.index(anchor)
+    end = text.index('bool KernelUnloadModuleByID(', begin)
+    part = text[begin:end]
+    anchor = '\tPSPModule *module = new PSPModule();\n\tkernelObjects.Create(module);'
+    part = replace_once(part, anchor, '''    const bool selectedController = PspllrController::original && filename == "flash0:/kd/ctrl.prx";
+    if (selectedController) *magic = Read32(ptr);
+    if (selectedController && !ControllerReloadImage(ptr, elfSize)) {
+        *error_string = "Selected controller image does not match the admitted profile";
+        error = SCE_KERNEL_ERROR_UNSUPPORTED_PRX_TYPE;
+        return nullptr;
+    }
+    if (selectedController && PspllrController::moduleId != 0) {
+        *error_string = "Selected controller is already loaded";
+        error = SCE_KERNEL_ERROR_EXCLUSIVE_LOAD;
+        return nullptr;
+    }
+    // Loading cannot execute module_start. Roll back provisional ownership if
+    // parsing/linking fails; never hook generic object destruction/state loads.
+    struct ControllerLoadSelection {
+        bool selected, accepted = false;
+        int uid = 0;
+        ~ControllerLoadSelection() {
+            if (selected && !accepted && PspllrController::moduleId == uid)
+                PspllrController::moduleId = 0;
+        }
+    } controllerLoad{selectedController};
+''' + anchor + '''
+    controllerLoad.uid = module->GetUID();
+    if (selectedController) PspllrController::moduleId = module->GetUID();
+''')
+    if part.count('return module;') != 2: raise ValueError('Controller ELF success paths changed')
+    part = part.replace('return module;', 'controllerLoad.accepted = true;\n\treturn module;')
+    text = text[:begin] + part + text[end:]
+    text = replace_once(text, 'void PSPModule::Cleanup() {',
+        'void PSPModule::Cleanup() {\n\tPspllrController::UnloadModule(GetUID());')
+    begin = text.index('void PSPModule::Cleanup() {')
+    end = text.index('static bool KernelImportModuleFuncs(', begin)
+    part = text[begin:end]
+    anchor = '\tif (memoryBlockAddr != 0 && nm.text_addr != 0 && memoryBlockSize >= nm.data_size + nm.bss_size + nm.text_size) {'
+    part = replace_once(part, anchor,
+        '\t// Unexport the original bridge alias while the old UID still owns it.\n'
+        '\tif (PspllrController::IsRequired(GetUID())) PspllrController::moduleId = 0;\n\n' + anchor)
+    text = text[:begin] + part + text[end:]
     anchor = 'static bool FuncImportIsHLE(std::string_view module, u32 nid) {'
     text = replace_once(text, anchor, '''static bool ControllerBridgeImport(std::string_view name, u32 nid) {
     return PspllrController::original && name == "sceVshBridge" && nid == 0xC6395C03;

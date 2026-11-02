@@ -258,6 +258,21 @@ void Init() {
     // this inherited handler normally, except our private transport subinterrupt.
     __RegisterIntrHandler(PSP_GPIO_INTR, new CompletionInterrupt());
 }
+// Called only by explicit Module::Cleanup while the owner and its code still
+// exist. KernelObjectPool::Clear/serializer destruction does not call this.
+void UnloadModule(int uid) {
+    if (!IsRequired(uid)) return;
+    ReleaseModuleInterrupts();
+    if (TimerLive(timerUid)) TimerFree(timerUid);
+    if (completionEvent >= 0) CoreTiming::RemoveEvent(completionEvent);
+    if (timerEvent >= 0) CoreTiming::RemoveEvent(timerEvent);
+    jobs.clear(); ready.clear(); polling = 0;
+    timerUid = 0; ++timerGeneration;
+    timerPeriod = timerHandler = timerArgument = 0;
+    timerDue = 0; timerRunning = false;
+    // Cleanup retains the old UID through UnexportFuncSymbol so the original
+    // read-buffer bridge alias is unlinked, then clears it before freeing code.
+}
 void Shutdown() {
     if (!original) return;
     if (completionEvent >= 0) CoreTiming::RemoveEvent(completionEvent);
@@ -298,6 +313,10 @@ void DoState(PointerWrap &p) {
         if (!jobs.count(ready[i]) || std::find(ready.begin(), ready.begin() + i, ready[i]) != ready.begin() + i) {
             p.SetError(p.ERROR_FAILURE); return;
         }
+    }
+    if (!moduleId && (!jobs.empty() || !ready.empty() || polling || timerUid ||
+            timerPeriod || timerHandler || timerArgument || timerDue || timerRunning)) {
+        p.SetError(p.ERROR_FAILURE); return;
     }
     if (p.mode == p.MODE_READ && !p.Failed()) {
         CoreTiming::RestoreRegisterEvent(completionEvent, "PSPLLRControllerSyscon", Complete);

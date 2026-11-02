@@ -1,0 +1,283 @@
+{
+  "schema": "pspllr.controller-lifetime-results.v1",
+  "date": "2026-11-02",
+  "issue": "beads-tud.30.17.28",
+  "status": "bounded-runtime-qualification-passed",
+  "base": "cd33d78364845aa0a6cbe47c209ad68cc9674321",
+  "builds": {
+    "original": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\headless-original-01\\receipt.json",
+        "sha256": "88bdf8389f4006e90e49b109b3dc6d4555e630077d5f4169d1dbbc66c63ed626",
+        "bytes": 34916
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\headless-original-01\\installation\\PSPLLR.exe",
+        "sha256": "abed4186629c5e6ec604eb8741b4f05f11524fba054483872d31e2bb3aed8c1d",
+        "bytes": 51409408
+      },
+      "frozen_source_count": 45
+    },
+    "native": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\headless-native-01\\receipt.json",
+        "sha256": "3234439f50b990c52e07763da2bdf4e7ae6cc284124021f0f14b05f022154d25",
+        "bytes": 34821
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\headless-native-01\\installation\\PSPLLR.exe",
+        "sha256": "ba686216bc93423f193fbc61e55e9b0a937878951195332848f44316ef0a6950",
+        "bytes": 51390464
+      },
+      "frozen_source_count": 45
+    }
+  },
+  "root_verified_frozen_sources": 90,
+  "baseline": {
+    "original_failure": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\lifecycle-original-02\\receipt.json",
+      "sha256": "c29ace51124a569088eae21d7ade280151c4a2fcfe9f05b1427accb61c6cadbf",
+      "bytes": 11873
+    },
+    "native": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\lifecycle-native-02\\receipt.json",
+      "sha256": "2c7fc881b199770615b9791b97aa3aacd747caaaf85f365c0e3064cfc39a4977",
+      "bytes": 179278
+    },
+    "root_decode": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\root-baseline-proof.json",
+      "sha256": "f4a1892ed3cbe6e5709521c29f159d0b38b48870b6d6312ce7440e6ba0d96fa4",
+      "bytes": 727
+    },
+    "independent": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\baseline-independent-review.json",
+      "sha256": "199ef5f77e530547388b02b27b3c900118be3854b29995949e5357b18b2664e7",
+      "bytes": 2879
+    }
+  },
+  "cases": {
+    "candidate-original-03": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-original-03\\receipt.json",
+        "sha256": "bc239f8d2abea8127643e8dba51fe5580a93f3947a96079d884fe1e7497cef5b",
+        "bytes": 254683
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-original-03\\report.bin",
+        "sha256": "29c3c3ca7905be0ba82f29407b75658ddd496c73d9a6943babf9e796cb4f791e",
+        "bytes": 1448
+      },
+      "stage": 7,
+      "done": 1,
+      "stub_count": 8
+    },
+    "candidate-original-state-04": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-original-state-04\\receipt.json",
+        "sha256": "4c8bbeb34c7967263de6a71513b8cd5f1bf8429d7bb36f6d541a4087fd59f76f",
+        "bytes": 255535
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-original-state-04\\report.bin",
+        "sha256": "29c3c3ca7905be0ba82f29407b75658ddd496c73d9a6943babf9e796cb4f791e",
+        "bytes": 1448
+      },
+      "stage": 7,
+      "done": 1,
+      "stub_count": 8,
+      "unloaded_state": {
+        "stage": 4,
+        "save": {
+          "message": "Saved State",
+          "metadata": ""
+        },
+        "file": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-original-state-04\\controller-unloaded.ppst",
+          "sha256": "3441a60251f5b90fc469918d0f0400b800da88aba59f5ea696fee613b1fa2eb5",
+          "bytes": 77734
+        },
+        "load": {
+          "message": "Loaded State",
+          "metadata": ""
+        },
+        "after": {
+          "stepping": true,
+          "paused": false,
+          "pc": 142625476,
+          "ticks": 666288414,
+          "us": 3001299,
+          "clockHz": 222000000
+        },
+        "caller_report_unchanged": true
+      }
+    },
+    "candidate-vblank-05": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-vblank-05\\receipt.json",
+        "sha256": "88e3c4619bab27f67adb55336702c349ca0ba99ba0f78ff84b9059a302518a20",
+        "bytes": 256160
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-vblank-05\\report.bin",
+        "sha256": "c954d7db17800e4f9cebd67f12a12eb104a203191fd40bfd6e7324aec89cb77a",
+        "bytes": 1448
+      },
+      "stage": 7,
+      "done": 1,
+      "stub_count": 8
+    },
+    "candidate-badhash-06": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-badhash-06\\receipt.json",
+        "sha256": "36ac16de42f761d544d10e2bf4b99d5432ff2201ed9fc83412b50c246983f822",
+        "bytes": 239686
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-badhash-06\\report.bin",
+        "sha256": "8eded4a06f4020eaf6e64c0ce7a0d2c759f5ad6c449604d1ce36dd780bfcb240",
+        "bytes": 1448
+      },
+      "stage": 6,
+      "done": 0,
+      "stub_count": 2
+    },
+    "candidate-truncated-07": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-truncated-07\\receipt.json",
+        "sha256": "82898d164ae7e31cbfbd14f64f80a444816caf438ad6daf6a6b12e5aee29d46e",
+        "bytes": 239718
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-truncated-07\\report.bin",
+        "sha256": "50d8b340f872dde89d38fac2207d6991adb4684ef777885dc2d664301bd8bcef",
+        "bytes": 1448
+      },
+      "stage": 6,
+      "done": 0,
+      "stub_count": 2
+    },
+    "candidate-native-03": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-native-03\\receipt.json",
+        "sha256": "05344e0664c108e1db09272db66a030795077ddd6436f56765c992fec160c7c9",
+        "bytes": 181600
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\candidate-native-03\\report.bin",
+        "sha256": "897f23ee94ee3be3f46742aeeb7bbb80d9bc8d40d5b630bf2a3c320c8dad751a",
+        "bytes": 1448
+      },
+      "stage": 7,
+      "done": 1,
+      "stub_count": 4
+    }
+  },
+  "native_report_exact_baseline_match": true,
+  "affected_xmb": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\xmb-original-01\\receipt.json",
+      "sha256": "49763fe9166f797ccc66eab66a3df0fc15437369c2b3eae040f8b0aed43b2139",
+      "bytes": 371081
+    },
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\pool-xmb-original-01.json",
+      "sha256": "9a95f57aebf0d3842cec8ebbf362d86cba4ba24205d87c94e9c132496928f6dd",
+      "bytes": 3794
+    },
+    "checks": [
+      "Exact native PID/VSH identity verified through actual CLI gateway",
+      "Actual native debugger rejects an incorrect expected PID before input control",
+      "Actual current-build serializer verification completed before ordinary menu actions",
+      "Real input leases cleared after press, explicit clear and client disconnect",
+      "Actual native controller-frame records witness down/up for all four guest-frame pulses",
+      "Native frame ring returns complete GPR context and causally bracketed capture timestamps",
+      "Bounded history contains live guest progress without pausing",
+      "Health and retained boundary context remain available after injected native process loss"
+    ],
+    "images_root_viewed": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\xmb-original-01\\game-before.png",
+        "sha256": "0d570a31753ef7ac8a258a4f0a9b383be2c553b383ea67383cd84fc5141771d2",
+        "bytes": 50365
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\xmb-original-01\\utility.png",
+        "sha256": "c8330a361050b1f011931470de07c7bba1d934cce1492bea6c570603ba7f4583",
+        "bytes": 39423
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\xmb-original-01\\game-return.png",
+        "sha256": "416d202b24e98f66f3d2c826ed30979fbbcca69b82117f86f02734f5d95001ba",
+        "bytes": 46849
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\xmb-original-01\\video-category.png",
+        "sha256": "456eaab38b8e86798faee8d1e5ca9e3e28e205893b1cb9d204165c662f99b523",
+        "bytes": 50641
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\xmb-original-01\\game-after.png",
+        "sha256": "838fbadde24edc42f3d3bd81d5ef7a38701ebebfbc447d8143a705d9a81ba618",
+        "bytes": 46832
+      }
+    ],
+    "bridge_bindings": [
+      {
+        "import_symbol": {
+          "name": "zz_sceVshBridge_c6395c03",
+          "address": 142883568,
+          "size": 8
+        },
+        "target": 134359328,
+        "stub_hex": "488a000a00000000",
+        "owner": {
+          "name": "sceController_Service",
+          "address": 134352384,
+          "size": 13312,
+          "isActive": true
+        }
+      }
+    ]
+  },
+  "source": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\review-tree\\tools\\pspref\\controller\\ControllerBackend.h",
+      "sha256": "ad33a691752baa3f5bec38901af6af4c8e8f0a9d756f4a66b6313c129994e713",
+      "bytes": 2466
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\review-tree\\tools\\pspref\\controller\\ControllerRuntime.inl",
+      "sha256": "d05a5df5da939bb87aca9e69f2f34832b36c65b2f266b710a71ecc97897af9d9",
+      "bytes": 16341
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\review-tree\\tools\\pspref\\pspllr_controller.py",
+      "sha256": "00a7ef77b40529781840e46f0d39c7f413b1dea7dc9e5bac791096f6bcf3653b",
+      "bytes": 19970
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\review-tree\\tools\\pspref\\controller\\lifecycle\\input_guest.c",
+      "sha256": "9b9a27d138e0e531ef5141dce6434b1ce7eac00a9d880700151b835f421526be",
+      "bytes": 6165
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\review-tree\\tools\\pspref\\controller\\lifecycle\\input_guest.mk",
+      "sha256": "434e14a9059f28a1f8672be7286d648bae4b3b90d52bf9bc20418b49d9a521dc",
+      "bytes": 347
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source50-controller-lifetime\\review-tree\\tools\\pspref\\controller\\lifecycle\\invoke.S",
+      "sha256": "a9d5c02e46f07c9c3a27d41ec83ae20db076312deea455cc8eda07863aa5333e",
+      "bytes": 1653
+    }
+  ],
+  "limits": [
+    "UID275 to301; no exact UID reuse",
+    "No pending100us packet-overlap proof",
+    "Unloaded state only; no active queued-state restore",
+    "Adopted ModuleMgr/UID/scheduler is a shared lower provider",
+    "SDK03 publication changes only its introductory comment and line endings; compiled code body is identical after newline normalization",
+    "No physical timing, performance, whole-H4/H6 or final-release claim",
+    "Current packages, native default and accepted MMX CPU residual preserved"
+  ]
+}
