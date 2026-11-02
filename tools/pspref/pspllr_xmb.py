@@ -124,7 +124,8 @@ def main():
         previous = json.loads(args.update_overlay.read_bytes())
         if previous.get('schema') != SCHEMA:
             raise ValueError('Only an owned XMB overlay can be updated')
-        validate_source(root, args.update_overlay)
+        previous_frontend = 'windowed' if previous.get('runtime', {}).get('owned_window') else 'headless'
+        validate_source(root, args.update_overlay, previous_frontend)
     else:
         git(root, 'diff', '--exit-code', 'HEAD')
     out = args.output.resolve()

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Existing-key typed persistence through the adopted core's authoritative FS.
+"""Typed persistence and category lifetime in the adopted Registry domain.
 
 The original-format adapter derives from the separately qualified Registry
 reader. New key/category allocation remains unqualified.
@@ -102,6 +102,69 @@ static bool FlushOwnedRegistry(const std::string *selected) {
 '''
 
 
+def category_lifetime(text):
+    """Retain the measured original category aliases in the existing handle map."""
+    text=replace_once(text,'\tint openMode;','\tint openMode;\n\tu32 references = 1;')
+    text=replace_once(text,'\t\tDo(p, openMode);','\t\tDo(p, openMode);\n\t\tDo(p, references);')
+    # OpenCategory is nested in this section, so reject old disposable snapshots.
+    text=replace_once(text,'p.Section("sceReg", 6, 6)','p.Section("sceReg", 7, 7)')
+    a=text.index('int sceRegOpenCategory(');b=text.index('\nint sceRegCloseCategory(',a)
+    block=text[a:b]
+    block=replace_once(block,'\t\tMemory::WriteUnchecked_U32(-1, regHandleAddr);\n\t\treturn hleLogError(Log::sceReg, SCE_REG_ERROR_CATEGORY_NOT_FOUND);',
+        '\t\t// Original failed category lookup preserves the caller output word.\n\t\treturn hleLogError(Log::sceReg, SCE_REG_ERROR_CATEGORY_NOT_FOUND);')
+    anchor='\tint handle = g_handleGen++;\n\tOpenCategory cat{ name, mode };'
+    block=replace_once(block,anchor,r'''
+    // Original sceRegOpenCategory accepts modes 1 and 2; invalid mode leaves
+    // output untouched. Preserve the adopted lookup order; the original floor
+    // compares invalid mode on an existing path, not combined lookup/mode errors.
+    if (mode != 1 && mode != 2)
+        return hleLogError(Log::sceReg, (int)0x80082719);
+    std::string path(name);
+    if (!path.empty() && path.front() == '/') path.erase(0, 1);
+    // LookupCategory's SplitString drops one trailing delimiter. Intern the
+    // same successfully admitted path, rather than a second live identity.
+    if (!path.empty() && path.back() == '/') path.pop_back();
+    for (auto &entry : g_openCategories) {
+        if (entry.second.path != path) continue;
+        if (entry.second.references == 0xffffffffu)
+            return hleLogError(Log::sceReg, -1, "Registry category reference overflow");
+        ++entry.second.references;
+        Memory::WriteUnchecked_U32(entry.first, regHandleAddr);
+        return hleLogDebug(Log::sceReg, 0, "open live alias: %d", entry.first);
+    }
+    // Keep the adopted opaque handle domain; no extra kernel/UID allocator.
+    if (g_handleGen <= 0 || g_handleGen == 0x7fffffff)
+        return hleLogError(Log::sceReg, -1, "Registry category handle overflow");
+    int handle = g_handleGen++;
+    OpenCategory cat{ path, mode };''')
+    text=text[:a]+block+text[b:]
+    a=text.index('int sceRegCloseCategory(');b=text.index('\nint sceRegRemoveCategory(',a)
+    block=text[a:b]
+    block=replace_once(block,'return hleLogError(Log::sceReg, 0, "Not an open category");',
+        'return hleLogError(Log::sceReg, (int)0x8008272e, "Not an open category");')
+    block=replace_once(block,'\tg_openCategories.erase(iter);',
+        '\tif (--iter->second.references == 0) g_openCategories.erase(iter);')
+    text=text[:a]+block+text[b:]
+    a=text.index('void __RegDoState(');b=text.index('// Registry level',a)
+    block=text[a:b]
+    anchor='\tif (p.mode == PointerWrap::MODE_READ) {\n\t\tInvalidateMergedCache();\n\t}'
+    block=replace_once(block,anchor,r'''
+    if (p.mode == PointerWrap::MODE_READ) {
+        std::set<std::string> paths;
+        for (const auto &entry : g_openCategories) {
+            const auto &category = entry.second;
+            if (entry.first <= 0 || entry.first >= g_handleGen || !category.references ||
+                category.path.empty() || category.path.size() > 255 || category.path.front() == '/' || category.path.back() == '/' ||
+                (category.openMode != 1 && category.openMode != 2) || !paths.insert(category.path).second) {
+                p.SetError(p.ERROR_FAILURE);return;
+            }
+        }
+        if (g_handleGen <= 0) {p.SetError(p.ERROR_FAILURE);return;}
+        InvalidateMergedCache();
+    }''')
+    return text[:a]+block+text[b:]
+
+
 def render(root,header=None):
     from xmb_build import GIT
     text=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+TRACKED]).decode()
@@ -164,5 +227,6 @@ def render(root,header=None):
             block=replace_once(block,'\t\t\tif (size >= sizeof(u32))\n\t\t\t\tMemory::WriteUnchecked_U32(keyval.intValue, bufAddr);',
                 '\t\t\tif (size < sizeof(u32)) return hleLogWarning(Log::sceReg, (int)0x80082723);\n\t\t\tMemory::WriteUnchecked_U32(keyval.intValue, bufAddr);')
         text=text[:a]+block+text[b:]
+    text=category_lifetime(text)
     header=header if header is not None else (Path(__file__).with_name('registry')/'registry_integer_image.h').read_bytes()
     return {TRACKED:text.encode(),HEADER:header}

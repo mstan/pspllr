@@ -1,5 +1,49 @@
 # Registry category contract results
 
+## Owned-provider adoption, November 2, 2026
+
+`beads-tud.30.17.23` carries the measured category lifetime contract into the
+current adopted native provider. It reuses the existing `g_openCategories` map
+and handle generator: repeated opens of an admitted path share one identity and
+a serialized reference count, and only the final close removes it. Exhausted or
+forged closes return `0x8008272e`. Failed missing-path and invalid-mode opens
+preserve the caller output; the observed errors remain `0x80082718` and
+`0x80082719`. The current native lookup's admitted trailing delimiter is
+canonicalized consistently before interning aliases. That last consistency
+control does not extend the original 13-case reference's path coverage.
+
+Root and the implementation author separately compile the actual emitted four
+Open/Close bodies and category member serializer. All 13 retained original
+operations and their full 328-byte guarded windows match after typed handle
+normalization; 56 checks cover the finite caller, live-reference-count roundtrip
+and malformed-state/path controls. The previous provider, an omitted live-alias
+reference increment and an incorrect stale-close result each reject. Memory, lookup
+and serializer services in this component fixture are explicit doubles; it is
+not a fresh MIPS ABI, scheduler, allocation or filesystem comparison.
+
+The actual owned Windows XMB build passes changing Slideshow Speed from Normal
+to Fast, reopening and cancelling the picker, then observing Fast in a fresh
+process with a copied private persistent profile. The two routes retain nine
+and two captures, with 39 and 31 input pulses. Both actual current-build
+serializer checks pass. VSH save/load remains intentionally unsupported by the
+adopted core; this is measure/write/verify acceptance, not a VSH load claim.
+
+Existing integer/STRING/BINARY image encoding and persistence are unchanged.
+Old disposable snapshots are rejected by the new Registry state version. The
+original PRX/category references and their lower-provider limits below remain
+the bounded floor. Cross-mode alias semantics, broader error precedence,
+allocation, concurrency, exact timing, whole H6 and final delivery remain open.
+Private source/build/control/consumer evidence is retained under
+`source42-native-hle-implementation`; review/publication gates are recorded in
+PLAN and central Beads. No staged strategy work, old cache, native save or owner
+session was changed, and no visible preview or merge was performed.
+
+The live base overlay freezes its Registry generator and image header. A provider
+change must be pinned into a fresh base descriptor before owned selection/build;
+changing only the outer tools does not replace that frozen implementation.
+
+## Retained original and separate native-family floor
+
 Two fresh original/native pairs match the bounded category lifetime sequence:
 each has 13 executed calls, zero differences, and comparison of every
 328-byte caller window after typed handle normalization. A separate four-call `/CONFIG/SYSTEM` OpenCategory
