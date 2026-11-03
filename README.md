@@ -38,13 +38,13 @@ Use the matching complete corresponding-source bundle supplied with the private
 checkpoint. It contains the pinned adopted runtime, frozen generated sources,
 dependency sources, licenses/notices and the already-qualified `Source/Build.cmd`.
 Generated guest AOT, game/firmware images, profiles, recordings and builds are
-not committed to Git. The private XMB asset is `PSP XMB - PSPLLR.zip`; MMX's
+not committed to Git. The private XMB asset is `PSP.XMB.-.PSPLLR.zip`; MMX's
 matching asset belongs to its thin game repository. Retrieve with authenticated
 GitHub CLI, then extract into a fresh ignored local directory:
 
 ```powershell
-gh release download standup-source56 --repo mstan/pspllr --pattern "PSP XMB - PSPLLR.zip" --dir local-checkpoints/source56
-Expand-Archive -LiteralPath 'local-checkpoints/source56/PSP XMB - PSPLLR.zip' -DestinationPath 'local-checkpoints/source56/xmb'
+gh release download standup-source56 --repo mstan/pspllr --pattern "PSP.XMB.-.PSPLLR.zip" --dir local-checkpoints/source56
+Expand-Archive -LiteralPath 'local-checkpoints/source56/PSP.XMB.-.PSPLLR.zip' -DestinationPath 'local-checkpoints/source56/xmb'
 & './local-checkpoints/source56/xmb/Source/Build.cmd'
 ```
 

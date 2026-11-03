@@ -17,7 +17,8 @@
       "qualified_PE_sha256": "e94c22ba31be8cb7b62098b4c8d8c360feaf1fda7f6433177bb89e564eacefba",
       "source_identity_sha256": "741666c3206016eef195fdcb4fe6141ae82736f22fcd4b819d0721b28bb2104f",
       "static_AOT_sha256": "bddeae5dde4b587bebf7b283c6818627ce32d9f77f953be9aae3b33ef7299e5c",
-      "source_rebuild_entry": "Source/Build.cmd"
+      "source_rebuild_entry": "Source/Build.cmd",
+      "github_asset_name": "PSP.XMB.-.PSPLLR.zip"
     },
     "mmx": {
       "archive_name": "Mega Man - Maverick Hunter X - PSPLLR.zip",
@@ -26,7 +27,8 @@
       "qualified_PE_sha256": "85506b7be58e0cfed481d8b6c3647027efc921b88e680d32f1293b37c40bd1d2",
       "source_identity_sha256": "12acea670d765d591de9efdd69a3d78ae97a96e57e33911e3718764e1583ecb0",
       "static_AOT_sha256": "385277a1d623ed3f9258b391a1d019b8222aefae30fdc4a12bc25725bc42d7da",
-      "source_rebuild_entry": "Source/Build.cmd"
+      "source_rebuild_entry": "Source/Build.cmd",
+      "github_asset_name": "Mega.Man.-.Maverick.Hunter.X.-.PSPLLR.zip"
     }
   },
   "validation": {
