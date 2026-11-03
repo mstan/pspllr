@@ -1,0 +1,162 @@
+{
+  "schema": "pspllr.atrac-active-state-result.v1",
+  "issue": "beads-tud.30.17.30",
+  "base": "69c51beac6b8a87ae75b50f1790d2e3503579df6",
+  "status": "ROOT_FINITE_CORRECTNESS_PASS_INDEPENDENT_FINAL_REVIEW_PUBLICATION_PENDING",
+  "branch": "review/pspllr-atrac-stream-state-20261102",
+  "sources": [
+    {
+      "relative": "tools/pspref/pspllr_audiocodec_state.py",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\review-tree\\tools\\pspref\\pspllr_audiocodec_state.py",
+      "bytes": 13886,
+      "sha256": "0f3dbf3f0e12333772767abfe439fd4327ffb7f3846df1a7f1ed9ef3785e6227"
+    },
+    {
+      "relative": "tools/pspref/atrac/refill/input_guest.c",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\review-tree\\tools\\pspref\\atrac\\refill\\input_guest.c",
+      "bytes": 10355,
+      "sha256": "edb65326c8cbc58800038ef43702a16f5bfbef917dbd6ff1b833b8d7e54e681e"
+    },
+    {
+      "relative": "tools/pspref/atrac/refill/input_guest.mk",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\review-tree\\tools\\pspref\\atrac\\refill\\input_guest.mk",
+      "bytes": 355,
+      "sha256": "05b2dea45d05db2ffe7eda8d485731f7993eb25d30e18d3c816f87bd9525d2bf"
+    },
+    {
+      "relative": "tools/pspref/atrac/refill/invoke.S",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\review-tree\\tools\\pspref\\atrac\\refill\\invoke.S",
+      "bytes": 1653,
+      "sha256": "a9d5c02e46f07c9c3a27d41ec83ae20db076312deea455cc8eda07863aa5333e"
+    },
+    {
+      "relative": "docs/PSPLLR_ATRAC_ACTIVE_STATE_RESULTS.md",
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\review-tree\\docs\\PSPLLR_ATRAC_ACTIVE_STATE_RESULTS.md",
+      "bytes": 7394,
+      "sha256": "e88575b373314b9e701391539977a2fb9a5c9199b7a4f179ffa9cc50562a4e46"
+    }
+  ],
+  "evidence": {
+    "baseline-results.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\baseline-results.json",
+      "bytes": 4801,
+      "sha256": "c318413a2353ea478c69e70c15ab13832446a241361d001eb899972c51d980c3"
+    },
+    "native-analysis.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\native-analysis.json",
+      "bytes": 18287,
+      "sha256": "61721b1f07493e1a1e0d5303c741061c0d0d50c534a01bec9a981c8dd67340fb"
+    },
+    "candidate-sdk-results.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\candidate-sdk-results.json",
+      "bytes": 3242,
+      "sha256": "a94af0ad57c3b32bf9d3ec0b6f8ddcb9121dbcbbca7dbd9af33fe49bdbd591b1"
+    },
+    "sdk-review.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\sdk-review.json",
+      "bytes": 11819,
+      "sha256": "0573166c2334d77f58bc8b5c9dd8db4f1a17c5b520691d66396405aae0fb9977"
+    },
+    "headless-native-01/receipt.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\headless-native-01\\receipt.json",
+      "bytes": 43310,
+      "sha256": "6e0577d87251d737f16161ab7a06d8f26e970f55b1fdfc7bb876165a435dc219"
+    },
+    "window-01/receipt.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\window-01\\receipt.json",
+      "bytes": 52115,
+      "sha256": "6c1ccdb48834e2fa2868732d4aa34e8dd4a3886f94aa8c3446b6e6ace7cd878e"
+    },
+    "window-source-delta.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\window-source-delta.json",
+      "bytes": 247,
+      "sha256": "f7b0e4dfa8841c203fe04623ba95577c846a86768e598ed329514d3aa410b6b7"
+    },
+    "mmx-abba.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\mmx-abba.json",
+      "bytes": 11276,
+      "sha256": "1285427dc3c6e0fe8d5218f1aa794e1e485a2bec6d051d8ccfdf5fcc136811fe"
+    },
+    "mmx-cost-pair.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\mmx-cost-pair.json",
+      "bytes": 7553,
+      "sha256": "b7519465524a413995882a3b3afb5b7fbac3571b5e1c624f862e02c9c6824fdc"
+    },
+    "mmx-comparison.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\mmx-comparison.json",
+      "bytes": 20959,
+      "sha256": "2b754bbb11a908e4a6f4b0c4f2e220a601532058faf8ce3262ecedab8c53109a"
+    },
+    "state-results.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\state-results.json",
+      "bytes": 2655,
+      "sha256": "03277c5e0ed6a38a6bcf2353af439149e18b3b687efc93de0049fb3d72b0b933"
+    }
+  },
+  "SDK": {
+    "uninterrupted_report_bytes": 590720,
+    "PCM_bytes": 524012,
+    "PCM_sha256": "8b1c897542724aed6fffd7d5d5789dc14d75f0f661550a280989bf52c7511604",
+    "old_native_different_PCM_bytes": 2555,
+    "current_report_exact_including_raw_times": true,
+    "original_report_exact_to_own_uninterrupted": true,
+    "current_state_bytes": 105435,
+    "prior_state_bytes": 102532,
+    "core_processes_deliberately_terminated_paused": true
+  },
+  "MMX": {
+    "baseline_executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\window-01\\installation\\PSPLLR.exe",
+      "sha256": "f1f524fb48047997c2099492ba79f58592a58c0094a7c5d5d83daa73422ba7f1",
+      "bytes": 38310400
+    },
+    "candidate_executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source53-atrac-active-state\\window-01\\installation\\PSPLLR.exe",
+      "sha256": "85506b7be58e0cfed481d8b6c3647027efc921b88e680d32f1293b37c40bd1d2",
+      "bytes": 38316032
+    },
+    "accepted_AOT_sha256": "385277a1d623ed3f9258b391a1d019b8222aefae30fdc4a12bc25725bc42d7da",
+    "full_PCM_equal_in_all6": true,
+    "PCM_bytes_per_run": 14117632,
+    "PCM_sha256": "9fa3b00331959349dc52a7f1d7be2378062ba361c53121904f98e850757c67a8",
+    "all_captures_equal": true,
+    "paired_candidate_CPU_percent": [
+      10.310421286031035,
+      -0.21551724137931494,
+      -8.385933273219115
+    ],
+    "baseline_high_low_CPU_spread_percent": 22.9490022172949,
+    "cost": "neutral/inconclusive; no stable change established",
+    "CPU_policy": "aot-with-residual",
+    "terminal_dispatch_counts": {
+      "a1": 2840197,
+      "b1": 2840197,
+      "b2": 2840194,
+      "a2": 2840197,
+      "a3": 2840197,
+      "b3": 2840197
+    },
+    "actual_state_and_fresh_replay_frames": 1196,
+    "fresh_replay_guest_us_end": 92057862
+  },
+  "reference": {
+    "original_lower_codec_CPP_sha256": "f29f326009f92e0750a4a84a78866de87b16d267afb5e8f2478a34ffe2dcdde2",
+    "original_lower_codec_header_sha256": "80ccd4b1ad6bd0822afc0083fafec8566917cfa86635c261231159f6dd9b7969",
+    "original_lower_processing_unchanged": true,
+    "original_frontend_uses_shared_native_codec": true,
+    "older_admitted_original_binary_reused": true
+  },
+  "preserved": {
+    "current_packages_unchanged": true,
+    "native_game_saves_settings_sessions_unchanged": true,
+    "no_visible_launch_or_desktop_control": true,
+    "no_merge_or_strategy_push": true
+  },
+  "limits": [
+    "Native Atrac2 finite correction, not legacy Atrac state or whole H5 closure",
+    "Compressed history/restore cost grows until decoder recreation/destruction; long epochs unqualified",
+    "Raw B2 dispatch/sampled-RAM variation retained without causal attribution; not fullmachine equality",
+    "SDK/recorded MMX workloads do not qualify independent codecs/SAS-ME/other hosts/whole A-V/stage/progression saves",
+    "Broader host-native HLE, consumer and final delivery goals remain open"
+  ]
+}

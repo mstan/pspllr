@@ -142,6 +142,126 @@ STATE = r'''void __sceAudiocodecDoState(PointerWrap &p) {
 }
 '''
 
+ATRAC_HEADER = 'Core/HLE/PspllrAtracState.h'
+ATRAC_CPP = r'''// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "Core/HLE/PspllrAudiocodecState.h"
+
+namespace PspllrAtracState {
+// The same compressed-input replay contract as the original frontend's lower
+// codec adapter, owned here by one native Atrac2 decoder epoch, not a global UID.
+class History {
+    struct Entry {
+        PspllrAudiocodecState::Frame frame;
+        bool output = false;
+    };
+    std::vector<Entry> frames_;
+    bool valid_ = true;
+public:
+    void Clear() { frames_.clear(); valid_ = true; }
+    bool Decode(AudioDecoder &decoder, const uint8_t *input, int bytes, int *consumed,
+            int channels, int16_t *pcm, int *samples) {
+        if (!valid_ || !input || bytes <= 0 || bytes > 0x1000 || !consumed || !samples) {
+            valid_ = false;
+            return decoder.Decode(input, bytes, consumed, channels, pcm, samples);
+        }
+        Entry entry;
+        auto &f = entry.frame;
+        // Copy before Decode, including when the output aliases the packet.
+        f.input.assign(input, input + bytes);
+        f.outputChannels = channels; f.requestedSamples = *samples;
+        entry.output = pcm != nullptr;
+        const bool ok = decoder.Decode(input, bytes, consumed, channels, pcm, samples);
+        f.succeeded = ok; f.consumed = *consumed; f.produced = *samples; f.error = decoder.LastError();
+        if (!f.Valid()) valid_ = false;
+        frames_.push_back(std::move(entry));
+        return ok;
+    }
+    void DoState(PointerWrap &p, AudioDecoder *decoder) {
+        if (!decoder || !valid_ || frames_.size() > UINT32_MAX) { p.SetError(p.ERROR_FAILURE); return; }
+        const bool reading = p.mode == p.MODE_READ;
+        uint32_t count = (uint32_t)frames_.size(); Do(p, count);
+        // Each entry has at least a length, five ints and two bools. Bound the
+        // count before allocation; bound every packet before resizing it.
+        constexpr size_t minimumEntry = sizeof(uint32_t) + 5 * sizeof(int) + 2 * sizeof(bool);
+        if (p.Failed() || (reading && count > p.Remaining() / minimumEntry)) {
+            p.SetError(p.ERROR_FAILURE); return;
+        }
+        std::vector<Entry> loaded;
+        if (reading) loaded.resize(count);
+        auto &frames = reading ? loaded : frames_;
+        for (auto &entry : frames) {
+            auto &f = entry.frame;
+            uint32_t bytes = (uint32_t)f.input.size(); Do(p, bytes);
+            if (p.Failed() || !bytes || bytes > 0x1000 || (reading && !p.CheckRead(bytes))) {
+                p.SetError(p.ERROR_FAILURE); return;
+            }
+            if (reading) f.input.resize(bytes);
+            DoArray(p, f.input.data(), bytes);
+            Do(p, f.outputChannels); Do(p, f.requestedSamples); Do(p, f.consumed);
+            Do(p, f.produced); Do(p, f.error); Do(p, f.succeeded); Do(p, entry.output);
+            if (p.Failed() || !f.Valid()) { p.SetError(p.ERROR_FAILURE); return; }
+        }
+        if (!reading) return;
+        std::array<int16_t, 8192> scratch{};
+        for (const auto &entry : loaded) {
+            const auto &f = entry.frame;
+            int consumed = 0, samples = f.requestedSamples;
+            const bool ok = decoder->Decode(f.input.data(), (int)f.input.size(), &consumed,
+                f.outputChannels, entry.output ? scratch.data() : nullptr, &samples);
+            if (ok != f.succeeded || consumed != f.consumed || samples != f.produced || decoder->LastError() != f.error) {
+                p.SetError(p.ERROR_FAILURE); return;
+            }
+        }
+        frames_ = std::move(loaded);
+    }
+};
+}
+'''
+
+
+def apply_native_atrac_state(files, root):
+    files = dict(files)
+    name = 'Core/HLE/AtracCtx2.h'
+    text = files[name].decode() if name in files else git(root, 'show', 'HEAD:' + name)
+    text = replace_once(text, '#include "Core/HLE/AtracBase.h"',
+        '#include "Core/HLE/AtracBase.h"\n#include "' + ATRAC_HEADER + '"')
+    text = replace_once(text, 'private:\n\tu32 DecodeInternal(',
+        'private:\n\tvoid CreateDecoder(int codecType, int bytesPerFrame, int channels, bool jointStereo);\n'
+        '\tPspllrAtracState::History decoderHistory_;\n\tu32 DecodeInternal(')
+    files[name] = text.encode()
+
+    name = 'Core/HLE/AtracCtx2.cpp'
+    text = files[name].decode() if name in files else git(root, 'show', 'HEAD:' + name)
+    text = replace_once(text, 'void Atrac2::DoState(PointerWrap &p) {',
+        '''void Atrac2::CreateDecoder(int codecType, int bytesPerFrame, int channels, bool jointStereo) {
+    // SetData, low-level init and restoration all begin a new decoder epoch.
+    // Cursor-only seeks/loops do not reset the donor decoder or this history.
+    decoderHistory_.Clear();
+    AtracBase::CreateDecoder(codecType, bytesPerFrame, channels, jointStereo);
+}
+
+void Atrac2::DoState(PointerWrap &p) {''')
+    text = replace_once(text, 'auto s = p.Section("Atrac2", 1, 4);',
+        'auto s = p.Section("Atrac2", 5, 5);')
+    text = replace_once(text,
+        '''\tif (p.mode == p.MODE_READ && info.state != ATRAC_STATUS_NO_DATA) {
+\t\tCreateDecoder(info.codec, info.sampleSize, info.numChan, jointStereo_);
+\t}''',
+        '''\tif (info.state != ATRAC_STATUS_NO_DATA) {
+\t\tif (p.mode == p.MODE_READ)
+\t\t\tCreateDecoder(info.codec, info.sampleSize, info.numChan, jointStereo_);
+\t\tdecoderHistory_.DoState(p, decoder_);
+\t} else if (p.mode == p.MODE_READ) {
+\t\tdecoderHistory_.Clear();
+\t}''')
+    if text.count('decoder_->Decode(') != 4:
+        raise ValueError('Expected all four pinned native Atrac2 decoder call sites')
+    text = text.replace('decoder_->Decode(', 'decoderHistory_.Decode(*decoder_, ')
+    files[name] = text.encode()
+    files[ATRAC_HEADER] = ATRAC_CPP.encode()
+    return files
+
 
 def apply(files, root):
     files=dict(files)
@@ -168,4 +288,4 @@ def apply(files, root):
         raise ValueError('Expected pinned AudioList3 state body')
     files[name]=(text[:start]+STATE).encode()
     files[HEADER]=CPP.encode()
-    return files
+    return apply_native_atrac_state(files, root)
