@@ -1,0 +1,55 @@
+{
+  "schema": "pspllr.private-standup-checkpoint.v1",
+  "date": "2026-11-03",
+  "engine_repository": "https://github.com/mstan/pspllr",
+  "game_repository": "https://github.com/mstan/MaverickHunterXRecomp",
+  "inherited_reviewed_engine_head": "512014ae4b20be5501301e568cac4b0490aea093",
+  "qualified_runtime_origins": {
+    "xmb": "512014ae4b20be5501301e568cac4b0490aea093",
+    "mmx": "fe02a9afeb1b23a80fd2c509bbaf4e35fae57819"
+  },
+  "private_checkpoint_asset_tag": "standup-source56",
+  "products": {
+    "xmb": {
+      "archive_name": "PSP XMB - PSPLLR.zip",
+      "archive_bytes": 113815381,
+      "archive_sha256": "5455efb06b03627d9e63ae10fe66f4c4afc1a1f0ba1f0e649d9282366fc35ec4",
+      "qualified_PE_sha256": "e94c22ba31be8cb7b62098b4c8d8c360feaf1fda7f6433177bb89e564eacefba",
+      "source_identity_sha256": "741666c3206016eef195fdcb4fe6141ae82736f22fcd4b819d0721b28bb2104f",
+      "static_AOT_sha256": "bddeae5dde4b587bebf7b283c6818627ce32d9f77f953be9aae3b33ef7299e5c",
+      "source_rebuild_entry": "Source/Build.cmd"
+    },
+    "mmx": {
+      "archive_name": "Mega Man - Maverick Hunter X - PSPLLR.zip",
+      "archive_bytes": 107513361,
+      "archive_sha256": "2638f168121cafd1b6abe029be6b07213ebad35963dfaf022edc6338dc45368f",
+      "qualified_PE_sha256": "85506b7be58e0cfed481d8b6c3647027efc921b88e680d32f1293b37c40bd1d2",
+      "source_identity_sha256": "12acea670d765d591de9efdd69a3d78ae97a96e57e33911e3718764e1583ecb0",
+      "static_AOT_sha256": "385277a1d623ed3f9258b391a1d019b8222aefae30fdc4a12bc25725bc42d7da",
+      "source_rebuild_entry": "Source/Build.cmd"
+    }
+  },
+  "validation": {
+    "source56_result_sha256": "8b7a79b7108fe9fe56ae06fef62a7884d32df7018e3e83638a73fe50bc988567",
+    "root_final_gate_sha256": "532945fb308989e6bdac64ff984c9da5a32567492dda4b99b594a80c437385c9",
+    "source_rebuilds": "both pass; rebuilt PEs are distinct evidence only",
+    "archive_members": 40673,
+    "MMX_strict_packaged_replay_checkpoints": 5396,
+    "MMX_guest_us": 90022494,
+    "owner_MHX_feedback": "very very solid; preview acceptance only"
+  },
+  "not_in_git": [
+    "game and firmware images",
+    "generated guest AOT",
+    "native saves and user settings",
+    "diagnostic recordings",
+    "private source bundles and build outputs"
+  ],
+  "unresolved": [
+    "clean-clone generation from ISO without retained private AOT/base/profile inputs",
+    "human stage completion and progression-slot save/fresh reload",
+    "broader pacing/audio-A-V/service/model acceptance",
+    "SAS/ME, independent lower codecs, natural media tails and maintained counterpart gaps",
+    "recomp-ui PSP theme, resizable presentation, SSAA and adaptive Fit"
+  ]
+}

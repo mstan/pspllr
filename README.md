@@ -1,102 +1,93 @@
 # PSPLLR
 
-PSPLLR is the product/runtime owner; `psprecomp` remains the repository and
-toolchain identifier. This is a game-agnostic PSP static recompilation framework. Its strict
-research executable runs real PSP-1000 / 6.61 firmware; its native product
-route pairs recompiled guest code with implemented caller services. Thin game
-repositories live beside this core.
+PSPLLR owns native PSP execution, services and presentation. This private engine
+checkpoint contains the reviewed source behind the working PSP XMB and Mega Man:
+Maverick Hunter X stand-up. The thin game repository is
+[mstan/MaverickHunterXRecomp](https://github.com/mstan/MaverickHunterXRecomp).
+The earlier development history remains in this repository and in private
+`mstan/psprecomp`; no old strategy branch or review PR was merged to create it.
 
-**[PLAN.md](PLAN.md) is the sole authoritative execution plan and burndown.**
+## Current stand-up
 
-The current MMX preview is a modified PPSSPP donor application with generated
-static CPU code. Its measured startup/highway route runs98.40650% of guest CPU
-instructions natively; that is not98% of the runtime replaced. Its frontend,
-kernel/HLE and renderer substantially remain donor implementations. The own
-standalone runtime has not run MMX or produced a genuine XMB frame.
+The owned window hosts XMB and Maverick Hunter X with normal input and audio.
+Native AOT plus native HLE is the normal route, with substantial licensed
+PPSSPP foundation adoption in one memory/kernel/UID/scheduler domain. MMX's
+accepted measured route was 99.839769% AOT / 0.160231% explicit interpretation
+(68,550 static sites); JIT/IR are disabled. This is a bounded route observation,
+not a whole-game coverage percentage. Keep the portable paths and the required
+maintained, build-selected original-library counterparts; no runtime switching.
 
-The target is PSPLLR-owned execution and presentation: AOT CPU with an explicitly
-accounted residual, native HLE enabled by default with explicit coherent
-LLE opt-out, and a runnable LLE correctness floor. Substantial licensed donor
-reuse is welcome. These ownership/selection gates remain open. PLAN records
-the full37-row optimization burndown, which takes priority over further gameplay
-exploration. New Game is the current bounded validation workload.
+The Source56 private pair incorporates qualified PR42 XMB / PR41 MMX fixes,
+including source-format framebuffer cache identity, Registry lifetime/creation/
+persistence and actual native ATRAC state continuation. Both corresponding-source
+rebuilds, relocated launcher/profile preservation, all 40,673 archive members,
+and the exact-build 5,396-checkpoint packaged MMX replay passed independent/root
+review and remote publication checks. The owner described the running MHX as
+"very very solid" on November 3. Earlier XMB/menu and MMX preview acceptance
+also stands. That feedback does not claim stage completion, progression-slot
+save/reload, universal performance, audio/A-V quality or full HLE/LLE closure.
 
-The owner accepts the measured99.839769% native /0.160231% interpreted MMX route
-and has stopped further CPU-coverage work. The normal policy is explicitly
-`aot-with-residual`; strict `aot-only` remains a diagnostic. No JIT is selected.
-This is not whole-game coverage or completed runtime ownership.
+[Checkpoint identities](docs/standup-source56.json) distinguish this repository's
+inherited engine source from each qualified generated runtime and executable.
+[PLAN.md](PLAN.md) remains the implementation queue;
+[NORTH-STAR.md](NORTH-STAR.md) records the adopted-foundation direction.
 
-A native PSPLLR headless session entry now owns admission/configuration and
-reporting over an explicitly adopted donor core domain. It runs the existing
-New Game validation input without exposing donor application navigation; an
-interactive owned frontend and HLE/LLE selection remain open.
-[Entry boundary and evidence](docs/PSPLLR_ENTRY_ADOPTION_RESULTS.md).
+## Rebuild the qualified stand-up
 
-A separate native PSPLLR window host now builds over that same adopted domain,
-with owned presentation/input/audio paths and no donor application navigation.
-It is prepared and never opened; actual interactive behavior and performance
-remain Unverified. [Window host evidence](docs/PSPLLR_WINDOW_HOST_RESULTS.md).
+Use the matching complete corresponding-source bundle supplied with the private
+checkpoint. It contains the pinned adopted runtime, frozen generated sources,
+dependency sources, licenses/notices and the already-qualified `Source/Build.cmd`.
+Generated guest AOT, game/firmware images, profiles, recordings and builds are
+not committed to Git. The private XMB asset is `PSP XMB - PSPLLR.zip`; MMX's
+matching asset belongs to its thin game repository. Retrieve with authenticated
+GitHub CLI, then extract into a fresh ignored local directory:
 
-The first explicit service group is ATRAC streaming: new owned builds default
-to native HLE and can select a separately built original-library counterpart
-over the same kernel and native codec. Whole-game LLE opt-out and final
-agreement remain open. [Selected group and limits](docs/PSPLLR_SERVICE_SELECTION_RESULTS.md).
+```powershell
+gh release download standup-source56 --repo mstan/pspllr --pattern "PSP XMB - PSPLLR.zip" --dir local-checkpoints/source56
+Expand-Archive -LiteralPath 'local-checkpoints/source56/PSP XMB - PSPLLR.zip' -DestinationPath 'local-checkpoints/source56/xmb'
+& './local-checkpoints/source56/xmb/Source/Build.cmd'
+```
 
-New owned builds also report a frozen reference-boundary inventory. Optional
-session requirements must match the compiled ATRAC/native-SAS choices;
-unavailable movie, original-SAS and whole-game LLE requests reject before output
-or lifecycle changes. The original movie prefix and missing original SAS/ME
-closure stay explicit, with final comparison required and deferred.
-[Inventory and admission](docs/PSPLLR_REFERENCE_ADMISSION_RESULTS.md).
+The existing Windows build requires Visual Studio 2022 Community C++ tools,
+MSVC 14.41.34120 and Windows SDK 10.0.22621.0. It uses bounded `/MP2` and `/m:1`.
+Its output is `Source/runtime/Windows/x64/Release/PPSSPPHeadless.exe`, using the
+owned GUI host despite the inherited target name. Rebuilt evidence PEs differ
+from the tested delivery PEs; compilation is not bit-identical binary or fresh
+runtime acceptance. Preserve exact build identities when validating a change.
+The packaged `Play.cmd` uses external owned firmware/game inputs and keeps new
+native saves/settings under `UserData`; preserve players' explicit choices.
 
-## Current routes and status
+The producers under `tools/pspref/` also retain the original generation/adoption
+workflow. Full clean-clone regeneration from only an ISO is not yet established:
+the accepted AOT/base route requires retained private discovery/profile inputs.
+The source-bundle rebuild above is the supported reproducible checkpoint path.
+Do not replace those inputs with empty seeds or fabricate reference coverage.
 
-The strict research route is built with
-`.\build.ps1 -RuntimeOnly -BuildDirectory build-recovery`, then run with the
-full profiled command under the latest checkpoint in
-[BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md). The bare launcher omits qualified
-profiles and intentionally preserves an earlier rejection checkpoint.
+## Remaining work and presentation
 
-The strict canonical path is an accuracy research checkpoint and does not yet
-produce a PSPRecomp XMB frame. The three demonstrated XMB boots belong to the
-separate [Jpcsp reference](docs/JPCSP_ORACLE.md), which is a qualified external
-floor rather than native or strict completion.
+The current owned window is fixed at 960x544, presenting native 480x272 PSP-wide
+content. There is no recomp-ui PSP profile or adaptive Fit control in this
+checkpoint. PSP-themed recomp-ui, resizable presentation, qualified internal
+resolution/supersampling and title-aware wider-aspect support are the next
+requested design discussion, using current XboxLLR/shared UI integrations.
+They are not implemented by this checkpoint.
 
-The launcher verifies the locked firmware inventory and records input identities
-and structured execution reports. The command reference retains the exact
-options, output paths, assumptions and earlier rejection regressions.
+Human controller feel, spawn pacing, sustained audio/A-V and actual stage clear
+followed by progression-slot save and fresh-process reload remain scoped checks.
+System Data is not progression-save acceptance. Broader media tails, SAS/ME,
+shared-codec independence, service/error/model contracts and the maintained
+reference gaps remain open. Stand-up success does not erase those obligations.
 
-`build.ps1` without switches retains the foundation build. `-Full` still requires
-both recompiler tools and the runtime; the public recompiler tools remain
-absent. Passing the component suite does not claim a bootable PSP.
+## Research and provenance
 
-## Development direction
+The original strict firmware research runtime, component tests and build.ps1
+remain available. Its accuracy frontier is separate from the usable native
+product; full own firmware boot is not a universal prerequisite for useful
+consumer work. See [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md) and the individual
+qualification records for their demonstrated scope.
 
-Two routes develop as separate compile/link configurations. Strict work
-advances the real kernel boot command at its first unsupported operation and
-keeps guest exceptions, unsupported errors and memory ownership visible.
-Product work adopts useful donor components under explicit native AOT/HLE
-contracts. The active pilot is *Mega Man Maverick Hunter X* ULUS10068 v1.01;
-*Chains of Olympus* is parked with its builds, evidence and saves preserved.
-Owned game/firmware inputs remain private. The old VSH/PAF host-service harness remains
-exploratory dependency research and is not the product implementation.
-The native VSH route is not a full firmware boot and does not close strict
-firmware gates on its own.
-
-Native product services may be implemented NID dispatcher services. They must
-preserve caller-observable guest pointer, allocation, memory-ordering and
-memory-range contracts, and must not fabricate success or silently fall back to
-strictly unsupported behavior. Route selection is build/startup-time and fixed
-for the run. Licensed emulator implementations, including GPL components, may
-be adopted with their applicable notices, source/build and other obligations;
-their use is not evidence of independent LLE correctness. Strict targets retain
-their separate guest-executed firmware contract.
-
-`PLAN.md`, `PRINCIPLES.md`, `CLAUDE.md`, and `DEBUG.md` define the architecture and
-investigation rules. Live issues use the central Beads database. The previous
-long-form README is preserved as a [historical foundation journal](docs/history/README_FOUNDATION_20260822.md).
-
-Firmware, games, keys, private media, reference emulator trees, and generated
-native artifacts remain local inputs outside source control. Shared core code
-belongs in `runtime/` and `recompiler/`; title-specific metadata belongs in the
-thin sibling game repositories.
+Keep all per-file licenses and adoption notices. The adopted product runtime
+has GPL-covered source and separately licensed dependencies/assets; the matching
+archive includes complete source and notices. This repository does not relicense
+those components or distribute game/firmware input images. Existing portable
+research components retain their own license boundaries.

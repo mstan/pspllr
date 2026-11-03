@@ -54,3 +54,21 @@ debug.ini
 __pycache__/
 *.py[cod]
 .DS_Store
+
+# Private stand-up inputs, extracted source/builds and player data.
+/local-checkpoints/
+/private-source/
+/artifacts/
+UserData/
+diagnostics/
+recordings/
+*.ppst
+*.pprec
+*.zip
+*.pdb
+*.dll
+*.lib
+*.pem
+*.pfx
+.env
+.env.*
