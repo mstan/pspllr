@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX, definition
-from pspllr_transfers import apply
+from pspllr_transfers import apply, apply_pixel_identity
 from xmb_build import git
 
 PREAMBLE = r'''
@@ -108,12 +108,11 @@ namespace Log {enum {G3D};}
 '''
 
 CLASS = r'''
+ENTRY_DEFINITION
 class FramebufferManagerCommon {
 public:
     Draw::Context *draw_;
-    struct Entry {Draw::Texture *tex;uint64_t contentsHash;int frameNumber;};
-    using DrawPixelsEntry=Entry;
-    std::vector<Entry> drawPixelsCache_;
+    std::vector<DrawPixelsEntry> drawPixelsCache_;
     explicit FramebufferManagerCommon(Draw::Context *d):draw_(d){}
     Draw::Texture *MakePixelTexture(const u8*,GEBufferFormat,int,int,int);
 };
@@ -161,6 +160,50 @@ int main(int argc,char **argv) {try {
     }
     Require(direct>0&&fallback>0,"both paths exercised");
     std::cout<<"calls="<<calls<<" direct="<<direct<<" fallback="<<fallback<<"\n";return 0;
+}catch(const std::exception &e){std::cerr<<e.what()<<"\n";return 1;}}
+'''
+
+FORMAT_CASES = r'''
+int main(int argc,char **argv){try {
+ Require(argc==2,"format case mode");
+ const bool retired=std::string(argv[1])=="retired";
+ parameter.gpuCore=GPUCORE_DIRECTX11;
+ Draw::Context d;Candidate::FramebufferManagerCommon m(&d);
+ // Identical sixteen source bytes, dimensions and destination texture format.
+ // 5551 gives RGBA ff0000ff; 4444 gives ff110088. The cache cannot share them.
+ const u16 pixels[8]={0x801f,0x801f,0x801f,0x801f,0x801f,0x801f,0x801f,0x801f};
+ auto image=[&](Draw::Texture *t,u32 expected){
+  Require(t&&t->Format()==Draw::DataFormat::R8G8B8A8_UNORM&&t->bytes.size()==32,"RGBA texture");
+  for(int i=0;i<8;++i){u32 p;std::memcpy(&p,t->bytes.data()+i*4,4);
+   Require(p==expected,"source-format color");}
+ };
+ auto upload=[&](int frame,GEBufferFormat format){
+  d.frame=frame;gpuStats={};
+  return m.MakePixelTexture((const u8*)pixels,format,4,4,2);
+ };
+ auto first=upload(0,GE_FORMAT_5551);image(first,0xff0000ffu);
+ auto firstBytes=first->bytes;
+ Require(upload(0,GE_FORMAT_5551)==first&&d.creates==1&&d.callbacks==1&&
+  gpuStats.perFrame.numCachedUploads==1,"same-format reuse");
+ if(retired){
+  auto replacement=upload(4,GE_FORMAT_4444);image(replacement,0x880011ffu);
+  Require(replacement==first&&d.creates==1&&d.levels==1,"three-frame retired overwrite");
+  Require(upload(4,GE_FORMAT_4444)==replacement&&d.creates==1&&d.callbacks==2&&
+   gpuStats.perFrame.numCachedUploads==1,"retired entry source-format refresh");
+  auto back=upload(4,GE_FORMAT_5551);image(back,0xff0000ffu);
+  Require(back!=replacement&&d.creates==2&&replacement->bytes!=back->bytes,"retired format inverse");
+  Require(upload(4,GE_FORMAT_5551)==back&&d.callbacks==3&&
+   gpuStats.perFrame.numCachedUploads==1,"inverse same-format reuse");
+ }else{
+  auto second=upload(0,GE_FORMAT_4444);image(second,0x880011ffu);
+  Require(second!=first&&d.creates==2&&first->bytes==firstBytes,"live cross-format separation");
+  Require(upload(0,GE_FORMAT_4444)==second&&d.creates==2&&d.callbacks==2&&
+   gpuStats.perFrame.numCachedUploads==1,"4444 same-format reuse");
+  auto back=upload(0,GE_FORMAT_5551);image(back,0xff0000ffu);
+  Require(back==first&&d.creates==2&&d.callbacks==2&&first->bytes==firstBytes&&
+   gpuStats.perFrame.numCachedUploads==1,"5551 format inverse");
+ }
+ std::cout<<"same16bytes 5551/4444,cache hits,retired refresh PASS\n";return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<"\n";return 1;}}
 '''
 
@@ -280,17 +323,46 @@ class CompiledTransferTests(unittest.TestCase):
         root = Path(root)
         name = 'GPU/Common/FramebufferManagerCommon.cpp'
         old = git(root, 'show', 'HEAD:' + name) + '\n'
-        new = apply({}, root)[name].decode()
+        material = apply({}, root)
+        new = material[name].decode()
+        entry_header = 'GPU/Common/FramebufferManagerCommon.h'
+        cls.old_entry = definition(git(root, 'show', 'HEAD:' + entry_header), 'struct DrawPixelsEntry {') + ';'
+        cls.new_entry = definition(material[entry_header].decode(), 'struct DrawPixelsEntry {') + ';'
         cls.compile('normal', old, new)
         # An actual bad row-pitch mutation must be detected by the same cases.
         bad = new.replace('srcPixels, srcStrideInBytes};', 'srcPixels, widthInBytes};')
         if bad == new:
             raise AssertionError('Missing rejection-control anchor')
         cls.compile('bad-pitch', old, bad)
+        # Exercise the actual same-byte cache defect with adopted scalar color
+        # conversions. Other converters, hashing and Draw remain named doubles.
+        color_cpp = git(root, 'show', 'HEAD:Common/Data/Convert/ColorConv.cpp')
+        color_h = git(root, 'show', 'HEAD:Common/Data/Convert/ColorConv.h')
+        helpers = '\n'.join(definition(color_h, 'inline u8 ' + n + '(')
+                            for n in ('Convert4To8', 'Convert5To8'))
+        cls.format_preamble = PREAMBLE.replace(
+            '// Unchanged conversion functions are explicit doubles.',
+            '#undef _M_SSE\n' + helpers + '\n// Remaining converters are explicit doubles.')
+        for n in ('ConvertRGBA5551ToRGBA8888', 'ConvertRGBA4444ToRGBA8888'):
+            cls.format_preamble = cls.format_preamble.replace(
+                definition(PREAMBLE, 'void ' + n + '('), definition(color_cpp, 'void ' + n + '('))
+        cls.compile_format('format-current', new, cls.new_entry)
+        # XMB selects only the common identity correction, without game upload
+        # policy. Execute that emitted MakePixelTexture body as well.
+        identity = apply_pixel_identity({}, root)
+        identity_entry = definition(identity[entry_header].decode(), 'struct DrawPixelsEntry {') + ';'
+        cls.compile_format('format-identity', identity[name].decode(), identity_entry)
+        cls.compile_format('format-original', old, cls.old_entry)
+        omitted = ' && iter.sourceFormat == srcPixelFormat'
+        stale = '\t\titer.sourceFormat = srcPixelFormat;\n'
+        if new.count(omitted) != 1 or new.count(stale) != 1:
+            raise AssertionError('Missing source-format rejection-control anchors')
+        cls.compile_format('format-omitted', new.replace(omitted, ''), cls.new_entry)
+        cls.compile_format('format-stale', new.replace(stale, ''), cls.new_entry)
         # Compile actual caller, backend and universal-default bodies. Keep the
         # already-qualified MakePixelTexture body identical in both callers.
-        header = apply({}, root)['Common/GPU/thin3d.h'].decode()
-        backend = apply({}, root)['Common/GPU/D3D11/thin3d_d3d11.cpp'].decode()
+        header = material['Common/GPU/thin3d.h'].decode()
+        backend = material['Common/GPU/D3D11/thin3d_d3d11.cpp'].decode()
         fallback = definition(header, '\tvirtual bool UpdateFramebuffer(')
         fallback = fallback[fallback.index('{'):]
         preamble = PREAMBLE.replace('struct Parameter {GPUCore gpuCore=GPUCORE_DIRECTX11;}',
@@ -303,7 +375,8 @@ class CompiledTransferTests(unittest.TestCase):
             if name.endswith('bad-pitch'):
                 text = text.replace('region.data, region.byteStride, 0);', 'region.data, region.w * 4, 0);')
             for namespace, source in [('Original', old), ('Candidate', candidate)]:
-                text += '\nnamespace ' + namespace + ' {\n' + FRAMEBUFFER_STRUCT + FRAMEBUFFER_CLASS
+                text += '\nnamespace ' + namespace + ' {\n' + FRAMEBUFFER_STRUCT
+                text += FRAMEBUFFER_CLASS.replace('ENTRY_DEFINITION', cls.new_entry)
                 text += definition(new, 'Draw::Texture *FramebufferManagerCommon::MakePixelTexture(')
                 text += definition(source, start) + '\n}\n'
             cls.compile_text(name, text + FRAMEBUFFER_CASES)
@@ -311,9 +384,15 @@ class CompiledTransferTests(unittest.TestCase):
     @classmethod
     def compile(cls, name, old, new):
         start = 'Draw::Texture *FramebufferManagerCommon::MakePixelTexture('
-        text = PREAMBLE + '\nnamespace Original {\n' + CLASS + definition(old, start) + '\n}\n'
-        text += 'namespace Candidate {\n' + CLASS + definition(new, start) + '\n}\n' + CASES
+        text = PREAMBLE + '\nnamespace Original {\n' + CLASS.replace('ENTRY_DEFINITION', cls.old_entry) + definition(old, start) + '\n}\n'
+        text += 'namespace Candidate {\n' + CLASS.replace('ENTRY_DEFINITION', cls.new_entry) + definition(new, start) + '\n}\n' + CASES
         cls.compile_text(name, text)
+
+    @classmethod
+    def compile_format(cls, name, source, entry):
+        start = 'Draw::Texture *FramebufferManagerCommon::MakePixelTexture('
+        text = cls.format_preamble + '\nnamespace Candidate {\n' + CLASS.replace('ENTRY_DEFINITION', entry)
+        cls.compile_text(name, text + definition(source, start) + '\n}\n' + FORMAT_CASES)
 
     @classmethod
     def compile_text(cls, name, text):
@@ -344,6 +423,24 @@ class CompiledTransferTests(unittest.TestCase):
         result = self.run_case('bad-pitch', 'raw')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('image bytes/padding', result.stderr)
+
+    def test_actual_source_format_colors_reuse_and_retired_refresh(self):
+        for exe in ('format-current', 'format-identity'):
+            for mode in ('cross', 'retired'):
+                result = self.run_case(exe, mode)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('same16bytes 5551/4444,cache hits,retired refresh PASS', result.stdout)
+
+    def test_original_and_omitted_format_key_reject_cross_format(self):
+        for exe in ('format-original', 'format-omitted'):
+            result = self.run_case(exe, 'cross')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('source-format color', result.stderr)
+
+    def test_stale_retired_format_rejects_reuse(self):
+        result = self.run_case('format-stale', 'retired')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('retired entry source-format refresh', result.stderr)
 
     def test_direct_framebuffer_and_universal_fallback(self):
         result = self.run_case('framebuffer', 'normal')

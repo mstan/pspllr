@@ -10,11 +10,48 @@ from xmb_native_leaf import replace_once
 POLICY = 'd3d11-direct-framebuffer-upload-v2'
 
 
-def apply(files, root):
+def apply_pixel_identity(files, root):
+    """Keep converted-pixel cache identity valid for every owned consumer."""
     from xmb_build import git
     files = dict(files)
+    name = 'GPU/Common/FramebufferManagerCommon.h'
+    text = files[name].decode() if name in files else git(root, 'show', 'HEAD:' + name) + '\n'
+    text = replace_once(text,
+        '''struct DrawPixelsEntry {
+\tDraw::Texture *tex;
+\tuint64_t contentsHash;
+\tint frameNumber;
+};''',
+        '''struct DrawPixelsEntry {
+\tDraw::Texture *tex;
+\tuint64_t contentsHash;
+\tint frameNumber;
+\tGEBufferFormat sourceFormat;
+};''')
+    files[name] = text.encode()
+
     name = 'GPU/Common/FramebufferManagerCommon.cpp'
     text = files[name].decode() if name in files else git(root, 'show', 'HEAD:' + name) + '\n'
+    # Equal raw bytes in different GE formats can convert to different colors
+    # even when the destination texture format and dimensions are identical.
+    text = replace_once(text,
+        'if (iter.contentsHash == imageHash && iter.tex->Width() == width && iter.tex->Height() == height && iter.tex->Format() == texFormat) {',
+        'if (iter.contentsHash == imageHash && iter.sourceFormat == srcPixelFormat && iter.tex->Width() == width && iter.tex->Height() == height && iter.tex->Format() == texFormat) {')
+    text = replace_once(text,
+        '\t\titer.contentsHash = imageHash;',
+        '\t\titer.contentsHash = imageHash;\n\t\titer.sourceFormat = srcPixelFormat;')
+    text = replace_once(text,
+        '\tDrawPixelsEntry entry{ tex, imageHash, frameNumber };',
+        '\tDrawPixelsEntry entry{ tex, imageHash, frameNumber, srcPixelFormat };')
+    files[name] = text.encode()
+    return files
+
+
+def apply(files, root):
+    from xmb_build import git
+    files = apply_pixel_identity(files, root)
+    name = 'GPU/Common/FramebufferManagerCommon.cpp'
+    text = files[name].decode()
     text = replace_once(text,
         '\tint frameNumber = draw_->GetFrameCount();',
         '''\t// Matching RGBA bytes can go straight to D3D11 with their real row

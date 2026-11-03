@@ -17,7 +17,8 @@ from xmb_foundation import checked, pin, write
 
 SCHEMA = 'pspllr.xmb-owned-overlay.v1'
 HELPERS = ('game_runtime_policy.py', 'pspllr_entry.py', 'pspllr_registry.py',
-           'pspllr_sysevent.py', 'pspllr_registry_io.py', 'pspllr_controller.py')
+           'pspllr_sysevent.py', 'pspllr_registry_io.py', 'pspllr_controller.py',
+           'pspllr_transfers.py')
 RUNTIME = dict(owned_entry='pspllr-session-v1', cpu_policy='aot-with-residual')
 WINDOW = 'pspllr-win32-session-v1'
 
@@ -84,6 +85,7 @@ def render(root, overlay):
         from pspllr_sysevent import apply as apply_sysevent
         from pspllr_registry_io import apply as apply_registry_io
         from pspllr_controller import apply as apply_controller, TEMPLATES
+        from pspllr_transfers import apply_pixel_identity
         from game_overlay import tracked_changes
         files = apply_registry_io(apply_sysevent(apply_registry(files, root, backend), root), root)
         template_rows = overlay.get('controller_templates', [])
@@ -96,6 +98,7 @@ def render(root, overlay):
                 raise ValueError('Controller template outside frozen overlay')
             templates[path.name] = path.read_bytes()
         files = apply_controller(files, root, controller, templates)
+        files = apply_pixel_identity(files, root)
         return files, tracked_changes(root, files)
     finally:
         for name, module in saved.items():

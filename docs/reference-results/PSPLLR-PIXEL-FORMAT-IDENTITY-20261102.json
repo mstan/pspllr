@@ -1,0 +1,155 @@
+{
+  "schema": "pspllr.pixel-format-identity-results.v1",
+  "issue": "beads-tud.30.16.11",
+  "status": "ROOT_CONSUMERS_PASSED_FINAL_REVIEW_PENDING",
+  "base": "1cf66809299ebdd1d6466963a68a888cd385533c",
+  "change": "Default source-format cache identity for owned games and XMB; no new early reuse/upload policy",
+  "controls": {
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\pool-controls-02.json",
+      "bytes": 3766,
+      "sha256": "0a4401d4d908a84cd6b97eb01ecae21ef7f80b80ad4a2024a0f0817f52e0df2d"
+    },
+    "stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\controls-02.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stderr": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\controls-02.stderr",
+      "bytes": 1175,
+      "sha256": "c34fe45ced0603ab8b601663739ac1a556285f7dbb9a9411ca1ba90596a6ac6b"
+    },
+    "cases": "Eight compiled methods including actual old/omitted-hit/stale-overwrite/wrong-pitch rejection; actual scalar color converters; Draw/hash/other converters are doubles"
+  },
+  "builds": {
+    "window-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\window-01\\receipt.json",
+        "bytes": 50151,
+        "sha256": "29dc1fb30b75237df1feba7168ff666c17a30cc22bb6f9db7f3d54e33be3f190"
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\window-01\\installation\\PSPLLR.exe",
+        "sha256": "f1f524fb48047997c2099492ba79f58592a58c0094a7c5d5d83daa73422ba7f1",
+        "bytes": 38310400
+      },
+      "frozen_sources": 69
+    },
+    "headless-xmb-candidate-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\headless-xmb-candidate-01\\receipt.json",
+        "bytes": 36508,
+        "sha256": "06a23f67dc22715866aebac909ece7808179f6e783a15a74cd3f006778ed82d4"
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\headless-xmb-candidate-01\\installation\\PSPLLR.exe",
+        "sha256": "6a63e40590f34fc8eff7358c16af1864b458462a64c7c539d8c8ac73a4442034",
+        "bytes": 51390464
+      },
+      "frozen_sources": 47
+    }
+  },
+  "source_equivalence": {
+    "mmx_baseline": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\mmx-baseline-equivalence.json",
+      "bytes": 715,
+      "sha256": "6333d73d33045f1ac07c3d2f3452dbca09a991566bd12478f535fa4aac01742b"
+    },
+    "mmx_delta": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\mmx-candidate-source-delta.json",
+      "bytes": 442,
+      "sha256": "0af3ab0335b141dd9e36a113ef17b3a3f521cc0a388b599c61daa3dc16496c6d"
+    },
+    "xmb_delta": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-source-delta.json",
+      "bytes": 62,
+      "sha256": "04fddbc2347db4b5dc0e103d4a0d3542bdf80e23f65756181997eb91f228a3bb"
+    },
+    "accepted_AOT_sha256": "385277a1d623ed3f9258b391a1d019b8222aefae30fdc4a12bc25725bc42d7da"
+  },
+  "mmx": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\mmx-comparison.json",
+    "bytes": 10714,
+    "sha256": "feeadd4274aa096fef52b739c2365f1624e85176416e2fcc594a13bde9c748e8"
+  },
+  "xmb": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-01\\receipt.json",
+      "bytes": 403138,
+      "sha256": "3117aff372a05a6df0e5319cc291ac21da2512f3f2cd1610b27f0c577729e812"
+    },
+    "pool": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\pool-xmb-candidate-01.json",
+      "bytes": 3791,
+      "sha256": "a1168d3265f3de98c30ad101a41c62a19b1663c314d9217e9a045b6e51cfbbd3"
+    },
+    "checks": [
+      "Exact native PID/VSH identity verified through actual CLI gateway",
+      "Actual native debugger rejects an incorrect expected PID before input control",
+      "Actual current-build serializer verification completed before ordinary menu actions",
+      "Real input leases cleared after press, explicit clear and client disconnect",
+      "Actual native controller-frame records witness down/up for all four guest-frame pulses",
+      "Native frame ring returns complete GPR context and causally bracketed capture timestamps",
+      "Bounded history contains live guest progress without pausing",
+      "Health and retained boundary context remain available after injected native process loss"
+    ],
+    "root_viewed_images": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-01\\game-before.png",
+        "sha256": "ae8d7e384cec314321137b29c866c3c87e1a37e66a70719051e1e6e2eb6105ff",
+        "bytes": 50082
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-01\\utility.png",
+        "sha256": "bb1795077131d303c4304bf3bed0c7b2d09c65daf7e217cc360246d2d54bfe3f",
+        "bytes": 40640
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-01\\game-return.png",
+        "sha256": "ad312a7c7aa8a92b5909fd044a43f8ebbdbbf003ae8b9939c4e08f9021770847",
+        "bytes": 47625
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-01\\video-category.png",
+        "sha256": "dbb85b2a43d3513201978e7ff944bff02903290cd2c26fc30a197391332ba14c",
+        "bytes": 51332
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\xmb-candidate-01\\game-after.png",
+        "sha256": "4eaebd67f5445ae76556f6915409ab895c4c5b5be943fee6060cb5f67f68d1df",
+        "bytes": 45724
+      }
+    ],
+    "scope": "Functional navigation and measure/write/verify only; deliberate process loss; no performance/VSH-load claim"
+  },
+  "source": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\review-tree\\tools\\pspref\\pspllr_transfers.py",
+      "bytes": 7838,
+      "sha256": "7a4d141fa34a12ba070130e62289429dc51ea62d72561d446f897a7aae7b7e0b"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\review-tree\\tools\\pspref\\pspllr_xmb.py",
+      "bytes": 9725,
+      "sha256": "514a4ad3c138c12fcdaf5759f1ee054a5485ea6f7807ea7b283508695ebc7520"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\review-tree\\tools\\pspref\\pspllr_transfers_test.py",
+      "bytes": 27731,
+      "sha256": "5bf3954c1d16f9f69f2b3491c0109db1cd62cc06faf188e936f45636e6c447ac"
+    }
+  ],
+  "retention": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source52-pixel-source-format\\ownership.json",
+    "bytes": 2200,
+    "sha256": "c56e0d10da69b906936c7fb6d5be73b75f60a105c310cf347757e89e5adeb1df"
+  },
+  "limits": [
+    "Rejected44 early-resource reuse remains unadopted",
+    "Hash-collision elimination/GPU hardware/LLE/full-H3 are not qualified",
+    "MMX route does not prove a real game5551/4444 switch; complete sampled records retained unreplayed",
+    "No package replacement/merge/strategy push; owner settings/saves/held work preserved",
+    "Future release widescreen default/Fit where supported and saved-choice preservation remain delivery obligations"
+  ]
+}
