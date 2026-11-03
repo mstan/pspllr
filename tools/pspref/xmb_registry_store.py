@@ -2,7 +2,7 @@
 """Typed persistence and category lifetime in the adopted Registry domain.
 
 The original-format adapter derives from the separately qualified Registry
-reader. New key/category allocation remains unqualified.
+reader and retains pending writes in the adopted serialized overlay.
 """
 from pathlib import Path
 import subprocess
@@ -42,9 +42,11 @@ static bool EnsureOwnedRegistryValues() {
             auto merged=g_overlay;
             for(const auto &directory:image.values(data)){
                 auto path=directory.first.substr(1);
+                merged[path];
                 for(const auto &key:directory.second){
                     if(merged[path].count(key.first))continue;
                     OverlayValue value;value.type=(ValueType)key.second.type;
+                    value.isDir=value.type==ValueType::DIR;
                     if(value.type==ValueType::INT)value.intValue=(int)key.second.integer_value;
                     else {
                         value.str.assign(key.second.payload.begin(),key.second.payload.end());
@@ -99,13 +101,53 @@ static bool ReserveOwnedKey(const std::string &path,const std::string &name,Over
         value.ownedOrder=allocated.ordinal;value.ownedCapacity=(u32)allocated.capacity;return true;
     }catch(const std::exception &){return false;}
 }
+static bool WriteOwnedRegistryBlocks(const std::vector<u8> &data,const std::set<std::uint16_t> &blocks) {
+    if(blocks.empty())return true;
+    int fd=pspFileSystem.OpenFile("flash1:/registry/system.dreg",FILEACCESS_WRITE);if(fd<=0)return false;
+    bool ok=true;
+    for(auto block:blocks){u32 offset=(u32)block*512;
+        if(offset>data.size() || 512>data.size()-offset || pspFileSystem.SeekFile(fd,offset,FILEMOVE_BEGIN)!=offset ||
+           pspFileSystem.WriteFile(fd,data.data()+offset,512)!=512){ok=false;break;}}
+    pspFileSystem.CloseFile(fd);return ok;
+}
+static bool WriteOwnedRegistryIndex(const std::vector<u8> &index) {
+    int fd=pspFileSystem.OpenFile("flash1:/registry/system.ireg",FILEACCESS_WRITE);if(fd<=0)return false;
+    bool ok=pspFileSystem.WriteFile(fd,index.data(),index.size())==index.size();
+    pspFileSystem.CloseFile(fd);return ok;
+}
+static std::string OwnedChildPath(const std::string &parent,const std::string &name) {
+    return parent.empty()?name:parent+"/"+name;
+}
+static bool CreateOwnedCategory(const std::string &path) {
+    const auto slash=path.rfind('/');if(slash==std::string::npos)return false;
+    const auto parent=path.substr(0,slash),name=path.substr(slash+1);
+    std::vector<u8> index,data;if(ReadOwnedRegistry(index,data)!=1)return false;
+    try {
+        native_registry::RegistryImage image(index,data);
+        // Materialize only this parent's reserved descriptors before appending
+        // a DIR, retaining their order/dirty ownership for the later flush.
+        if(!PrepareOwnedCreated(image,data,&parent) || !image.create_directory("/"+path,index,data))return false;
+        auto id=image.find_directory("/"+parent);if(!id)return false;
+        auto key=image.find_key(*id,name,data);if(!key || key->type!=1)return false;
+        std::set<std::uint16_t> blocks(image.blocks(*id).begin(),image.blocks(*id).end());
+        auto child=image.find_directory("/"+path);if(!child)return false;
+        for(auto block:image.blocks(*child))blocks.insert(block); // Publish clean, still-uninitialized storage.
+        if(!WriteOwnedRegistryBlocks(data,blocks) || !WriteOwnedRegistryIndex(index))return false;
+        OverlayValue value;value.type=ValueType::DIR;value.isDir=true;value.ownedCapacity=0;
+        value.ownedOrder=key->ordinal;value.ownedDirectoryPending=true;value.ownedDirty=true;
+        g_overlay[parent][name]=value;g_overlay[path];InvalidateMergedCache();return true;
+    } catch(const std::exception &) {return false;}
+}
 static bool FlushOwnedRegistry(const std::string *selected) {
     std::string selectedPath=selected ? *selected : std::string();
     if(!selectedPath.empty() && selectedPath.front()=='/')selectedPath.erase(0,1);
     bool dirty=false;
-    for(const auto &directory:g_overlay)
-        if(!selected || selectedPath==directory.first)
-            for(const auto &key:directory.second)dirty|=key.second.ownedDirty;
+    for(const auto &directory:g_overlay)for(const auto &key:directory.second){
+        if(key.second.type==ValueType::DIR){
+            if(!selected)dirty|=key.second.ownedDirectoryPending;
+            else if(selectedPath==OwnedChildPath(directory.first,key.first))dirty|=key.second.ownedDirty;
+        }else if(!selected || selectedPath==directory.first)dirty|=key.second.ownedDirty;
+    }
     if(!dirty)return true;
     std::vector<u8> index,data;int loaded=ReadOwnedRegistry(index,data);
     if(loaded<0)return false;
@@ -114,14 +156,24 @@ static bool FlushOwnedRegistry(const std::string *selected) {
             for(const auto &key:directory.second)if(key.second.ownedDirty && key.second.ownedCapacity!=0xffffffffu)return false;
         return true; // Legacy never-owned no-NAND mode; never allocated-key success.
     }
-    std::set<std::uint16_t> blocks;std::vector<OverlayValue *> committed;
+    std::set<std::uint16_t> blocks;std::vector<OverlayValue *> committed,structural;
+    bool index_changed=false;
     try {
         native_registry::RegistryImage image(index,data);
         if(!PrepareOwnedCreated(image,data,selected ? &selectedPath : nullptr))return false;
+        for(auto &directory:g_overlay)for(auto &key:directory.second){
+            if(!key.second.ownedDirectoryPending)continue;
+            const auto path=OwnedChildPath(directory.first,key.first);
+            if(selected && selectedPath!=path)continue;
+            auto id=image.find_directory("/"+path);if(!id || !image.initialize_directory(*id,data))return false;
+            for(auto block:image.blocks(*id))blocks.insert(block);
+            if(!selected){if(!image.update_directory_count(*id,index,data))return false;index_changed=true;}
+            structural.push_back(&key.second);
+        }
         for(auto &directory:g_overlay){
             if(selected && selectedPath!=directory.first)continue;
             for(auto &key:directory.second){
-                if(!key.second.ownedDirty)continue;
+                if(!key.second.ownedDirty || key.second.type==ValueType::DIR)continue;
                 auto id=image.find_directory("/"+directory.first);
                 auto value=OwnedImageValue(key.second);
                 if(!id || !image.write_value(*id,key.first,value,data))return false;
@@ -130,16 +182,9 @@ static bool FlushOwnedRegistry(const std::string *selected) {
             }
         }
     } catch(const std::exception &) {return false;}
-    int fd=pspFileSystem.OpenFile("flash1:/registry/system.dreg",FILEACCESS_WRITE);
-    if(fd<=0)return false;
-    bool ok=true;
-    for(auto block:blocks){
-        u32 offset=(u32)block*512;
-        if(pspFileSystem.SeekFile(fd,offset,FILEMOVE_BEGIN)!=offset ||
-           pspFileSystem.WriteFile(fd,data.data()+offset,512)!=512){ok=false;break;}
-    }
-    pspFileSystem.CloseFile(fd);
+    bool ok=WriteOwnedRegistryBlocks(data,blocks) && (!index_changed || WriteOwnedRegistryIndex(index));
     if(ok)for(auto *value:committed){value->ownedDirty=false;value->ownedCreated=false;}
+    if(ok)for(auto *value:structural){value->ownedDirty=false;if(!selected)value->ownedDirectoryPending=false;}
     return ok;
 }
 '''
@@ -244,6 +289,13 @@ def allocated_keys(text):
     text=text[:a]+block+text[b:]
     a=text.index('int sceRegCreateKey(');b=text.index('// Speculated signature',a)
     block=text[a:b]
+    block=replace_once(block,
+        '''\tcase REG_TYPE_DIR:
+\t\tvalue.isDir = true;
+\t\tvalue.type = ValueType::DIR;
+\t\tbreak;''',
+        '''\tcase REG_TYPE_DIR:
+\t\treturn hleLogError(Log::sceReg, (int)0x8008271c, "bad type %d", type);''')
     block=replace_once(block,'return hleLogError(Log::sceReg, -1, "bad type %d", type);',
         'return hleLogError(Log::sceReg, (int)0x8008271c, "bad type %d", type);')
     block=replace_once(block,'\tg_overlay[path][name] = value;',r'''
@@ -320,6 +372,53 @@ def root_lifetime(text):
     return text[:a]+block+text[b:]
 
 
+def created_categories(text):
+    """Mode-1 creation uses the same image, overlay, handle map and serializer."""
+    text=replace_once(text,'\tbool ownedCreated = false;\n\tu32 ownedOrder = 0;',
+        '\tbool ownedCreated = false;\n\tbool ownedDirectoryPending = false;\n\tu32 ownedOrder = 0;')
+    text=replace_once(text,'\t\tDo(p, ownedCreated);',
+        '\t\tDo(p, ownedCreated);\n\t\tDo(p, ownedDirectoryPending);')
+    text=replace_once(text,'p.Section("RegOverlayValue", 4, 4)','p.Section("RegOverlayValue", 5, 5)')
+    text=replace_once(text,'p.Section("sceReg", 8, 8)','p.Section("sceReg", 9, 9)')
+    # An empty category is a real successful lookup with zero keys. Do not add
+    # a fabricated key merely to make vector::data non-null.
+    text=replace_once(text,'\treturn cur->keyvals.data();',
+        '\tstatic const KeyValue emptyCategory{};\n\treturn cur->keyvals.empty() ? &emptyCategory : cur->keyvals.data();')
+    a=text.index('int sceRegOpenCategory(');b=text.index('\nint sceRegCloseCategory(',a)
+    block=text[a:b]
+    anchor='\tconst KeyValue *keyvals = LookupCategory(name, &count);\n\tif (!keyvals) {'
+    block=replace_once(block,anchor,r'''
+    const KeyValue *keyvals = LookupCategory(name, &count);
+    if (!keyvals && mode == 1) {
+        std::string createdPath(name);
+        if (!createdPath.empty() && createdPath.front()=='/') createdPath.erase(0,1);
+        if (!createdPath.empty() && createdPath.back()=='/') createdPath.pop_back();
+        // Do not persist a category if this call cannot publish a live handle.
+        if (g_handleGen <= 0 || g_handleGen == 0x7fffffff)
+            return hleLogError(Log::sceReg, -1, "Registry category handle overflow");
+        if (CreateOwnedCategory(createdPath)) keyvals=LookupCategory(name,&count);
+    }
+    if (!keyvals) {''')
+    text=text[:a]+block+text[b:]
+    text=replace_once(text,
+        '(value.ownedOrder && (!typed || !orders.insert(value.ownedOrder).second || value.ownedOrder>=80)) ||',
+        '(value.ownedOrder && ((!typed && value.type!=ValueType::DIR) || !orders.insert(value.ownedOrder).second || value.ownedOrder>=80)) ||\n'
+        '                    (value.ownedDirectoryPending && (value.type!=ValueType::DIR || !value.isDir || !value.ownedOrder || value.ownedCreated || value.ownedCapacity!=0)) ||\n'
+        '                    (value.type==ValueType::DIR && value.ownedDirty && !value.ownedDirectoryPending) ||')
+    # Pending structural flags live on the parent DIR descriptor and must name
+    # a real category in the same serialized overlay, not a second namespace.
+    anchor='        InvalidateMergedCache();'
+    a=text.index('void __RegDoState(');b=text.index('// Registry level',a)
+    block=text[a:b]
+    block=replace_once(block,anchor,r'''
+        for (const auto &directory : g_overlay) for (const auto &key : directory.second)
+            if (key.second.ownedDirectoryPending && !g_overlay.count(OwnedChildPath(directory.first,key.first))) {
+                p.SetError(p.ERROR_FAILURE);return;
+            }
+        InvalidateMergedCache();''')
+    return text[:a]+block+text[b:]
+
+
 def render(root,header=None):
     from xmb_build import GIT
     text=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+TRACKED]).decode()
@@ -385,5 +484,6 @@ def render(root,header=None):
     text=category_lifetime(text)
     text=allocated_keys(text)
     text=root_lifetime(text)
+    text=created_categories(text)
     header=header if header is not None else (Path(__file__).with_name('registry')/'registry_integer_image.h').read_bytes()
     return {TRACKED:text.encode(),HEADER:header}

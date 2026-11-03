@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: MIT */
+.set noreorder
+.text
+.align 2
+.globl contract_invoke
+.ent contract_invoke
+contract_invoke:
+    addiu $sp,$sp,-64
+    sw $ra,60($sp)
+    sw $s0,56($sp)
+    sw $s1,52($sp)
+    sw $s2,48($sp)
+    sw $s3,44($sp)
+    sw $s4,40($sp)
+    sw $s5,36($sp)
+    sw $s6,32($sp)
+    sw $s7,28($sp)
+    sw $fp,24($sp)
+    sw $gp,20($sp)
+    sw $a2,16($sp)
+    sw $k1,12($sp)
+    move $t9,$a0
+    move $t8,$a1
+    lw $a0,0($t8)
+    lw $a1,4($t8)
+    lw $a2,8($t8)
+    lw $a3,12($t8)
+    lw $t0,16($t8)
+    li $s0,0x51515151
+    li $s1,0x52525252
+    li $s2,0x53535353
+    li $s3,0x54545454
+    li $s4,0x55555555
+    li $s5,0x56565656
+    li $s6,0x57575757
+    li $s7,0x58585858
+    li $fp,0x59595959
+    jalr $t9
+    nop
+    lw $t8,16($sp)
+    sw $v0,0($t8)
+    move $v1,$zero
+.macro check reg,value,bit
+    li $t0,\value
+    xor $t0,\reg,$t0
+    sltu $t0,$zero,$t0
+    sll $t0,$t0,\bit
+    or $v1,$v1,$t0
+.endm
+    check $s0,0x51515151,0
+    check $s1,0x52525252,1
+    check $s2,0x53535353,2
+    check $s3,0x54545454,3
+    check $s4,0x55555555,4
+    check $s5,0x56565656,5
+    check $s6,0x57575757,6
+    check $s7,0x58585858,7
+    check $fp,0x59595959,8
+    lw $t0,20($sp)
+    xor $t0,$gp,$t0
+    sltu $t0,$zero,$t0
+    sll $t0,$t0,9
+    or $v1,$v1,$t0
+    lw $t0,12($sp)
+    xor $t0,$k1,$t0
+    sltu $t0,$zero,$t0
+    sll $t0,$t0,10
+    or $v1,$v1,$t0
+    sw $v1,4($t8)
+    lw $s0,56($sp)
+    lw $s1,52($sp)
+    lw $s2,48($sp)
+    lw $s3,44($sp)
+    lw $s4,40($sp)
+    lw $s5,36($sp)
+    lw $s6,32($sp)
+    lw $s7,28($sp)
+    lw $fp,24($sp)
+    lw $gp,20($sp)
+    lw $ra,60($sp)
+    jr $ra
+    addiu $sp,$sp,64
+.end contract_invoke

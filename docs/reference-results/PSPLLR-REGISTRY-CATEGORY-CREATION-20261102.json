@@ -1,0 +1,450 @@
+{
+  "schema": "pspllr.registry-category-creation-results.v1",
+  "issue": "beads-tud.30.17.31",
+  "status": "ROOT_SCOPED_QUALIFICATION_PASS",
+  "base": "fe02a9afeb1b23a80fd2c509bbaf4e35fae57819",
+  "private_evidence_root": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source54-registry-directories",
+  "native_build": {
+    "receipt": {
+      "bytes": 36359,
+      "sha256": "382a5058e1becb34b750bacc6b5b3cf958c4dd8b88a2dfaa64373639ac420193"
+    },
+    "executable": {
+      "sha256": "98aa1082903bbad417678d51f17937a99f8f533d22f240124a96ff7144fe5532",
+      "bytes": 51444224
+    },
+    "wall_seconds": 580.1869999999763,
+    "frozen_sources": 47,
+    "changed_sources": [
+      "Core/HLE/sceReg.cpp",
+      "Core/HLE/NativeRegistryIntegerImage.h"
+    ]
+  },
+  "inputs": {
+    "system.ireg": {
+      "bytes": 14940,
+      "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+    },
+    "system.dreg": {
+      "bytes": 131072,
+      "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+    },
+    "original_registry.prx": {
+      "bytes": 30572,
+      "sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff"
+    },
+    "original_executable_sha256": "e31124d684419ca8df2f1c086abeaed188588fb8adb54baededab1d948421485",
+    "old_native_executable_sha256": "d29ebceae728982a3a2f7e145e67cf81134aec422f557b227dab61c80e7fb64a"
+  },
+  "cases": {
+    "original-writer-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "a58ba42927bf1140b6b3b67bdb9c2c745dddf09acb15b6ace633b6cf026188ba"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        8,
+        0,
+        28576,
+        142776516,
+        0
+      ],
+      "original_entry_witnesses": 8,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-writer-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "fd71b9dbbb0e25809074ba4b08dd6d64d99e456c7e7540295aed542cf3dbea11"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        8,
+        0,
+        28576,
+        142776516,
+        0
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "original-reader-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "b8894de6a5287fc4cf80355af7d6ef0f95421b0f34d31f1b2569f9988744e08f"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        5,
+        0,
+        28576,
+        142776356,
+        1
+      ],
+      "original_entry_witnesses": 5,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-reader-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "0b2f9052546a6bcf49ae5fc4b7da98b92ed3bd160b3fe341f800124ed5e2bde8"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        5,
+        0,
+        28576,
+        142776356,
+        1
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "original-category-writer-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "98a8bb59c2f23290021046c5f52f614b23aba39e0b82fb774730b20821824549"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        8,
+        0,
+        28576,
+        142776524,
+        0
+      ],
+      "original_entry_witnesses": 8,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-category-writer-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "178f9914ba6dae98880cb90323cfd1fca1edd7e132cb994b34a5dbd1ea18a53d"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        3,
+        3,
+        28576,
+        142776524,
+        0
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "original-category-reader-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "2c7e34fa25fa025db30f1d27b30e6ad5a8e1d6d7427f0078348b32e2772ea1c6"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        5,
+        0,
+        28576,
+        142776364,
+        1
+      ],
+      "original_entry_witnesses": 5,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-candidate-writer-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "2ad536b5106c8077d206c1acbfcfae21ef1efb3810111fed9e99a081419d601f"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        8,
+        0,
+        28576,
+        142776516,
+        0
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-candidate-reader-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "0b2f9052546a6bcf49ae5fc4b7da98b92ed3bd160b3fe341f800124ed5e2bde8"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        5,
+        0,
+        28576,
+        142776356,
+        1
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-candidate-category-writer-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "8247e53daaaec6bc68b91709b999674868e8cc0861bbbf9f0d2c139e5ec12d45"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        8,
+        0,
+        28576,
+        142776524,
+        0
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-candidate-category-reader-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "66d88e8e144ba04c851853c88158eba82dbd79eaa8096c0f5b485092d2e2cb22"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        5,
+        0,
+        28576,
+        142776364,
+        1
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "original-native-produced-reader-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "2c7e34fa25fa025db30f1d27b30e6ad5a8e1d6d7427f0078348b32e2772ea1c6"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        5,
+        0,
+        28576,
+        142776364,
+        1
+      ],
+      "original_entry_witnesses": 5,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    },
+    "native-category-state-01": {
+      "report": {
+        "bytes": 28576,
+        "sha256": "8247e53daaaec6bc68b91709b999674868e8cc0861bbbf9f0d2c139e5ec12d45"
+      },
+      "header": [
+        1380402520,
+        2,
+        1,
+        8,
+        0,
+        28576,
+        142776524,
+        0
+      ],
+      "original_entry_witnesses": 0,
+      "completed_capture": true,
+      "paused_fixture_core_exit": 1
+    }
+  },
+  "phase_comparison": {
+    "DREG": "All10 complete before/call/terminal phases byte-exact actual original writer",
+    "IREG": "Equal outside exactly newslot36+0/+54 and existingparent72+0, plus their valid whole-index SHA1 digest; existing parent word preserved, newwords0",
+    "whole_file_byte_equality": false,
+    "actual_native_produced_original_reader": "Entire28576B raw report including clocks equals actual original-reader report2c7e34fa25fa025db30f1d27b30e6ad5a8e1d6d7427f0078348b32e2772ea1c6",
+    "raw_evidence": "category-writer-comparison.json"
+  },
+  "pending_state": {
+    "cut": "aftercall4,beforeeitherflush",
+    "save_bytes": 81907,
+    "saved_pc": 142624604,
+    "dirty_pc": 142624608,
+    "restored_pc": 142624604,
+    "comparisons": {
+      "report_equal": true,
+      "caller_frame_equal": true,
+      "pc_equal": true,
+      "guest_us_equal": true,
+      "ticks_equal": true,
+      "clock_hz_equal": true,
+      "files_equal": true
+    },
+    "full_final_report_and_file_phases_equal_uninterrupted": true
+  },
+  "existing_allocation": {
+    "writer": {
+      "status": "MATCH",
+      "native": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source54-registry-directories\\native-existing-writer-01\\receipt.json",
+      "rows": 31,
+      "comparator_source_sha256": "906daf114ec0e257c9abb285f0411d9bd6e7a809d6705412d52e00db0a5d7ecc",
+      "adaptation": "fixed31/10 NID admission and Create argc4 only; original ABI/window/opaque-handle normalization unchanged",
+      "differences": [],
+      "performance_qualified": false,
+      "flush_scope": "combined category+registry flush and terminal file-only fresh reload"
+    },
+    "reload": {
+      "status": "MATCH",
+      "native": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source54-registry-directories\\native-existing-reload-01\\receipt.json",
+      "rows": 10,
+      "comparator_source_sha256": "906daf114ec0e257c9abb285f0411d9bd6e7a809d6705412d52e00db0a5d7ecc",
+      "adaptation": "fixed31/10 NID admission and Create argc4 only; original ABI/window/opaque-handle normalization unchanged",
+      "differences": [],
+      "performance_qualified": false,
+      "flush_scope": "combined category+registry flush and terminal file-only fresh reload"
+    }
+  },
+  "xmb": {
+    "edit": {
+      "receipt": {
+        "bytes": 540235,
+        "sha256": "e63af6c01ea5213ba3017b2ba4ffefce397ac8704e5afa9acd14c484d3d0c6fb"
+      },
+      "menu_receipt": {
+        "bytes": 204422,
+        "sha256": "81869def03c56927077a50e7a4a87d7e0cd76738995d2814c091120040fd9a94"
+      },
+      "images": [
+        {
+          "name": "photo-parent",
+          "bytes": 61315,
+          "sha256": "3cedfcf8f5d5cc3e7fe353cb6a02deb8ceab72667e64cfd1afc78b9b2c38d4b3"
+        },
+        {
+          "name": "photo-submenu",
+          "bytes": 50000,
+          "sha256": "fc3860d9e90278a361a98879136fb94ea0f0129ad66ccb61d495e247771857b7"
+        },
+        {
+          "name": "normal-picker",
+          "bytes": 48224,
+          "sha256": "5bef111b86f5b67ea10ec814148b807a71373c350656fd7e4d46c5af301fb545"
+        },
+        {
+          "name": "fast-applied",
+          "bytes": 50265,
+          "sha256": "adae76dc80353e0fcc382b8958fb622b622183ee1f224a4677fdfb8574fd4795"
+        },
+        {
+          "name": "photo-parent-after-change",
+          "bytes": 63584,
+          "sha256": "7cb7731edf96009f2ee36fc51fac40b3aacdfe4bb895fa167f5d4010caddab51"
+        },
+        {
+          "name": "fast-reopened",
+          "bytes": 51772,
+          "sha256": "228b1de7fb27b1cff47412f6c02dc4719170bea32227083a7999691bae854209"
+        },
+        {
+          "name": "fast-picker",
+          "bytes": 49232,
+          "sha256": "f712f40a913787240cb83d885dcbd78b9b5892c91a559e63686433e756b48ad2"
+        },
+        {
+          "name": "fast-picker-cancelled",
+          "bytes": 50189,
+          "sha256": "571e50eadd4e71ff541d7c535189c5924436461588cecf5aa9ae1dfc85a79a78"
+        },
+        {
+          "name": "photo-parent-final",
+          "bytes": 62894,
+          "sha256": "7e784ea93ea74985423c1dbee0f63dfa2eb3d79241c05b6fb046953255a1ebbf"
+        }
+      ],
+      "actions_completed": 12,
+      "input_pulses": 39,
+      "serializer": "measure/write/verify PASS; VSH save/load refused",
+      "scope": "real XMB SlideshowSpeed persistence; no new-category reach",
+      "wall_seconds": 57.56199999997625,
+      "cpu_seconds": {
+        "kernel_seconds": 3.453125,
+        "user_seconds": 16.484375
+      },
+      "owner_profile_or_visible_window_used": false,
+      "normal_cadence_or_performance_qualified": false
+    },
+    "reload": {
+      "receipt": {
+        "bytes": 434916,
+        "sha256": "7742a7abcd223488ede0e8e23914cf0590be937c78616c18971d601637387721"
+      },
+      "menu_receipt": {
+        "bytes": 105349,
+        "sha256": "db805274fe952bd5140c7f3d50f22d1b03b97a9f26b3dc31fdab6887acd15e9b"
+      },
+      "images": [
+        {
+          "name": "photo-parent",
+          "bytes": 61360,
+          "sha256": "a2c2fcf975a84a11496180d274d04d1ca096d689f29c63da86ce54f9253c84c9"
+        },
+        {
+          "name": "photo-submenu",
+          "bytes": 50164,
+          "sha256": "b0a425b3d23ceb9945b4f8128a7897f42e435010370982cf64348cc5daf471e0"
+        }
+      ],
+      "actions_completed": 4,
+      "input_pulses": 31,
+      "serializer": "measure/write/verify PASS; VSH save/load refused",
+      "scope": "real XMB SlideshowSpeed persistence; no new-category reach",
+      "wall_seconds": 42.59399999998277,
+      "cpu_seconds": {
+        "kernel_seconds": 0.5,
+        "user_seconds": 9.90625
+      },
+      "owner_profile_or_visible_window_used": false,
+      "normal_cadence_or_performance_qualified": false,
+      "seed_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source54-registry-directories\\xmb-edit-01\\receipt.json",
+        "sha256": "e63af6c01ea5213ba3017b2ba4ffefce397ac8704e5afa9acd14c484d3d0c6fb",
+        "bytes": 540235
+      },
+      "seed_bytes": 146012
+    }
+  },
+  "limits": [
+    "Existing parent/available one-block category capacity only; no general block/file growth/delete/reuse/crash-atomic durability claim",
+    "Original entry/caller processing has native memory/kernel/UID/scheduler/files/ThreadMan/Sysclib lower providers; not whole-machine LLE",
+    "Per-call original/native clocks and caller UID remain raw differences; only opaque category handle mapped in caller windows/arguments",
+    "No actual XMB new-category reach, full H6, performance win, MMX requalification, package refresh or final release claim"
+  ],
+  "review": "Independent whole-change and publication remote gates recorded separately; no merge/release claim"
+}

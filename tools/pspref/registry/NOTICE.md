@@ -38,6 +38,18 @@ including padding after an early NUL and unterminated full-capacity payloads.
 The adapter does not append, trim or require a STRING terminator. BINARY values
 likewise retain their exact byte count, including embedded NUL bytes.
 
+PSPRecomp changes, November 2, 2026: typed key allocation in existing
+category capacity and mode-1 category creation with an existing parent and one
+free data block. The category hash/probing, directory metadata and allocation
+layout follow the same licensed Jpcsp Registry format. Existing opaque runtime
+words are preserved and new ones are zero; no firmware process pointers are
+invented. Category and Registry flushes retain their reached publication order.
+Pending descriptors remain in the existing serialized overlay. Public DIR-key
+creation is rejected separately from internal directory descriptors. General
+block/file growth, deletion/reuse and crash-atomic transactions remain outside
+this extension. Firmware readback and runtime qualification are recorded with
+the corresponding implementation results.
+
 Binary distribution of the combined component must carry the applicable
 notices, GPL text and complete corresponding source/build materials. Owned
 firmware and Registry images are private inputs and are not distribution

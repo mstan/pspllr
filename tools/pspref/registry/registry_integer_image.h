@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// PSP Registry existing-key typed directory/key adapter. Format adapted from the GPL-3.0-or-
+// PSP Registry typed directory/key adapter. Format adapted from the GPL-3.0-or-
 // later RegistryHeader/RegistryDirectoryHeader/RegistryKeyEntry in the recorded external reference at
 // cd20cf312b358b4260f26f6754f9c62926c70ba6. No HLE defaults or Registry API
 // semantics are imported. See the final integration's provenance notice.
@@ -71,6 +71,20 @@ private:
         std::uint32_t result = 0;
         for (unsigned i = 0; i < width; ++i) result |= std::uint32_t(bytes[offset + i]) << (8 * i);
         return result;
+    }
+    static void put(std::vector<std::uint8_t> &bytes,std::size_t offset,std::uint32_t value,unsigned width) {
+        if(offset>bytes.size() || width>bytes.size()-offset)throw std::runtime_error("Registry write bound");
+        for(unsigned i=0;i<width;++i)bytes[offset+i]=std::uint8_t(value>>(8*i));
+    }
+    static void index_checksum(std::vector<std::uint8_t> &index) {
+        std::fill(index.begin()+8,index.begin()+28,std::uint8_t{});
+        const auto digest=RegistryHash(index);std::copy(digest.bytes.begin(),digest.bytes.end(),index.begin()+8);
+    }
+    static void block_checksum(std::vector<std::uint8_t> &bytes) {
+        std::fill(bytes.begin()+14,bytes.begin()+18,std::uint8_t{});
+        const auto digest=RegistryHash(bytes);std::uint32_t folded=0;
+        for(unsigned i=0;i<20;++i)folded^=std::uint32_t(digest.bytes[i])<<((i/5)*8);
+        put(bytes,14,folded,4);
     }
 public:
     RegistryImage(ByteView index, ByteView data) {
@@ -177,6 +191,12 @@ public:
         }
         if (blocks.size() < key_entry_size || blocks.size() % key_entry_size != 0)
             throw std::runtime_error("invalid Registry key block size");
+        // An allocated empty category is published in IREG before its first
+        // FlushCategory initializes its DREG block (observed original API).
+        if (!found->second.child_count && std::all_of(blocks.begin(),blocks.end(),[](std::uint8_t b){return b==0;})) {
+            if(found->second.blocks.size()!=1)throw std::runtime_error("unsupported uninitialized Registry category");
+            return std::nullopt;
+        }
         const auto header_key_entries = read(blocks, 8, 2);
         const auto block_entry_capacity = blocks.size() / key_entry_size;
         if (!header_key_entries || header_key_entries > block_entry_capacity ||
@@ -248,11 +268,13 @@ public:
             (void)find_key(entry.first,"__validate__",data);
             std::string path;auto id=entry.first;
             while(id!=0xffff){const auto &d=directories_.at(id);path="/"+d.name+path;id=d.parent;}
+            result[path];  // Retain empty directory existence.
             std::vector<std::uint8_t> bytes;
             for(auto b:entry.second.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(b)*512,data.begin()+(std::size_t(b)+1)*512);
+            if(!read(bytes,8,2))continue; // Validated allocated-but-unflushed empty category.
             auto count=std::max<std::uint32_t>(entry.second.child_count,read(bytes,8,2)-1);
             for(std::size_t i=1;i<=count;++i){
-                auto offset=i*32;if(bytes[offset]<2 || bytes[offset]>4)continue;std::string name;
+                auto offset=i*32;if(bytes[offset]<1 || bytes[offset]>4)continue;std::string name;
                 for(unsigned j=0;j<27 && bytes[offset+1+j];++j)name.push_back(char(bytes[offset+1+j]));
                 result[path][name]=*find_key(entry.first,name,data);
             }
@@ -267,6 +289,72 @@ public:
         return result;
     }
     const std::vector<std::uint16_t> &blocks(std::uint16_t id) const {return directories_.at(id).blocks;}
+
+    bool initialize_directory(std::uint16_t id,std::vector<std::uint8_t> &data) const {
+        const auto &directory=directories_.at(id);
+        std::vector<std::uint8_t> bytes;
+        for(auto b:directory.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(b)*512,data.begin()+(std::size_t(b)+1)*512);
+        if(!std::all_of(bytes.begin(),bytes.end(),[](std::uint8_t b){return b==0;})){
+            (void)find_key(id,"__validate__",data);return true;
+        }
+        if(directory.child_count || directory.blocks.size()!=1)return false;
+        put(bytes,0,15,2);put(bytes,2,1,2);put(bytes,4,32,2);put(bytes,6,15,2);
+        put(bytes,8,1,2);put(bytes,10,15,2);bytes[18]=0x80;block_checksum(bytes);
+        std::copy(bytes.begin(),bytes.end(),data.begin()+std::size_t(directory.blocks[0])*512);return true;
+    }
+
+    // Hash/probing and wire layout follow the licensed Registry format reader.
+    // Unknown persisted runtime words are preserved for existing records and
+    // zero for new records, never copied from another process's guest pointers.
+    bool create_directory(std::string_view path,std::vector<std::uint8_t> &index,std::vector<std::uint8_t> &data) {
+        if(path.empty() || path.size()>255 || path.front()!='/' || path.back()=='/' || path.find('\0')!=std::string_view::npos || find_directory(path))return false;
+        const auto slash=path.rfind('/');if(slash==0 || path.size()-slash-1>27)return false;
+        const auto parent=find_directory(path.substr(0,slash));if(!parent)return false;
+        const auto name=path.substr(slash+1);
+        const auto count=read(index,36,4),bitmap_size=read(index,44,4),bitmap=read(index,48,4);
+        const std::size_t block_count=data.size()/512;
+        if(read(index,28,4)!=data.size() || read(index,32,4)!=512 || bitmap!=60 || bitmap_size!=32 || block_count>bitmap_size*8)return false;
+        std::set<std::uint16_t> owned;
+        for(const auto &directory:directories_)for(auto b:directory.second.blocks)
+            if(!owned.insert(b).second || !(index[bitmap+b/8]&(1u<<(b%8))))return false;
+        std::size_t free_count=0;std::optional<std::uint16_t> block;
+        for(std::size_t b=0;b<block_count;++b)if(!(index[bitmap+b/8]&(1u<<(b%8)))){
+            ++free_count;if(!block)block=std::uint16_t(b);
+        }
+        if(!block || free_count!=read(index,40,4))return false;
+        std::int32_t hash=0;const auto start=std::int32_t(static_cast<std::int8_t>(path[0]))*100;
+        // Include the terminating NUL, as the admitted reference hash does.
+        for(std::size_t i=1;i<=path.size();i+=2)hash=(hash+start+(i<path.size()?std::int32_t(static_cast<std::int8_t>(path[i])):0))%19937;
+        if(hash<0)return false;
+        const auto bucket=std::uint32_t(hash)%count;
+        std::optional<std::uint16_t> slot;
+        for(std::uint32_t i=0;i<count;++i){const auto n=(bucket+i)%count;if(!directories_.count(std::uint16_t(n))){slot=std::uint16_t(n);break;}}
+        if(!slot)return false;
+        auto next_index=index,next_data=data;
+        if(!initialize_directory(*parent,next_data))return false;
+        Key child;child.type=1;
+        if(!allocate_value(*parent,name,child,next_data,nullptr,true))return false;
+        const auto offset=92+std::size_t(*slot)*58;
+        std::fill_n(next_index.begin()+offset,58,std::uint8_t{});
+        put(next_index,offset+4,*parent,2);put(next_index,offset+6,bucket,2);put(next_index,offset+8,std::uint32_t(hash),2);
+        put(next_index,offset+12,1,2);std::copy(name.begin(),name.end(),next_index.begin()+offset+14);
+        for(unsigned i=0;i<5;++i)put(next_index,offset+44+2*i,i?0xffff:*block,2);
+        const auto &parent_blocks=directories_.at(*parent).blocks;
+        put(next_index,92+std::size_t(*parent)*58+10,read(next_data,std::size_t(parent_blocks[0])*512+8,2)-1,2);
+        next_index[bitmap+*block/8]|=std::uint8_t(1u<<(*block%8));put(next_index,40,std::uint32_t(free_count-1),4);
+        // New storage must be clean before publication, but stays uninitialized.
+        std::fill_n(next_data.begin()+std::size_t(*block)*512,512,std::uint8_t{});
+        index_checksum(next_index);
+        RegistryImage checked(next_index,next_data);
+        (void)checked.find_key(*parent,name,next_data);
+        index.swap(next_index);data.swap(next_data);directories_.swap(checked.directories_);return true;
+    }
+    bool update_directory_count(std::uint16_t id,std::vector<std::uint8_t> &index,const std::vector<std::uint8_t> &data) const {
+        (void)find_key(id,"__validate__",data);
+        const auto count=read(data,std::size_t(directories_.at(id).blocks[0])*512+8,2);
+        if(!count)return false;
+        put(index,92+std::size_t(id)*58+10,count-1,2);index_checksum(index);return true;
+    }
 
     // Mutate only an existing key's value/size and checksum. Allocation, type,
     // directory layout, slack bytes and unrelated keys remain unchanged.
@@ -307,17 +395,19 @@ public:
     // PRX allocation case changes DREG metadata only; IREG remains byte-identical.
     // No new category, data-block growth, deletion/reuse or format conversion.
     bool allocate_value(std::uint16_t directory_id,std::string_view name,const Key &value,
-                        std::vector<std::uint8_t> &data,Key *allocated=nullptr) const {
+                        std::vector<std::uint8_t> &data,Key *allocated=nullptr,bool internal_directory=false) const {
         if(name.empty() || name.size()>27 || name.find('\0')!=std::string_view::npos ||
-           value.type<2 || value.type>4 || find_key(directory_id,name,data))return false;
+           value.type<(internal_directory?1:2) || value.type>4 || find_key(directory_id,name,data))return false;
+        auto seeded=data;
+        if(!initialize_directory(directory_id,seeded))return false;
         const auto &directory=directories_.at(directory_id);
         std::vector<std::uint8_t> bytes;
-        for(auto block:directory.blocks)bytes.insert(bytes.end(),data.begin()+std::size_t(block)*512,data.begin()+(std::size_t(block)+1)*512);
+        for(auto block:directory.blocks)bytes.insert(bytes.end(),seeded.begin()+std::size_t(block)*512,seeded.begin()+(std::size_t(block)+1)*512);
         const std::size_t slots=bytes.size()/32;
         const auto count=read(bytes,8,2),free_count=read(bytes,6,2),free_data=read(bytes,10,2),last=read(bytes,12,2);
         if(!count || count>=slots || read(bytes,0,2)!=slots-1 || read(bytes,2,2)!=directory.blocks.size() ||
            read(bytes,4,2)!=32 || last!=count-1 || directory.child_count>last || free_data>=slots)return false;
-        const std::size_t capacity=value.type==2?4:value.capacity;
+        const std::size_t capacity=value.type==1?0:value.type==2?4:value.capacity;
         if(value.type!=2 && (capacity%32 || capacity>bytes.size() || value.payload.size()>capacity || value.payload.size()>65535))return false;
         const std::size_t value_slots=value.type==2?0:capacity/32;
         if(value_slots>255 || free_count<value_slots+1 || value_slots>free_data+1)return false;
@@ -356,7 +446,7 @@ public:
         const auto digest=RegistryHash(bytes);std::uint32_t folded=0;
         for(unsigned j=0;j<20;++j)folded^=std::uint32_t(digest.bytes[j])<<((j/5)*8);
         put(14,folded,4);
-        auto changed=data;
+        auto changed=std::move(seeded);
         for(std::size_t n=0;n<directory.blocks.size();++n)
             std::copy_n(bytes.begin()+n*512,512,changed.begin()+std::size_t(directory.blocks[n])*512);
         auto checked=find_key(directory_id,name,changed);
