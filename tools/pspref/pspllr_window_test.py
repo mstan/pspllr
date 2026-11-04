@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX, definition
-from pspllr_window import API, INPUT, WINDOW, apply, session_cpp
+from pspllr_window import API, INPUT, WINDOW, QUALITY, apply, session_cpp, _apply_raster_extent
+from pspllr_mods import apply as apply_mods
 from xmb_build import executable_name
 
 AUDIO_FAILURE_SPIES = r'''
@@ -89,10 +90,182 @@ class CompiledWindowTests(unittest.TestCase):
         (cls.folder/'headless').mkdir()
         (cls.folder/'headless/PspllrWindow.h').write_text(API, encoding='utf-8')
         (cls.folder/'headless/PspllrWindowInput.h').write_text(INPUT, encoding='utf-8')
-        base = (Path(base_path)/'headless/Headless.cpp').read_bytes()
-        files = apply({'headless/Headless.cpp': base}, cls.donor)
+        (cls.folder/'Core').mkdir()
+        mod_header = apply_mods({}, cls.donor)['Core/PspllrMods.h']
+        (cls.folder/'Core/PspllrMods.h').write_bytes(mod_header)
+        (cls.folder/'Core/PspllrRenderQuality.h').write_text(QUALITY,encoding='utf-8')
+        # Actual pure size rule; direct selection mutation is a calculation
+        # driver, not a claim that an unsupported native parser admits SSAA.
+        cls.compile('quality', '#include <cassert>\n#include "Core/PspllrRenderQuality.h"\n'+r'''
+int main() {
+    int scale=0;using PspllrRenderQuality::ScaleFor;
+    assert(ScaleFor(960,544,16384,scale) && scale==1);
+    PspllrMods::selection.internalResolution=4;
+    assert(ScaleFor(960,544,16384,scale) && scale==4);
+    PspllrMods::selection.internalResolution=1;PspllrMods::selection.supersampling=2;
+    assert(ScaleFor(960,544,16384,scale) && scale==4);
+    assert(ScaleFor(480,1088,16384,scale) && scale==8);
+    assert(ScaleFor(5120,1440,16384,scale) && scale==22);
+    assert(!ScaleFor(5120,1440,10800,scale)); // 480 fits, the actual 512 stride does not.
+    assert(ScaleFor(7680,2160,16384,scale) && scale==32);
+    assert(!ScaleFor(7681,2160,16384,scale));
+    assert(!ScaleFor(0,272,16384,scale) && !ScaleFor(480,0,16384,scale));
+    assert(!ScaleFor(2147483647,2147483647,16384,scale));
+    PspllrMods::selection.supersampling=1;
+    PspllrMods::selection.widescreen=true;
+    PspllrMods::selection.aspect=PspllrMods::Aspect::Ratio32_9;
+    const int base=PspllrRenderQuality::BaseWidthFor(1920,540);
+    assert(base==968 && ScaleFor(1920,540,16384,scale) && scale==1);
+    assert(PspllrRenderQuality::RasterWidth(480,scale,base)==968);
+    assert(PspllrRenderQuality::RasterWidth(512,scale,base)==1033);
+    assert(!ScaleFor(1920,540,1032,scale) && ScaleFor(1920,540,1033,scale));
+    PspllrMods::selection.supersampling=2;
+    assert(ScaleFor(1920,540,16384,scale) && scale==4);
+    assert(PspllrRenderQuality::RasterWidth(480,scale,base)>=1920*2 && 272*scale>=540*2);
+    // Resolve against the proposed frame size, not an old drawable snapshot.
+    PspllrMods::selection.aspect=PspllrMods::Aspect::Adaptive;
+    assert(PspllrRenderQuality::BaseWidthFor(960,544)==480);
+    assert(PspllrRenderQuality::BaseWidthFor(1920,540)==968);
+    assert(ScaleFor(480,1088,16384,scale) && scale==8);
+    PspllrMods::selection.widescreen=false;
+    assert(PspllrRenderQuality::BaseWidthFor(1920,540)==480);
+    assert(ScaleFor(5120,1440,16384,scale) && scale==22);
+    return 0;
+}
+''')
+        # Exercise the emitted VFB methods and actual blit coordinate block,
+        # not a second implementation of their mapping policy. GPU resources
+        # and guest memory are deliberately absent from this finite control.
+        from xmb_build import git
+        raster = {}
+        _apply_raster_extent(raster, cls.donor, git)
+        vfb_header = raster['GPU/Common/FramebufferManagerCommon.h'].decode()
+        methods = '\n'.join(definition(vfb_header, '    '+marker) for marker in (
+            'float ScaleX()', 'float ScaleY()', 'int RenderX(int', 'int RenderY(int',
+            'float RenderXf(float', 'float RenderYf(float', 'bool IsScaled()'))
+        fb_cpp = raster['GPU/Common/FramebufferManagerCommon.cpp'].decode()
+        begin = fb_cpp.index('\tfloat srcXFactor = src->ScaleX();')
+        end = fb_cpp.index('\n\tif (src == dst && srcX == dstX', begin)
+        mapping = fb_cpp[begin:end]
+        draw_cpp = raster['GPU/Common/Draw2D.cpp'].decode()
+        uniform = definition(draw_cpp, 'struct Draw2DUB')+';\n'
+        begin = draw_cpp.index('\tDraw2DUB ub;')
+        end = draw_cpp.index('\n\tdraw_->BindPipeline', begin)
+        uniform_init = draw_cpp[begin:end]
+        texture_cpp = raster['GPU/Common/TextureCacheCommon.cpp'].decode()
+        begin = texture_cpp.index('\tint x = vfb->RenderX(gstate_c.curTextureXOffset);')
+        end = texture_cpp.index('\n\n\tbool retval;', begin)
+        texture_bounds = texture_cpp[begin:end]
+        begin = fb_cpp.index('\tint x0 = 0;', fb_cpp.index('bool FramebufferManagerCommon::ReadFramebufferForDebug('))
+        end = fb_cpp.index('\n\tbool flipY =', begin)
+        debug_crop = fb_cpp[begin:end]
+        cls.compile('raster', '#include <cassert>\n#include <cstddef>\n#include <cstdint>\n#include <array>\n#include "Core/PspllrMods.h"\n'+r'''
+struct VFB {
+    uint16_t bufferWidth=512,bufferHeight=272,renderWidth=512,renderHeight=272;
+    uint8_t renderScaleFactor=1;
+    int Format(int) const { return 4; }
+'''+methods+r'''
+};
+int BufferFormatBytesPerPixel(int format) { return format; }
+struct TextureState {
+    int width=2,height=2;
+    int getTextureWidth(int) const { return width; }
+    int getTextureHeight(int) const { return height; }
+} gstate;
+struct { int curTextureXOffset=0,curTextureYOffset=0; } gstate_c;
+std::array<int,6> TextureBounds(VFB *vfb) {
+'''+texture_bounds+r'''
+    return {x,y,desiredW,desiredH,w,h};
+}
+bool DebugCrop(VFB *vfb,int x,int y,int cropW,int cropH,int limitScale,std::array<int,4> &out) {
+    int w=limitScale?vfb->bufferWidth*limitScale:vfb->renderWidth;
+    int h=limitScale?vfb->bufferHeight*limitScale:vfb->renderHeight;
+    bool useBufferedRendering_=true;
+'''+debug_crop+r'''
+    out={x0,y0,w,h};return true;
+}
+std::array<int,8> Map(VFB *src,VFB *dst,int srcX,int srcY,int dstX,int dstY,int w,int h,int bpp=0) {
+    int channel=0;
+'''+mapping+r'''
+    return {srcX1,srcY1,srcX2,srcY2,dstX1,dstY1,dstX2,dstY2};
+}
+'''+uniform+r'''
+struct Tex { int Width() {return 1;} int Height() {return 1;} };
+Draw2DUB Uniform(int scaleFactor,float scaleFactorX) {
+    Tex *tex=nullptr;float texW=1033,texH=272;
+'''+uniform_init+r'''
+    return ub;
+}
+int main() {
+    static_assert(sizeof(Draw2DUB)==24 && offsetof(Draw2DUB,scaleFactor)==8 && offsetof(Draw2DUB,scaleFactorX)==12);
+    for(int scale=1;scale<=8;++scale) {
+        VFB native;native.renderScaleFactor=scale;
+        native.renderWidth=512*scale;native.renderHeight=272*scale;
+        assert(native.IsScaled()==(scale!=1));
+        for(int x=-7;x<512;++x) {
+            assert(native.RenderX(x)==x*scale && native.RenderY(x)==x*scale);
+            auto r=Map(&native,&native,x,3,x+1,4,7,9);
+            assert((r==std::array<int,8>{x*scale,3*scale,(x+7)*scale,12*scale,(x+1)*scale,4*scale,(x+8)*scale,13*scale}));
+        }
+        const auto u=Uniform(scale,0);
+        assert(u.scaleFactor==scale && u.scaleFactorX==scale);
+    }
+    // Native/off retains the scalar even for a format-alias clone with an
+    // odd raster width, matching the donor's previous arithmetic exactly.
+    VFB alias;alias.bufferWidth=128;alias.renderWidth=257;alias.renderScaleFactor=2;
+    assert(alias.RenderX(100)==200 && alias.ScaleX()==2);
+    // ReformatFramebuffer may halve an odd 257-column source to 128 logical
+    // columns while its 2x raster becomes 257. Texture debug historically clips
+    // at 128*2; framebuffer debug separately clips against the actual 257 FBO.
+    alias.bufferHeight=64;alias.renderHeight=128;
+    gstate_c.curTextureXOffset=127;gstate_c.curTextureYOffset=63;
+    auto bounds=TextureBounds(&alias);
+    assert((bounds==std::array<int,6>{254,126,4,4,2,2}));
+    std::array<int,4> crop;
+    assert(DebugCrop(&alias,127,63,2,2,0,crop));
+    assert((crop==std::array<int,4>{254,126,3,2}));
+    PspllrMods::selection.widescreen=true;
+    VFB wide,native;wide.renderWidth=1033;
+    assert(wide.IsScaled() && wide.ScaleY()==1 && wide.RenderX(512)==1033);
+    for(int x=0;x<511;++x) {
+        auto left=Map(&wide,&native,x,0,x,0,1,1);
+        auto right=Map(&wide,&native,x+1,0,x+1,0,1,1);
+        assert(left[0]==wide.RenderX(x) && left[2]==wide.RenderX(x+1));
+        assert(left[2]==right[0] && left[4]==x && left[6]==x+1);
+        assert(left[1]==0 && left[3]==1);
+    }
+    // A non-power-of-two logical width exposes float-to-int edge drift.
+    wide.bufferWidth=480;wide.renderWidth=500;
+    assert(DebugCrop(&wide,120,0,1,1,0,crop));
+    assert((crop==std::array<int,4>{125,0,1,1}));
+    assert(DebugCrop(&wide,120,0,1,1,1,crop));
+    assert((crop==std::array<int,4>{120,0,1,1}));
+    wide.renderWidth=635;
+    for(int x=0;x<480;++x) {
+        auto r=Map(&wide,&native,x,0,0,0,1,1);
+        assert(r[0]==int(int64_t(x)*635/480) && r[2]==int(int64_t(x+1)*635/480));
+        r=Map(&wide,&native,x,0,0,0,1,1,2);
+        assert(r[0]==int(int64_t(x)*635*2/(480*4)));
+    }
+    wide.bufferWidth=512;wide.renderWidth=1033;
+    const auto u=Uniform(1,wide.ScaleX());
+    assert(u.scaleFactor==1 && u.scaleFactorX==wide.ScaleX());
+    // The existing rect-to-linear shader must recover both logical axes.
+    assert(u.texSizeX/u.scaleFactorX==512 && u.texSizeY/u.scaleFactor==272);
+    return 0;
+}
+''')
+        candidate = os.environ.get('PSPLLR_WINDOW_TRANSFORMED_ROOT')
+        if candidate:
+            selected = Path(candidate)
+            files = {name:(selected/name).read_bytes() for name in (
+                'headless/Headless.cpp', 'Windows/GPU/D3D11Context.cpp', 'Windows/WASAPIContext.cpp')}
+        else:
+            base = (Path(base_path)/'headless/Headless.cpp').read_bytes()
+            files = apply({'headless/Headless.cpp': base}, cls.donor)
         cls.transformed = files['headless/Headless.cpp'].decode()
-        cls.compile('entry', '#include <cstdio>\n#define PPSSPP_PLATFORM(x) 0\n'
+        assert cls.transformed.index('g_Config.bEnableSound = true; // Owned default;') < cls.transformed.index('g_Config.LoadAppendedConfig(false)')
+        cls.compile('entry', '#include <cstdio>\n#include "Core/PspllrMods.h"\n#define PPSSPP_PLATFORM(x) 0\n'
             'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
             '#include <cstdlib>\nnamespace PspllrWindow { void Shutdown() { std::puts("host-cleanup"); }\n'
             +definition(WINDOW, 'static const bool unattended =')+'();\n'
@@ -107,6 +280,8 @@ class CompiledWindowTests(unittest.TestCase):
             'assert(input.Read(&pad).buttons==0);\n'
             'input.Focus(true); input.Key(VK_RIGHT,true,0); input.Key(\'Z\',true,0);\n'
             'auto a=input.Read(&pad); assert(a.buttons==(CTRL_CROSS|CTRL_START|CTRL_RIGHT|CTRL_SQUARE));\n'
+            'auto padOnly=input.Read(&pad,false); assert(padOnly.buttons==(CTRL_CROSS|CTRL_START));\n'
+            'auto disabled=input.Read(nullptr,false); assert(!disabled.buttons && !disabled.x && !disabled.y);\n'
             'assert(a.x==-1 && a.y==-1);\n'
             'input.Key(VK_RIGHT,false,0); assert(!(input.Read(&pad).buttons&CTRL_RIGHT));\n'
             'input.Key(VK_SHIFT,true,0x36); assert(input.Read(nullptr).buttons&CTRL_SELECT);\n'
@@ -119,33 +294,51 @@ class CompiledWindowTests(unittest.TestCase):
             'auto d=input.Read(nullptr); assert(!d.x && !d.y); return 0; }\n')
         # Execute the actual transformed per-frame copy + EndDrawFrame on ordered
         # GPU/draw spies. This detects a host that presents only at shutdown.
-        start = cls.transformed.index('\t\t\t\tif (gpu) {\n\t\t\t\t\tgpu->PrepareCopyDisplayToOutput')
+        start = cls.transformed.index('\t\t\t\tif (gpu) {\n\t\t\t\t\tif (PspllrMods::Get().widescreen) {')
         end = cls.transformed.index('\n\t\t\t\tdraw->BeginFrame', start)
         per_frame = cls.transformed[start:end]
         cls.compile('present', r'''
 #include <cassert>
 int order=0;
+namespace PspllrMods {
+struct Selection { bool widescreen=false; } selection;
+const Selection &Get() { return selection; }
+}
+int front() { return PspllrMods::Get().widescreen ? 3 : 0; }
+int consumedScene=0;
+void PspllrApplyScenePresentation();
 enum class GPUBackend { DIRECT3D11,VULKAN,OPENGL,METAL };
 GPUBackend GetGPUBackend() { return GPUBackend::DIRECT3D11; }
 enum class DeviceOrientation { Landscape };
 enum class RPAction { CLEAR,DONT_CARE };
 struct Actions { RPAction a,b,c; };
-struct Config { int GetDisplayLayoutConfig(DeviceOrientation) { return 0; } } g_Config;
-struct GPU { void PrepareCopyDisplayToOutput(int) { assert(order++==0); }
-void CopyDisplayToOutput(int) { assert(order++==2); } } gpuValue,*gpu=&gpuValue;
+struct Config { int layout=0;int GetDisplayLayoutConfig(DeviceOrientation) { return layout; } } g_Config;
+struct GPU {
+void FlushPendingDrawing() { assert(PspllrMods::Get().widescreen && order++==0); }
+void Flush() { assert(PspllrMods::Get().widescreen && order++==1);consumedScene=7; }
+void PrepareCopyDisplayToOutput(int layout) {
+    assert(order++==front());assert(layout==(PspllrMods::Get().widescreen ? 7 : 0));
+}
+void CopyDisplayToOutput(int layout) { assert(order++==front()+2 && layout==g_Config.layout); }
+} gpuValue,*gpu=&gpuValue;
+void PspllrApplyScenePresentation() {
+    if(PspllrMods::Get().widescreen) { assert(order++==2);g_Config.layout=consumedScene; }
+}
 namespace Draw { enum class PresentMode { FIFO,IMMEDIATE }; struct DrawContext {
 int GetPrimarySwapchain() { return 0; }
-void BindFramebufferAsRenderTarget(int,Actions,const char *) { assert(order++==1); }
-void EndFrame() { assert(order++==4); }
-void Present(PresentMode mode) { assert(mode==PresentMode::IMMEDIATE && order++==6); } }; }
+void BindFramebufferAsRenderTarget(int,Actions,const char *) { assert(order++==front()+1); }
+void EndFrame() { assert(order++==front()+4); }
+void Present(PresentMode mode) { assert(mode==PresentMode::IMMEDIATE && order++==front()+6); } }; }
 struct FrameTiming {
-void ComputePresentMode(Draw::DrawContext *,bool fast) { assert(!fast && order++==3); }
-void PostSubmit() { assert(order++==5); }
+void ComputePresentMode(Draw::DrawContext *,bool fast) { assert(!fast && order++==front()+3); }
+void PostSubmit() { assert(order++==front()+5); }
 Draw::PresentMode PresentMode() const { return Draw::PresentMode::IMMEDIATE; }
 } g_frameTiming;
 '''+definition(cls.transformed, 'static void EndDrawFrame(')+
-            '\nint main() { Draw::DrawContext value; auto *draw=&value;\n'+per_frame+
-            '\nassert(order==7); return 0; }\n')
+            '\nint main() { for(int wide=0;wide!=2;++wide) {\n'
+            'PspllrMods::selection.widescreen=wide!=0;order=0;consumedScene=g_Config.layout=0;\n'
+            'Draw::DrawContext value; auto *draw=&value;\n'+per_frame+
+            '\nassert(order==(wide ? 10 : 7)); } return 0; }\n')
         cls.compile('audio', r'''
 #include <cassert>
 #include <cstdint>
@@ -181,16 +374,42 @@ char stats[8]{}; AudioStats(stats,8); assert(stats[0]=='a');
 AudioStats(nullptr,0); assert(resampler->resets==1); return 0;
 }
 ''')
-        cls.compile('events', '#include <cassert>\n#include "headless/PspllrWindowInput.h"\n'
+        cls.compile('events', '#include <cassert>\n#include <mutex>\n#include "headless/PspllrWindowInput.h"\n'
             'using PspllrWindow::Input; static Input input; static bool closing=false;\n'
+            'static bool resizePending=false,fullscreen=false; static int drawableWidth=960,drawableHeight=544,toggles=0;\n'
+            'static HWND window=(HWND)1; static bool iconic=false; static int clientWidth=1920,clientHeight=540;\n'
+            'static std::mutex requestMutex; static int requestedWidth=0,requestedHeight=0;\n'
+            'static BOOL IconicSpy(HWND) {return iconic;}\n#define IsIconic IconicSpy\n'
+            'static BOOL ClientSpy(HWND,RECT *r) {*r={0,0,clientWidth,clientHeight};return TRUE;}\n#define GetClientRect ClientSpy\n'
+            'namespace PspllrMods { struct Selection { bool resizable=true; }; static Selection selection; const Selection &Get() {return selection;} }\n'
+            'static void ToggleFullscreen() {++toggles;}\n'
+            'static BOOL ResizeSpy(HWND,HWND,int,int,int,int,UINT) {return TRUE;}\n'
+            '#define SetWindowPos ResizeSpy\n'
             'static LRESULT DefWindowProcSpy(HWND,UINT,WPARAM,LPARAM) { return 73; }\n'
-            '#define DefWindowProc DefWindowProcSpy\n'+definition(WINDOW, 'static LRESULT CALLBACK WindowProc(')+r'''
+            '#define DefWindowProc DefWindowProcSpy\n'+definition(WINDOW, 'bool TakeResize(')+'\n'+definition(WINDOW, 'bool RequestResize(')+'\n'+definition(WINDOW, 'static LRESULT CALLBACK WindowProc(')+r'''
 int main() {
 WindowProc(nullptr,WM_SETFOCUS,0,0); WindowProc(nullptr,WM_KEYDOWN,'X',0);
 assert(input.Read(nullptr).buttons==CTRL_CROSS);
 assert(WindowProc(nullptr,WM_SYSKEYUP,'X',0)==73); assert(!input.Read(nullptr).buttons);
 WindowProc(nullptr,WM_KEYDOWN,VK_RIGHT,0); WindowProc(nullptr,WM_KILLFOCUS,0,0);
 assert(!input.Read(nullptr).buttons); WindowProc(nullptr,WM_SETFOCUS,0,0);
+WindowProc(nullptr,WM_SIZE,SIZE_RESTORED,MAKELPARAM(1920,540));
+assert(resizePending && drawableWidth==1920 && drawableHeight==540);
+WindowProc(nullptr,WM_SIZE,SIZE_MINIMIZED,0);
+assert(!resizePending && drawableWidth==1920 && drawableHeight==540);
+int width=0,height=0; resizePending=true; iconic=true;
+assert(!TakeResize(width,height) && resizePending);
+iconic=false; clientWidth=0; clientHeight=0;
+assert(!TakeResize(width,height) && resizePending);
+clientWidth=2560; clientHeight=720;
+assert(TakeResize(width,height) && !resizePending && width==2560 && height==720);
+assert(!RequestResize(0,540) && !RequestResize(1920,0) && !RequestResize(8193,540));
+PspllrMods::selection.resizable=false; assert(!RequestResize(1920,540));
+PspllrMods::selection.resizable=true;
+assert(RequestResize(1920,540) && requestedWidth==1920 && requestedHeight==540);
+assert(!resizePending && drawableWidth==2560 && drawableHeight==720); // Queue cannot fake consumption.
+WindowProc(nullptr,WM_KEYDOWN,VK_F11,0); assert(toggles==1);
+WindowProc(nullptr,WM_KEYDOWN,VK_F11,1LL<<30); assert(toggles==1);
 assert(!input.Read(nullptr).buttons); WindowProc(nullptr,WM_CLOSE,0,0);
 assert(closing && !input.focused); return 0;
 }
@@ -206,15 +425,17 @@ assert(closing && !input.focused); return 0;
         start = cls.transformed.index('// PSPLLR fixes execution admission')
         last = 'g_Config.iCpuCore = (int)CPUCore::INTERPRETER;'
         config = cls.transformed[start:cls.transformed.index(last, start)+len(last)]
-        cls.compile('config', '#include <cassert>\n'
+        cls.compile('config', '#include <cassert>\n#include <vector>\n'
+            '#include "Core/PspllrMods.h"\n'
             'constexpr int VOLUMEHI_FULL=100; enum class CPUCore { INTERPRETER=3 };\n'
             'struct Config { bool bFuncReplacements=true,bVertexDecoderJit=true,bEnableSound=false,bDumpAudio=true;\n'
-            'int iDisableHLE=73,iForceEnableHLE=97,iCpuCore=99,iGameVolume=0,iReverbVolume=0; } g_Config;\n'
+            'int iDisableHLE=73,iForceEnableHLE=97,iCpuCore=99,iGameVolume=17,iReverbVolume=23,iInternalResolution=1;\n'
+            'std::vector<std::string> vPostShaderNames; } g_Config;\n'
             'int main() {\n'+config+'\n'
             'assert(!g_Config.bFuncReplacements && !g_Config.bVertexDecoderJit);\n'
             'assert(!g_Config.iDisableHLE && !g_Config.iForceEnableHLE && g_Config.iCpuCore==3);\n'
-            'assert(g_Config.bEnableSound && !g_Config.bDumpAudio);\n'
-            'assert(g_Config.iGameVolume==100 && g_Config.iReverbVolume==100); return 0; }\n')
+            'assert(!g_Config.bEnableSound && !g_Config.bDumpAudio);\n'
+            'assert(g_Config.iGameVolume==17 && g_Config.iReverbVolume==23); return 0; }\n')
         audio = files['Windows/WASAPIContext.cpp'].decode()
         cls.compile('audio-failure', AUDIO_FAILURE_SPIES+
             definition(audio, 'WASAPIContext::WASAPIContext()')+'\n'+
@@ -321,6 +542,14 @@ int main() {
         result = self.run_binary('present')
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
+    def test_actual_quality_rule_covers_tall_output_ir_minimum_and_stride_caps(self):
+        result = self.run_binary('quality')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_actual_vfb_blit_axes_native_identity_and_feedback_uniform_layout(self):
+        result = self.run_binary('raster')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
     def test_audio_boundary_forwards_samples_volume_resampling_and_clear(self):
         result = self.run_binary('audio', env={**os.environ, 'PSPLLR_UNATTENDED': '0'})
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
@@ -337,7 +566,7 @@ int main() {
         result = self.run_binary('graphics-error')
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
-    def test_post_ini_policy_restores_normal_audio_and_fixed_execution_selection(self):
+    def test_post_ini_policy_preserves_explicit_audio_and_fixes_execution_selection(self):
         result = self.run_binary('config')
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 

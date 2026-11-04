@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Finite PSPLLR catalog/activation adapter; title behavior stays in game hooks.
+
+Uses the shared launcher catalog pattern (stable feature IDs, typed options,
+default-off activation and resolved configuration), not another mod SDK.
+"""
+import copy
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+TARGETS = ('xmb', 'mhx-ulus10068-v1.01')
+ASPECTS = ('adaptive', '16:9', '21:9', '32:9')
+# Qualified D3D11 XMB/MHX consumers render above the drawable and resolve through
+# SSAA(Gauss). Catalog availability does not change fresh-profile activation.
+SUPER_SAMPLING_AVAILABLE = True
+
+
+def catalog(target):
+    if target not in TARGETS:
+        raise ValueError('unsupported mod target')
+    value = json.loads((ROOT/'mods/catalog.json').read_text(encoding='utf-8'))
+    value['target'] = target
+    value['features'] = [x for x in value['features']
+                         if (not x.get('targets') or target in x['targets'])
+                         and (x['id'] != 'psp.rendering.supersampling' or SUPER_SAMPLING_AVAILABLE)]
+    return value
+
+
+def resolve_selection(target, state=None, *, input=None):
+    """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
+    available = {x['id']: x for x in catalog(target)['features']}
+    if state is None:
+        state = {}
+    if type(state) is not dict or set(state)-set(available):
+        raise ValueError('unknown or unavailable mod selection')
+    active = {}
+    for identity, descriptor in available.items():
+        item = state.get(identity, {})
+        if type(item) is not dict or set(item)-{'enabled', 'options'}:
+            raise ValueError('invalid mod selection object')
+        enabled = item.get('enabled', False)
+        if type(enabled) is not bool:
+            raise ValueError('mod enabled must be boolean')
+        options = copy.deepcopy(item.get('options', {}))
+        definitions = {x['id']: x for x in descriptor['options']}
+        if type(options) is not dict or set(options)-set(definitions):
+            raise ValueError('unknown mod option')
+        for name, option in definitions.items():
+            value = options.get(name, option['default'])
+            kind = int if option['type'] == 'integer' else str
+            if type(value) is not kind or value not in [x['value'] for x in option['choices']]:
+                raise ValueError('invalid typed mod option')
+            options[name] = value
+        active[identity] = (enabled, options)
+    wide, wide_options = active.get('mhx.enhancement.widescreen', (False, {'aspect':'adaptive'}))
+    internal, internal_options = active['psp.rendering.internal-resolution']
+    ssaa, ssaa_options = active.get('psp.rendering.supersampling', (False, {'scale':2}))
+    if input is None:
+        input = {}
+    if type(input) is not dict or set(input)-{'source', 'gamepad_index'}:
+        raise ValueError('invalid input selection')
+    source, index = input.get('source', 'auto'), input.get('gamepad_index', 0)
+    if type(source) is not str or source not in ('auto','keyboard','gamepad','none') or type(index) is not int or not 0 <= index <= 3:
+        raise ValueError('invalid input source/index')
+    return dict(schema='pspllr.mod-selection.v1', target=target,
+                resizable=active['psp.presentation.resizable'][0] or wide,
+                internal_resolution=internal_options['scale'] if internal else 1,
+                supersampling=ssaa_options['scale'] if ssaa else 1,
+                widescreen=wide, aspect=wide_options['aspect'],
+                input=dict(source=source, gamepad_index=index))
+
+
+def apply(files, root, target='xmb', *, supersampling_supported=False, widescreen_supported=False):
+    if (target not in TARGETS or type(supersampling_supported) is not bool or
+            type(widescreen_supported) is not bool or (target == 'xmb' and widescreen_supported)):
+        raise ValueError('unsupported native mod profile')
+    files = dict(files)
+    # root is the donor runtime, while this module/assets travel together in
+    # the frozen generator closure.
+    template = (ROOT/'mods/PspllrMods.h').read_text(encoding='utf-8')
+    files['Core/PspllrMods.h'] = template.replace('@TARGET@', target).replace(
+        '@SSAA@', 'true' if supersampling_supported else 'false').replace(
+        '@WIDESCREEN@', 'true' if widescreen_supported else 'false').encode('utf-8')
+    return files
+
+
+def apply_window_control(files, root):
+    """Use the existing debugger for bounded owned-window resize qualification."""
+    from xmb_build import git
+    from xmb_native_leaf import replace_once
+    result = dict(files)
+    name = 'Core/Debugger/WebSocket/GameSubscriber.cpp'
+    text = result[name].decode() if name in result else git(root, 'show', 'HEAD:' + name) + '\n'
+    text = replace_once(text, '#include "Core/Config.h"',
+                        '#include "Core/Config.h"\n#include "Core/PspllrMods.h"\n#include "headless/PspllrWindow.h"')
+    handler = r'''
+// Requests are consumed by the owned window thread through normal WM_SIZE.
+// The reply reports the last consumed frame snapshot, not requested dimensions.
+static void PspllrPresentation(DebuggerRequest &req) {
+    const bool hasWidth = req.HasParam("width"), hasHeight = req.HasParam("height");
+    if (hasWidth != hasHeight) { req.Fail("Supply both client width and height"); return; }
+    bool queued = false;
+    if (hasWidth) {
+        uint32_t width = 0, height = 0;
+        if (!req.ParamU32("width", &width) || !req.ParamU32("height", &height)) return;
+        if (!width || !height || width > 16384 || height > 16384 ||
+                !PspllrWindow::RequestResize((int)width, (int)height)) {
+            req.Fail("Unavailable resize mod or unsupported client extent"); return;
+        }
+        queued = true;
+    }
+    const auto view = PspllrMods::FrameView();
+    auto &json = req.Respond();
+    json.writeBool("queued", queued);
+    json.writeInt("width", view.width); json.writeInt("height", view.height);
+    json.writeBool("valid", view.valid); json.writeFloat("aspect", view.aspect);
+    json.writeString("modIdentity", PspllrMods::Identity());
+    json.writeInt("internalResolution", view.selection.internalResolution);
+    json.writeInt("supersampling", view.selection.supersampling);
+}
+'''
+    text = replace_once(text, 'namespace {', handler + '\nnamespace {')
+    text = replace_once(text, '\tmap["game.speed.get"] = &WebSocketGameSpeedGet;',
+                        '\tmap["pspllr.presentation"] = &PspllrPresentation;\n'
+                        '\tmap["game.speed.get"] = &WebSocketGameSpeedGet;')
+    result[name] = text.encode()
+    return result

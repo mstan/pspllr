@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Compose a retained native foundation with visible headless utility dialogs."""
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -27,6 +28,8 @@ def runtime_helpers(runtime):
         names.append('game_native_observe.py')
     if runtime.get('owned_entry'):
         names.append('pspllr_entry.py')
+    if runtime.get('mod_selection'):
+        names.append('pspllr_mods.py')
     if runtime.get('owned_window'):
         names.append('pspllr_window.py')
     if 'atrac_streaming_backend' in runtime:
@@ -50,7 +53,21 @@ def runtime_helpers(runtime):
     return names
 
 
-def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None):
+def title_module(path):
+    """Load the explicit thin consumer producer, never discover title code."""
+    path = Path(path).resolve(strict=True)
+    spec = importlib.util.spec_from_file_location('pspllr_consumer_mods', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    if (not isinstance(module.TARGET, str) or not module.TARGET or
+            not isinstance(module.HEADERS, dict) or not module.HEADERS or
+            any(Path(name).name != name for name in module.HEADERS.values())):
+        raise ValueError('Invalid title mod producer/assets')
+    return module
+
+
+def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None,
+           title_mod_producer=None):
     from xmb_build import git
     if runtime is not None and not isinstance(runtime, dict):
         raise ValueError('Require explicit PSPLLR runtime selection')
@@ -104,6 +121,19 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             expected['data_guard_observations'] = runtime.get('cpu_policy') == 'capture'
         if 'owned_entry' in runtime:
             expected['owned_entry'] = 'pspllr-session-v1'
+        if 'mod_selection' in runtime:
+            if (not runtime.get('owned_entry') or
+                    runtime['mod_selection'] != 'pspllr.mod-selection.v1'):
+                raise ValueError('Native mod selection requires the owned entry')
+            expected['mod_selection'] = runtime['mod_selection']
+        if 'title_mods' in runtime:
+            if (not title_mod_producer or not runtime.get('mod_selection') or
+                    not runtime.get('owned_window') or
+                    runtime['title_mods'] != title_module(title_mod_producer).TARGET):
+                raise ValueError('Title mods require their matching owned-window producer')
+            expected['title_mods'] = runtime['title_mods']
+        elif title_mod_producer:
+            raise ValueError('Unselected title mod producer')
         if 'owned_window' in runtime:
             expected['owned_window'] = 'pspllr-win32-session-v1'
         if 'atrac_streaming_backend' in runtime:
@@ -175,12 +205,20 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
             if runtime['cpu_policy'] not in ('aot-with-residual', 'aot-only'):
                 raise ValueError('PSPLLR session entry requires an explicit product CPU policy')
             from pspllr_entry import apply
+            if runtime.get('mod_selection'):
+                from pspllr_mods import apply as apply_mods
+                files = apply_mods(files, root, 'mhx-ulus10068-v1.01',
+                                   supersampling_supported=bool(runtime.get('owned_window')),
+                                   widescreen_supported=bool(runtime.get('title_mods')))
             files = apply(files)
         if runtime.get('owned_window'):
             if not runtime.get('owned_entry'):
                 raise ValueError('PSPLLR window host requires owned session entry')
             from pspllr_window import apply
             files = apply(files, root)
+            if runtime.get('mod_selection'):
+                from pspllr_mods import apply_window_control
+                files = apply_window_control(files, root)
         if 'atrac_streaming_backend' in runtime:
             from pspllr_services import apply
             files = apply(files, root, runtime['atrac_streaming_backend'], bool(runtime.get('owned_window')))
@@ -214,8 +252,21 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None)
         'const bool skipZIM = System_GetPropertyBool(SYSPROP_IS_HEADLESS);',
         'const bool skipZIM = false; // Game QA observes real utility-dialog text.').encode()
     if runtime and 'playtest_diagnostics' in runtime:
-        from pspllr_playtest import apply
-        files = apply(files, root)
+        import pspllr_playtest as diagnostics
+        if runtime.get('title_mods') and getattr(diagnostics, 'SOURCE_IDENTITY_SEED', False):
+            # Title edits compose last. Bind their exact retained source closure
+            # into the existing runtime fingerprint before that final pass.
+            producer = Path(title_mod_producer).resolve(strict=True)
+            module = title_module(producer)
+            identity = {'title/tools/' + producer.name: producer.read_bytes()}
+            for name in module.HEADERS.values():
+                identity['title/src/mods/' + name] = (producer.parents[1]/'src/mods'/name).read_bytes()
+            files = diagnostics.apply(files, root, source_identity=identity)
+        else:
+            # Retained helpers predate title seeding; reproduce their bytes.
+            files = diagnostics.apply(files, root)
+    if runtime and 'title_mods' in runtime:
+        files = title_module(title_mod_producer).apply(files, root)
     return files, summary
 
 
@@ -225,6 +276,8 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--aot-profile', type=Path)
     parser.add_argument('--compiler-donor', type=Path)
+    parser.add_argument('--title-mod-producer', type=Path,
+                        help='Explicit title-owned producer and adjacent src/mods headers; frozen with the overlay')
     parser.add_argument('--owned-entry', action='store_true', help='Emit the PSPLLR native headless session entry')
     parser.add_argument('--owned-window', action='store_true', help='Build the PSPLLR Windows session host; never launches it')
     parser.add_argument('--scalar-jobs', action='store_true',
@@ -255,6 +308,8 @@ def main():
         raise ValueError('Scalar jobs require the PSPLLR owned entry')
     if args.playtest_diagnostics and not args.owned_window:
         raise ValueError('Playtest diagnostics require the owned window host')
+    if args.title_mod_producer and not args.owned_window:
+        raise ValueError('Title mods require the owned window host')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -266,6 +321,7 @@ def main():
         from pspllr_references import selection
         from pspllr_diagnostics import POLICY
         runtime['owned_entry'] = 'pspllr-session-v1'
+        runtime['mod_selection'] = 'pspllr.mod-selection.v1'
         runtime['atrac_streaming_backend'] = args.atrac_backend or 'native'
         runtime['movie_backend'] = args.movie_backend or 'native'
         from pspllr_audiocodec_state import POLICY as AUDIO_STATE_POLICY
@@ -286,7 +342,11 @@ def main():
     if args.playtest_diagnostics:
         from pspllr_playtest import POLICY
         runtime['playtest_diagnostics'] = POLICY
-    files, summary = render(root, args.base, args.aot_profile, args.compiler_donor, runtime)
+    if args.title_mod_producer:
+        runtime['title_mods'] = title_module(args.title_mod_producer).TARGET
+    render_args = (root, args.base, args.aot_profile, args.compiler_donor, runtime)
+    files, summary = (render(*render_args, title_mod_producer=args.title_mod_producer)
+                      if args.title_mod_producer else render(*render_args))
     out.mkdir(parents=True)
     shutil.copyfile(__file__, out / 'generator.py')
     for name, data in files.items():
@@ -300,12 +360,33 @@ def main():
         base=pin(args.base), generator=pin(out / 'generator.py'),
         injected_wrong_return=False, injected_wrong_store=False,
         headless_utility_atlas=True, files=[pin(out / name) for name in files])
+    if args.title_mod_producer:
+        producer = args.title_mod_producer.resolve(strict=True)
+        module = title_module(producer)
+        destination = out/'title/tools'/producer.name
+        destination.parent.mkdir(parents=True)
+        shutil.copyfile(producer, destination)
+        title = dict(generator=pin(destination), headers=[])
+        for name in module.HEADERS.values():
+            source = producer.parents[1]/'src/mods'/name
+            dest = out/'title/src/mods'/name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest)
+            title['headers'].append(pin(dest))
+        receipt['title_mods'] = title
     if runtime is not None:
         receipt['runtime'] = runtime
         receipt['runtime_generators'] = []
         for name in runtime_helpers(runtime):
             shutil.copyfile(Path(__file__).with_name(name), out / name)
             receipt['runtime_generators'].append(pin(out / name))
+        if runtime.get('mod_selection'):
+            (out/'mods').mkdir()
+            receipt['mod_templates'] = []
+            for name in ('PspllrMods.h', 'catalog.json'):
+                dest = out/'mods'/name
+                shutil.copyfile(Path(__file__).parent/'mods'/name, dest)
+                receipt['mod_templates'].append(pin(dest))
         if 'playtest_diagnostics' in runtime:
             from pspllr_playtest import TEMPLATES
             (out / 'playtest').mkdir()

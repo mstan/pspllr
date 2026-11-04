@@ -1,6 +1,6 @@
 # PSPLLR: execution plan and burndown
 
-Updated November 2, 2026. **This is the sole live queue.** Central Beads mirrors
+Updated November 3, 2026. **This is the sole live queue.** Central Beads mirrors
 it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 `beads-tud.30.16` and campaign `beads-2wy8.1`.
 
@@ -10,6 +10,68 @@ Read [NORTH-STAR.md](NORTH-STAR.md) before resuming. Historical next-action and
 hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
+
+**Active enhancement goal, owner-authorized November 3:**
+[PSP UI and enhancement-mod burndown](docs/handoffs/PSPLLR-UI-MODS-WIDESCREEN-BURNDOWN-20261103.md).
+The owner's November3 defaults are native PSP initially, with resizable
+presentation/rendering quality supplied as opt-in mods. Widescreen is mod-owned
+and initially disabled; its Aspect choice is Fit to screen, 16:9, 21:9 or 32:9.
+Fit defaults when the mod is enabled. The eight outcome rows include mandatory
+HUD anchoring, expanded activation/retention/culling and live Fit through32:9.
+Execution is on the private `feature/psp-ui-mods-widescreen-20261103` branches,
+tracked by `beads-tud.30.17.34` and `beads-7n7.1.3`. The shared PSP launcher and
+new owned XMB compile. Actual SSAA captures pass960x544 ->1920x1088 rendering,
+1920x540 ->3840x2176, and480x1088 ->3840x2176; the omitted D3D feature-level12
+capability case is fixed. MHX boots into the highway at32:9 and live Fit widens
+from960x544 to1920x540 with cameraX unchanged on the earlier consumer. Current
+candidate04 actually renders968x272 at32:9 with IR/SSAA still1, a clear player
+HUD and complete original highway backdrop at the previously black left margin.
+The corrected decoder handles normal merged batches; GE recording had hidden
+that batching. Independent/root source and actual captures support this bounded
+fixed32 result. Foreground camera/player bounds and placement ownership remain
+unchanged; actual edge-actor behavior is not yet accepted.
+Source06 now passes live Fit in both directions:960x544/native480x272 to
+1920x540/render968x272 and back, with camera X unchanged across each stationary
+resize and IR/SSAA still1. The title consumer uses the actual consumed GE
+projection; queued draws drain before scene-aspect selection and output-layout
+preparation. Requested host aspect alone was not the correct frame identity.
+Actual new-margin robot projectiles are visible, but collision/retention/duplicate
+and representative room/boss contracts remain pending. A matched native/off
+control confirms horizontal stretching of the pause overlay; the right-tab
+clipping also occurs natively and is not an introduced defect. Correct the UI
+drawing only, preserving the retained wide world and simulation.
+Fixed16:9 and21:9 pass in a32:9 window with correct boxing/render484x272 and
+635x272 respectively. MHX wide+
+SSAA2 actually renders1936x544 for960x270 output with clear proportional HUD;
+the muted96-second case exits0 at normal guest cadence. This is rendering/
+resolve evidence, not a matched performance-win claim. SSAA is now exposed as
+an opt-in catalog choice; fresh profiles still resolve to SSAA1/native quality.
+UI04 compiles and stages SDL2, winpthread and matching runtime notices. A fresh
+relocated UI launches with Windows System32-only PATH and preserves settings.
+Actual SDL2 text editing and Tab navigation now work after fixing
+the existing scripted event window IDs. Saved audio/aspect choices remain intact.
+UI05 actual Play handoffs now pass for both XMB and MHX with fresh native/off
+settings and saved normal-audio choices (unattended output remains muted).
+Physical controller observations remain for the owner handoff.
+Pinned mod snapshots/consumed resize capture now produce a complete5636-checkpoint
+Fit recording with both consumed resize directions. Its strict boot replay
+passes all5636 declared checkpoints/events with exact executable/runtime identity.
+Final title-source identity is bound; the full build's replay
+constructor ambiguity is fixed and its real overloads covered by the existing
+compiled control. Actual wide state load restores from81.1 to78.0guest seconds
+with Right held; its fresh exact-build state replay passes832 declared
+checkpoints/events. No complete
+M1-M8 outcome is accepted yet.
+Source08 now centers native-proportional pause panels/text at32:9 and resumes
+correctly. Narrowing while paused exposes the remaining HUD request/render-epoch
+mismatch; move its edge transform to the same actual-GE decoder seam without
+changing guest HUD stores. One guessed static enemy record did not own the
+visible robot (no matching allocation/latch events); lifecycle remains unverified,
+and the next check reads the actual table operand instead of guessing another.
+Next: finish that HUD coherence correction, margin interaction/room/boss,
+remaining preset/state/replay checks and private packages. Keep support work proportional to those
+decisions. Prepared work is not qualified work.
+The broader HLE gaps and accepted stand-up evidence remain separately open.
 
 **Private stand-up checkpoint, November 3.** The owner called the running MHX
 "very very solid". Preserve that live session and existing native saves/settings.
@@ -21,7 +83,7 @@ game inputs and player data stay outside Git. Matching private checkpoint
 assets retain the complete supported source-rebuild path. The next requested
 conversation is PSP-themed recomp-ui, resizable native presentation, qualified
 internal resolution/SSAA and real adaptive Fit, using current XboxLLR references.
-Do not implement that enhancement work merely because it is being discussed.
+The owner subsequently activated the linked enhancement goal.
 Broader correctness/reference and human progression gaps below remain open.
 
 **Resolved: Source56 delivery; human-validation handoff ready.** `.17.32` is

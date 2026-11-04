@@ -23,7 +23,7 @@ MAX_FILE = 64 * 1024 * 1024
 MAX_TOTAL = 192 * 1024 * 1024
 MAX_FRAMES = 216000
 MAX_HOST_SECONDS = 3 * 3600 + 30
-SESSION_KEYS = set("schema cpu_policy services image config memstick nand cpu_report entry_report graphics debugger_port wall_seconds guest_seconds press screenshots dump_audio boot_target atrac_backend movie_backend controller_backend registry_backend diagnostic_mode diagnostic_record diagnostic_replay diagnostic_result diagnostic_candidate".split())
+SESSION_KEYS = set("schema cpu_policy services image config memstick nand cpu_report entry_report graphics debugger_port wall_seconds guest_seconds press screenshots dump_audio boot_target atrac_backend movie_backend controller_backend registry_backend mod_config diagnostic_mode diagnostic_record diagnostic_replay diagnostic_result diagnostic_candidate".split())
 
 
 def fingerprint(path):
@@ -78,7 +78,7 @@ def recording(root):
     identity = manifest["identity"]
     if not isinstance(identity, dict) or identity.get("backends") != BACKENDS or identity.get("model") != "PSP1000" or identity.get("cpu_policy") != "aot-with-residual":
         raise ValueError("Unsupported backend/model/CPU identity")
-    if not all(valid_pin(identity.get(k)) for k in ("executable", "image", "settings")) or not valid_pin({"sha256": identity.get("runtime"), "bytes": 0}):
+    if not all(valid_pin(identity.get(k)) for k in ("executable", "image", "settings", "mods")) or not valid_pin({"sha256": identity.get("runtime"), "bytes": 0}):
         raise ValueError("Invalid recording identity")
     if not isinstance(manifest.get("files"), list) or len(manifest["files"]) > MAX_FILES:
         raise ValueError("Recording exceeds file-count limit")
@@ -87,14 +87,14 @@ def recording(root):
         name = str(checked_path(item["path"]))
         if name in pins or name.casefold() in {x.casefold() for x in pins} or not valid_pin(item):
             raise ValueError("Duplicate/invalid recording file pin")
-        if name not in {"record-session.json", "events.pprec", "checkpoints.jsonl", "initial/settings.ini"} and not (manifest["origin"] == "state" and name == "baseline.ppst") and not name.startswith(("initial/memstick/", "initial/nand/")):
+        if name not in {"record-session.json", "events.pprec", "checkpoints.jsonl", "initial/settings.ini", "initial/mod-selection.json"} and not (manifest["origin"] == "state" and name == "baseline.ppst") and not name.startswith(("initial/memstick/", "initial/nand/")):
             raise ValueError("Unexpected recording file layout")
         total += item["bytes"]
         if item["bytes"] > MAX_FILE or total > MAX_TOTAL:
             raise ValueError("Recording exceeds file/total byte budget")
         pins[name] = {k: item[k] for k in ("sha256", "bytes")}
-    required = {"record-session.json", "events.pprec", "checkpoints.jsonl", "initial/settings.ini"}
-    if not required <= pins.keys() or pins["initial/settings.ini"] != identity["settings"]:
+    required = {"record-session.json", "events.pprec", "checkpoints.jsonl", "initial/settings.ini", "initial/mod-selection.json"}
+    if not required <= pins.keys() or pins["initial/settings.ini"] != identity["settings"] or pins["initial/mod-selection.json"] != identity["mods"]:
         raise ValueError("Missing required input/settings pin")
     if manifest["origin"] == "state":
         baseline = manifest.get("baseline")
@@ -124,7 +124,7 @@ def recording(root):
         actual_size = (root / name).stat().st_size
         if actual_size != expected["bytes"] or actual_size > MAX_FILE:
             raise ValueError(f"Recording input changed (size): {name}")
-    if (root / "record-session.json").stat().st_size > MAX_SESSION or pins["initial/settings.ini"]["bytes"] > MAX_SESSION:
+    if (root / "record-session.json").stat().st_size > MAX_SESSION or pins["initial/settings.ini"]["bytes"] > MAX_SESSION or pins["initial/mod-selection.json"]["bytes"] > 32768:
         raise ValueError("Recorded session/settings exceed native 64 KiB limit")
     for name, expected in pins.items():
         if fingerprint(root / name) != expected:
@@ -183,11 +183,12 @@ def prepare(source, executable, image, output, candidate=False):
     if (executable.parent / "assets").exists():
         copy_plain(executable.parent / "assets", output / "assets")
     copy_plain(capture / "initial/settings.ini", output / "settings.ini")
+    copy_plain(capture / "initial/mod-selection.json", output / "mod-selection.json")
     for name in ("memstick", "nand"):
         copy_plain(capture / "initial" / name, output / name)
     for key in ("press", "screenshots", "dump_audio", "debugger_port", "diagnostic_record", "diagnostic_replay", "diagnostic_result", "diagnostic_candidate"):
         session.pop(key, None)
-    session.update(image=str(image), config=str(output / "settings.ini"), memstick=str(output / "memstick"), nand=str(output / "nand"), cpu_report=str(output / "cpu-terminal.json"), entry_report=str(output / "entry-report.json"), debugger_port=0, wall_seconds=0, guest_seconds=0, diagnostic_mode="replay", diagnostic_replay=str(capture), diagnostic_result=str(output / "native-result.json"), diagnostic_candidate=bool(candidate))
+    session.update(image=str(image), mod_config=str(output / "mod-selection.json"), config=str(output / "settings.ini"), memstick=str(output / "memstick"), nand=str(output / "nand"), cpu_report=str(output / "cpu-terminal.json"), entry_report=str(output / "entry-report.json"), debugger_port=0, wall_seconds=0, guest_seconds=0, diagnostic_mode="replay", diagnostic_replay=str(capture), diagnostic_result=str(output / "native-result.json"), diagnostic_candidate=bool(candidate))
     (output / "session.json").write_text(json.dumps(session, indent=2) + "\n", encoding="utf-8")
     # Reject added/replaced files too, rather than checking only the old rows.
     try:

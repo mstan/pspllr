@@ -73,7 +73,7 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         files,FILES=module.render(root,overlay)
     elif schema=='psprecomp.game-overlay.v1':
-        from game_overlay import render,tracked_changes,runtime_helpers
+        from game_overlay import render,tracked_changes,runtime_helpers,title_module
         overlay=json.loads(path.read_bytes())
         checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
         if (overlay.get('injected_wrong_return') is not False or
@@ -82,6 +82,23 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
             raise ValueError('Unexpected game overlay selection')
         profile=checked(Path(overlay['aot_profile']['path']),overlay['aot_profile']['sha256']) if overlay.get('aot_profile') else None
         compiler=Path(overlay['compiler_donor']) if profile else None
+        title_producer = None
+        if overlay.get('runtime', {}).get('title_mods'):
+            title = overlay.get('title_mods', {})
+            producer_row = title.get('generator', {})
+            title_producer = checked(Path(producer_row['path']), producer_row['sha256'])
+            if title_producer.resolve() != (path.parent/'title/tools'/title_producer.name).resolve():
+                raise ValueError('Title mod producer outside retained overlay')
+            module = title_module(title_producer)
+            headers = title.get('headers', [])
+            if len(headers) != len(module.HEADERS) or {Path(r['path']).name for r in headers} != set(module.HEADERS.values()):
+                raise ValueError('Missing title mod header closure')
+            for row in headers:
+                source = checked(Path(row['path']), row['sha256'])
+                if source.resolve() != (path.parent/'title/src/mods'/source.name).resolve():
+                    raise ValueError('Title mod header outside retained overlay')
+        elif overlay.get('title_mods'):
+            raise ValueError('Unselected retained title producer')
         if overlay.get('runtime') is not None:
             helpers=overlay.get('runtime_generators',[])
             required=runtime_helpers(overlay['runtime'])
@@ -100,6 +117,14 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
                     spec=importlib.util.spec_from_file_location(name,row['path'])
                     module=importlib.util.module_from_spec(spec)
                     sys.modules[name]=module;spec.loader.exec_module(module)
+                if overlay['runtime'].get('mod_selection'):
+                    templates = overlay.get('mod_templates', [])
+                    if len(templates) != 2 or {Path(r['path']).name for r in templates} != {'PspllrMods.h', 'catalog.json'}:
+                        raise ValueError('Missing native mod template closure')
+                    for row in templates:
+                        if Path(row['path']).resolve() != (path.parent/'mods'/Path(row['path']).name).resolve():
+                            raise ValueError('Native mod template outside retained generator')
+                        checked(Path(row['path']), row['sha256'])
                 if 'playtest_diagnostics' in overlay['runtime']:
                     native = sys.modules['pspllr_playtest']
                     templates = overlay.get('playtest_templates', [])
@@ -110,7 +135,9 @@ def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
                         if Path(row['path']).resolve() != (path.parent/'playtest'/Path(row['path']).name).resolve():
                             raise ValueError('Playtest template is outside its retained overlay')
                         checked(Path(row['path']), row['sha256'])
-                files,summary=render(root,checked(Path(overlay['base']['path']),overlay['base']['sha256']),profile,compiler,overlay['runtime'])
+                render_args=(root,checked(Path(overlay['base']['path']),overlay['base']['sha256']),profile,compiler,overlay['runtime'])
+                files,summary=(render(*render_args,title_mod_producer=title_producer)
+                               if title_producer else render(*render_args))
             finally:
                 for name,module in saved_helpers.items():
                     stem=Path(name).stem
