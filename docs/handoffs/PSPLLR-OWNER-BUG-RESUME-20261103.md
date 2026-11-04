@@ -1,5 +1,17 @@
 # Resume PSPLLR owner bugs and loading burndown
 
+> Completed November4,2026: the linked B1-B7 owner queue is validated and
+> delivered as Source60. Current private release: tag `psp-ui-mods-source60`,
+> [authenticated draft](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/untagged-4c325bf336406bf8f7c2).
+> Native code origin `e4236065477e0d3d3a7a2a0e39da8d0122dda0b9`, game checkpoint
+> `0b168933323588a39270cde0fe73cd0afc48600f`; ZIP SHA256
+> `1ba66ae5d6a4b479caebd23a6604966175c35053ea591eeafafb09354031d761`.
+> See the [completed burndown](PSPLLR-OWNER-BUG-BURNDOWN-20261103.md) and retained
+> `P60/private-delivery-result.json`. The original resume instructions below
+> retain exact historical diagnostic/replay scope; do not restart this queue.
+> Broader firmware/HLE and unverified human gameplay checks remain separate.
+
+
 Owner requested a safe Git checkpoint and a new-session handoff on November3,
 2026. Engineering stops at this checkpoint; this document does not start a goal.
 Keep healthy existing replay/owner sessions running and inspect their result/state

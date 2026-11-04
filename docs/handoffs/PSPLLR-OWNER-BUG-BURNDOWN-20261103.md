@@ -17,7 +17,7 @@ windows without a resize mod, actual pinned US cover, saved settings/native save
 Keep these acceptance results; do not open the same title again solely to repeat
 routine cleared checks.
 
-## Remaining queue: seven outcomes, not an effort percentage
+## Completed owner queue: seven bounded outcomes
 
 | ID | State / priority | Required outcome and acceptance |
 |---|---|---|
@@ -27,7 +27,7 @@ routine cleared checks.
 | B4 | **Validated in candidate17; retain in final integration** | **Chill Penguin stage-start left black void.** The original LookAt stack-local eye/target shift together at the verified left boundary; the producer limits this to the actual Chill-start bounds, preserving encounter camera/scripts. The original sky-gradient outer edges extend behind the exposed margin using its actual five strips/30 vertices, including the small bottom wedge. UVs, colors, depth and other objects stay intact. A farther camera anchor13 was rejected because X could leave the32:9 view. Actual17 Fit/32:9 images have no left void and keep X visible; physical camera bytes are identical, right input moves X41.80/50.40 units, and adaptive resize1000/1800px passes. Native/off identity is retained from15 and current compiled controls. Evidence: `P60/boundary-17-*`, `chill-sky-fixture.bin`, `current-title-contracts-17.json`. |
 | B5 | **Validated in candidate06; final packaging pending B7** | **Diagnostic recording under Mods, enabled by default.** Fresh rebuilt shared UI visibly checks `psp.diagnostics.recording` by default. Actual UI-to-native On completes a721-checkpoint recording with all captured pins admitted by the existing replay helper; clicking Off creates no recording, and Off remains unchecked after reopening the UI. Both finite native runs exit0/completed. No session mode/destination override selects the result. Retained `P60/recording-ui-qa/result.json` SHA256 `9e2585c880a1b6af405834d9fb4a2107c2fcf613d55db2ec5c54c2d8477fe5b5`; native06 `a3c524efda230470a9ce9ae60839b0b43debc437cc31be346ad3344997b5f293`, UI `723f709f12c866c818fbce0732a2a4bc85e926c535f00330f0d6029351b5b0fc`. Earlier57 focused controls retain explicit replay/off precedence, legacy migration, recorder-linked admission and no unsupported XMB recording. Owner profiles untouched. |
 | B6 | **Validated native26 / reference27; retain in final integration** | **Host-native HLE/AOT loading.** Keep the original file/async/scheduler paths and guest clock. A bounded native LZSS match copy retains original bytes/registers/cycles and a build-selected original-instruction counterpart. Six thousand independently decoded Allegrex cases pass; actual cold/warm Chill loads match all22,849,024 captured asset bytes and reach proven movement at439.900s. Stage wall time is neutral (~15.751s), so it is not claimed as a faster transition. Shared host-native SHA256 removes repeated portable hashing cost from full-image admission/required recording, retaining full reads and exact digests, safe errors and a portable/build-selected reference. Three matched fresh launches per build with recording On give first-guest-second medians3.447736?2.271038s (1.176698s saved); the same25s in-game-dialogue milestone retains1.181224s savings. OS caches were not flushed. Native26 exact replay verifies all1,680 new checkpoints/events. Evidence: `P60/loading-startup-decision.json`, `loading-stage-decision.json`, `native26-recorder-replay-01`, `current-title-contracts-26.json`. |
-| B7 | Prepared flow; not delivered | **Verified next private release.** Once the outstanding queue is resolved and validated, automatically cut/deliver the next release through the established private channel, preserving the normal source rebuild/archive/relocation/review/remote/central gates. Replace the one current MHX archive only after verification; preserve saves/settings and immutable history. Do not stop at ready for release. No merge, main/strategy push or public release is authorized. |
+| B7 | **Delivered: Source60 private draft and one current verified ZIP** | Native26/UI02,93 frozen inputs, actual-source admission, native/UI supplied-source rebuilds, all20,641 ZIP member readbacks and relocated System32-only UI-to-Play pass. Fresh native/IR1/SS1 defaults and audio100 are preserved; actual default-On recording completes5,396 checkpoints. Private draft `psp-ui-mods-source60` release433814057 has one authenticated byte-exact downloaded asset. Canonical MHX ZIP is replaced only after those gates and independent focus review; prior Source58 ZIP/map remain in history, XMB and owner data unchanged. Archive140,442,889 bytes, SHA256 `1ba66ae5d6a4b479caebd23a6604966175c35053ea591eeafafb09354031d761`. Engine code `e4236065477e0d3d3a7a2a0e39da8d0122dda0b9`, game `0b168933323588a39270cde0fe73cd0afc48600f`. Evidence: `P60/private-delivery-result.json`, package rebuild/archive/relocation/download receipts and final current-central readback. No merge/public publication. |
 
 ### B6 reference already located
 
@@ -112,24 +112,23 @@ optimization or an exact replay claim.
 
 ## Prepared delivery and protected state
 
-`P60/package-mhx-01/PREPARED.md` and scripts are preparation only. They require
-a final qualified runtime receipt and clean engine; the prepared closure now
-expects93 files (Source59's88 plus the three presentation inputs and the loading/digest headers). B5 changes require a fresh native/UI build and rechecked pins.
-Stage first, then advance the thin game's exact `game.toml` source identity and
-engine pin, run actual source controls, commit the final game, rebuild supplied
-native/UI source, archive/full-readback, relocated UI-to-Play, private upload/download,
-then atomic current-package/history/map replacement. Do not run historical scripts
-unchanged or relabel an old binary/tape as a new result.
+Source60 is delivered through the established private channel:
 
-Current delivery remains the verified Source58 archive at
-`.../source40-memory-media-burndown/delivery-prepared/mmx/private-delivery/Mega Man - Maverick Hunter X - PSPLLR.zip`,
-with map `.../xmb-pr38-delivery-prepared/current-private-packages.json` under the
-same retained `owned-mmx-movie-r3-20261030` parent. Existing private draft channel:
-`mstan/MaverickHunterXRecomp`, tag `psp-ui-mods-source58`; retain it as history and
-use a new tag for replacement. XMB delivery is unchanged.
+- [Private draft release](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/untagged-4c325bf336406bf8f7c2), tag `psp-ui-mods-source60`.
+- One current ZIP at `R/source40-memory-media-burndown/delivery-prepared/mmx/private-delivery/Mega Man - Maverick Hunter X - PSPLLR.zip`, where **R** is the retained `owned-mmx-movie-r3-20261030` parent of P60.
+- Current map: `R/xmb-pr38-delivery-prepared/current-private-packages.json`. Per-product MHX fields identify Source60; legacy shared fields retain their explicitly marked Source58 scope.
+- Prior ZIP/map: `R/retained-delivery-history/source58-before-source60-20261104`; old private draft `psp-ui-mods-source58` remains immutable history. XMB is unchanged.
+
+All seven B1-B7 outcomes are complete at the evidence scope above. Physical
+controller feel, sustained A/V, stage clear/native progression save/fresh reload
+and the broader firmware/HLE programme remain separate work. Final metadata,
+normal central synchronization, actual current-head/current-central readback and
+owned scratch cleanup are recorded with `P60/private-delivery-result.json` and
+the final review. Those records distinguish the immutable code origin from
+later documentation-only commits.
 
 Preserve strategy checkout/index, held cache/candidates, GoW, original saves,
 builds, sessions and accepted AOT/residual policy. No new CPU conversion campaign,
 unattended sound, unsolicited visible launch, desktop control or hardware probe.
 
-Current combined source controls: `P60/current-title-contracts-26.json` has ten passing compiled title contracts; `pool-source-controls-26.json` passes89 focused engine/UI/replay controls with one Windows symlink-privilege skip. Final native26 PE is38,367,232 bytes, SHA256 `12cafa3cc74e0b928faa02406c64ca02127be63c4b67dc340e87877d07da7896`. Its93 frozen inputs retain68,550 AOT sites/1,841 functions/187 unsupported sites. B7 remains pending; no release claim is made here.
+Current combined source controls: `P60/current-title-contracts-26.json` has ten passing compiled title contracts; `pool-source-controls-26.json` passes89 focused engine/UI/replay controls with one Windows symlink-privilege skip. Final native26 PE is38,367,232 bytes, SHA256 `12cafa3cc74e0b928faa02406c64ca02127be63c4b67dc340e87877d07da7896`. Its93 frozen inputs retain68,550 AOT sites/1,841 functions/187 unsupported sites. B7 delivers the same native26 PE through the verified private Source60 package.

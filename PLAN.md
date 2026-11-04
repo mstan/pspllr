@@ -24,7 +24,14 @@ Ten current compiled title contracts and89 focused engine/UI/replay controls pas
 [bug burndown](docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md) for exact
 identities, rejected candidates and limits. B2 now passes Alia32:9 in19 using
 the qualified static briefing domain, alongside retained X32:9/native/Fit evidence.
-B6 now passes bounded native/reference loading and host-file digest qualification: actual fresh-launch startup saves1.177s with recording On, stage-transition time remains neutral,22.85MB asset RAM matches, and a new1,680-checkpoint exact replay passes. B7's validated private delivery remains. No new release or whole-game acceptance is claimed. The original
+B6 now passes bounded native/reference loading and host-file digest qualification:
+actual fresh-launch startup saves1.177s with recording On, stage-transition time
+remains neutral,22.85MB asset RAM matches, and a new1,680-checkpoint exact replay
+passes. B7 is delivered as the verified Source60 private draft/current MHX ZIP.
+All seven owner-bug outcomes are complete at their bounded scopes; see the
+burndown for immutable code/artifact identities and remaining broader work.
+Source60 is a bounded private update; broader gameplay and firmware/HLE
+acceptance remain separate. The original
 36,875-checkpoint tape/exact04 executable remain immutable; its accepted strict
 replay is retained. All work uses isolated muted profiles; the old owner05
 process had already ended before this resumed work.
