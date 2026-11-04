@@ -89,7 +89,20 @@ struct Input {
         return scaled;
     }
     struct Sample { u32 buttons; float x, y; };
-    Sample Read(const XINPUT_STATE *pad, bool keyboard = true) const {
+    static Sample GameController(const unsigned char *buttons, SHORT x, SHORT y) {
+        Sample out{};
+        // SDL2's standardized GameController buttons, including DualSense's
+        // mapped Cross/Circle/Square/Triangle and Options/Create. No HID or
+        // XInput emulation is involved in this path.
+        const unsigned indices[] = {11,12,13,14,0,1,2,3,9,10,6,4};
+        const u32 bits[] = {CTRL_UP,CTRL_DOWN,CTRL_LEFT,CTRL_RIGHT,
+            CTRL_CROSS,CTRL_CIRCLE,CTRL_SQUARE,CTRL_TRIANGLE,
+            CTRL_LTRIGGER,CTRL_RTRIGGER,CTRL_START,CTRL_SELECT};
+        for (unsigned i=0;i<12;++i) if (buttons[indices[i]]) out.buttons |= bits[i];
+        out.x=Axis(x); out.y=Axis(y); // SDL positive Y is down, like PSP.
+        return out;
+    }
+    Sample ReadMapped(const Sample *pad, bool keyboard = true) const {
         Sample out{};
         if (!focused) return out;
         const unsigned codes[] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT,
@@ -99,16 +112,120 @@ struct Input {
             CTRL_LTRIGGER, CTRL_RTRIGGER, CTRL_START, CTRL_SELECT};
         for (unsigned i = 0; i < 12; ++i) if (keyboard && keys[codes[i]]) out.buttons |= bits[i];
         if (pad) {
-            out.buttons |= PadButtons(pad->Gamepad.wButtons);
-            out.x = Axis(pad->Gamepad.sThumbLX);
-            out.y = -Axis(pad->Gamepad.sThumbLY);
+            out.buttons |= pad->buttons;
+            out.x = pad->x;
+            out.y = pad->y;
         }
         if (keyboard && (keys['J'] || keys['L'])) out.x = float(keys['L']) - float(keys['J']);
         if (keyboard && (keys['I'] || keys['K'])) out.y = float(keys['K']) - float(keys['I']);
         return out;
     }
+    Sample Read(const XINPUT_STATE *pad, bool keyboard = true) const {
+        Sample mapped{};
+        if (pad) mapped={PadButtons(pad->Gamepad.wButtons),Axis(pad->Gamepad.sThumbLX),-Axis(pad->Gamepad.sThumbLY)};
+        return ReadMapped(pad ? &mapped : nullptr,keyboard);
+    }
 };
 }
+'''
+
+SDL_INPUT = r'''
+// SPDX-License-Identifier: GPL-3.0-only
+// SDL2.32 GameController C ABI, loaded from the private bundled DLL. Opaque
+// handles never cross this API. This header has no Windows/SDL SDK dependency.
+#pragma once
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#if defined(_WIN32)
+#define PSPLLR_SDL_CALL __cdecl
+#else
+#define PSPLLR_SDL_CALL
+#endif
+namespace PspllrWindow {
+struct SDLGuid { unsigned char data[16]; };
+struct SDLApi {
+    int (PSPLLR_SDL_CALL *init)(std::uint32_t)=nullptr;
+    void (PSPLLR_SDL_CALL *quit)(std::uint32_t)=nullptr;
+    int (PSPLLR_SDL_CALL *hint)(const char *,const char *,int)=nullptr;
+    int (PSPLLR_SDL_CALL *controllerEvents)(int)=nullptr;
+    int (PSPLLR_SDL_CALL *joystickEvents)(int)=nullptr;
+    void (PSPLLR_SDL_CALL *pump)()=nullptr;
+    void (PSPLLR_SDL_CALL *update)()=nullptr;
+    int (PSPLLR_SDL_CALL *count)()=nullptr;
+    int (PSPLLR_SDL_CALL *isController)(int)=nullptr;
+    SDLGuid (PSPLLR_SDL_CALL *guid)(int)=nullptr;
+    void (PSPLLR_SDL_CALL *guidText)(SDLGuid,char *,int)=nullptr;
+    const char *(PSPLLR_SDL_CALL *path)(int)=nullptr;
+    void *(PSPLLR_SDL_CALL *open)(int)=nullptr;
+    int (PSPLLR_SDL_CALL *attached)(void *)=nullptr;
+    void (PSPLLR_SDL_CALL *close)(void *)=nullptr;
+    unsigned char (PSPLLR_SDL_CALL *button)(void *,int)=nullptr;
+    std::int16_t (PSPLLR_SDL_CALL *axis)(void *,int)=nullptr;
+    bool Complete() const {
+        return init&&quit&&hint&&controllerEvents&&joystickEvents&&pump&&update&&count&&isController&&
+            guid&&guidText&&path&&open&&attached&&close&&button&&axis;
+    }
+};
+struct SDLState {
+    std::array<unsigned char,15> buttons{};
+    std::int16_t x=0,y=0;
+    bool connected=false;
+};
+class SDLController {
+    SDLApi api{};
+    void *controller=nullptr;
+    bool owned=false;
+    std::string boundGuid,boundPath;
+public:
+    bool Init(const SDLApi &candidate) {
+        Shutdown();
+        if (!candidate.Complete()) return false;
+        // The game owns a Win32 window, not an SDL video window. Keep SDL's
+        // state current; the owned focus check alone gates guest input.
+        if (!candidate.hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS","1",2)) return false;
+        constexpr std::uint32_t GameController=0x00002000u;
+        if (candidate.init(GameController)!=0) { candidate.quit(GameController);return false; }
+        api=candidate;owned=true;
+        api.controllerEvents(0);api.joystickEvents(0);
+        return true;
+    }
+    SDLState Read(const std::string &expectedGuid,const std::string &expectedPath) {
+        SDLState state{};
+        if (!owned || expectedGuid.size()!=32 || expectedPath.empty() || expectedPath.size()>1024) return state;
+        for (char c:expectedGuid) if (!((c>='0'&&c<='9')||(c>='a'&&c<='f'))) return state;
+        api.pump();api.update();
+        if (controller && (!api.attached(controller) || boundGuid!=expectedGuid || boundPath!=expectedPath)) {
+            api.close(controller);controller=nullptr;boundGuid.clear();boundPath.clear();
+        }
+        if (!controller) {
+            const int count=api.count();
+            if (count<0 || count>64) return state;
+            for (int i=0;i<count;++i) {
+                if (!api.isController(i)) continue;
+                char guid[33]{};api.guidText(api.guid(i),guid,sizeof(guid));
+                const char *path=api.path(i);
+                if (expectedGuid==guid && path && expectedPath==path) {
+                    controller=api.open(i);
+                    if (controller) { boundGuid=expectedGuid;boundPath=expectedPath; }
+                    break;
+                }
+            }
+        }
+        if (!controller || !api.attached(controller)) return state;
+        for (int i=0;i<15;++i) state.buttons[i]=api.button(controller,i);
+        state.x=api.axis(controller,0);state.y=api.axis(controller,1);state.connected=true;
+        return state;
+    }
+    void Shutdown() {
+        if (controller) { api.close(controller);controller=nullptr; }
+        if (owned) { api.quit(0x00002000u);owned=false; }
+        api={};boundGuid.clear();boundPath.clear();
+    }
+};
+}
+#undef PSPLLR_SDL_CALL
 '''
 
 WINDOW = r'''
@@ -119,6 +236,7 @@ WINDOW = r'''
 #include "headless/WindowsHeadlessHost.h"
 #include "headless/PspllrWindow.h"
 #include "headless/PspllrWindowInput.h"
+#include "headless/PspllrWindowSDL.h"
 #include "Core/PspllrMods.h"
 #include "Core/Config.h"
 #include "Common/GPU/GraphicsContext.h"
@@ -129,6 +247,8 @@ WINDOW = r'''
 #include <memory>
 #include <mutex>
 #include <vector>
+#include <filesystem>
+#include <iterator>
 
 namespace PspllrWindow {
 static HWND window = nullptr;
@@ -145,6 +265,51 @@ static u32 previous = 0;
 static HMODULE xinput = nullptr;
 using GetPad = DWORD (WINAPI *)(DWORD, XINPUT_STATE *);
 static GetPad getPad = nullptr;
+static HMODULE sdlModule = nullptr;
+static SDLController sdlController;
+static int sdlConnected = -1;
+static bool InitSDLController() {
+    if (unattended || PspllrMods::Get().inputSource != PspllrMods::InputSource::SDL) return true;
+    // Only the already bundled private UI SDL2 or an explicitly staged
+    // standalone adjacent DLL. Never search the working directory or PATH.
+    wchar_t executable[32768];
+    const DWORD length=GetModuleFileNameW(nullptr,executable,DWORD(std::size(executable)));
+    if (!length || length>=std::size(executable)) return false;
+    const auto folder=std::filesystem::path(executable).parent_path();
+    for (const auto &path : {folder/L"Launcher"/L"SDL2.dll",folder/L"SDL2.dll"}) {
+        sdlModule=LoadLibraryExW(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (sdlModule) break;
+    }
+    SDLApi api;
+    if (sdlModule) {
+#define PSPLLR_SDL_BIND(member,symbol) api.member=reinterpret_cast<decltype(api.member)>(GetProcAddress(sdlModule,symbol))
+        PSPLLR_SDL_BIND(init,"SDL_InitSubSystem");
+        PSPLLR_SDL_BIND(quit,"SDL_QuitSubSystem");
+        PSPLLR_SDL_BIND(hint,"SDL_SetHintWithPriority");
+        PSPLLR_SDL_BIND(controllerEvents,"SDL_GameControllerEventState");
+        PSPLLR_SDL_BIND(joystickEvents,"SDL_JoystickEventState");
+        PSPLLR_SDL_BIND(pump,"SDL_PumpEvents");
+        PSPLLR_SDL_BIND(update,"SDL_GameControllerUpdate");
+        PSPLLR_SDL_BIND(count,"SDL_NumJoysticks");
+        PSPLLR_SDL_BIND(isController,"SDL_IsGameController");
+        PSPLLR_SDL_BIND(guid,"SDL_JoystickGetDeviceGUID");
+        PSPLLR_SDL_BIND(guidText,"SDL_JoystickGetGUIDString");
+        PSPLLR_SDL_BIND(path,"SDL_GameControllerPathForIndex");
+        PSPLLR_SDL_BIND(open,"SDL_GameControllerOpen");
+        PSPLLR_SDL_BIND(attached,"SDL_GameControllerGetAttached");
+        PSPLLR_SDL_BIND(close,"SDL_GameControllerClose");
+        PSPLLR_SDL_BIND(button,"SDL_GameControllerGetButton");
+        PSPLLR_SDL_BIND(axis,"SDL_GameControllerGetAxis");
+#undef PSPLLR_SDL_BIND
+    }
+    if (!sdlModule || !sdlController.Init(api)) {
+        std::fprintf(stderr,"PSPLLR: selected SDL controller requires the bundled SDL2 runtime\n");
+        if (sdlModule) { FreeLibrary(sdlModule);sdlModule=nullptr; }
+        return false;
+    }
+    sdlConnected=-1;
+    return true;
+}
 static std::unique_ptr<WASAPIContext> audio;
 static std::unique_ptr<StereoResampler> resampler;
 static std::mutex audioMutex;
@@ -158,7 +323,7 @@ static std::mutex requestMutex;
 static int requestedWidth = 0, requestedHeight = 0;
 
 bool RequestResize(int width, int height) {
-    if (!PspllrMods::Get().resizable || width <= 0 || height <= 0 || width > 8192 || height > 8192) return false;
+    if (width <= 0 || height <= 0 || width > 8192 || height > 8192) return false;
     std::lock_guard<std::mutex> lock(requestMutex);
     requestedWidth = width; requestedHeight = height;
     return true; // Accepted request, not an assertion that a frame consumed it.
@@ -188,7 +353,7 @@ static void ApplyResizeRequest() {
 }
 
 bool TakeResize(int &width, int &height) {
-    if (!resizePending || !PspllrMods::Get().resizable || !window || IsIconic(window)) return false;
+    if (!resizePending || !window || IsIconic(window)) return false;
     // Resize consumes the physical client at this boundary, not an older
     // queued WM_SIZE. Never give the GPU a minimized/zero-sized client.
     RECT client{};
@@ -199,7 +364,7 @@ bool TakeResize(int &width, int &height) {
     return width > 0 && height > 0;
 }
 static void ToggleFullscreen() {
-    if (!window || !PspllrMods::Get().resizable) return;
+    if (!window) return;
     if (!fullscreen) {
         MONITORINFO monitor{sizeof(MONITORINFO)};
         if (!GetWindowPlacement(window, &windowedPlacement) ||
@@ -229,7 +394,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARA
         }
         return 0;
     case WM_DPICHANGED:
-        if (PspllrMods::Get().resizable && !fullscreen) {
+        if (!fullscreen) {
             const RECT *rect = reinterpret_cast<const RECT *>(lparam);
             SetWindowPos(hwnd, nullptr, rect->left, rect->top,
                 rect->right-rect->left, rect->bottom-rect->top,
@@ -295,6 +460,11 @@ bool Events() {
 }
 bool Poll() {
     if (!Events()) return false;
+    if (unattended) {
+        input.Focus(false);
+        if (audio) audio->FrameUpdate(true);
+        return true; // Script/replay owns guest input; never poll physical devices.
+    }
     input.Focus(GetForegroundWindow() == window && !IsIconic(window));
     XINPUT_STATE state{};
     const auto &selection = PspllrMods::Get();
@@ -304,7 +474,17 @@ bool Poll() {
                          selection.inputSource == PspllrMods::InputSource::Gamepad;
     const bool connected = gamepad && input.focused && getPad &&
         getPad(DWORD(selection.gamepadIndex), &state) == ERROR_SUCCESS;
-    const auto value = input.Read(connected ? &state : nullptr, keyboard);
+    Input::Sample value{};
+    if (selection.inputSource == PspllrMods::InputSource::SDL) {
+        const auto sampled=sdlController.Read(selection.controllerGuid,selection.controllerPath);
+        if (sdlConnected!=int(sampled.connected)) {
+            std::fprintf(stderr,"PSPLLR: selected SDL controller %s (GUID %s)\n",
+                sampled.connected ? "connected" : "unavailable/disconnected",selection.controllerGuid.c_str());
+            sdlConnected=int(sampled.connected);
+        }
+        const auto mapped=Input::GameController(sampled.buttons.data(),sampled.x,sampled.y);
+        value=input.ReadMapped(sampled.connected ? &mapped : nullptr,false);
+    } else value=input.Read(connected ? &state : nullptr,keyboard);
     __CtrlUpdateButtons(value.buttons, previous & ~value.buttons);
     __CtrlSetAnalogXY(CTRL_STICK_LEFT, value.x, value.y);
     previous = value.buttons;
@@ -318,6 +498,9 @@ void Shutdown() {
     resampler.reset();
     getPad = nullptr;
     if (xinput) { FreeLibrary(xinput); xinput = nullptr; }
+    sdlController.Shutdown();
+    if (sdlModule) { FreeLibrary(sdlModule);sdlModule=nullptr; }
+    sdlConnected=-1;
     if (window) { DestroyWindow(window); window = nullptr; }
     UnregisterClassW(L"PSPLLR.Session", GetModuleHandle(nullptr));
     if (comOwned) { CoUninitialize(); comOwned = false; }
@@ -334,11 +517,10 @@ void *CreateHiddenWindow(int, int, GPUBackend, WindowDesc *desc) {
     cls.hCursor = LoadCursor(nullptr, IDC_ARROW);
     cls.lpszClassName = L"PSPLLR.Session";
     if (!RegisterClassExW(&cls)) return nullptr;
-    // Native/off preserves the qualified fixed host. The presentation mod
-    // opts into resizing; it does not inherit a fullscreen owner profile.
-    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    if (PspllrMods::Get().resizable) {
-        style |= WS_THICKFRAME | WS_MAXIMIZEBOX;
+    // A normal owned window always resizes. Native/fixed aspect letterboxes;
+    // rendering quality and title widescreen remain independent opt-in choices.
+    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME | WS_MAXIMIZEBOX;
+    {
         using SetDpi = BOOL (WINAPI *)(HANDLE);
         const auto setDpi = reinterpret_cast<SetDpi>(GetProcAddress(GetModuleHandleW(L"user32.dll"),
             "SetProcessDpiAwarenessContext"));
@@ -354,7 +536,7 @@ void *CreateHiddenWindow(int, int, GPUBackend, WindowDesc *desc) {
     RECT client{};
     if (GetClientRect(window, &client) && client.right > 0 && client.bottom > 0) {
         drawableWidth = client.right; drawableHeight = client.bottom;
-        resizePending = PspllrMods::Get().resizable;
+        resizePending = true;
     }
     closing = false;
     previous = 0;
@@ -373,6 +555,7 @@ void *CreateHiddenWindow(int, int, GPUBackend, WindowDesc *desc) {
     // Load only from System32; optional XInput absence leaves keyboard usable.
     xinput = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (xinput) getPad = reinterpret_cast<GetPad>(GetProcAddress(xinput, "XInputGetState"));
+    if (!InitSDLController()) return nullptr;
     desc->data1 = cls.hInstance;
     desc->data2 = window;
     desc->winsys = WindowSystem::WINDOWSYSTEM_WIN32;
@@ -464,9 +647,10 @@ static void PspllrApplyFramePresentation(GraphicsContext *graphicsContext) {
 static void PspllrApplyScenePresentation() {
     // Only a guarded title view hook can mark a scene as wide. Menus/movies
     // without that hook retain the native frame even when the mod is selected.
-    if (!PspllrMods::Get().widescreen) return;
+    // A retained INI stretch/aspect value must not turn an ordinary resizable
+    // native window into stretched gameplay after a previous wide session.
     auto &layout = g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape);
-    const float ratio = float(PspllrMods::SceneAspect() / (480.0 / 272.0));
+    const float ratio = PspllrMods::Get().widescreen ? float(PspllrMods::SceneAspect() / (480.0 / 272.0)) : 1.0f;
     if (layout.fDisplayAspectRatio != ratio || layout.bDisplayStretch) {
         layout.bDisplayStretch = false;
         layout.fDisplayAspectRatio = ratio;
@@ -786,6 +970,7 @@ def apply(files, root):
     files[name] = text.encode()
     files['headless/PspllrWindow.h'] = API.encode()
     files['headless/PspllrWindowInput.h'] = INPUT.encode()
+    files['headless/PspllrWindowSDL.h'] = SDL_INPUT.encode()
     files['Core/PspllrRenderQuality.h'] = QUALITY.encode()
     presentation_name = 'GPU/Common/PresentationCommon.cpp'
     presentation = files.get(presentation_name, git(root, 'show', 'HEAD:' + presentation_name).encode()).decode()

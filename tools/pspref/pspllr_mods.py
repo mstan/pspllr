@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 TARGETS = ('xmb', 'mhx-ulus10068-v1.01')
 ASPECTS = ('adaptive', '16:9', '21:9', '32:9')
+RETIRED_RESIZABLE = 'psp.presentation.resizable'
 # Qualified D3D11 XMB/MHX consumers render above the drawable and resolve through
 # SSAA(Gauss). Catalog availability does not change fresh-profile activation.
 SUPER_SAMPLING_AVAILABLE = True
@@ -27,12 +28,27 @@ def catalog(target):
     return value
 
 
+def migrate_selection(state):
+    """Retire only the former resize switch; retain every other saved choice."""
+    if type(state) is not dict:
+        raise ValueError('invalid mod selection')
+    value = copy.deepcopy(state)
+    if RETIRED_RESIZABLE in value:
+        old = value.pop(RETIRED_RESIZABLE)
+        if (type(old) is not dict or set(old)-{'enabled', 'options'} or
+                type(old.get('enabled', False)) is not bool or
+                type(old.get('options', {})) is not dict or old.get('options', {})):
+            raise ValueError('invalid retired resize selection')
+    return value
+
+
 def resolve_selection(target, state=None, *, input=None):
     """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
     available = {x['id']: x for x in catalog(target)['features']}
     if state is None:
         state = {}
-    if type(state) is not dict or set(state)-set(available):
+    state = migrate_selection(state)
+    if set(state)-set(available):
         raise ValueError('unknown or unavailable mod selection')
     active = {}
     for identity, descriptor in available.items():
@@ -58,17 +74,26 @@ def resolve_selection(target, state=None, *, input=None):
     ssaa, ssaa_options = active.get('psp.rendering.supersampling', (False, {'scale':2}))
     if input is None:
         input = {}
-    if type(input) is not dict or set(input)-{'source', 'gamepad_index'}:
+    if type(input) is not dict or set(input)-{'source', 'gamepad_index', 'controller_guid', 'controller_path', 'controller_name'}:
         raise ValueError('invalid input selection')
     source, index = input.get('source', 'auto'), input.get('gamepad_index', 0)
-    if type(source) is not str or source not in ('auto','keyboard','gamepad','none') or type(index) is not int or not 0 <= index <= 3:
+    if type(source) is not str or source not in ('auto','keyboard','gamepad','none','sdl') or type(index) is not int or not 0 <= index <= 3:
         raise ValueError('invalid input source/index')
+    guid, path, name = (input.get(key, '') for key in ('controller_guid', 'controller_path', 'controller_name'))
+    for text, limit in ((guid, 32), (path, 1024), (name, 255)):
+        if type(text) is not str or len(text.encode('utf-8')) > limit or any(ord(c) < 32 or ord(c) == 127 for c in text):
+            raise ValueError('invalid SDL controller identity')
+    if (guid or path or source == 'sdl') and (len(guid) != 32 or any(c not in '0123456789abcdef' for c in guid) or not path):
+        raise ValueError('SDL controller requires exact GUID and device path')
+    native_input = dict(source=source, gamepad_index=index)
+    if source == 'sdl':
+        native_input.update(controller_guid=guid, controller_path=path)
     return dict(schema='pspllr.mod-selection.v1', target=target,
-                resizable=active['psp.presentation.resizable'][0] or wide,
+                resizable=True,
                 internal_resolution=internal_options['scale'] if internal else 1,
                 supersampling=ssaa_options['scale'] if ssaa else 1,
                 widescreen=wide, aspect=wide_options['aspect'],
-                input=dict(source=source, gamepad_index=index))
+                input=native_input)
 
 
 def apply(files, root, target='xmb', *, supersampling_supported=False, widescreen_supported=False):

@@ -14,18 +14,22 @@
 
 namespace PspllrMods {
 enum class Aspect { Adaptive, Ratio16_9, Ratio21_9, Ratio32_9 };
-enum class InputSource { Auto, Keyboard, Gamepad, Disabled };
-struct Selection {
-    bool resizable = false;
+enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDL };
+struct PresentationSelection {
+    bool resizable = true;
     int internalResolution = 1, supersampling = 1;
     bool widescreen = false;
     Aspect aspect = Aspect::Adaptive;
+};
+struct Selection : PresentationSelection {
     InputSource inputSource = InputSource::Auto;
     int gamepadIndex = 0;
+    std::string controllerGuid, controllerPath;
 };
 struct DrawableSize { int width = 480, height = 272; };
 struct ViewSnapshot {
-    Selection selection;
+    // Frame snapshots must not copy device-path strings on each title draw.
+    PresentationSelection selection;
     int width = 480, height = 272;
     bool valid = true;
     double aspect = 480.0 / 272.0;
@@ -106,8 +110,44 @@ inline const char *InputName(InputSource source) {
     case InputSource::Keyboard: return "keyboard";
     case InputSource::Gamepad: return "gamepad";
     case InputSource::Disabled: return "none";
+    case InputSource::SDL: return "sdl";
     default: return "auto";
     }
+}
+inline bool ControllerText(const std::string &text, size_t maximum) {
+    if (text.size() > maximum) return false;
+    for (size_t i = 0; i < text.size();) {
+        unsigned value = static_cast<unsigned char>(text[i++]);
+        if (value < 0x80) { if (value < 0x20 || value == 0x7f) return false; continue; }
+        unsigned extra, minimum;
+        if (value >= 0xc2 && value <= 0xdf) { value &= 0x1f; extra = 1; minimum = 0x80; }
+        else if (value >= 0xe0 && value <= 0xef) { value &= 0x0f; extra = 2; minimum = 0x800; }
+        else if (value >= 0xf0 && value <= 0xf4) { value &= 7; extra = 3; minimum = 0x10000; }
+        else return false;
+        if (extra > text.size() - i) return false;
+        while (extra--) {
+            unsigned next = static_cast<unsigned char>(text[i++]);
+            if ((next & 0xc0) != 0x80) return false;
+            value = (value << 6) | (next & 0x3f);
+        }
+        if (value < minimum || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) return false;
+    }
+    return true;
+}
+inline bool ControllerGUID(const std::string &text) {
+    return text.size() == 32 && std::all_of(text.begin(), text.end(), [](unsigned char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+    });
+}
+inline std::string JSONString(const std::string &text) {
+    std::string out = "\"";
+    for (unsigned char c : text) {
+        if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
+        else if (c < 0x20) {
+            out += "\\u00"; out += "0123456789abcdef"[c >> 4]; out += "0123456789abcdef"[c & 15];
+        } else out += char(c);
+    }
+    return out + '"';
 }
 inline std::string GetConfigJSON() {
     const auto &s = Get();
@@ -116,12 +156,16 @@ inline std::string GetConfigJSON() {
         << "\",\"resizable\":" << (s.resizable ? "true" : "false")
         << ",\"internal_resolution\":" << s.internalResolution << ",\"supersampling\":" << s.supersampling
         << ",\"widescreen\":" << (s.widescreen ? "true" : "false") << ",\"aspect\":\"" << AspectName(s.aspect)
-        << "\",\"input\":{\"source\":\"" << InputName(s.inputSource) << "\",\"gamepad_index\":" << s.gamepadIndex << "}}";
+        << "\",\"input\":{\"source\":\"" << InputName(s.inputSource) << "\",\"gamepad_index\":" << s.gamepadIndex;
+    if (s.inputSource == InputSource::SDL)
+        out << ",\"controller_guid\":" << JSONString(s.controllerGuid)
+            << ",\"controller_path\":" << JSONString(s.controllerPath);
+    out << "}}";
     return out.str();
 }
 inline std::string Identity() {
     const auto &s = Get();
-    if (!s.resizable && s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
+    if (s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
         s.inputSource == InputSource::Auto && s.gamepadIndex == 0) return "pspllr.mods.native.v1";
     return GetConfigJSON();
 }
@@ -182,15 +226,28 @@ inline bool Parse(std::string input, Selection &out) {
                     else if (source=="keyboard") candidate.inputSource=InputSource::Keyboard;
                     else if (source=="gamepad") candidate.inputSource=InputSource::Gamepad;
                     else if (source=="none") candidate.inputSource=InputSource::Disabled;
+                    else if (source=="sdl") candidate.inputSource=InputSource::SDL;
                     else return false;
+                } else if (name=="controller_guid" || name=="controller_path" || name=="controller_name") {
+                    if (item->value.getTag()!=JSON_STRING) return false;
+                    const std::string text=item->value.toString();
+                    if (name=="controller_guid") candidate.controllerGuid=text;
+                    else if (name=="controller_path") candidate.controllerPath=text;
+                    else if (!ControllerText(text,255)) return false; // Display metadata only.
                 } else return false;
             }
+            if (candidate.controllerGuid.empty()!=candidate.controllerPath.empty()) return false;
+            if (!candidate.controllerGuid.empty() && (!ControllerGUID(candidate.controllerGuid) ||
+                    !ControllerText(candidate.controllerPath,1024))) return false;
+            if (candidate.inputSource==InputSource::SDL && candidate.controllerGuid.empty()) return false;
         } else return false;
     }
     for (const char *required:{"schema","target","resizable","internal_resolution","supersampling","widescreen","aspect"})
         if (!seen.count(required)) return false;
+    // Legacy profiles may still carry false; resizing is now an always-on host capability.
+    candidate.resizable=true;
     if (candidate.widescreen && (!WidescreenSupported ||
-            std::strcmp(Target,"mhx-ulus10068-v1.01") || !candidate.resizable)) return false;
+            std::strcmp(Target,"mhx-ulus10068-v1.01"))) return false;
     out=candidate;
     return true;
 }

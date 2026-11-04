@@ -21,10 +21,10 @@ INPUTS = {
     'xmb': ('dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f', 397158, 'PSP XMB'),
     'mhx-ulus10068-v1.01': ('da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27', 470515712, 'Mega Man Maverick Hunter X'),
 }
-SOURCES = ('auto', 'keyboard', 'gamepad', 'none')
+SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
 HOST_INPUTS = ('pspllr_launcher.py','pspllr_mods.py','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
-                  'psp_profile.h','theme.inc','system_ui.inc','sha256_stream.h','NOTICE.md','README.md','test_launcher.py')))
+                  'psp_profile.h','theme.inc','system_ui.inc','controller_ui.inc','sha256_stream.h','NOTICE.md','README.md','test_launcher.py')))
 
 
 def replace(text, old, new):
@@ -58,10 +58,15 @@ def patch(files):
         ('static inline LauncherTheme launcher_theme_by_name(const char* name) {', theme+'\nstatic inline LauncherTheme launcher_theme_by_name(const char* name) {\n    if (name && name[0]==\'p\' && name[1]==\'s\' && name[2]==\'p\' && !name[3]) return launcher_theme_psp();'),
     ])
     edit('cmake/recomp_ui_assets.cmake', [
-        ('set(_RUI_CONSOLE_IDS snes psx gba n64 nes genesis gb nds xbox)', 'set(_RUI_CONSOLE_ASSETS_psp)\nset(_RUI_CONSOLE_IDS snes psx gba n64 nes genesis gb nds xbox psp)'),
+        ('set(_RUI_CONSOLE_IDS snes psx gba n64 nes genesis gb nds xbox)',
+         'set(_RUI_CONSOLE_ASSETS_psp)\nset(_RUI_CONSOLE_OPTIONAL_ASSETS_psp\n'
+         '    "${RUI_ASSETS}/consoles/psp/img/boxart.jpg"\n'
+         '    "${RUI_ASSETS}/consoles/psp/img/BOXART-NOTICE.md")\n'
+         'set(_RUI_CONSOLE_IDS snes psx gba n64 nes genesis gb nds xbox psp)'),
     ])
     files['src/common/pspllr_host.h'] = (ADAPTER/'host.h').read_bytes()
     files['src/common/pspllr_system_ui.inc'] = (ADAPTER/'system_ui.inc').read_bytes()
+    files['src/common/pspllr_controller_ui.inc'] = (ADAPTER/'controller_ui.inc').read_bytes()
     # The existing C settings owns this switch and returns it on Play or Quit.
     # Expose it only where this PSP host actually consumes Sound.Enable.
     edit('src/common/launcher_model.h', [
@@ -103,6 +108,13 @@ def patch(files):
         ('#include "launcher_debug.h"', '#include "launcher_debug.h"\n#include "pspllr_host.h"\n#include <cmath>'),
         ('int avail_system(const LauncherModel* m) { return launcher_model_bios_applies(m); }', 'int avail_system(const LauncherModel* m) { return pspllr_launcher_host || launcher_model_bios_applies(m); }'),
         ('void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {', '#include "pspllr_system_ui.inc"\nvoid draw_system_controls(LauncherModel* m, const LauncherTheme& th) {\n    if(pspllr_launcher_host){draw_pspllr_system(m,th);return;}'),
+        ('void draw_source_selectables(LauncherModel* m, int p) {',
+         '#include "pspllr_controller_ui.inc"\nvoid draw_source_selectables(LauncherModel* m, int p) {\n    if(pspllr_launcher_host){draw_pspllr_sources(m);return;}'),
+        ('void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {',
+         'void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {\n    if(pspllr_launcher_host){draw_pspllr_controller_config(m,th);return;}'),
+        ('        const bool on = m->s.player_src[p] != 0;\n        const char* st = ui_text(on ? "connected" : "not assigned");',
+         '        const bool on = pspllr_launcher_host ? pspllr_selected_pad_live() : m->s.player_src[p] != 0;\n'
+         '        const char* st = pspllr_launcher_host ? (on ? "selected" : "not assigned / disconnected") : ui_text(on ? "connected" : "not assigned");'),
         ('    // scanlines over everything, very subtle', wave+'\n    // scanlines over everything, very subtle'),
         ('        kv_row("ISO header", pending ? dash : (v.iso_ok ? "OK" : "Mismatch"),', '        kv_row(pspllr_launcher_host ? "Input SHA-256" : "ISO header", pending ? dash : (v.iso_ok ? "OK" : "Mismatch"),'),
         ('        const char* sbi_text = v.sbi_status == RECOMP_SBI_OK ? "OK" :',
@@ -122,6 +134,9 @@ def patch(files):
     ])
     backend='src/common/backends/imgui/launcher_imgui.cpp'
     text=files[backend].decode('utf-8')
+    source_label='ui_text(launcher_model_player_src_label(m, p))'
+    if text.count(source_label)!=2:raise ValueError('Pinned shared controller source labels differ')
+    text=text.replace(source_label,'(pspllr_launcher_host ? pspllr_source_label() : '+source_label+')')
     if text.count('    if (ImGui::Button(install_label)) {')!=2:
         raise ValueError('Pinned bundled-only mod toolbar differs')
     files[backend]=text.replace('    if (ImGui::Button(install_label)) {','    if (mods->install_archive && ImGui::Button(install_label)) {').encode('utf-8')
@@ -133,7 +148,7 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def prepare(source, output, git='git'):
+def prepare(source, output, git='git', cover_asset=None):
     source, output = Path(source).resolve(), Path(output).resolve()
     if output.exists() or output.is_relative_to(source) or source.is_relative_to(output) or output.is_relative_to(REPO):
         raise ValueError('Use a fresh private dependency folder outside both repositories')
@@ -152,6 +167,21 @@ def prepare(source, output, git='git'):
             if name.parts and name.parts[0]=='test_data': continue
             if not item.is_dir(): files[item.filename] = z.read(item)
     files = patch(files)
+    if cover_asset is not None:
+        cover=Path(cover_asset)
+        for part in (cover,*cover.parents):
+            if part.is_symlink() or getattr(part.lstat(),'st_file_attributes',0)&0x400:
+                raise ValueError('Linked cover input')
+        notice=cover.with_name('README.md')
+        if cover.suffix.lower() not in ('.jpg','.jpeg') or not cover.is_file() or cover.stat().st_size>4*1024*1024:
+            raise ValueError('Use a bounded target-owned JPEG cover')
+        art=cover.read_bytes()
+        if not art.startswith(b'\xff\xd8') or not art.endswith(b'\xff\xd9'):
+            raise ValueError('Invalid target JPEG cover')
+        if not notice.is_file() or notice.is_symlink() or getattr(notice.lstat(),'st_file_attributes',0)&0x400 or notice.stat().st_size>65536:
+            raise ValueError('Target cover requires adjacent README.md provenance')
+        files['assets/consoles/psp/img/boxart.jpg']=art
+        files['assets/consoles/psp/img/BOXART-NOTICE.md']=notice.read_bytes()
     output.mkdir(parents=True)
     for name, data in files.items():
         target = output/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
@@ -278,14 +308,19 @@ def unhex(value):
     return result
 
 
-def catalog_text(target, state):
-    from pspllr_mods import catalog, resolve_selection
+def catalog_text(target, state, cover=''):
+    from pspllr_mods import catalog, resolve_selection, migrate_selection
+    if cover and (target!='mhx-ulus10068-v1.01' or cover!='assets/img/boxart.jpg'):
+        raise ValueError('Cover belongs to the admitted title asset')
+    state=dict(state,mods=migrate_selection(state.get('mods',{})))
     resolve_selection(target,state.get('mods',{}),input=state.get('input'))
     rows=['pspllr-launcher 1','target '+hx(target)+' '+hx(INPUTS[target][2]),
           'image '+hx(state['image'])+' '+INPUTS[target][0],
           'paths '+hx(state['memstick'])+' '+hx(state['nand_source'])+' '+str(int(state.get('nand_locked',False))),
           'audio '+str(int(state['audio_enabled']))+' '+str(state['volume']),
-          'input '+str(SOURCES.index(state['input']['source']))+' '+str(state['input']['gamepad_index'])]
+          'input '+str(SOURCES.index(state['input']['source']))+' '+str(state['input']['gamepad_index']),
+          'controller '+' '.join(hx(state['input'].get(k,'')) for k in ('controller_guid','controller_path','controller_name')),
+          'cover '+hx(cover)]
     for feature in catalog(target)['features']:
         saved=state.get('mods',{}).get(feature['id'],{})
         rows.append('feature '+' '.join([hx(feature['id']),hx(feature['title']),hx(feature['description']),str(int(saved.get('enabled',False)))]))
@@ -303,7 +338,7 @@ def read_result(path,target):
     if path.stat().st_size>65536: raise ValueError('Oversized launcher result')
     lines=path.read_text(encoding='utf-8').splitlines()
     if lines[:1]!=['pspllr-launcher-result 1'] or lines[-1:]!=['end']: raise ValueError('Invalid launcher result schema')
-    features={x['id']:x for x in catalog(target)['features']};state={'mods':{}};seen=set()
+    features={x['id']:x for x in catalog(target)['features']};state={'mods':{}};seen=set();controller={}
     for line in lines[1:-1]:
         fields=line.split();kind=fields[0]
         if kind=='feature' and len(fields)==3:
@@ -320,10 +355,12 @@ def read_result(path,target):
             elif kind=='image' and len(fields)==2: state['image']=unhex(fields[1])
             elif kind=='paths' and len(fields)==3: state.update(memstick=unhex(fields[1]),nand_source=unhex(fields[2]))
             elif kind=='audio' and len(fields)==3 and fields[1] in ('0','1') and fields[2].isdecimal() and 0<=int(fields[2])<=100: state.update(audio_enabled=fields[1]=='1',volume=int(fields[2]))
-            elif kind=='input' and len(fields)==3 and fields[1] in ('0','1','2','3') and fields[2] in ('0','1','2','3'): state['input']={'source':SOURCES[int(fields[1])],'gamepad_index':int(fields[2])}
+            elif kind=='input' and len(fields)==3 and fields[1] in ('0','1','2','3','4') and fields[2] in ('0','1','2','3'): state['input']={'source':SOURCES[int(fields[1])],'gamepad_index':int(fields[2])}
+            elif kind=='controller' and len(fields)==4: controller=dict(zip(('controller_guid','controller_path','controller_name'),map(unhex,fields[1:])))
             else: raise ValueError('Invalid result field')
         else: raise ValueError('Duplicate result field')
-    if seen!={'action','image','paths','audio','input'} or set(state['mods'])!=set(features): raise ValueError('Incomplete launcher result')
+    if seen-{'controller'}!={'action','image','paths','audio','input'} or set(state['mods'])!=set(features): raise ValueError('Incomplete launcher result')
+    if any(controller.values()):state['input'].update(controller)
     for identity,feature in features.items():
         if set(state['mods'][identity]['options'])!={x['id'] for x in feature['options']}: raise ValueError('Incomplete launcher options')
     resolve_selection(target,state['mods'],input=state['input'])
@@ -374,7 +411,7 @@ def outside_source_nand(profile, target, state):
 
 
 def run(args):
-    from pspllr_mods import resolve_selection
+    from pspllr_mods import resolve_selection, migrate_selection
     unattended=getattr(args,'unattended',False)
     profile=private_path(args.profile)
     state_path=private_path(profile/'launcher-state.json')
@@ -391,12 +428,15 @@ def run(args):
     if args.nand: state['nand_source']=str(Path(args.nand).resolve())
     if args.image: state['image']=str(Path(args.image).resolve())
     if args.target=='xmb' and not state['image']: state['image']=str(Path(state['nand_source'])/'flash0/vsh/module/vshmain.prx')
+    state['mods']=migrate_selection(state['mods'])
     outside_source_nand(profile,args.target,state)
     if type(state['audio_enabled']) is not bool or type(state['volume']) is not int or not 0<=state['volume']<=100: raise ValueError('Invalid persisted audio')
     # The input can change in the picker. Keep this transient exchange outside
     # the profile until the returned NAND source/destination has been checked.
     with tempfile.TemporaryDirectory(prefix='pspllr-launcher-') as folder:
-        folder=Path(folder);catalog_file=folder/'catalog.txt';result_file=folder/'result.txt';catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists())),encoding='utf-8')
+        folder=Path(folder);catalog_file=folder/'catalog.txt';result_file=folder/'result.txt'
+        cover='assets/img/boxart.jpg' if args.target=='mhx-ulus10068-v1.01' and (Path(args.launcher).resolve().parent/'assets/img/boxart.jpg').is_file() else ''
+        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists()),cover),encoding='utf-8')
         env={k:v for k,v in os.environ.items() if not k.startswith(('PSPLLR_','PSPRECOMP_','RT_','PSPWEB_'))}
         for name in ('SDL_AUDIODRIVER','SDL_AUDIO_DRIVER','SDL_VIDEODRIVER'):env.pop(name,None)
         if not unattended:
@@ -448,7 +488,7 @@ def run(args):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);commands=parser.add_subparsers(dest='command',required=True)
-    p=commands.add_parser('prepare');p.add_argument('--source',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--git',default='git')
+    p=commands.add_parser('prepare');p.add_argument('--source',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--git',default='git');p.add_argument('--cover-asset',type=Path)
     p=commands.add_parser('verify');p.add_argument('--output',type=Path,required=True)
     p=commands.add_parser('stage')
     for name in ('build','prepared-source','package'):p.add_argument('--'+name,type=Path,required=True)
@@ -458,7 +498,7 @@ def main():
     p.add_argument('--target',choices=tuple(INPUTS),required=True);p.add_argument('--image',type=Path);p.add_argument('--nand',type=Path);p.add_argument('--local-inputs',type=Path)
     p.add_argument('--unattended',action='store_true',help='requires existing LNG_SCRIPT; shared hidden UI and muted native output')
     args=parser.parse_args()
-    result=prepare(args.source,args.output,args.git) if args.command=='prepare' else verify(args.output) if args.command=='verify' else stage(args.build,args.prepared_source,args.package,args.target) if args.command=='stage' else run(args)
+    result=prepare(args.source,args.output,args.git,args.cover_asset) if args.command=='prepare' else verify(args.output) if args.command=='verify' else stage(args.build,args.prepared_source,args.package,args.target) if args.command=='stage' else run(args)
     print(json.dumps({k:v for k,v in result.items() if k!='files'}))
 
 

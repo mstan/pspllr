@@ -260,7 +260,7 @@ static int Main(int argc, const char *argv[]) {
         std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\n");
         return 2;
     }
-    if (s.graphics != "d3d11" && (PspllrMods::Get().resizable ||
+    if (s.graphics != "d3d11" && (
         PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||
         PspllrMods::Get().widescreen)) {
         std::fprintf(stderr, "PSPLLR: presentation mods require the supported D3D11 window\n");

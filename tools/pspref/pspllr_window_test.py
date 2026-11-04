@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX, definition
-from pspllr_window import API, INPUT, WINDOW, QUALITY, apply, session_cpp, _apply_raster_extent
+from pspllr_window import API, INPUT, SDL_INPUT, WINDOW, QUALITY, FRAME, apply, session_cpp, _apply_raster_extent
 from pspllr_mods import apply as apply_mods
 from xmb_build import executable_name
 
@@ -90,6 +90,7 @@ class CompiledWindowTests(unittest.TestCase):
         (cls.folder/'headless').mkdir()
         (cls.folder/'headless/PspllrWindow.h').write_text(API, encoding='utf-8')
         (cls.folder/'headless/PspllrWindowInput.h').write_text(INPUT, encoding='utf-8')
+        (cls.folder/'headless/PspllrWindowSDL.h').write_text(SDL_INPUT, encoding='utf-8')
         (cls.folder/'Core').mkdir()
         mod_header = apply_mods({}, cls.donor)['Core/PspllrMods.h']
         (cls.folder/'Core/PspllrMods.h').write_bytes(mod_header)
@@ -332,6 +333,176 @@ int main() {
             'assert(Input::PadButtons(0xffff)==(CTRL_MASK_DPAD|CTRL_MASK_ACTION|CTRL_MASK_TRIGGER|CTRL_START|CTRL_SELECT));\n'
             'input.Key(900,true,0); input.Key(\'L\',false,0); input.Key(\'I\',false,0);\n'
             'auto d=input.Read(nullptr); assert(!d.x && !d.y); return 0; }\n')
+        # Execute the actual portable SDL owner and mapping against explicit
+        # function-table doubles. No DLL, physical device or window is opened.
+        cls.compile('sdl-input', '#include <cassert>\n#include <cstring>\n'
+            '#include "headless/PspllrWindowInput.h"\n#include "headless/PspllrWindowSDL.h"\n'+r'''
+using namespace PspllrWindow;
+struct Device { const char *guid,*path; bool present=true,connected=true; };
+Device devices[]={{"030000004c050000e60c000000007200","other-usb-path"},
+                  {"030000004c050000e60c000000007200","selected-usb-path"}};
+int initialized=0,quit=0,opened=0,closed=0,buttons=0,pumps=0,updates=0;
+bool failInit=false,failHint=false;
+int Init(uint32_t flags) {assert(flags==0x2000);++initialized;return failInit?-1:0;}
+void Quit(uint32_t flags) {assert(flags==0x2000);++quit;}
+int Hint(const char *name,const char *value,int priority) {
+    assert(!strcmp(name,"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS") && !strcmp(value,"1") && priority==2);
+    return !failHint;
+}
+int Events(int state) {assert(state==0);return 0;}
+void Pump() {++pumps;} void Update() {++updates;}
+int Count() {return 2;} int IsController(int i) {return devices[i].present;}
+SDLGuid Guid(int i) {SDLGuid g{};g.data[0]=(unsigned char)i;return g;}
+void GuidText(SDLGuid g,char *p,int n) {assert(n==33);std::memcpy(p,devices[g.data[0]].guid,33);}
+const char *Path(int i) {return devices[i].path;}
+void *Open(int i) {assert(devices[i].present);++opened;return &devices[i];}
+int Attached(void *p) {return static_cast<Device *>(p)->connected;}
+void Close(void *) {++closed;}
+unsigned char Button(void *p,int i) {
+    assert(p==&devices[1]);++buttons;return i==0||i==2||i==14;
+}
+int16_t Axis(void *p,int i) {assert(p==&devices[1]);return i==0?32767:-32768;}
+int main() {
+    SDLApi api;api.init=Init;api.quit=Quit;api.hint=Hint;api.controllerEvents=Events;api.joystickEvents=Events;
+    api.pump=Pump;api.update=Update;api.count=Count;api.isController=IsController;api.guid=Guid;api.guidText=GuidText;
+    api.path=Path;api.open=Open;api.attached=Attached;api.close=Close;api.button=Button;api.axis=Axis;
+    SDLController controller;
+    auto missing=api;missing.path=nullptr;assert(!controller.Init(missing) && !initialized);
+    failHint=true;assert(!controller.Init(api) && !initialized);failHint=false;
+    failInit=true;assert(!controller.Init(api) && initialized==1 && quit==1);failInit=false;
+    assert(controller.Init(api) && initialized==2);
+    assert(!controller.Read(devices[1].guid,"").connected && !opened);
+    assert(!controller.Read(devices[1].guid,"missing-path").connected && !opened);
+    auto state=controller.Read(devices[1].guid,devices[1].path);
+    assert(state.connected && opened==1 && buttons==15 && pumps==updates);
+    auto mapped=Input::GameController(state.buttons.data(),state.x,state.y);
+    assert(mapped.buttons==(CTRL_CROSS|CTRL_SQUARE|CTRL_RIGHT) && mapped.x==1 && mapped.y==-1);
+    Input input;input.Focus(true);auto sample=input.ReadMapped(&mapped,false);
+    assert(sample.buttons==mapped.buttons);input.Focus(false);sample=input.ReadMapped(&mapped,false);
+    assert(!sample.buttons && !sample.x && !sample.y);
+    devices[1].connected=devices[1].present=false;
+    state=controller.Read(devices[1].guid,devices[1].path);
+    assert(!state.connected && closed==1 && opened==1); // Same GUID other path is NOT substituted.
+    devices[1].connected=devices[1].present=true;
+    assert(controller.Read(devices[1].guid,devices[1].path).connected && opened==2);
+    controller.Shutdown();assert(closed==2 && quit==2);controller.Shutdown();assert(quit==2);
+    assert(!controller.Read(devices[1].guid,devices[1].path).connected);
+    return 0;
+}
+''')
+        # Actual fixed-path loader body; OS loading and initialization are
+        # explicit spies. No DLL is opened and no SDL subsystem starts here.
+        cls.compile('sdl-loader', '#include <windows.h>\n#include <cassert>\n#include <cstdio>\n#include <cwchar>\n'
+            '#include <filesystem>\n#include <iterator>\n#include <string>\n#include <vector>\n'
+            '#include "headless/PspllrWindowSDL.h"\n'+r'''
+using namespace PspllrWindow;
+namespace PspllrMods {enum class InputSource { Gamepad,SDL };
+    struct Selection {InputSource inputSource=InputSource::SDL;} selection;
+    const Selection &Get(){return selection;}}
+bool unattended=false,missingPath=false;int loads=0,frees=0,inits=0,sdlConnected=-1;
+HMODULE sdlModule=nullptr;std::vector<std::wstring> paths;
+struct Controller {bool Init(const SDLApi &api) {++inits;return api.Complete();}} sdlController;
+DWORD Module(HMODULE,wchar_t *out,DWORD n) {
+    const wchar_t *path=L"C:\\Owned\\PSPLLR.exe";assert(n>std::wcslen(path));
+    std::wcscpy(out,path);return DWORD(std::wcslen(path));
+}
+HMODULE Load(const wchar_t *path,HANDLE,DWORD flags) {
+    assert(flags==(LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32));
+    ++loads;paths.emplace_back(path);return loads%2?nullptr:(HMODULE)1;
+}
+FARPROC Proc(HMODULE,const char *name) {
+    return missingPath&&!std::strcmp(name,"SDL_GameControllerPathForIndex")?nullptr:reinterpret_cast<FARPROC>(1);
+}
+BOOL Free(HMODULE) {++frees;return TRUE;}
+#define GetModuleFileNameW Module
+#define LoadLibraryExW Load
+#define GetProcAddress Proc
+#define FreeLibrary Free
+'''+definition(WINDOW,'static bool InitSDLController()')+r'''
+int main() {
+    unattended=true;assert(InitSDLController() && !loads && !inits);
+    unattended=false;PspllrMods::selection.inputSource=PspllrMods::InputSource::Gamepad;
+    assert(InitSDLController() && !loads && !inits);
+    PspllrMods::selection.inputSource=PspllrMods::InputSource::SDL;
+    assert(InitSDLController() && loads==2 && inits==1);
+    assert(paths[0]==L"C:\\Owned\\Launcher\\SDL2.dll" && paths[1]==L"C:\\Owned\\SDL2.dll");
+    missingPath=true;assert(!InitSDLController() && loads==4 && frees==1 && !sdlModule);
+    return 0;
+}
+''')
+        cls.compile('input-poll', '#include <cassert>\n#include <cstdio>\n#include <string>\n'
+            '#include "headless/PspllrWindowInput.h"\n#include "headless/PspllrWindowSDL.h"\n'+r'''
+using namespace PspllrWindow;
+namespace PspllrMods {
+enum class InputSource { Auto,Keyboard,Gamepad,Disabled,SDL };
+struct Selection {InputSource inputSource=InputSource::SDL;int gamepadIndex=2;
+    std::string controllerGuid="selected-guid",controllerPath="selected-path";} selection;
+const Selection &Get() {return selection;}
+}
+Input input;u32 previous=0;bool unattended=false,focused=true,iconic=false;
+HWND window=(HWND)1;
+BOOL Iconic(HWND) {return iconic;} HWND Foreground() {return focused?window:nullptr;}
+#define IsIconic Iconic
+#define GetForegroundWindow Foreground
+bool Events() {return true;}
+int padCalls=0,sdlCalls=0,guestCalls=0,releases=0,audioFrames=0,sdlConnected=-1;
+u32 guest=0;float guestX=0,guestY=0;
+DWORD WINAPI Pad(DWORD index,XINPUT_STATE *state) {
+    assert(index==2);++padCalls;state->Gamepad.wButtons=XINPUT_GAMEPAD_A;
+    state->Gamepad.sThumbLX=32767;state->Gamepad.sThumbLY=32767;return ERROR_SUCCESS;
+}
+auto getPad=&Pad;
+struct SDLSpy {SDLState state;
+    SDLState Read(const std::string &guid,const std::string &path) {
+        assert(guid=="selected-guid"&&path=="selected-path");++sdlCalls;return state;
+    }
+} sdlController;
+struct Audio {void FrameUpdate(bool x) {assert(x);++audioFrames;}} audioValue,*audio=&audioValue;
+void __CtrlUpdateButtons(u32 buttons,u32 up) {++guestCalls;guest=buttons;releases=int(up);}
+void __CtrlSetAnalogXY(int,float x,float y) {guestX=x;guestY=y;}
+'''+definition(WINDOW,'bool Poll()')+r'''
+int main() {
+    sdlController.state.connected=true;sdlController.state.buttons[0]=1;
+    sdlController.state.x=32767;sdlController.state.y=-32768;
+    assert(Poll() && guest==CTRL_CROSS && guestX==1 && guestY==-1 && !padCalls);
+    focused=false;assert(Poll() && !guest && releases==CTRL_CROSS && guestX==0 && guestY==0);
+    focused=true;sdlController.state.connected=false;assert(Poll() && !guest);
+    sdlController.state.connected=true;assert(Poll() && guest==CTRL_CROSS);
+    unattended=true;const int calls=guestCalls,reads=sdlCalls;
+    assert(Poll() && guestCalls==calls && sdlCalls==reads && !padCalls); // Script input untouched.
+    unattended=false;PspllrMods::selection.inputSource=PspllrMods::InputSource::Gamepad;
+    assert(Poll() && padCalls==1 && sdlCalls==reads && guest==CTRL_CROSS && guestY==-1);
+    PspllrMods::selection.inputSource=PspllrMods::InputSource::Auto;
+    input.Key('Z',true,0);assert(Poll() && guest==(CTRL_CROSS|CTRL_SQUARE));
+    PspllrMods::selection.inputSource=PspllrMods::InputSource::Keyboard;
+    assert(Poll() && guest==CTRL_SQUARE && padCalls==2);
+    PspllrMods::selection.inputSource=PspllrMods::InputSource::Disabled;
+    assert(Poll() && !guest && !guestX && !guestY && padCalls==2);
+    return 0;
+}
+''')
+        cls.compile('scene-layout', '#include <cassert>\n'+r'''
+namespace PspllrMods {
+struct Selection {bool widescreen=false;} selection;
+const Selection &Get(){return selection;}
+double scene=32.0/9.0;double SceneAspect(){return scene;}
+}
+enum class DeviceOrientation {Landscape};
+struct Layout {bool bDisplayStretch=true;float fDisplayAspectRatio=2;} layout;
+struct Config {Layout &GetDisplayLayoutConfig(DeviceOrientation){return layout;}} g_Config;
+int notifications=0;struct GPU {void NotifyDisplayResized(){++notifications;}} gpuValue,*gpu=&gpuValue;
+'''+definition(FRAME,'static void PspllrApplyScenePresentation()')+r'''
+int main() {
+    PspllrApplyScenePresentation();
+    assert(!layout.bDisplayStretch && layout.fDisplayAspectRatio==1 && notifications==1);
+    PspllrApplyScenePresentation();assert(notifications==1);
+    PspllrMods::selection.widescreen=true;PspllrApplyScenePresentation();
+    assert(layout.fDisplayAspectRatio==float((32.0/9.0)/(480.0/272.0)) && notifications==2);
+    PspllrMods::selection.widescreen=false;PspllrApplyScenePresentation();
+    assert(layout.fDisplayAspectRatio==1 && notifications==3);
+    return 0;
+}
+''')
         # Execute the actual transformed per-frame copy + EndDrawFrame on ordered
         # GPU/draw spies. This detects a host that presents only at shutdown.
         start = cls.transformed.index('\t\t\t\tif (gpu) {\n\t\t\t\t\tif (PspllrMods::Get().widescreen) {')
@@ -444,10 +615,12 @@ assert(!TakeResize(width,height) && resizePending);
 clientWidth=2560; clientHeight=720;
 assert(TakeResize(width,height) && !resizePending && width==2560 && height==720);
 assert(!RequestResize(0,540) && !RequestResize(1920,0) && !RequestResize(8193,540));
-PspllrMods::selection.resizable=false; assert(!RequestResize(1920,540));
+PspllrMods::selection.resizable=false; assert(RequestResize(1920,540)); // No resize mod gate remains.
+resizePending=true;clientWidth=1280;clientHeight=720;
+assert(TakeResize(width,height) && width==1280 && height==720);
 PspllrMods::selection.resizable=true;
 assert(RequestResize(1920,540) && requestedWidth==1920 && requestedHeight==540);
-assert(!resizePending && drawableWidth==2560 && drawableHeight==720); // Queue cannot fake consumption.
+assert(!resizePending && drawableWidth==1280 && drawableHeight==720); // Queue cannot fake consumption.
 WindowProc(nullptr,WM_KEYDOWN,VK_F11,0); assert(toggles==1);
 WindowProc(nullptr,WM_KEYDOWN,VK_F11,1LL<<30); assert(toggles==1);
 assert(!input.Read(nullptr).buttons); WindowProc(nullptr,WM_CLOSE,0,0);
@@ -576,6 +749,22 @@ int main() {
 
     def test_focus_keyboard_pad_disconnect_and_analog_mapping_without_device(self):
         result = self.run_binary('input')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_actual_sdl_exact_device_mapping_disconnect_and_lifetime(self):
+        result = self.run_binary('sdl-input')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_actual_sdl_loader_fixed_paths_and_unattended_skip(self):
+        result = self.run_binary('sdl-loader')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_actual_poll_sdl_focus_unattended_and_legacy_xinput(self):
+        result = self.run_binary('input-poll')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_native_letterbox_clears_retained_stretch_after_wide(self):
+        result = self.run_binary('scene-layout')
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_d3d11_copies_and_presents_each_completed_frame(self):

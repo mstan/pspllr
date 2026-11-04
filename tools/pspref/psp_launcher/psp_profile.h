@@ -8,9 +8,9 @@ static const ButtonDef kPspButtons[] = {
     {"Cross",6},{"Square",7},{"L",8},{"R",9},{"Start",10},{"Select",11},
 };
 static const char* const kPspFiles[]={"*.iso","*.prx"};
-static const char* const kPspDashboard[]={"game",NULL};
+static const char* const kPspDashboard[]={"game","controller",NULL};
 static const char* const kPspSettings[]={"system","audio",NULL};
-static const char* const kPspController[]={"system",NULL};
+static const char* const kPspController[]={"controller_config",NULL};
 static const SystemProfile kSystemProfilePsp={
     "psp","PSP","psp","Game / VSH",{kPspButtons,12,"",NULL,NULL,1,0},
     {SAVE_NONE,0,NULL}, {0}, {1,NULL}, 0,

@@ -6,6 +6,15 @@ windows remain closed until an explicit launch request.
 
 ## Target and defaults
 
+**Subsequent owner UI correction, November3:** window resizing is always available,
+including native-aspect presentation, and has no Mods toggle. Widescreen and
+rendering quality remain opt-in. Controller choice must be discoverable on the
+normal shared Controller surface and support the actual DualSense directly in
+gameplay. MHX receives its real cover art through the existing boxart API.
+Source58's completed checks below remain historical proof of that earlier build;
+these three follow-up corrections are the current PLAN item.
+
+
 Deliver shared recomp-ui with a PSP-themed profile/skin and working, opt-in
 presentation, rendering-quality and MHX widescreen mods. Adaptive **Fit to screen**
 is required, including correct live resizing through **32:9**. The fixed 32:9
@@ -18,7 +27,7 @@ general widescreen-on release defaults for this scope:
 | Feature | Fresh-profile behavior | Player control |
 |---|---|---|
 | Base presentation | Authentic PSP 480x272 view; current native behavior | Original/native remains available |
-| Resizable gameplay presentation | Opt-in mod; no silent baseline change | Existing shared Mods catalog/provider UX |
+| Resizable gameplay presentation | Always available; native framing remains the default | Resize the normal window; no redundant mod |
 | Internal rendering resolution and supersampling | Opt-in mods; native quality initially | Only options backed by working rendering code |
 | MHX widescreen | Mod disabled: PSP native aspect | One Aspect choice: **Fit to screen**, **16:9**, **21:9**, **32:9** |
 | Enabled widescreen's initial Aspect choice | **Fit to screen** | Persist the player's explicit selection |

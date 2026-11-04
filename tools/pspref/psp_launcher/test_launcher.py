@@ -149,8 +149,11 @@ class HostControls(unittest.TestCase):
         self.assertTrue(all(not row['enabled_by_default'] for row in catalog('mhx-ulus10068-v1.01')['features']))
         self.assertIn(launcher.hx('Fit to screen'),text)
         self.assertNotIn(launcher.hx('mhx.enhancement.widescreen'),launcher.catalog_text('xmb',state()))
+        self.assertIn('cover '+launcher.hx('assets/img/boxart.jpg'),launcher.catalog_text('mhx-ulus10068-v1.01',state(),'assets/img/boxart.jpg'))
+        with self.assertRaises(ValueError):launcher.catalog_text('xmb',state(),'assets/img/boxart.jpg')
         resolved=resolve_selection('mhx-ulus10068-v1.01')
-        self.assertEqual((resolved['resizable'],resolved['widescreen'],resolved['internal_resolution'],resolved['supersampling']),(False,False,1,1))
+        self.assertEqual((resolved['resizable'],resolved['widescreen'],resolved['internal_resolution'],resolved['supersampling']),(True,False,1,1))
+        self.assertNotIn(launcher.hx('psp.presentation.resizable'),text)
 
     def test_real_typed_choices_roundtrip_and_missing_rows_reject(self):
         selected={'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
@@ -193,7 +196,7 @@ class HostControls(unittest.TestCase):
             self.assertEqual(saved['mods']['psp.rendering.internal-resolution'],selected['psp.rendering.internal-resolution'])
             self.assertFalse((profile/'nand').exists());self.assertFalse((profile/'memstick').exists())
 
-    def test_saved_three_feature_profile_accepts_new_default_ssaa_row(self):
+    def test_saved_profile_accepts_new_default_ssaa_row(self):
         # Temporary provider availability only: no release flag or native/UI
         # execution. Old saved JSON is consumed by the real launcher loader.
         import pspllr_mods
@@ -216,10 +219,10 @@ class HostControls(unittest.TestCase):
             with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 with mock.patch.object(pspllr_mods,'SUPER_SAMPLING_AVAILABLE',False):
                     self.assertFalse(launcher.run(args)['launched'])
-                    prior=json.loads(path.read_text());self.assertEqual(len(prior['mods']),3)
+                    prior=json.loads(path.read_text());self.assertEqual(len(prior['mods']),2)
                 with mock.patch.object(pspllr_mods,'SUPER_SAMPLING_AVAILABLE',True):
                     self.assertFalse(launcher.run(args)['launched'])
-                    saved=json.loads(path.read_text());self.assertEqual(len(saved['mods']),4)
+                    saved=json.loads(path.read_text());self.assertEqual(len(saved['mods']),3)
                     for identity,item in prior['mods'].items():self.assertEqual(saved['mods'][identity],item)
                     self.assertEqual(saved['mods']['psp.rendering.supersampling'],{'enabled':False,'options':{'scale':2}})
                     self.assertEqual(resolve_selection(args.target,saved['mods'])['supersampling'],1)
@@ -230,6 +233,26 @@ class HostControls(unittest.TestCase):
                         else:value['mods']['psp.rendering.supersampling']['options']['scale']=4
                         with self.subTest(bad=bad),self.assertRaises(ValueError):launcher.catalog_text(args.target,value)
                 native.assert_not_called()
+
+    def test_saved_resize_retirement_and_sdl_device_survive_quit(self):
+        selected={'psp.presentation.resizable':{'enabled':False,'options':{}},
+                  'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
+                  'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}}}
+        device=dict(source='sdl',gamepad_index=2,controller_guid='0123456789abcdef'*2,
+                    controller_path='\\\\?\\hid#dualsense-\u03a9',controller_name='DualSense Wireless Controller')
+        with tempfile.TemporaryDirectory() as folder:
+            args=self.args(folder);args.profile.mkdir();saved=state();saved.update(mods=selected,input=device)
+            (args.profile/'launcher-state.json').write_text(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**saved)),encoding='utf-8')
+            def ui(argv,**kwargs):
+                text=Path(argv[1]).read_text(encoding='utf-8');self.assertNotIn(launcher.hx('psp.presentation.resizable'),text)
+                self.assertIn(launcher.hx(device['controller_path']),text)
+                answer=result_text(args.target,mods=selected).replace('input 2 2','input 4 2\ncontroller '+' '.join(launcher.hx(device[k]) for k in ('controller_guid','controller_path','controller_name')))
+                Path(argv[2]).write_text(answer,encoding='utf-8');return SimpleNamespace(returncode=0)
+            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
+                self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
+            after=json.loads((args.profile/'launcher-state.json').read_text());self.assertEqual(after['input'],device)
+            self.assertNotIn('psp.presentation.resizable',after['mods'])
+            for k in ('mhx.enhancement.widescreen','psp.rendering.internal-resolution'):self.assertEqual(after['mods'][k],selected[k])
 
     def test_settings_and_profile_boundaries(self):
         text='; owner comment\n[Graphics]\nInternalResolution=4\n[Sound]\nEnable=False\nGameVolume=17\n'
@@ -248,6 +271,9 @@ class HostControls(unittest.TestCase):
         for name,data in files.items():
             if name.startswith('src/consoles/'):self.assertEqual(data,output[name],name)
         self.assertIn(b'kSystemProfilePsp',output['src/consoles/psp/psp_profile.h'])
+        self.assertIn(b'"game","controller"',output['src/consoles/psp/psp_profile.h'])
+        self.assertIn(b'draw_pspllr_controller_config',output['src/common/backends/imgui/launcher_imgui.cpp'])
+        self.assertIn(b'SDL_GameControllerPath',output['src/common/pspllr_controller_ui.inc'])
         self.assertIn(b'Input SHA-256',output['src/common/backends/imgui/launcher_imgui.cpp'])
         self.assertIn(b'draw_pspllr_system',output['src/common/backends/imgui/launcher_imgui.cpp'])
         backend=output['src/common/backends/imgui/launcher_imgui.cpp'].decode()
@@ -277,6 +303,19 @@ class HostControls(unittest.TestCase):
             changed=prepared/'src/consoles/psp/psp_profile.h'
             changed.write_bytes(changed.read_bytes()+b'\n// changed-source rejection control\n')
             with self.assertRaisesRegex(ValueError,'Changed prepared UI file'):launcher.verify(prepared)
+
+            # Authored JPEG-marker/provenance fixture: this tests transport and
+            # identity, not image decoding or the root-owned real cover artwork.
+            art=Path(folder)/'title-assets';art.mkdir();image=art/'boxart.jpg'
+            image.write_bytes(b'\xff\xd8explicit cover transport fixture\xff\xd9')
+            (art/'README.md').write_text('Authored transport fixture notice\n',encoding='utf-8')
+            covered=Path(folder)/'prepared-cover'
+            record=launcher.prepare(source,covered,'C:/Program Files/Git/mingw64/bin/git.exe',image)
+            self.assertEqual((covered/'assets/consoles/psp/img/boxart.jpg').read_bytes(),image.read_bytes())
+            self.assertEqual((covered/'assets/consoles/psp/img/BOXART-NOTICE.md').read_bytes(),(art/'README.md').read_bytes())
+            self.assertEqual(launcher.verify(covered),record)
+            (covered/'assets/consoles/psp/img/boxart.jpg').write_bytes(b'changed cover')
+            with self.assertRaisesRegex(ValueError,'Changed prepared UI file'):launcher.verify(covered)
 
     def test_sound_enable_transport_preserves_volume(self):
         # Actual result parser boundary, not an assertion that a UI click ran.

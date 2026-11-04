@@ -3,7 +3,7 @@
 import copy
 import unittest
 
-from pspllr_mods import catalog, resolve_selection
+from pspllr_mods import catalog, resolve_selection, migrate_selection
 
 
 class ModSelectionTests(unittest.TestCase):
@@ -11,14 +11,14 @@ class ModSelectionTests(unittest.TestCase):
         for target in ('xmb','mhx-ulus10068-v1.01'):
             value = resolve_selection(target)
             self.assertEqual((value['resizable'],value['internal_resolution'],
-                              value['supersampling'],value['widescreen']), (False,1,1,False))
+                              value['supersampling'],value['widescreen']), (True,1,1,False))
             self.assertEqual(value['input'],dict(source='auto',gamepad_index=0))
             self.assertTrue(all(x['enabled_by_default'] is False for x in catalog(target)['features']))
             self.assertIn('psp.rendering.supersampling',[x['id'] for x in catalog(target)['features']])
             selected={'psp.rendering.supersampling':dict(enabled=True)}
             quality=resolve_selection(target,selected)
             self.assertEqual((quality['supersampling'],quality['internal_resolution'],
-                              quality['widescreen'],quality['resizable']),(2,1,False,False))
+                              quality['widescreen'],quality['resizable']),(2,1,False,True))
             selected['psp.rendering.supersampling']['enabled']=False
             self.assertEqual(resolve_selection(target,selected)['supersampling'],1)
 
@@ -32,7 +32,7 @@ class ModSelectionTests(unittest.TestCase):
         state['mhx.enhancement.widescreen']['enabled']=False
         disabled = resolve_selection('mhx-ulus10068-v1.01',state)
         self.assertFalse(disabled['widescreen'])
-        self.assertFalse(disabled['resizable'])
+        self.assertTrue(disabled['resizable'])
         self.assertEqual(disabled['aspect'],'21:9')
         self.assertEqual(resolve_selection('mhx-ulus10068-v1.01',{
             'mhx.enhancement.widescreen':dict(enabled=True)})['aspect'],'adaptive')
@@ -52,6 +52,31 @@ class ModSelectionTests(unittest.TestCase):
         for value in [dict(source='keyboard',gamepad_index=True),dict(source='unknown'),dict(gamepad_index=4),dict(remap=True)]:
             with self.subTest(input=value),self.assertRaises(ValueError):
                 resolve_selection('xmb',input=value)
+
+    def test_known_resize_row_migrates_without_losing_explicit_choices(self):
+        saved={'psp.presentation.resizable':{'enabled':False,'options':{}},
+               'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}},
+               'psp.rendering.supersampling':{'enabled':True,'options':{'scale':2}},
+               'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}}}
+        before=copy.deepcopy(saved);migrated=migrate_selection(saved)
+        self.assertEqual(saved,before)
+        self.assertEqual(migrated,{k:v for k,v in before.items() if k!='psp.presentation.resizable'})
+        self.assertNotIn('psp.presentation.resizable',[x['id'] for x in catalog('mhx-ulus10068-v1.01')['features']])
+        value=resolve_selection('mhx-ulus10068-v1.01',saved)
+        self.assertEqual((value['resizable'],value['aspect'],value['internal_resolution'],value['supersampling']),(True,'32:9',1,2))
+        with self.assertRaises(ValueError):resolve_selection('xmb',{'unknown-resize':{}})
+
+    def test_exact_sdl_device_and_stale_saved_choice_canonicalization(self):
+        device=dict(source='sdl',gamepad_index=2,controller_guid='0123456789abcdef'*2,
+                    controller_path='\\\\?\\hid#dualsense-\u03a9',controller_name='DualSense Wireless Controller')
+        resolved=resolve_selection('xmb',input=device)['input']
+        self.assertEqual(resolved,{k:v for k,v in device.items() if k!='controller_name'})
+        remembered=dict(device,source='keyboard')
+        self.assertEqual(resolve_selection('xmb',input=remembered)['input'],dict(source='keyboard',gamepad_index=2))
+        for change in [dict(controller_guid='A'*32),dict(controller_guid=''),dict(controller_path=''),
+                       dict(controller_path='x'*1025),dict(controller_path='bad\npath'),
+                       dict(controller_path='bad\x7fpath'),dict(controller_name='x'*256),dict(controller_guid=3)]:
+            with self.subTest(change=change),self.assertRaises(ValueError):resolve_selection('xmb',input=dict(device,**change))
 
 
 if __name__ == '__main__':

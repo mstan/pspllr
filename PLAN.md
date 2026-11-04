@@ -11,6 +11,25 @@ hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
 
+**Current owner UI feedback, November3:** make the owned window always resizable;
+remove the redundant resize mod while retaining native aspect and optional
+widescreen/quality. Expose normal named controller selection and direct SDL
+DualSense gameplay, preserving legacy XInput choices. Add MHX's actual US cover
+through the existing shared UI artwork API. These three product fixes supersede
+the earlier resize-opt-in requirement. Source59 implements and qualifies them:
+53 existing focused controls and10 thin-repo purity controls pass; both UI/native
+builds pass. Actual UI selects the live DualSense by name and exact GUID/path,
+persists it into native runtime configuration, and the scripted highway IR2/Fit
+case consumes three real resizes and exits0. This does not claim physical-button
+acceptance: unattended input is deliberately isolated. The corrected normal UI
+is open for the owner, reusing the saved Source58 UserData (IR2/SSAA2/Fit retained).
+No owner process was stopped. Complete Source59 preview/evidence is under
+`source59-launcher-feedback-20261103`; qualified Source58 archives/assets and all
+held evidence remain unchanged. No new controller framework, archive/source-build
+matrix, broader gameplay sweep or performance claim. Human controller feel and
+previously deferred mechanics remain open.
+
+
 **Active enhancement goal, owner-authorized November 3:**
 [PSP UI and enhancement-mod burndown](docs/handoffs/PSPLLR-UI-MODS-WIDESCREEN-BURNDOWN-20261103.md).
 The owner's November3 defaults are native PSP initially, with resizable

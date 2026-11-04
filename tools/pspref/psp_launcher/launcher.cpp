@@ -15,7 +15,7 @@ PspLauncherHost* pspllr_launcher_host=nullptr;
 struct Choice{std::string value,label;};
 struct Option{std::string id,label,value,initial;std::vector<Choice> choices;};
 struct Feature{std::string id,title,description;bool enabled=false;std::vector<Option> options;};
-struct Catalog{std::string target,title,image,identity,error;PspLauncherHost host;RecompLauncherCSettings settings{};std::vector<Feature> features;};
+struct Catalog{std::string target,title,image,identity,error,cover;PspLauncherHost host;RecompLauncherCSettings settings{};std::vector<Feature> features;};
 static Catalog* active=nullptr;
 template<size_t N>static void put(char (&out)[N],const std::string& value){if(value.size()>=N)throw std::runtime_error("Launcher field too long");std::memcpy(out,value.c_str(),value.size()+1);}
 static std::string unhex(const std::string& value){
@@ -36,20 +36,23 @@ static Catalog read_catalog(const std::filesystem::path& path){
         std::istringstream stream(line);std::vector<std::string> t;std::string field;while(stream>>field)t.push_back(field);
         if(!header){if(t!=std::vector<std::string>{"pspllr-launcher","1"})throw std::runtime_error("Invalid catalog schema");header=true;continue;}
         auto x=[&](size_t i){return unhex(t.at(i));};if(t.empty())throw std::runtime_error("Empty catalog row");
-        if(t[0]=="target"||t[0]=="image"||t[0]=="paths"||t[0]=="audio"||t[0]=="input")if(!seen.insert(t[0]).second)throw std::runtime_error("Duplicate catalog field");
+        if(t[0]=="target"||t[0]=="image"||t[0]=="paths"||t[0]=="audio"||t[0]=="input"||t[0]=="controller"||t[0]=="cover")if(!seen.insert(t[0]).second)throw std::runtime_error("Duplicate catalog field");
         if(t[0]=="target"&&t.size()==3){c.target=x(1);c.title=x(2);}
         else if(t[0]=="image"&&t.size()==3){c.image=x(1);c.identity=t[2];}
         else if(t[0]=="paths"&&t.size()==4&&(t[3]=="0"||t[3]=="1")){put(c.host.memstick,x(1));put(c.host.nand,x(2));c.host.nand_locked=t[3]=="1";}
         else if(t[0]=="audio"&&t.size()==3){c.settings.enable_audio=number(t[1],1);c.settings.volume=number(t[2],100);}
-        else if(t[0]=="input"&&t.size()==3){c.host.input_source=number(t[1],3);c.host.gamepad_index=number(t[2],3);}
+        else if(t[0]=="input"&&t.size()==3){c.host.input_source=number(t[1],4);c.host.gamepad_index=number(t[2],3);}
+        else if(t[0]=="controller"&&t.size()==4){put(c.host.controller_guid,x(1));put(c.host.controller_path,x(2));put(c.host.controller_name,x(3));}
+        else if(t[0]=="cover"&&t.size()==2){c.cover=x(1);if(!c.cover.empty()&&c.cover!="assets/img/boxart.jpg")throw std::runtime_error("Unsupported target cover path");}
         else if(t[0]=="feature"&&t.size()==5&&c.features.size()<8){if(find(c,x(1).c_str())||(t[4]!="0"&&t[4]!="1"))throw std::runtime_error("Invalid feature");c.features.push_back({x(1),x(2),x(3),t[4]=="1",{}});}
         else if(t[0]=="option"&&t.size()==6){auto* f=find(c,x(1).c_str());if(!f||f->options.size()>=4||find(f,x(2).c_str()))throw std::runtime_error("Invalid option");f->options.push_back({x(2),x(3),x(4),x(5),{}});}
         else if(t[0]=="choice"&&t.size()==5){auto* o=find(find(c,x(1).c_str()),x(2).c_str());if(!o||o->choices.size()>=8)throw std::runtime_error("Invalid choice");o->choices.push_back({x(3),x(4)});}
         else if(t==std::vector<std::string>{"end"})end=true;
         else throw std::runtime_error("Unknown launcher record");
     }
-    if(!end||seen.size()!=5||c.title.empty()||(c.target!="xmb"&&c.target!="mhx-ulus10068-v1.01")||c.identity.size()!=64||c.identity.find_first_not_of("0123456789abcdef")!=std::string::npos)throw std::runtime_error("Incomplete launcher catalog");
+    if(!end||!seen.count("target")||!seen.count("image")||!seen.count("paths")||!seen.count("audio")||!seen.count("input")||c.title.empty()||(c.target!="xmb"&&c.target!="mhx-ulus10068-v1.01")||c.identity.size()!=64||c.identity.find_first_not_of("0123456789abcdef")!=std::string::npos)throw std::runtime_error("Incomplete launcher catalog");
     c.host.xmb=c.target=="xmb";
+    if(c.host.xmb&&!c.cover.empty())throw std::runtime_error("Title cover is unavailable for XMB");
     for(auto& f:c.features)for(auto& o:f.options)if(std::none_of(o.choices.begin(),o.choices.end(),[&](auto& choice){return choice.value==o.value;}))throw std::runtime_error("Unsupported persisted option");return c;
 }
 static int count(void* p){return int(((Catalog*)p)->features.size());}
@@ -72,7 +75,8 @@ static const char* last_error(void* p){return ((Catalog*)p)->error.c_str();}
 static void save(const Catalog& c,const std::filesystem::path& output,int action,const char* image){
     if(std::filesystem::exists(output))throw std::runtime_error("Launcher result already exists");std::ofstream out(output,std::ios::binary);
     out<<"pspllr-launcher-result 1\naction "<<action<<"\nimage "<<hex(image?image:c.image)<<"\npaths "<<hex(c.host.memstick)<<' '<<hex(c.host.nand)
-       <<"\naudio "<<c.settings.enable_audio<<' '<<c.settings.volume<<"\ninput "<<c.host.input_source<<' '<<c.host.gamepad_index<<'\n';
+       <<"\naudio "<<c.settings.enable_audio<<' '<<c.settings.volume<<"\ninput "<<c.host.input_source<<' '<<c.host.gamepad_index
+       <<"\ncontroller "<<hex(c.host.controller_guid)<<' '<<hex(c.host.controller_path)<<' '<<hex(c.host.controller_name)<<'\n';
     for(auto& f:c.features){out<<"feature "<<hex(f.id)<<' '<<f.enabled<<'\n';for(auto& o:f.options)out<<"option "<<hex(f.id)<<' '<<hex(o.id)<<' '<<hex(o.value)<<'\n';}
     out<<"end\n";out.close();if(!out)throw std::runtime_error("Cannot persist launcher result");
 }
@@ -81,7 +85,7 @@ int main(int argc,char** argv){try{
     Catalog c=read_catalog(std::filesystem::u8path(argv[1]));active=&c;pspllr_launcher_host=&c.host;
     if(argc==5){if(std::strcmp(argv[4],"--validate"))throw std::runtime_error("Unknown launcher check");save(c,std::filesystem::u8path(argv[2]),1,c.image.c_str());return 0;}
     RecompLauncherCModProvider mods{};mods.ctx=&c;mods.package_count=count;mods.package_get=package_get;mods.set_enabled=package_enable;mods.feature_count=count;mods.feature_get=feature_get;mods.feature_option_get=option_get;mods.feature_choice_get=choice_get;mods.feature_enable=enable;mods.feature_set_option=option_set;mods.commit=commit;mods.last_error=last_error;
-    RecompLauncherCGameInfo game{};launcher_profile_apply("psp",&game);game.name=c.title.c_str();game.region="PSP-1000";game.mods=&mods;game.disc_verify=verify;game.num_players=1;game.lock_device=1;game.hide_rebind=1;game.host_persists_paths=1;
+    RecompLauncherCGameInfo game{};launcher_profile_apply("psp",&game);game.name=c.title.c_str();game.region="PSP-1000";game.mods=&mods;game.disc_verify=verify;game.num_players=1;game.lock_device=0;game.hide_rebind=1;game.host_persists_paths=1;game.boxart_path=c.cover.empty()?nullptr:c.cover.c_str();
     char image[4096]{};int result=recomp_launcher_run_window(c.title.c_str(),&c.settings,&game,argv[3],c.image.c_str(),image,sizeof(image));
     save(c,std::filesystem::u8path(argv[2]),result,image[0]?image:c.image.c_str());return result==RECOMP_LAUNCHER_RESULT_UNAVAILABLE?2:0;
 }catch(const std::exception& e){std::fprintf(stderr,"[PSPLLR launcher] %s\n",e.what());return 2;}}

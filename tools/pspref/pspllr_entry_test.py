@@ -72,6 +72,10 @@ class CompiledEntryTests(unittest.TestCase):
             'g_Config.iCpuCore!=3 || g_Config.iDisableHLE || g_Config.iForceEnableHLE) return 71;\n'
             'std::puts("adopted-host-entered");\n'
             'std::printf("internal=%d wide=%d input=%s\\n",g_Config.iInternalResolution,PspllrMods::Get().widescreen,PspllrMods::InputName(PspllrMods::Get().inputSource));\n'
+            'const auto canonical=PspllrMods::GetConfigJSON(); PspllrMods::Selection roundtrip;\n'
+            'if(!PspllrMods::Parse(canonical,roundtrip)||!roundtrip.resizable) return 78;\n'
+            'if(roundtrip.inputSource==PspllrMods::InputSource::SDL && (roundtrip.controllerGuid!=PspllrMods::Get().controllerGuid||roundtrip.controllerPath!=PspllrMods::Get().controllerPath)) return 79;\n'
+            'std::printf("mods-json=%s\\n",canonical.c_str());\n'
             'PspllrMods::BeginFrame(3840,1080); auto view=PspllrMods::FrameView();\n'
             'if(std::abs(PspllrMods::SceneAspect()-480.0/272.0)>1e-9) return 74;\n'
             'if(PspllrMods::MarkWideScene()!=PspllrMods::Get().widescreen) return 75;\n'
@@ -175,12 +179,13 @@ class CompiledEntryTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertIn('frame-aspect='+expected,result.stdout)
         for mutation in [dict(target='xmb'),dict(supersampling=2),dict(aspect='stretch'),
-                         dict(widescreen=True,resizable=False),dict(internal_resolution=True),
+                         dict(internal_resolution=True),
                          dict(input=dict(source='unknown'))]:
             mods.write_text(json.dumps(dict(selection,**mutation)),encoding='utf-8')
             result = self.run_session(data)
             self.assertEqual(result.returncode,2,result.stderr)
             self.assertNotIn('adopted-host-entered',result.stdout)
+
         malformed = ['{}','[]','{',json.dumps(selection)+'{}',
                      json.dumps(dict(selection,unrecognized=True)),
                      json.dumps(dict(selection,target=selection['target']+'\0foreign')),
@@ -201,6 +206,38 @@ class CompiledEntryTests(unittest.TestCase):
             result = self.run_session(dict(data,mod_config=path))
             self.assertEqual(result.returncode,2)
             self.assertNotIn('adopted-host-entered',result.stdout)
+
+    def test_actual_sdl_config_roundtrip_and_legacy_resize_capability(self):
+        selected=resolve_selection('mhx-ulus10068-v1.01',input=dict(source='sdl',gamepad_index=2,
+            controller_guid='0123456789abcdef'*2,controller_path='\\\\?\\hid#dualsense-\u03a9'))
+        selected['input']['controller_name']='DualSense Wireless Controller'
+        mods=self.folder/'sdl-mods.json';data=dict(self.session(),mod_config=str(mods))
+        def run(value):
+            mods.write_text(json.dumps(value),encoding='utf-8');return self.run_session(data)
+        result=run(dict(selected,resizable=False))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('input=sdl',result.stdout)
+        effective=json.loads(next(x[len('mods-json='):] for x in result.stdout.splitlines() if x.startswith('mods-json=')))
+        self.assertTrue(effective['resizable'])
+        self.assertEqual(effective['input']['controller_path'],selected['input']['controller_path'])
+        self.assertEqual(effective['input']['controller_guid'],selected['input']['controller_guid'])
+        self.assertNotIn('controller_name',effective['input'])
+        stale=dict(selected,input=dict(selected['input'],source='keyboard'))
+        result=run(stale);self.assertEqual(result.returncode,0,result.stderr)
+        effective=json.loads(next(x[len('mods-json='):] for x in result.stdout.splitlines() if x.startswith('mods-json=')))
+        self.assertNotIn('controller_guid',effective['input']);self.assertNotIn('controller_path',effective['input'])
+        for change in [dict(controller_guid='G'*32),dict(controller_guid=''),dict(controller_path=''),
+                       dict(controller_path='bad\npath'),dict(controller_path='bad\x7fpath'),
+                       dict(controller_path='x'*1025),dict(controller_name='x'*256)]:
+            bad=dict(selected,input=dict(selected['input'],**change))
+            with self.subTest(change=change):
+                result=run(bad);self.assertEqual(result.returncode,2,result.stderr);self.assertNotIn('adopted-host-entered',result.stdout)
+        invalid=dict(selected,input=dict(selected['input'],controller_path='PATH_TOKEN'))
+        mods.write_bytes(json.dumps(invalid).encode('utf-8').replace(b'PATH_TOKEN',b'\xff'))
+        result=self.run_session(data);self.assertEqual(result.returncode,2,result.stderr);self.assertNotIn('adopted-host-entered',result.stdout)
+        native=self.run_session(dict(self.session(),graphics='software'))
+        self.assertEqual(native.returncode,0,native.stderr)
+        self.assertIn('adopted-host-entered',native.stdout)
 
     def test_unavailable_and_malformed_selections_reject_before_lifecycle(self):
         for key, value in [('services', 'lle'), ('cpu_policy', 'jit'), ('graphics', 'automatic'),

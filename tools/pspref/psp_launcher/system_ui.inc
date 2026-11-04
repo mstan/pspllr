@@ -19,9 +19,7 @@ static void draw_pspllr_system(LauncherModel* m,const LauncherTheme& th){
         req.on_pick=[h,m](const char* p){if(p){std::snprintf(h->nand,sizeof(h->nand),"%s",p);if(h->xmb){auto image=std::filesystem::u8path(p)/"flash0/vsh/module/vshmain.prx";launcher_model_set_rom(m,image.u8string().c_str());}}};ui_pick(m,std::move(req));
     }
     ImGui::EndDisabled();
-    const char* sources[]={"Automatic (keyboard + XInput)","Keyboard","XInput gamepad","None"};
-    ImGui::Combo("Gameplay input",&h->input_source,sources,4);
-    if(h->input_source==2){const char* pads[]={"Controller 1","Controller 2","Controller 3","Controller 4"};ImGui::Combo("XInput slot",&h->gamepad_index,pads,4);}
+    ImGui::TextWrapped("Choose your gameplay device in the dashboard Controller card or its Configure page. Connected controllers appear by their actual device names.");
     ImGui::TextWrapped("Keyboard: arrows, Cross X, Circle A, Square Z, Triangle S, L/R Q/W, Start Enter, Select right Shift. XInput: A/B/X/Y and shoulders. Focus controls gameplay input.");
     // Authored vector PSP button glyphs; no third-party controller artwork.
     auto* dl=ImGui::GetWindowDrawList();ImVec2 p=ImGui::GetCursorScreenPos();float y=p.y+12;
@@ -30,5 +28,5 @@ static void draw_pspllr_system(LauncherModel* m,const LauncherTheme& th){
     dl->AddLine(ImVec2(p.x+77,y-8),ImVec2(p.x+93,y+8),IM_COL32(140,190,255,255),2);
     dl->AddLine(ImVec2(p.x+93,y-8),ImVec2(p.x+77,y+8),IM_COL32(140,190,255,255),2);
     dl->AddRect(ImVec2(p.x+113,y-8),ImVec2(p.x+129,y+8),IM_COL32(220,160,235,255),0,0,2);ImGui::Dummy(ImVec2(140,28));
-    ImGui::TextWrapped("Presentation and quality belong to Mods. Disabled retains the native PSP picture. No firmware/backend switch or unused remap editor is exposed.");
+    ImGui::TextWrapped("The window is always resizable. Aspect and rendering quality belong to Mods; disabled enhancements retain the native PSP picture. No firmware/backend switch or unused remap editor is exposed.");
 }

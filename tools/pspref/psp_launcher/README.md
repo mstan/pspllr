@@ -14,6 +14,12 @@ cmake -S tools/pspref/psp_launcher -B <private-launcher-build> -DPSPLLR_UI_SOURC
 cmake --build <private-launcher-build>
 ```
 
+For a title-owned cover, add `--cover-asset <title-assets/boxart.jpg>` to
+prepare. Its adjacent `README.md` provenance is required and retained; both
+files are pinned in the prepared source. Existing shared asset staging and
+`GameInfo.boxart_path` display it for MHX. The engine downloads no artwork and
+XMB does not display the title cover.
+
 The previously documented MinGW SDK is `C:/msys64/mingw64/lib/cmake/SDL2`,
 with explicit `C:/msys64/mingw64/bin/gcc.exe` and `g++.exe`. MSVC needs an
 ABI-matching SDL2 SDK. The shared UI also links native OpenGL. No package or
@@ -37,14 +43,22 @@ an explicitly chosen initial source. A selected Memory Stick folder is native
 persistent storage; no import/clear/erase control is offered.
 
 Player choices live in `launcher-state.json` outside Git, including mod enable
-states, explicit option values, input source/XInput index, native storage paths
+states, explicit option values, input source/XInput index, exact SDL device
+GUID/path and its display name, native storage paths
 and audio. Closing the launcher retains edits and starts no game. PLAY resolves
 through `pspllr_mods.resolve_selection`, writes `pspllr.mod-selection.v1` and
-passes its absolute path as session `mod_config`. Native defaults remain native;
-widescreen's enabled initial aspect is Fit to screen. No duplicate Display
+passes its absolute path as session `mod_config`. The window is always resizable,
+while aspect/IR1/SSAA1/widescreen-off defaults remain native. Widescreen's enabled
+initial aspect is Fit to screen. The old saved resize-mod row is retired without
+resetting other explicit choices. No duplicate Display
 quality/aspect controls appear. SSAA is absent until the M1 renderer capability
 is qualified. Unsupported remapping, sample-rate, skip-launcher and backend
-controls are hidden. Normal owner launches use real window/audio; unattended
+controls are hidden. The normal dashboard Controller card and its Configure
+page list connected SDL controllers by their actual names. Selection persists
+both GUID and device path; another pad cannot silently replace a disconnected
+selection. Keyboard, Automatic and legacy explicit XInput choices remain
+available. Button mappings are fixed, not an unused remap editor.
+Normal owner launches use real window/audio; unattended
 qualification remains root-owned and must be muted/hidden explicitly.
 The bridge's `--unattended` requires an existing shared `LNG_SCRIPT`, enables
 `LNG_TEST_HIDDEN`/dummy audio and zeros native output volume without changing
