@@ -144,6 +144,15 @@ int main() {
             'float ScaleX()', 'float ScaleY()', 'int RenderX(int', 'int RenderY(int',
             'float RenderXf(float', 'float RenderYf(float', 'bool IsScaled()'))
         fb_cpp = raster['GPU/Common/FramebufferManagerCommon.cpp'].decode()
+        begin = fb_cpp.index('\tif (force1x) {', fb_cpp.index('void FramebufferManagerCommon::ResizeFramebufFBO('))
+        end = fb_cpp.index('\n\tbool creating =', begin)
+        allocation = fb_cpp[begin:end]
+        # Replay the removed predicate on the SAME actual emitted allocation
+        # bodies. This is the old wrong IR1 guard, not a mirrored allocator.
+        old_allocation = allocation.replace('\tif (force1x) {',
+            '\tif (force1x && g_Config.iInternalResolution != 1) {', 1)
+        if allocation == old_allocation:
+            raise AssertionError('Missing native-allocation guard operand')
         begin = fb_cpp.index('\tfloat srcXFactor = src->ScaleX();')
         end = fb_cpp.index('\n\tif (src == dst && srcX == dstX', begin)
         mapping = fb_cpp[begin:end]
@@ -159,13 +168,22 @@ int main() {
         begin = fb_cpp.index('\tint x0 = 0;', fb_cpp.index('bool FramebufferManagerCommon::ReadFramebufferForDebug('))
         end = fb_cpp.index('\n\tbool flipY =', begin)
         debug_crop = fb_cpp[begin:end]
-        cls.compile('raster', '#include <cassert>\n#include <cstddef>\n#include <cstdint>\n#include <array>\n#include "Core/PspllrMods.h"\n'+r'''
+        cls.compile('raster', '#include <cassert>\n#include <cstddef>\n#include <cstdint>\n#include <array>\n#include "Core/PspllrMods.h"\n#include "Core/PspllrRenderQuality.h"\n'+r'''
+using u16=uint16_t;
 struct VFB {
     uint16_t bufferWidth=512,bufferHeight=272,renderWidth=512,renderHeight=272;
     uint8_t renderScaleFactor=1;
     int Format(int) const { return 4; }
 '''+methods+r'''
 };
+struct { int iInternalResolution=1; } g_Config;
+float renderWidth_=480,renderScaleFactor_=1;
+void Allocate(VFB *vfb,bool force1x) {
+'''+allocation+r'''
+}
+void OldGuardAllocate(VFB *vfb,bool force1x) {
+'''+old_allocation+r'''
+}
 int BufferFormatBytesPerPixel(int format) { return format; }
 struct TextureState {
     int width=2,height=2;
@@ -198,6 +216,28 @@ Draw2DUB Uniform(int scaleFactor,float scaleFactorX) {
 }
 int main() {
     static_assert(sizeof(Draw2DUB)==24 && offsetof(Draw2DUB,scaleFactor)==8 && offsetof(Draw2DUB,scaleFactorX)==12);
+    // Native/off IR1 remains identical for both force values. Non-forced
+    // allocation also remains identical for horizontal-wide and SSAA rasters.
+    for (const auto &sample : {std::array<int,4>{480,1,512,272},
+                              std::array<int,4>{968,1,1033,272},
+                              std::array<int,4>{1920,4,2048,1088}}) {
+        renderWidth_=float(sample[0]);renderScaleFactor_=float(sample[1]);
+        VFB current,old;
+        Allocate(&current,false);OldGuardAllocate(&old,false);
+        assert(current.renderWidth==sample[2] && current.renderHeight==sample[3]);
+        assert(current.renderWidth==old.renderWidth && current.renderHeight==old.renderHeight &&
+               current.renderScaleFactor==old.renderScaleFactor);
+        current=VFB{};old=VFB{};
+        Allocate(&current,true);OldGuardAllocate(&old,true);
+        assert(current.renderWidth==512 && current.renderHeight==272 && current.renderScaleFactor==1);
+        if(sample[1]==1 && sample[0]==480) {
+            assert(current.renderWidth==old.renderWidth && current.renderHeight==old.renderHeight &&
+                   current.renderScaleFactor==old.renderScaleFactor);
+        } else {
+            assert(old.renderWidth==sample[2] && old.renderHeight==sample[3]);
+            assert(old.renderWidth!=512 || old.renderHeight!=272); // Reproduced old force1x bug.
+        }
+    }
     for(int scale=1;scale<=8;++scale) {
         VFB native;native.renderScaleFactor=scale;
         native.renderWidth=512*scale;native.renderHeight=272*scale;

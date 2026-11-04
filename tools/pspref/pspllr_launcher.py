@@ -399,6 +399,9 @@ def run(args):
         folder=Path(folder);catalog_file=folder/'catalog.txt';result_file=folder/'result.txt';catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists())),encoding='utf-8')
         env={k:v for k,v in os.environ.items() if not k.startswith(('PSPLLR_','PSPRECOMP_','RT_','PSPWEB_'))}
         for name in ('SDL_AUDIODRIVER','SDL_AUDIO_DRIVER','SDL_VIDEODRIVER'):env.pop(name,None)
+        if not unattended:
+            for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
+                         'LNG_FORCE_USABLE_BOUNDS','LNG_FORCE_SCALE','LNG_NAV_ALWAYS'):env.pop(name,None)
         if unattended:
             if not env.get('LNG_SCRIPT'):raise ValueError('Unattended UI requires an existing shared UI script')
             env.update(LNG_TEST_HIDDEN='1',PSPLLR_UNATTENDED='1',SDL_AUDIODRIVER='dummy')

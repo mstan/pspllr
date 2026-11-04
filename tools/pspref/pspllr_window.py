@@ -549,6 +549,11 @@ def _apply_raster_extent(files, root, git):
 		gstate_c.Dirty(DIRTY_FRAMEBUFFER_DIM);''', '''if (gstate_c.curRTRenderWidth != vfb->renderWidth || gstate_c.curRTRenderHeight != vfb->renderHeight) {
 		gstate_c.Dirty(DIRTY_PROJMATRIX);
 		gstate_c.Dirty(DIRTY_FRAMEBUFFER_DIM | DIRTY_VIEWPORTSCISSOR_STATE);''')
+    # IR1 no longer implies a native raster: wide columns and SSAA can scale
+    # it independently. A native-resolution/readback compatibility FBO must
+    # honor force1x even when the player's configured IR minimum is one.
+    text = replace_once(text, 'if (force1x && g_Config.iInternalResolution != 1) {',
+        'if (force1x) {')
     text = replace_once(text, '(u16)(vfb->bufferWidth * renderScaleFactor_)',
         '(u16)PspllrRenderQuality::RasterWidth(vfb->bufferWidth, 1, int(renderWidth_))')
     text = replace_once(text, '(u16)(vfb->width * renderScaleFactor_)',

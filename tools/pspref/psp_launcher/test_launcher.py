@@ -110,11 +110,15 @@ class HostControls(unittest.TestCase):
                     args=self.args(folder,target=target,image=image,nand=source,unattended=unattended)
                     progress=args.profile/'memstick/PSP/SAVEDATA/progress.bin';progress.parent.mkdir(parents=True);progress.write_bytes(b'preserve progress')
                     def ui(argv,**kwargs):
+                        for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
+                                     'LNG_FORCE_USABLE_BOUNDS','LNG_FORCE_SCALE','LNG_NAV_ALWAYS'):
+                            if unattended:self.assertIn(name,kwargs['env'])
+                            else:self.assertFalse(name in kwargs['env'],name)
                         text=result_text(target,action=0).replace(launcher.hx('owned \u03a9.iso'),launcher.hx(str(image)))
                         text=text.replace(launcher.hx('private/Memory Stick'),launcher.hx(str(args.profile/'memstick'))).replace(launcher.hx('private/nand'),launcher.hx(str(source)))
                         Path(argv[2]).write_text(text,encoding='utf-8');return SimpleNamespace(returncode=0)
                     expected=(launcher.digest(image),image.stat().st_size,'explicit admitted-input double')
-                    with mock.patch.dict(os.environ,{'LNG_SCRIPT':'explicit UI driver double','SDL_AUDIODRIVER':'inherited-override'}),mock.patch.dict(launcher.INPUTS,{target:expected}),mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen',return_value=SimpleNamespace(pid=1234)) as native:
+                    with mock.patch.dict(os.environ,{'LNG_SCRIPT':'explicit UI driver double','LNG_TEST_HIDDEN':'1','LNG_SMOKE_FRAMES':'2','LNG_FORCE_USABLE_BOUNDS':'0,0,1024,768','LNG_FORCE_SCALE':'2','LNG_NAV_ALWAYS':'1','SDL_AUDIODRIVER':'inherited-override'}),mock.patch.dict(launcher.INPUTS,{target:expected}),mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen',return_value=SimpleNamespace(pid=1234)) as native:
                         result=launcher.run(args)
                     self.assertTrue(result['launched']);native.assert_called_once()
                     session_path=Path(result['session']);session=json.loads(session_path.read_text())
@@ -128,6 +132,9 @@ class HostControls(unittest.TestCase):
                         self.assertEqual(native.call_args.kwargs['env']['PSPLLR_UNATTENDED'],'1')
                         self.assertEqual(native.call_args.kwargs['env']['SDL_AUDIODRIVER'],'dummy')
                     else:
+                        for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
+                                     'LNG_FORCE_USABLE_BOUNDS','LNG_FORCE_SCALE','LNG_NAV_ALWAYS'):
+                            self.assertFalse(name in native.call_args.kwargs['env'],name)
                         self.assertNotIn('screenshots',session)
                         self.assertNotIn('PSPLLR_UNATTENDED',native.call_args.kwargs['env'])
                         self.assertNotIn('SDL_AUDIODRIVER',native.call_args.kwargs['env'])
