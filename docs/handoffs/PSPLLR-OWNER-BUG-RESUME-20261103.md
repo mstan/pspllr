@@ -2,7 +2,7 @@
 
 > Completed November4,2026: the linked B1-B7 owner queue is validated and
 > delivered as Source60. Current private release: tag `psp-ui-mods-source60`,
-> [authenticated draft](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/untagged-4c325bf336406bf8f7c2).
+> [authenticated draft](https://github.com/mstan/MaverickHunterXRecomp/releases).
 > Native code origin `e4236065477e0d3d3a7a2a0e39da8d0122dda0b9`, game checkpoint
 > `0b168933323588a39270cde0fe73cd0afc48600f`; ZIP SHA256
 > `1ba66ae5d6a4b479caebd23a6604966175c35053ea591eeafafb09354031d761`.

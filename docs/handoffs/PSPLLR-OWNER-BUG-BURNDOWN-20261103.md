@@ -114,7 +114,7 @@ optimization or an exact replay claim.
 
 Source60 is delivered through the established private channel:
 
-- [Private draft release](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/untagged-4c325bf336406bf8f7c2), tag `psp-ui-mods-source60`.
+- [Private draft release](https://github.com/mstan/MaverickHunterXRecomp/releases), tag `psp-ui-mods-source60`.
 - One current ZIP at `R/source40-memory-media-burndown/delivery-prepared/mmx/private-delivery/Mega Man - Maverick Hunter X - PSPLLR.zip`, where **R** is the retained `owned-mmx-movie-r3-20261030` parent of P60.
 - Current map: `R/xmb-pr38-delivery-prepared/current-private-packages.json`. Per-product MHX fields identify Source60; legacy shared fields retain their explicitly marked Source58 scope.
 - Prior ZIP/map: `R/retained-delivery-history/source58-before-source60-20261104`; old private draft `psp-ui-mods-source58` remains immutable history. XMB is unchanged.
