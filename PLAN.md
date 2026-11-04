@@ -18,6 +18,8 @@ weapon-get/stage-select/boss-reveal framing, dialogue punctuation, Launch Octopu
 the owner's live run/profile untouched; use separate muted captures and retain
 pillarboxing where the original scene has no useful wider content.
 
+**Source61 four-fix playtest is open:** P9 Launch gate crossing/normal defeat/reopening, P10 complete Boomer sky+city backdrop, P12 Sting entry/bounds/backdrops/normal combat and P13 complete Cancel Mission fade/YES alignment pass targeted checks, including independent root rejection repeats. Combined native13 (game code2efb8ae) is open as PID81472 after the Sigma1 Octopus defeat, using a separate profile copy with normal window/audio/saved DualSense. Do not interrupt it. Matching original-loading/digest counterpart14 passes its bounded28s boot/highway consumer. P11 next-shaft progression and the older null-model fault remain under investigation; final source/package/delivery gates remain pending. Native06 package01 is superseded and unpublished; Source60 remains canonical. Exact identities and evidence are in the follow-up above.
+
 **Active owner bug queue, November4:** the picture-layout flicker and full-width
 pause veil remain explicitly owner accepted. B1's premature boss activation is
 fixed by the authored native encounter predicate; actual15 reaches combat with
