@@ -51,9 +51,13 @@ compiled C++ inputs. Packaged UI06 sidecars are current. Root verifies every fil
 in both archives, all158 frozen native source pins and complete UI/SDK maps.
 The corrected MHX docs digest is locked exactly; source validators remain strict.
 
-M1-M7 are complete at the owner-approved pre-handoff depth. M8's final private
-publication/current-remote/current-central gate and current-package replacement
-remain next. The prepared isolated normal-window/audio handoff is closed at
+M1-M8 implementation and pre-handoff acceptance are complete at the owner-approved
+validation depth. Both private draft assets pass actual download verification;
+one verified current ZIP per product replaces the earlier ZIPs with exact history
+retained. Same-reviewer source/artifact/remote gates pass; the final sync/current-
+central/readiness receipt is `source58-psp-ui-mods/root-final-gate.json` in retained
+evidence. This bounded goal prepares human validation; it does not pass its human
+observations or close the broader initiative. The prepared isolated normal-window/audio handoff is closed at
 `G:/Temp/Codex/psprecomp/mmx-native-20261028/owned-mmx-movie-r3-20261030/source58-psp-ui-mods/owner-validation`.
 Owner clarification explicitly defers deeper encounter/boss/right-HUD and expanded
 combined-quality observations to human validation; those remain Unverified.

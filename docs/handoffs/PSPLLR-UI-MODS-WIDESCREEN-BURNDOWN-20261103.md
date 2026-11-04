@@ -64,7 +64,8 @@ when executing; source patterns are not proof of PSP runtime correctness:
 
 M1-M7 now pass implementation and bounded pre-handoff acceptance at the owner-approved
 validation depth; deeper encounter/boss/right-HUD and expanded combined-quality
-observations remain human Unverified. M8 final publication/gates remain in progress.
+observations remain human Unverified. M8 private candidate publication, reviewed current-package replacement and closed
+human handoff are prepared; the final acceptance receipt is linked below.
 Reference reading, inventories and prepared builds alone do not close a row. Implement coherent changes, qualify them on built consumers and
 fix objective findings. A rejected approach does not satisfy a required outcome.
 
@@ -125,7 +126,7 @@ fix objective findings. A rejected approach does not satisfy a required outcome.
   Preserve reproducibility of mod identity and consumed resize/aspect events in
   diagnostic replay with only minimal necessary additions. Tests/source/build
   success alone cannot substitute for observed working margins/actors/HUD.
-- [ ] **M8 — Reviewed private builds and human handoff.** Persist producers,
+- [x] **M8 — Reviewed private builds and human handoff.** Persist producers,
   integration, title hooks, UI/mod assets, pins and settings in the proper repos;
   do not hand-edit only generated/private runtime output. Rebuild through the
   supported corresponding-source workflow, updating exact identity locks rather
@@ -225,3 +226,12 @@ current-remote/current-central and delivery disposition is recorded under
 The prepared owner launchers/checklist remain closed in its `owner-validation`
 folder. Python3.11+ is required for the thin bridge; local launchers pin3.12.5.
 Human observations are separate from automated readiness and remain unverified.
+
+The private `psp-ui-mods-source58` draft assets pass actual download SHA256
+verification. The existing current-package map now points to one verified ZIP
+per product; prior exact ZIP/map bytes are retained. Final bounded acceptance
+uses `source58-psp-ui-mods/root-final-gate.json` in the retained evidence root.
+Open `owner-validation/Open-XMB.cmd` or `Open-MHX.cmd` only on owner request.
+Both are normal-window/audio launchers with isolated fresh profiles. Human notes
+start Unverified; deeper encounter/boss/right HUD and expanded combined quality
+remain explicitly owner-deferred. No merge or public release is authorized.
