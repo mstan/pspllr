@@ -37,12 +37,13 @@ struct Session {
     int port = 0;
     double wall = 0, guest = 0;
 };
-static bool Text(const JsonValue &root, const char *key, std::string &out, bool required = true) {
+static bool Text(const JsonValue &root, const char *key, std::string &out, bool required = true,
+                 size_t maximum = 8192) {
     for (auto node : root) {
         if (std::strcmp(node->key, key)) continue;
         if (node->value.getTag() != JSON_STRING) return false;
         out = node->value.toString();
-        return out.size() <= 8192 && (!required || !out.empty());
+        return out.size() <= maximum && (!required || !out.empty());
     }
     return !required;
 }
@@ -87,7 +88,7 @@ static bool Parse(std::string input, Session &s) {
         !Text(root, "memstick", s.memstick) || !Text(root, "nand", s.nand) ||
         !Text(root, "cpu_report", s.cpuReport) || !Text(root, "entry_report", s.entryReport) ||
         !Text(root, "graphics", s.graphics) ||
-        !Text(root, "press", s.press, false) || !Text(root, "screenshots", s.screenshots, false) ||
+        !Text(root, "press", s.press, false, 65536) || !Text(root, "screenshots", s.screenshots, false) ||
         !Text(root, "dump_audio", s.dumpAudio, false) ||
         !Text(root, "mod_config", s.modConfig, false) ||
         !Text(root, "boot_target", s.bootTarget, false)) return false;

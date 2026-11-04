@@ -11,7 +11,7 @@ from xmb_live_overlay import replace_once
 
 POLICY = 'pspllr-playtest-diagnostics-v1'
 SOURCE_IDENTITY_SEED = True
-TEMPLATES = ('PspllrPlaytest.h', 'PspllrPlaytestWriter.h', 'PspllrPlaytest.inl', 'NOTICE.txt')
+TEMPLATES = ('PspllrPlaytest.h', 'PspllrPlaytestWriter.h', 'PspllrPlaytest.inl', 'PspllrDigest.h', 'NOTICE.txt')
 
 
 def _function(text, signature, body):

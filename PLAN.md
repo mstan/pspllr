@@ -1,6 +1,6 @@
 # PSPLLR: execution plan and burndown
 
-Updated November 3, 2026. **This is the sole live queue.** Central Beads mirrors
+Updated November 4, 2026. **This is the sole live queue.** Central Beads mirrors
 it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 `beads-tud.30.16` and campaign `beads-2wy8.1`.
 
@@ -11,19 +11,23 @@ hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
 
-**Owner checkpoint / next-session queue, November3:** the picture-layout flicker
-and full-width pause veil are fixed and explicitly owner accepted. The newly
-reported Chill Penguin boss-entry exit is first; dialogue side anchoring,
-full-width WARNING flash, Chill-start boundary anchoring, actual default-On
-Diagnostic recording Mods UI qualification and Tomba-style HLE+AOT loading remain
-open. Follow the current [bug burndown](docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md)
-and [resume handoff](docs/handoffs/PSPLLR-OWNER-BUG-RESUME-20261103.md). This is a
-safe source checkpoint, not a new release or whole-game acceptance. Diagnostics
-from the unexpected exit are preserved and exact replay matched all36,875 declared
-checkpoints; the terminal boss-entry cause remains open. Preserve the owner's
-subsequently relaunched candidate05. All57
-focused current source controls pass; the new recording toggle still requires
-new native/UI builds. Engineering stops for the requested session handoff.
+**Active owner bug queue, November4:** the picture-layout flicker and full-width
+pause veil remain explicitly owner accepted. B1's premature boss activation is
+fixed by the authored native encounter predicate; actual15 reaches combat with
+matched active-input, audio and current-build save/load checks. B3's full-width
+WARNING tint and proportional artwork pass actual15 at Fit/32:9. B4's scoped
+Chill-start render anchor plus authored sky-gradient extension pass actual17,
+including player visibility, physical camera identity, movement and adaptive
+resize. B5's actual default-On Mods recording and saved-Off checks pass06.
+Ten current compiled title contracts and89 focused engine/UI/replay controls pass
+(one Windows symlink-privilege skip). Follow the
+[bug burndown](docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md) for exact
+identities, rejected candidates and limits. B2 now passes Alia32:9 in19 using
+the qualified static briefing domain, alongside retained X32:9/native/Fit evidence.
+B6 now passes bounded native/reference loading and host-file digest qualification: actual fresh-launch startup saves1.177s with recording On, stage-transition time remains neutral,22.85MB asset RAM matches, and a new1,680-checkpoint exact replay passes. B7's validated private delivery remains. No new release or whole-game acceptance is claimed. The original
+36,875-checkpoint tape/exact04 executable remain immutable; its accepted strict
+replay is retained. All work uses isolated muted profiles; the old owner05
+process had already ended before this resumed work.
 
 **Current owner UI feedback, November3:** make the owned window always resizable;
 remove the redundant resize mod while retaining native aspect and optional

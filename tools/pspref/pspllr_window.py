@@ -11,6 +11,15 @@ import subprocess
 HOST = 'pspllr-win32-session-v1'
 PRESENTATION = 'windowed-no-application-navigation'
 
+UNHANDLED_CPU_STOP = r'''
+		if (coreState == CORE_STEPPING_CPU && !opt.debugger) {
+			const auto stop = Core_GetSteppingReason();
+			std::fprintf(stderr, "PSPLLR: unhandled CPU stop: %s pc=%08x related=%08x\n",
+				BreakReasonToString(stop.reason), currentMIPS->pc, stop.relatedAddress);
+			passed = false;
+			break;
+		}'''
+
 API = r'''
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
@@ -1067,6 +1076,12 @@ def apply(files, root):
         '\t\t\t\tsleep_ms(1, "auto-test");')
     text = replace_once(text, '\t\tSaveState::Process();',
         '\t\tif (!PspllrWindow::Poll()) { Core_Stop(); break; }\n\t\tSaveState::Process();')
+    # An unattended/normal play session has no debugger to resume a guest
+    # exception. Preserve the stop, but never report it as a healthy exit or
+    # a complete healthy diagnostic recording.
+    text = replace_once(text,
+        '\t\tif (coreState == CORE_STEPPING_CPU && !opt.debugger) {\n\t\t\tbreak;\n\t\t}',
+        UNHANDLED_CPU_STOP.strip('\n'))
     text = replace_once(text, '(opt.presses.empty() ? 10 : 60)', '60')
     text = replace_once(text, '\t\t\t\tEndDrawFrame(draw);\n\t\t\t\tdraw->BeginFrame',
         '\t\t\t\tif (gpu) {\n'

@@ -134,6 +134,10 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None,
             expected['title_mods'] = runtime['title_mods']
         elif title_mod_producer:
             raise ValueError('Unselected title mod producer')
+        if 'title_loading_backend' in runtime:
+            if not title_mod_producer or runtime['title_loading_backend'] not in ('native', 'reference'):
+                raise ValueError('Loading counterpart requires an explicit title producer')
+            expected['title_loading_backend'] = runtime['title_loading_backend']
         if 'owned_window' in runtime:
             expected['owned_window'] = 'pspllr-win32-session-v1'
         if 'atrac_streaming_backend' in runtime:
@@ -259,6 +263,8 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None,
             producer = Path(title_mod_producer).resolve(strict=True)
             module = title_module(producer)
             identity = {'title/tools/' + producer.name: producer.read_bytes()}
+            if 'title_loading_backend' in runtime:
+                identity['title/loading-backend'] = runtime['title_loading_backend'].encode('ascii')
             for name in module.HEADERS.values():
                 identity['title/src/mods/' + name] = (producer.parents[1]/'src/mods'/name).read_bytes()
             files = diagnostics.apply(files, root, source_identity=identity)
@@ -266,7 +272,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None,
             # Retained helpers predate title seeding; reproduce their bytes.
             files = diagnostics.apply(files, root)
     if runtime and 'title_mods' in runtime:
-        files = title_module(title_mod_producer).apply(files, root)
+        module = title_module(title_mod_producer)
+        files = (module.apply(files, root, loading_backend=runtime['title_loading_backend'])
+                 if 'title_loading_backend' in runtime else module.apply(files, root))
     return files, summary
 
 
@@ -278,6 +286,8 @@ def main():
     parser.add_argument('--compiler-donor', type=Path)
     parser.add_argument('--title-mod-producer', type=Path,
                         help='Explicit title-owned producer and adjacent src/mods headers; frozen with the overlay')
+    parser.add_argument('--title-loading-backend', choices=('native', 'reference'),
+                        help='Build-select the title loading implementation or its original instruction counterpart')
     parser.add_argument('--owned-entry', action='store_true', help='Emit the PSPLLR native headless session entry')
     parser.add_argument('--owned-window', action='store_true', help='Build the PSPLLR Windows session host; never launches it')
     parser.add_argument('--scalar-jobs', action='store_true',
@@ -310,6 +320,8 @@ def main():
         raise ValueError('Playtest diagnostics require the owned window host')
     if args.title_mod_producer and not args.owned_window:
         raise ValueError('Title mods require the owned window host')
+    if args.title_loading_backend and not args.title_mod_producer:
+        raise ValueError('Loading counterpart requires an explicit title producer')
     if out.exists() or out == root or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from source')
     runtime = dict(schema='pspllr.runtime-selection.v1', owner='PSPLLR',
@@ -344,6 +356,8 @@ def main():
         runtime['playtest_diagnostics'] = POLICY
     if args.title_mod_producer:
         runtime['title_mods'] = title_module(args.title_mod_producer).TARGET
+    if args.title_loading_backend:
+        runtime['title_loading_backend'] = args.title_loading_backend
     render_args = (root, args.base, args.aot_profile, args.compiler_donor, runtime)
     files, summary = (render(*render_args, title_mod_producer=args.title_mod_producer)
                       if args.title_mod_producer else render(*render_args))

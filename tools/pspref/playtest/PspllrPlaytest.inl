@@ -3,6 +3,7 @@
 #include "Core/PspllrPlaytest.h"
 #include "Core/PspllrPlaytestWriter.h"
 #include "Common/Crypto/sha256.h"
+#include "Core/PspllrDigest.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "Core/Config.h"
@@ -70,10 +71,10 @@ static std::string Hash(const void *bytes,size_t size) {
 }
 static std::string HashFile(const fs::path &p,uint64_t &bytes,uint64_t limit) {
  std::ifstream in(p,std::ios::binary);if(!in)throw std::runtime_error("cannot read diagnostic input");
- sha256_context ctx;sha256_starts(&ctx);std::array<uint8_t,65536>b{};bytes=0;
- while(in) {in.read((char*)b.data(),b.size());auto n=in.gcount();if(n<0||uint64_t(n)>limit-bytes)throw std::runtime_error("diagnostic file limit");bytes+=n;if(n)sha256_update(&ctx,b.data(),(uint32_t)n);}
+ PspllrDigest::Stream ctx(PspllrDigest::Native);std::array<uint8_t,65536>b{};bytes=0;
+ while(in) {in.read((char*)b.data(),b.size());auto n=in.gcount();if(n<0||uint64_t(n)>limit-bytes)throw std::runtime_error("diagnostic file limit");bytes+=n;if(n && !ctx.update(b.data(),(uint32_t)n))throw std::runtime_error("diagnostic file hash failed");}
  if(!in.eof())throw std::runtime_error("diagnostic file read failed");
- uint8_t digest[32];sha256_finish(&ctx,digest);std::string out;const char *hex="0123456789abcdef";
+ std::array<uint8_t,32> digest{};if(!ctx.finish(digest))throw std::runtime_error("diagnostic file hash finalization failed");std::string out;const char *hex="0123456789abcdef";
  for(auto c:digest){out+=hex[c>>4];out+=hex[c&15];}return out;
 }
 struct JSON {

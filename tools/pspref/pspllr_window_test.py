@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX, definition
-from pspllr_window import API, INPUT, SDL_INPUT, WINDOW, QUALITY, FRAME, apply, session_cpp, _apply_raster_extent, _apply_image_dirty_accessor, _apply_image_aspect
+from pspllr_window import API, INPUT, SDL_INPUT, WINDOW, QUALITY, FRAME, UNHANDLED_CPU_STOP, apply, session_cpp, _apply_raster_extent, _apply_image_dirty_accessor, _apply_image_aspect
 from pspllr_mods import apply as apply_mods
 from xmb_build import executable_name, git
 
@@ -305,6 +305,18 @@ int main() {
             base = (Path(base_path)/'headless/Headless.cpp').read_bytes()
             files = apply({'headless/Headless.cpp': base}, cls.donor)
         cls.transformed = files['headless/Headless.cpp'].decode()
+        stop = UNHANDLED_CPU_STOP
+        cls.compile('cpu-stop', '#include <cassert>\n#include <cstdio>\n'
+            'enum { CORE_RUNNING_CPU, CORE_STEPPING_CPU };\n'
+            'struct Stop { int reason=1; unsigned relatedAddress=124; };\n'
+            'static Stop Core_GetSteppingReason() { return {}; }\n'
+            'static const char *BreakReasonToString(int) { return "memory.exception"; }\n'
+            'struct CPU { unsigned pc=0x08960b04; } cpu; static CPU *currentMIPS=&cpu;\n'
+            'static bool Evaluate(int coreState,bool debugger) {\n'
+            'struct { bool debugger; } opt{debugger}; bool passed=true; do {\n'+stop+
+            '\n} while(false); return passed; }\n'
+            'int main() { assert(!Evaluate(CORE_STEPPING_CPU,false));\n'
+            'assert(Evaluate(CORE_STEPPING_CPU,true)); assert(Evaluate(CORE_RUNNING_CPU,false)); }\n')
         assert cls.transformed.index('g_Config.bEnableSound = true; // Owned default;') < cls.transformed.index('g_Config.LoadAppendedConfig(false)')
         cls.compile('entry', '#include <cstdio>\n#include "Core/PspllrMods.h"\n#define PPSSPP_PLATFORM(x) 0\n'
             'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
@@ -860,6 +872,11 @@ int main() {
         self.assertIn('--debugger-run=29119', result.stdout)
         self.assertIn('--timeout-wall=90', result.stdout)
         self.assertIn('--timeout-emulated=111', result.stdout)
+
+    def test_unhandled_guest_stop_is_failure_and_debugger_stop_is_retained(self):
+        result = self.run_binary('cpu-stop')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        self.assertIn('memory.exception pc=08960b04 related=0000007c', result.stderr)
 
     def test_conflicting_input_unsupported_selections_and_input_aliases_reject(self):
         for update in (dict(press='1:0x4000:1'), dict(graphics='software'), dict(services='lle'),

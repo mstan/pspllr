@@ -167,6 +167,24 @@ class CompiledEntryTests(unittest.TestCase):
         report = json.loads((self.folder/'entry.json').read_bytes())
         validate_report(report, 0)
 
+    def test_long_existing_input_script_keeps_session_and_path_bounds(self):
+        value = self.session()
+        value['press'] = '3:0x20:0.1,' * 900
+        self.assertGreater(len(value['press']), 8192)
+        result = self.run_session(value)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('adopted-host-entered'), 1)
+        self.assertIn('--press=' + value['press'], result.stdout)
+        value['config'] = 'G:/' + 'x' * 8192
+        result = self.run_session(value)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn('adopted-host-entered', result.stdout)
+        value = self.session()
+        value['press'] = 'x' * 65536
+        result = self.run_session(value)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn('adopted-host-entered', result.stdout)
+
     def test_actual_mod_config_consumption_and_rejection_before_lifecycle(self):
         selection = resolve_selection('mhx-ulus10068-v1.01', {
             'psp.rendering.internal-resolution':dict(enabled=True,options=dict(scale=3)),

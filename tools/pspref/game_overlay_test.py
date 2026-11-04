@@ -13,7 +13,7 @@ import game_overlay
 
 
 class OverlayCliTests(unittest.TestCase):
-    def invoke(self, aot, extra=()):
+    def invoke(self, aot, extra=(), title=False):
         with tempfile.TemporaryDirectory(prefix='pspllr-overlay-cli-') as tmp:
             root = Path(tmp)/'source'
             root.mkdir()
@@ -29,6 +29,12 @@ class OverlayCliTests(unittest.TestCase):
                 args += ['--aot-profile', str(profile), '--compiler-donor', str(root)]
                 summary = dict(functions=1, compiled_instructions=1, unsupported=[])
             args += list(extra)
+            if title:
+                producer=Path(tmp)/'title/tools/mods.py';producer.parent.mkdir(parents=True)
+                producer.write_text("TARGET='fixture'\nHEADERS={'Core/Fixture.h':'fixture.h'}\n")
+                header=producer.parents[1]/'src/mods/fixture.h';header.parent.mkdir(parents=True)
+                header.write_text('// supplied title fixture\n')
+                args += ['--title-mod-producer',str(producer)]
             # Exercise real parsing, selection, file/receipt publication and helper
             # freezing. Rendering is the external donor boundary, explicitly mocked.
             with patch.object(sys, 'argv', args), contextlib.redirect_stdout(io.StringIO()), \
@@ -47,6 +53,15 @@ class OverlayCliTests(unittest.TestCase):
         self.assertNotIn('runtime', receipt)
         self.assertNotIn('runtime_generators', receipt)
         self.assertEqual(helpers, [])
+
+    def test_title_loading_counterpart_requires_explicit_title(self):
+        with self.assertRaisesRegex(ValueError,'Loading counterpart requires an explicit title producer'):
+            self.invoke(True,['--owned-window','--title-loading-backend','native'])
+        for backend in ('native','reference'):
+            receipt,runtime,_=self.invoke(True,['--owned-window','--title-loading-backend',backend],title=True)
+            self.assertEqual(runtime['title_loading_backend'],backend)
+            self.assertEqual(receipt['runtime']['title_loading_backend'],backend)
+            self.assertEqual(receipt['title_mods']['headers'][0]['bytes'],27)
 
     def test_aot_defaults_to_explicit_accepted_residual(self):
         receipt, runtime, helpers = self.invoke(True)
