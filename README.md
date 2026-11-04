@@ -63,14 +63,21 @@ the accepted AOT/base route requires retained private discovery/profile inputs.
 The source-bundle rebuild above is the supported reproducible checkpoint path.
 Do not replace those inputs with empty seeds or fabricate reference coverage.
 
-## Remaining work and presentation
+## PSP launcher and optional enhancements
 
-The current owned window is fixed at 960x544, presenting native 480x272 PSP-wide
-content. There is no recomp-ui PSP profile or adaptive Fit control in this
-checkpoint. PSP-themed recomp-ui, resizable presentation, qualified internal
-resolution/supersampling and title-aware wider-aspect support are the next
-requested design discussion, using current XboxLLR/shared UI integrations.
-They are not implemented by this checkpoint.
+The enhancement branch integrates the pinned shared recomp-ui PSP profile and
+mod controls for resizable presentation, internal resolution and real
+supersampling. MaverickHunterXRecomp owns adaptive Fit to screen, fixed
+16:9/21:9/32:9 views, world coverage and HUD/pause anchoring. Fresh profiles keep
+native PSP 480x272 presentation and all enhancements disabled. Enabling
+widescreen initially selects Fit; explicit saved choices survive restarts.
+
+[The enhancement burndown](docs/handoffs/PSPLLR-UI-MODS-WIDESCREEN-BURNDOWN-20261103.md)
+records the exact current qualification and private-package handoff. Source56
+above remains an immutable earlier checkpoint. Deeper encounter/boss behavior
+and expanded combined-quality checks are deferred to the owner's human
+validation and remain unverified. Normal gameplay, resizing and game pause are
+within diagnostic playback's contract; CPU debugger stepping is not.
 
 Human controller feel, spawn pacing, sustained audio/A-V and actual stage clear
 followed by progression-slot save and fresh-process reload remain scoped checks.

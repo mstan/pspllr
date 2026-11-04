@@ -62,18 +62,20 @@ when executing; source patterns are not proof of PSP runtime correctness:
 
 ## Burndown: eight required outcomes
 
-All rows begin unchecked. Reference reading, inventories and prepared builds do
-not close them. Implement coherent changes, qualify them on built consumers and
+M1-M7 now pass implementation and bounded pre-handoff acceptance at the owner-approved
+validation depth; deeper encounter/boss/right-HUD and expanded combined-quality
+observations remain human Unverified. M8 final publication/gates remain in progress.
+Reference reading, inventories and prepared builds alone do not close a row. Implement coherent changes, qualify them on built consumers and
 fix objective findings. A rejected approach does not satisfy a required outcome.
 
-- [ ] **M1 — Working mod catalog and configuration contract.** Reuse the existing
+- [x] **M1 — Working mod catalog and configuration contract.** Reuse the existing
   shared catalog/provider/activation patterns for PSPLLR. Core owns loading,
   options, persistence and generic presentation/quality; MHX owns its guarded
   game-specific view/HUD/actor hooks. Demonstrate that actual runtime behavior
   consumes the selected options, disabled is identity/native, target identity is
   checked, and unknown/incompatible selections fail honestly. Retain existing
   saved choices and reset/state ownership. No new general-purpose mod SDK.
-- [ ] **M2 — PSP-themed recomp-ui for XMB and MHX.** Integrate the shared UI with
+- [x] **M2 — PSP-themed recomp-ui for XMB and MHX.** Integrate the shared UI with
   PSP identity, wave styling, translucent panels, PSP button glyphs and proper
   keyboard/controller navigation. Bind real game/firmware selection, audio,
   controller and native-save controls only where supported; prefill known local
@@ -81,27 +83,27 @@ fix objective findings. A rejected approach does not satisfy a required outcome.
   Preserve licenses and other console profiles; no dead controls or HLE/LLE
   runtime switch. Acceptance is a working launcher/settings handoff to both
   consumers, with options surviving close/restart and native-off defaults.
-- [ ] **M3 — Opt-in resizable presentation mod.** Implement owned window/viewport,
+- [x] **M3 — Opt-in resizable presentation mod.** Implement owned window/viewport,
   DPI, swapchain/target resize, letterboxing and fullscreen/window transitions
   through the mod contract. Handle minimize/restore and zero-size safely. One
   coherent drawable-aspect snapshot per frame must feed all view consumers.
   Native/off retains the baseline; enabled Fit follows live resizes without
   focus stealing or requiring game restart. Reuse qualified backend machinery.
-- [ ] **M4 — Opt-in rendering-quality mods.** Wire real internal-resolution and
+- [x] **M4 — Opt-in rendering-quality mods.** Wire real internal-resolution and
   supersampling options through the catalog. Supersampling must render above
   presentation resolution and resolve/downsample; window scaling or MSAA alone
   does not establish it. Keep aspect independent of quality. Qualify native/off
   plus useful higher-quality settings, including one real SSAA setting. Preserve
   framebuffer/resource identities, feedback/readback, alpha, depth, HUD clarity
   and frame pacing. Report quality costs honestly; avoid an open-ended scale matrix.
-- [ ] **M5 — Genuine MHX widescreen and adaptive Fit through 32:9.** Implement
+- [x] **M5 — Genuine MHX widescreen and adaptive Fit through 32:9.** Implement
   the actual camera/projection/viewport and required stage/background/geometry
   coverage from MHX's own contracts, maintaining native vertical framing and
   proportions. Fixed 16:9/21:9/32:9 and live Fit must use the same functioning
   widened view. Handle room edges, parallax, transitions and native-framed
   menus/movies deliberately. Extra width must show valid world content, not a
   stretched/cropped native image, repeated tiles or stale/uninitialized margins.
-- [ ] **M6 — HUD anchoring and expanded actor visibility/lifecycle.** Anchor
+- [x] **M6 — HUD anchoring and expanded actor visibility/lifecycle.** Anchor
   player bars/weapon/lives to the appropriate edge, boss/target HUD to its edge,
   and centered UI to the intended center; classify screen-space and world-space
   draws. Extend relevant activation, draw culling, retention/despawn, projectile,
@@ -112,7 +114,7 @@ fix objective findings. A rejected approach does not satisfy a required outcome.
   and resize while stationary reveals them correctly. State-owned extra view/
   placement data must survive current-build save/load. These are mandatory
   parts of M5, not separate elective HUD/culling switches.
-- [ ] **M7 — Bounded integrated runtime qualification.** Reuse existing input,
+- [x] **M7 — Bounded integrated runtime qualification.** Reuse existing input,
   screenshot, diagnostic playback and game-state paths. Check native/off; all
   three fixed choices; live Fit through 32:9 while stationary and moving; HUD/
   edge-object behavior; quality alone and one useful wide+quality combination.
@@ -136,6 +138,14 @@ fix objective findings. A rejected approach does not satisfy a required outcome.
 
 ## Qualification and scope discipline
 
+- **Owner clarification during execution:** deeper MHX encounter/boss and
+  expanded combined-quality coverage may be deferred to human validation.
+  Reuse the existing gameplay/quality evidence and keep one brief check affected
+  by the final corrections. Prepare the deferred checks in the owner checklist
+  and mark them unverified; do not add automated stage/boss sweeps before handoff.
+  This changes the pre-handoff validation depth, not the required HUD/culling
+  implementation, live Fit/32:9 behavior, replay/save-load, native defaults,
+  saved-choice preservation or private package/review gates below.
 - Native PSP is the baseline; the new mods start disabled on fresh profiles.
   When widescreen is enabled, its option initially reads **Fit to screen**.
   Fixed presets retain their fixed view when the window differs; Fit follows
@@ -203,3 +213,15 @@ remaining human observations and exact build/source locations. Do not complete
 this goal with only a skin, a slider, a successful build or a fixed-aspect demo.
 Broader HLE/LLE and full-game acceptance remain separately open. Honor owner
 stop/check-in immediately and preserve exact resumable state.
+
+## Current private handoff candidate
+
+Implementation origins: engine83559388e83268405e8905195fc441ef1a5fd2cd and
+title1e84bb46cf7e2aa936ab4b444ab17935a4f4cde0. Source58 native/UI builds,
+current10 strict boot5876/state779 sampled replay, brief wide SSAA2/state check,
+and both fresh package launcher/default checks pass. Final private publication,
+current-remote/current-central and delivery disposition is recorded under
+`G:/Temp/Codex/psprecomp/mmx-native-20261028/owned-mmx-movie-r3-20261030/source58-psp-ui-mods`.
+The prepared owner launchers/checklist remain closed in its `owner-validation`
+folder. Python3.11+ is required for the thin bridge; local launchers pin3.12.5.
+Human observations are separate from automated readiness and remain unverified.
