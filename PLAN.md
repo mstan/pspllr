@@ -11,6 +11,20 @@ hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
 
+**Owner checkpoint / next-session queue, November3:** the picture-layout flicker
+and full-width pause veil are fixed and explicitly owner accepted. The newly
+reported Chill Penguin boss-entry exit is first; dialogue side anchoring,
+full-width WARNING flash, Chill-start boundary anchoring, actual default-On
+Diagnostic recording Mods UI qualification and Tomba-style HLE+AOT loading remain
+open. Follow the current [bug burndown](docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md)
+and [resume handoff](docs/handoffs/PSPLLR-OWNER-BUG-RESUME-20261103.md). This is a
+safe source checkpoint, not a new release or whole-game acceptance. Diagnostics
+from the unexpected exit are preserved and exact replay matched all36,875 declared
+checkpoints; the terminal boss-entry cause remains open. Preserve the owner's
+subsequently relaunched candidate05. All57
+focused current source controls pass; the new recording toggle still requires
+new native/UI builds. Engineering stops for the requested session handoff.
+
 **Current owner UI feedback, November3:** make the owned window always resizable;
 remove the redundant resize mod while retaining native aspect and optional
 widescreen/quality. Expose normal named controller selection and direct SDL

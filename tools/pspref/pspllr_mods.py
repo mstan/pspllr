@@ -55,7 +55,7 @@ def resolve_selection(target, state=None, *, input=None):
         item = state.get(identity, {})
         if type(item) is not dict or set(item)-{'enabled', 'options'}:
             raise ValueError('invalid mod selection object')
-        enabled = item.get('enabled', False)
+        enabled = item.get('enabled', descriptor['enabled_by_default'])
         if type(enabled) is not bool:
             raise ValueError('mod enabled must be boolean')
         options = copy.deepcopy(item.get('options', {}))
@@ -88,17 +88,22 @@ def resolve_selection(target, state=None, *, input=None):
     native_input = dict(source=source, gamepad_index=index)
     if source == 'sdl':
         native_input.update(controller_guid=guid, controller_path=path)
-    return dict(schema='pspllr.mod-selection.v1', target=target,
+    result = dict(schema='pspllr.mod-selection.v1', target=target,
                 resizable=True,
                 internal_resolution=internal_options['scale'] if internal else 1,
                 supersampling=ssaa_options['scale'] if ssaa else 1,
                 widescreen=wide, aspect=wide_options['aspect'],
                 input=native_input)
+    if 'psp.diagnostics.recording' in active:
+        result['diagnostic_recording'] = active['psp.diagnostics.recording'][0]
+    return result
 
 
-def apply(files, root, target='xmb', *, supersampling_supported=False, widescreen_supported=False):
+def apply(files, root, target='xmb', *, supersampling_supported=False, widescreen_supported=False,
+          diagnostic_recording_supported=False):
     if (target not in TARGETS or type(supersampling_supported) is not bool or
-            type(widescreen_supported) is not bool or (target == 'xmb' and widescreen_supported)):
+            type(widescreen_supported) is not bool or type(diagnostic_recording_supported) is not bool or
+            (target == 'xmb' and (widescreen_supported or diagnostic_recording_supported))):
         raise ValueError('unsupported native mod profile')
     files = dict(files)
     # root is the donor runtime, while this module/assets travel together in
@@ -106,7 +111,8 @@ def apply(files, root, target='xmb', *, supersampling_supported=False, widescree
     template = (ROOT/'mods/PspllrMods.h').read_text(encoding='utf-8')
     files['Core/PspllrMods.h'] = template.replace('@TARGET@', target).replace(
         '@SSAA@', 'true' if supersampling_supported else 'false').replace(
-        '@WIDESCREEN@', 'true' if widescreen_supported else 'false').encode('utf-8')
+        '@WIDESCREEN@', 'true' if widescreen_supported else 'false').replace(
+        '@DIAGNOSTICS@', 'true' if diagnostic_recording_supported else 'false').encode('utf-8')
     return files
 
 
@@ -136,10 +142,16 @@ static void PspllrPresentation(DebuggerRequest &req) {
         queued = true;
     }
     const auto view = PspllrMods::FrameView();
+    const auto applied = PspllrMods::GetAppliedScene();
     auto &json = req.Respond();
     json.writeBool("queued", queued);
     json.writeInt("width", view.width); json.writeInt("height", view.height);
     json.writeBool("valid", view.valid); json.writeFloat("aspect", view.aspect);
+    json.writeFloat("appliedSceneAspect", applied.aspect);
+    json.writeUint("copySequence", applied.sequence);
+    json.writeBool("imageDirty", applied.imageDirty);
+    json.writeBool("sceneAspectConsumed", applied.sceneAspectConsumed);
+    json.writeFloat("sceneAspect", applied.sceneAspect);
     json.writeString("modIdentity", PspllrMods::Identity());
     json.writeInt("internalResolution", view.selection.internalResolution);
     json.writeInt("supersampling", view.selection.supersampling);

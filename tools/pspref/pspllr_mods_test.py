@@ -13,7 +13,8 @@ class ModSelectionTests(unittest.TestCase):
             self.assertEqual((value['resizable'],value['internal_resolution'],
                               value['supersampling'],value['widescreen']), (True,1,1,False))
             self.assertEqual(value['input'],dict(source='auto',gamepad_index=0))
-            self.assertTrue(all(x['enabled_by_default'] is False for x in catalog(target)['features']))
+            self.assertTrue(all(x['enabled_by_default'] is False for x in catalog(target)['features']
+                                if x['id'] != 'psp.diagnostics.recording'))
             self.assertIn('psp.rendering.supersampling',[x['id'] for x in catalog(target)['features']])
             selected={'psp.rendering.supersampling':dict(enabled=True)}
             quality=resolve_selection(target,selected)
@@ -21,6 +22,22 @@ class ModSelectionTests(unittest.TestCase):
                               quality['widescreen'],quality['resizable']),(2,1,False,True))
             selected['psp.rendering.supersampling']['enabled']=False
             self.assertEqual(resolve_selection(target,selected)['supersampling'],1)
+
+    def test_diagnostic_recording_default_legacy_and_saved_off(self):
+        target='mhx-ulus10068-v1.01';identity='psp.diagnostics.recording'
+        feature=next(x for x in catalog(target)['features'] if x['id']==identity)
+        self.assertTrue(feature['enabled_by_default'])
+        legacy={'mhx.enhancement.widescreen':dict(enabled=True,options=dict(aspect='32:9'))}
+        before=copy.deepcopy(legacy)
+        self.assertTrue(resolve_selection(target,legacy)['diagnostic_recording'])
+        self.assertEqual(legacy,before)
+        for enabled in (False,True):
+            value=resolve_selection(target,dict(legacy,**{identity:dict(enabled=enabled)}))
+            self.assertEqual(value['diagnostic_recording'],enabled)
+            self.assertEqual(value['aspect'],'32:9')
+        self.assertNotIn(identity,[x['id'] for x in catalog('xmb')['features']])
+        with self.assertRaises(ValueError):resolve_selection('xmb',{identity:dict(enabled=True)})
+        with self.assertRaises(ValueError):resolve_selection(target,{identity:dict(enabled=1)})
 
     def test_wide_dependency_and_explicit_choice_retained_without_quality(self):
         state = {'mhx.enhancement.widescreen':dict(enabled=True,options=dict(aspect='21:9'))}

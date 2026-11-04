@@ -240,7 +240,7 @@ static void Admit(const fs::path &source) {
 }
 bool Configure(const std::string &session,const std::string &executable,const std::string &image,const std::string &settings,const std::string &memstick,const std::string &nand,const std::string &selected,const std::string &record,const std::string &replay,const std::string &result,bool allowCandidate,const std::string &cpuReport,const std::string &entryReport,const std::string &sessionFile) {
  std::lock_guard<std::recursive_mutex> lock(replayMutex);
- mode=selected;candidate=allowCandidate;
+ mode=PspllrMods::DiagnosticMode(selected);candidate=allowCandidate;
  if(mode=="off")return !candidate;
  configured=true;reason.clear();bool unsafe=true;
  try {

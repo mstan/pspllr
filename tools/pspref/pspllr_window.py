@@ -601,6 +601,11 @@ inline bool ScaleFor(int width, int height, std::uint32_t maximum, int &scale) {
 '''
 
 FRAME = r'''
+#include "GPU/Common/FramebufferManagerCommon.h"
+static void PspllrRecordImageSceneAspect(double aspect, bool fullScene) {
+    auto *manager = gpu ? gpu->GetFramebufferManagerCommon() : nullptr;
+    if (manager) manager->SetRenderSceneAspect(aspect, fullScene);
+}
 static bool PspllrValidateRenderSize(GraphicsContext *graphicsContext, int width, int height, int &scale) {
     auto *draw = graphicsContext ? graphicsContext->GetDrawContext() : nullptr;
     if (!draw || !PspllrRenderQuality::ScaleFor(width, height, draw->GetDeviceCaps().maxTextureSize, scale)) {
@@ -611,6 +616,7 @@ static bool PspllrValidateRenderSize(GraphicsContext *graphicsContext, int width
     return true;
 }
 static bool PspllrApplyInitialQuality(GraphicsContext *graphicsContext, CoreParameter &core) {
+    PspllrMods::SetSceneAspectSink(&PspllrRecordImageSceneAspect);
     int scale = 0;
     if (!PspllrValidateRenderSize(graphicsContext, core.pixelWidth, core.pixelHeight, scale)) return false;
     core.renderScaleFactor = scale;
@@ -644,19 +650,7 @@ static void PspllrApplyFramePresentation(GraphicsContext *graphicsContext) {
         if (gpu) gpu->NotifyRenderResized(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
     }
 }
-static void PspllrApplyScenePresentation() {
-    // Only a guarded title view hook can mark a scene as wide. Menus/movies
-    // without that hook retain the native frame even when the mod is selected.
-    // A retained INI stretch/aspect value must not turn an ordinary resizable
-    // native window into stretched gameplay after a previous wide session.
-    auto &layout = g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape);
-    const float ratio = PspllrMods::Get().widescreen ? float(PspllrMods::SceneAspect() / (480.0 / 272.0)) : 1.0f;
-    if (layout.fDisplayAspectRatio != ratio || layout.bDisplayStretch) {
-        layout.bDisplayStretch = false;
-        layout.fDisplayAspectRatio = ratio;
-        if (gpu) gpu->NotifyDisplayResized();
-    }
-}
+
 '''
 
 
@@ -886,6 +880,137 @@ def _apply_raster_extent(files, root, git):
         files[name] = text.encode()
 
 
+def _apply_image_aspect(files, root, git):
+    def source(name):
+        return files[name].decode() if name in files else git(root, 'show', 'HEAD:' + name) + '\n'
+    name = 'GPU/Common/FramebufferManagerCommon.h'
+    text = source(name)
+    text = replace_once(text, 'struct VirtualFramebuffer {', '''struct VirtualFramebuffer {
+    // Framing belongs to the color image, including partial updates and reuse.
+    double pspllrSceneAspect = 480.0 / 272.0;''')
+    text = replace_once(text, '\tVirtualFramebuffer *GetCurrentRenderVFB() const {', '''    void SetRenderSceneAspect(double aspect, bool fullScene) {
+        if (currentRenderVfb_ && (aspect > 480.0 / 272.0 || fullScene ||
+                currentRenderVfb_->pspllrSceneAspect == 480.0 / 272.0))
+            currentRenderVfb_->pspllrSceneAspect = aspect;
+    }
+    bool SceneWriteCoversImage(const VirtualFramebuffer *image, int x1, int y1, int x2, int y2) const {
+        if (!image || x1 > 0 || y1 > 0 || x2 < image->width || y2 < image->height) return false;
+        const int bpp = BufferFormatBytesPerPixel(image->fb_format);
+        const int stride = image->FbStrideInBytes();
+        if (bpp <= 0 || stride <= 0) return false;
+        // Allocation/stride padding is not image content. However, a currently
+        // displayed offset view must also be wholly replaced before reset.
+        for (u32 address : {displayFramebufPtr_, prevDisplayFramebufPtr_}) {
+            if (!address || address < image->fb_address) continue;
+            const uint64_t delta = uint64_t(address) - image->fb_address;
+            if (delta >= uint64_t(stride) * image->bufferHeight) continue;
+            if (delta % bpp || uint64_t(x2) < (delta % stride) / bpp + 480 ||
+                    uint64_t(y2) < delta / stride + 272) return false;
+        }
+        return true;
+    }
+    void ResetRenderSceneAspectAfterClear(bool color, bool alpha, int x1, int y1, int x2, int y2) {
+        auto *image = currentRenderVfb_;
+        if (image && color && (alpha || image->fb_format == GE_FORMAT_565) &&
+                SceneWriteCoversImage(image, x1, y1, x2, y2))
+            image->pspllrSceneAspect = 480.0 / 272.0;
+    }
+    double pspllrPreparedSceneAspect_ = 480.0 / 272.0;
+\tVirtualFramebuffer *GetCurrentRenderVFB() const {''')
+    files[name] = text.encode()
+    name = 'GPU/Common/FramebufferManagerCommon.cpp'
+    text = source(name)
+    anchor = 'void FramebufferManagerCommon::CopyDisplayToOutput(const DisplayLayoutConfig &config) {'
+    functions = '''// Use the actual selected image before postshader/output rectangle caching.
+static DisplayLayoutConfig PspllrImageLayout(const DisplayLayoutConfig &config, double aspect) {
+    DisplayLayoutConfig selected = config;
+    selected.bDisplayStretch = false;
+    selected.fDisplayAspectRatio = PspllrMods::Get().widescreen ? float(aspect / (480.0 / 272.0)) : 1.0f;
+    return selected;
+}
+static void PspllrObserveImageLayout(const DisplayLayoutConfig &layout, bool dirty) {
+    PspllrMods::PublishAppliedSceneAspect(double(layout.fDisplayAspectRatio) * (480.0 / 272.0),
+        PspllrMods::GetSceneAspectDecision(dirty));
+}
+'''
+    text = replace_once(text, anchor, functions + anchor)
+    start = text.index(anchor); end = text.index('\n// The framebuffer the display shows', start)
+    copy = replace_once(text[start:end], '\t\tpresentation_->CopyToOutput(config);',
+        '\t\tpresentation_->CopyToOutput(PspllrImageLayout(config, pspllrPreparedSceneAspect_));')
+    text = text[:start] + copy + text[end:]
+    anchor = 'void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutConfig &config, bool reallyDirty) {'
+    text = replace_once(text, anchor, anchor + '''
+    pspllrPreparedSceneAspect_ = 480.0 / 272.0;
+    auto imageConfig = PspllrImageLayout(config, pspllrPreparedSceneAspect_);''')
+    # Exactly one publication per Prepare: blank, RAM/video, or selected VFB.
+    a = text.index(anchor); b = text.index('\nvoid FramebufferManagerCommon::DecimateFBOs()', a)
+    prepare = text[a:b]
+    prepare = replace_once(prepare, '\tif (displayFramebufPtr_ == 0) {',
+        '\tif (displayFramebufPtr_ == 0) {\n        PspllrObserveImageLayout(imageConfig, reallyDirty);')
+    find = '\tVirtualFramebuffer *vfb = FindDisplayVFB(fbaddr, &offsetX, &offsetY);'
+    prepare = replace_once(prepare, find, find + '''
+    if (vfb) pspllrPreparedSceneAspect_ = vfb->pspllrSceneAspect;
+    imageConfig = PspllrImageLayout(config, pspllrPreparedSceneAspect_);
+    PspllrObserveImageLayout(imageConfig, reallyDirty);''')
+    prepare = prepare.replace('DrawFramebufferToOutput(config,', 'DrawFramebufferToOutput(imageConfig,')
+    prepare = prepare.replace('config.iInternalScreenRotation', 'imageConfig.iInternalScreenRotation').replace('config.iDisplayFilter', 'imageConfig.iDisplayFilter')
+    prepare = prepare.replace('RunPostshaderPasses(config,', 'RunPostshaderPasses(imageConfig,')
+    text = text[:a] + prepare + text[b:]
+    # Actual complete color copies carry image metadata; depth/partial copies do not.
+    anchor = '\t\t\t\t\tdst->fbo, dstX1, dstY1, dstX2, dstY2, false, dst->renderScaleFactor, pipeline, pass_name, PspllrMods::Get().widescreen ? src->ScaleX() : 0.0f);'
+    a = text.index('void FramebufferManagerCommon::CopyToColorFromOverlappingFramebuffers(')
+    b = text.index('\nDraw2DPipeline *FramebufferManagerCommon::GetReinterpretPipeline', a)
+    color = replace_once(text[a:b], anchor, anchor + '''
+                if (dstX1 <= 0 && dstY1 <= 0 && dstX2 >= dst->RenderX(dst->width) && dstY2 >= dst->RenderY(dst->height))
+                    dst->pspllrSceneAspect = src->pspllrSceneAspect;''')
+    text = text[:a] + color + text[b:]
+    anchor = '\tif (useCopy) {\n\t\t// glBlitFramebuffer can clip'
+    text = replace_once(text, anchor, '''    if (channel == RASTER_COLOR && srcX1 <= 0 && srcY1 <= 0 &&
+            srcX2 >= src->RenderX(src->width) && srcY2 >= src->RenderY(src->height) &&
+            dstX1 <= 0 && dstY1 <= 0 && dstX2 >= dst->RenderX(dst->width) && dstY2 >= dst->RenderY(dst->height))
+        dst->pspllrSceneAspect = src->pspllrSceneAspect;
+\tif (useCopy) {
+\t\t// glBlitFramebuffer can clip''')
+    # Full native memory uploads overwrite the image; failed/partial uploads do not.
+    native = '''            if (channel == RASTER_COLOR && SceneWriteCoversImage(vfb, dstX, dstY, dstX + width, dstY + height))
+                vfb->pspllrSceneAspect = 480.0 / 272.0;
+'''
+    a = text.index('void FramebufferManagerCommon::DrawPixels('); b = text.index('\nbool FramebufferManagerCommon::BindFramebufferAsColorTexture', a)
+    pixels = text[a:b]
+    if '\t\t\tgpuStats.perFrame.numUploads++;' in pixels:
+        pixels = replace_once(pixels, '\t\t\tgpuStats.perFrame.numUploads++;', native + '\t\t\tgpuStats.perFrame.numUploads++;')
+    else:
+        assert 'UpdateFramebuffer(vfb->fbo' not in pixels
+    anchor = '\t\tdraw_->Invalidate(InvalidationFlags::CACHED_RENDER_STATE);\n\t}\n\tgstate_c.Dirty(DIRTY_ALL_RENDER_STATE);'
+    pixels = replace_once(pixels, anchor, native + anchor)
+    text = text[:a] + pixels + text[b:]
+    files[name] = text.encode()
+    name = 'GPU/D3D11/DrawEngineD3D11.cpp'
+    text = source(name)
+    anchor = '\t\t\tdraw_->Clear(clearFlag, clearColor, clearDepth, clearStencil);'
+    text = replace_once(text, anchor, anchor + '''
+            framebufferManager_->ResetRenderSceneAspectAfterClear(gstate.isClearModeColorMask(),
+                gstate.isClearModeAlphaMask(), gstate.getScissorX1(), gstate.getScissorY1(),
+                gstate.getScissorX2() + 1, gstate.getScissorY2() + 1);''')
+    files[name] = text.encode()
+    return files
+
+def _apply_image_dirty_accessor(files, root):
+    from xmb_build import git
+    # Inspect the same pending-image decision that the normal HLE display
+    # path passes to PrepareCopyDisplayToOutput. FramebufferReallyDirty()
+    # consumes state and must never be used as an observer here.
+    for source, anchor, getter in (
+        ('GPU/GPUCommon.h', '\tvirtual void SetCurFramebufferDirty(bool dirty) = 0;',
+         '\tvirtual bool CurFramebufferDirty() const { return true; }'),
+        ('GPU/GPUCommonHW.h', '\tvoid SetCurFramebufferDirty(bool dirty) override { curFramebufferDirty_ = dirty; }',
+         '\tbool CurFramebufferDirty() const override { return curFramebufferDirty_; }'),
+    ):
+        body = files[source].decode() if source in files else git(root, 'show', 'HEAD:' + source) + '\n'
+        files[source] = replace_once(body, anchor, anchor + '\n' + getter).encode()
+    return files
+
+
 def apply(files, root):
     from pspllr_entry import CPP
     from xmb_build import git, GIT
@@ -951,7 +1076,6 @@ def apply(files, root):
         '\t\t\t\t\t\tgpu->FlushPendingDrawing();\n'
         '\t\t\t\t\t\tgpu->Flush();\n'
         '\t\t\t\t\t}\n'
-        '\t\t\t\t\tPspllrApplyScenePresentation();\n'
         '\t\t\t\t\tgpu->PrepareCopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));\n'
         '\t\t\t\t\tdraw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR window");\n'
         '\t\t\t\t\tgpu->CopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));\n'
@@ -968,6 +1092,7 @@ def apply(files, root):
     if count != 3:
         raise ValueError('Changed owned host frame boundaries')
     files[name] = text.encode()
+    _apply_image_dirty_accessor(files, root)
     files['headless/PspllrWindow.h'] = API.encode()
     files['headless/PspllrWindowInput.h'] = INPUT.encode()
     files['headless/PspllrWindowSDL.h'] = SDL_INPUT.encode()
@@ -1045,4 +1170,5 @@ def apply(files, root):
         '\t\treturn false;\n\t}\n')
     files[audio_name] = audio.encode()
     _apply_raster_extent(files, root, git)
+    _apply_image_aspect(files, root, git)
     return files

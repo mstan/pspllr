@@ -323,7 +323,7 @@ def catalog_text(target, state, cover=''):
           'cover '+hx(cover)]
     for feature in catalog(target)['features']:
         saved=state.get('mods',{}).get(feature['id'],{})
-        rows.append('feature '+' '.join([hx(feature['id']),hx(feature['title']),hx(feature['description']),str(int(saved.get('enabled',False)))]))
+        rows.append('feature '+' '.join([hx(feature['id']),hx(feature['title']),hx(feature['description']),str(int(saved.get('enabled',feature['enabled_by_default'])))]))
         for option in feature['options']:
             value=saved.get('options',{}).get(option['id'],option['default'])
             rows.append('option '+' '.join(hx(str(x)) for x in [feature['id'],option['id'],option.get('label',option['id'].title()),value,option['default']]))

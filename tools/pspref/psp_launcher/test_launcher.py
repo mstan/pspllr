@@ -26,7 +26,7 @@ def result_text(target, action=1, mods=None):
           'paths '+launcher.hx('private/Memory Stick')+' '+launcher.hx('private/nand'),'audio 1 73','input 2 2']
     for feature in catalog(target)['features']:
         saved=(mods or {}).get(feature['id'],{})
-        rows.append('feature '+launcher.hx(feature['id'])+' '+str(int(saved.get('enabled',False))))
+        rows.append('feature '+launcher.hx(feature['id'])+' '+str(int(saved.get('enabled',feature['enabled_by_default']))))
         for option in feature['options']:
             value=saved.get('options',{}).get(option['id'],option['default'])
             rows.append('option '+' '.join(launcher.hx(str(x)) for x in (feature['id'],option['id'],value)))
@@ -34,6 +34,18 @@ def result_text(target, action=1, mods=None):
 
 
 class HostControls(unittest.TestCase):
+    def test_recording_mod_is_visible_default_on_and_saved_off_survives(self):
+        target='mhx-ulus10068-v1.01';identity='psp.diagnostics.recording'
+        value=state();line='feature '+launcher.hx(identity)+' '
+        self.assertIn(line+launcher.hx('Diagnostic recording'),launcher.catalog_text(target,value))
+        self.assertIn(' 1\n',next(x for x in launcher.catalog_text(target,value).splitlines(True) if x.startswith(line)))
+        value['mods'][identity]={'enabled':False,'options':{}}
+        self.assertTrue(next(x for x in launcher.catalog_text(target,value).splitlines() if x.startswith(line)).endswith(' 0'))
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/'result';p.write_text(result_text(target,mods=value['mods']),encoding='utf-8')
+            returned=launcher.read_result(p,target)
+            self.assertFalse(resolve_selection(target,returned['mods'])['diagnostic_recording'])
+
     def args(self, folder, **changes):
         values=dict(profile=Path(folder)/'profile',target='mhx-ulus10068-v1.01',
                     local_inputs=None,nand=None,image=None,launcher=Path(folder)/'UI.exe',
@@ -146,7 +158,8 @@ class HostControls(unittest.TestCase):
     def test_catalog_native_defaults_and_mod_owned_choices(self):
         text=launcher.catalog_text('mhx-ulus10068-v1.01',state())
         self.assertIn(launcher.hx('psp.rendering.supersampling'),text)
-        self.assertTrue(all(not row['enabled_by_default'] for row in catalog('mhx-ulus10068-v1.01')['features']))
+        self.assertTrue(all(not row['enabled_by_default'] for row in catalog('mhx-ulus10068-v1.01')['features']
+                            if row['id']!='psp.diagnostics.recording'))
         self.assertIn(launcher.hx('Fit to screen'),text)
         self.assertNotIn(launcher.hx('mhx.enhancement.widescreen'),launcher.catalog_text('xmb',state()))
         self.assertIn('cover '+launcher.hx('assets/img/boxart.jpg'),launcher.catalog_text('mhx-ulus10068-v1.01',state(),'assets/img/boxart.jpg'))
@@ -219,10 +232,10 @@ class HostControls(unittest.TestCase):
             with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 with mock.patch.object(pspllr_mods,'SUPER_SAMPLING_AVAILABLE',False):
                     self.assertFalse(launcher.run(args)['launched'])
-                    prior=json.loads(path.read_text());self.assertEqual(len(prior['mods']),2)
+                    prior=json.loads(path.read_text());self.assertEqual(len(prior['mods']),3)
                 with mock.patch.object(pspllr_mods,'SUPER_SAMPLING_AVAILABLE',True):
                     self.assertFalse(launcher.run(args)['launched'])
-                    saved=json.loads(path.read_text());self.assertEqual(len(saved['mods']),3)
+                    saved=json.loads(path.read_text());self.assertEqual(len(saved['mods']),4)
                     for identity,item in prior['mods'].items():self.assertEqual(saved['mods'][identity],item)
                     self.assertEqual(saved['mods']['psp.rendering.supersampling'],{'enabled':False,'options':{'scale':2}})
                     self.assertEqual(resolve_selection(args.target,saved['mods'])['supersampling'],1)

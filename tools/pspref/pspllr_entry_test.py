@@ -47,7 +47,8 @@ class CompiledEntryTests(unittest.TestCase):
         cls.exe = cls.folder/'entry.exe'
         source = cls.folder/'entry.cpp'
         header = apply_mods({}, Path(__file__).resolve().parents[2],
-                            target='mhx-ulus10068-v1.01', widescreen_supported=True)['Core/PspllrMods.h']
+                            target='mhx-ulus10068-v1.01', widescreen_supported=True,
+                            diagnostic_recording_supported=True)['Core/PspllrMods.h']
         (cls.folder/'Core').mkdir()
         (cls.folder/'Core/PspllrMods.h').write_bytes(header)
         frozen = Path(os.environ['PSPLLR_POLICY_DONOR_ROOT'])/'headless/Headless.cpp'
@@ -76,6 +77,7 @@ class CompiledEntryTests(unittest.TestCase):
             'if(!PspllrMods::Parse(canonical,roundtrip)||!roundtrip.resizable) return 78;\n'
             'if(roundtrip.inputSource==PspllrMods::InputSource::SDL && (roundtrip.controllerGuid!=PspllrMods::Get().controllerGuid||roundtrip.controllerPath!=PspllrMods::Get().controllerPath)) return 79;\n'
             'std::printf("mods-json=%s\\n",canonical.c_str());\n'
+            'std::printf("diagnostic-auto=%s replay=%s record=%s off=%s\\n",PspllrMods::DiagnosticMode("auto").c_str(),PspllrMods::DiagnosticMode("replay").c_str(),PspllrMods::DiagnosticMode("record").c_str(),PspllrMods::DiagnosticMode("off").c_str());\n'
             'PspllrMods::BeginFrame(3840,1080); auto view=PspllrMods::FrameView();\n'
             'if(std::abs(PspllrMods::SceneAspect()-480.0/272.0)>1e-9) return 74;\n'
             'if(PspllrMods::MarkWideScene()!=PspllrMods::Get().widescreen) return 75;\n'
@@ -101,11 +103,15 @@ class CompiledEntryTests(unittest.TestCase):
             target='mhx-ulus10068-v1.01')['Core/PspllrMods.h'])
         selected = resolve_selection('mhx-ulus10068-v1.01', {
             'mhx.enhancement.widescreen': {'enabled': True}})
+        selected['diagnostic_recording']=False
         native = resolve_selection('mhx-ulus10068-v1.01')
+        unsupported_recording = dict(native)
+        native.pop('diagnostic_recording')
         source = folder/'admission.cpp'
         source.write_text('#include <cassert>\n#include "Core/PspllrMods.h"\n'
             'int main() { PspllrMods::Selection out;\n'
             'assert(PspllrMods::Parse(R"json('+json.dumps(native)+')json",out));\n'
+            'assert(!PspllrMods::Parse(R"json('+json.dumps(unsupported_recording)+')json",out));\n'
             'assert(!PspllrMods::Parse(R"json('+json.dumps(selected)+')json",out)); }\n', encoding='utf-8')
         donor = Path(os.environ['PSPLLR_ENTRY_DONOR_ROOT'])
         exe = folder/'admission.exe'
@@ -238,6 +244,26 @@ class CompiledEntryTests(unittest.TestCase):
         native=self.run_session(dict(self.session(),graphics='software'))
         self.assertEqual(native.returncode,0,native.stderr)
         self.assertIn('adopted-host-entered',native.stdout)
+
+    def test_actual_recording_choice_before_start_and_legacy_identity(self):
+        selected=resolve_selection('mhx-ulus10068-v1.01')
+        mods=self.folder/'recording-mods.json';data=dict(self.session(),mod_config=str(mods))
+        canonical=None
+        for flag in (None,True,False):
+            value=dict(selected)
+            if flag is None:value.pop('diagnostic_recording')
+            else:value['diagnostic_recording']=flag
+            mods.write_text(json.dumps(value),encoding='utf-8');result=self.run_session(data)
+            self.assertEqual(result.returncode,0,result.stderr)
+            expected='off' if flag is False else 'record'
+            self.assertIn('diagnostic-auto='+expected+' replay=replay record=record off=off',result.stdout)
+            effective=next(x[len('mods-json='):] for x in result.stdout.splitlines() if x.startswith('mods-json='))
+            if flag is None:canonical=effective
+            elif flag is True:self.assertEqual(effective,canonical)
+            else:self.assertFalse(json.loads(effective)['diagnostic_recording'])
+        mods.write_text(json.dumps(dict(selected,diagnostic_recording=1)),encoding='utf-8')
+        result=self.run_session(data);self.assertEqual(result.returncode,2,result.stderr)
+        self.assertNotIn('adopted-host-entered',result.stdout)
 
     def test_unavailable_and_malformed_selections_reject_before_lifecycle(self):
         for key, value in [('services', 'lle'), ('cpu_policy', 'jit'), ('graphics', 'automatic'),

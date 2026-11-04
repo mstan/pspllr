@@ -8,9 +8,9 @@ import tempfile
 import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX, definition
-from pspllr_window import API, INPUT, SDL_INPUT, WINDOW, QUALITY, FRAME, apply, session_cpp, _apply_raster_extent
+from pspllr_window import API, INPUT, SDL_INPUT, WINDOW, QUALITY, FRAME, apply, session_cpp, _apply_raster_extent, _apply_image_dirty_accessor, _apply_image_aspect
 from pspllr_mods import apply as apply_mods
-from xmb_build import executable_name
+from xmb_build import executable_name, git
 
 AUDIO_FAILURE_SPIES = r'''
 #include <windows.h>
@@ -481,25 +481,159 @@ int main() {
     return 0;
 }
 ''')
-        cls.compile('scene-layout', '#include <cassert>\n'+r'''
-namespace PspllrMods {
-struct Selection {bool widescreen=false;} selection;
-const Selection &Get(){return selection;}
-double scene=32.0/9.0;double SceneAspect(){return scene;}
+        # Actual image field/methods, selected-VFB preparation and color-copy
+        # metadata branches. GPU allocation/draw/FindDisplayVFB are explicit
+        # driver doubles; no pixel/hardware or whole-renderer proof is claimed.
+        image_files = _apply_image_aspect(dict(raster), cls.donor, git)
+        ih = image_files['GPU/Common/FramebufferManagerCommon.h'].decode()
+        ic = image_files['GPU/Common/FramebufferManagerCommon.cpp'].decode()
+        field = next(x.strip() for x in ih.splitlines() if x.strip().startswith('double pspllrSceneAspect ='))
+        image_methods = '\n'.join(definition(ih, '    '+x) for x in (
+            'void SetRenderSceneAspect(', 'bool SceneWriteCoversImage(', 'void ResetRenderSceneAspectAfterClear('))
+        prep = definition(ic, 'void FramebufferManagerCommon::PrepareCopyDisplayToOutput(')
+        start = prep.index('    pspllrPreparedSceneAspect_ =')
+        initial = prep[start:prep.index('\n\tDownloadFramebufferOnSwitch', start)]
+        start = prep.index('\tu32 fbaddr = reallyDirty ?')
+        selected = prep[start:prep.index('\n\tif (!vfb)', start)]
+        assert selected.count('if (vfb) pspllrPreparedSceneAspect_ = vfb->pspllrSceneAspect;') == 1
+        omitted = selected.replace('if (vfb) pspllrPreparedSceneAspect_ = vfb->pspllrSceneAspect;', '')
+        start = ic.index('    if (channel == RASTER_COLOR && srcX1 <= 0')
+        copy_metadata = ic[start:ic.index('\n\tif (useCopy)', start)]
+        upload = definition(ic, 'void FramebufferManagerCommon::DrawPixels(')
+        start = upload.index('            if (channel == RASTER_COLOR && SceneWriteCoversImage(')
+        native_write = upload[start:upload.index('vfb->pspllrSceneAspect = 480.0 / 272.0;',start)+len('vfb->pspllrSceneAspect = 480.0 / 272.0;')]
+        cls.compile('scene-layout', '#include <cassert>\n#include <cstdint>\n#include "Core/PspllrMods.h"\n'+r'''
+using u32=uint32_t;
+constexpr int GE_FORMAT_565=0, RASTER_COLOR=0, RASTER_DEPTH=1;
+int BufferFormatBytesPerPixel(int format){return format==GE_FORMAT_565?2:4;}
+struct VirtualFramebuffer {
+    u32 fb_address=0x1000;int fb_stride=512;
+    int width=480,height=272,bufferWidth=512,bufferHeight=272,fb_format=3;
+    int FbStrideInBytes() const {return fb_stride*BufferFormatBytesPerPixel(fb_format);}
+    int renderWidth=512,renderHeight=272,renderScaleFactor=1;
+'''+field+'\n'+methods+r'''
+};
+struct DisplayLayoutConfig {bool bDisplayStretch=true;float fDisplayAspectRatio=7;};
+'''+definition(ic,'static DisplayLayoutConfig PspllrImageLayout(')+'\n'+
+            definition(ic,'static void PspllrObserveImageLayout(')+r'''
+struct Manager {
+    VirtualFramebuffer a,b,*currentRenderVfb_=&a;
+    double pspllrPreparedSceneAspect_=480.0/272.0;
+    u32 displayFramebufPtr_=0x1000,prevDisplayFramebufPtr_=0x1000;
+    Manager(){b.fb_address=0x200000;}
+    VirtualFramebuffer *FindDisplayVFB(u32 id,u32 *x,u32 *y) {
+        *x=*y=0;return id==a.fb_address?&a:id==b.fb_address?&b:nullptr;
+    }
+'''+image_methods+r'''
+    void NativeUpload(bool success,int channel,int dstX,int dstY,int width,int height) {
+        auto *vfb=currentRenderVfb_;
+        if (success) {
+'''+native_write+r'''
+        }
+    }
+    DisplayLayoutConfig Prepare(bool reallyDirty) {
+        DisplayLayoutConfig config;u32 offsetX=0,offsetY=0;
+'''+initial+'\n'+selected+r'''
+        return imageConfig;
+    }
+    DisplayLayoutConfig LostImageMetadata(bool reallyDirty) {
+        DisplayLayoutConfig config;u32 offsetX=0,offsetY=0;
+'''+initial+'\n'+omitted+r'''
+        return imageConfig;
+    }
+};
+Manager manager;
+struct GPU {Manager *GetFramebufferManagerCommon(){return &manager;}} gpuValue,*gpu=&gpuValue;
+'''+definition(FRAME,'static void PspllrRecordImageSceneAspect(')+r'''
+void CopyImage(VirtualFramebuffer *src,VirtualFramebuffer *dst,int channel,
+        int srcX1,int srcY1,int srcX2,int srcY2,int dstX1,int dstY1,int dstX2,int dstY2) {
+'''+copy_metadata+r'''
 }
-enum class DeviceOrientation {Landscape};
-struct Layout {bool bDisplayStretch=true;float fDisplayAspectRatio=2;} layout;
-struct Config {Layout &GetDisplayLayoutConfig(DeviceOrientation){return layout;}} g_Config;
-int notifications=0;struct GPU {void NotifyDisplayResized(){++notifications;}} gpuValue,*gpu=&gpuValue;
-'''+definition(FRAME,'static void PspllrApplyScenePresentation()')+r'''
+constexpr double Native=480.0/272.0,Wide=1492.0/600.0;
 int main() {
-    PspllrApplyScenePresentation();
-    assert(!layout.bDisplayStretch && layout.fDisplayAspectRatio==1 && notifications==1);
-    PspllrApplyScenePresentation();assert(notifications==1);
-    PspllrMods::selection.widescreen=true;PspllrApplyScenePresentation();
-    assert(layout.fDisplayAspectRatio==float((32.0/9.0)/(480.0/272.0)) && notifications==2);
-    PspllrMods::selection.widescreen=false;PspllrApplyScenePresentation();
-    assert(layout.fDisplayAspectRatio==1 && notifications==3);
+    PspllrMods::selection.widescreen=true;PspllrMods::BeginFrame(1492,600);
+    PspllrMods::SetSceneAspectSink(&PspllrRecordImageSceneAspect);
+    assert(manager.a.pspllrSceneAspect==Native && manager.b.pspllrSceneAspect==Native);
+    assert(PspllrMods::SetSceneAspect(Wide,true));assert(manager.a.pspllrSceneAspect==Wide);
+    // Partial THROUGH Native-looking metadata is not whole-image replacement.
+    assert(PspllrMods::SetSceneAspect(Native,false));assert(manager.a.pspllrSceneAspect==Wide);
+    PspllrMods::BeginFrame(960,544); // No new marker; same image remains Wide.
+    auto layout=manager.Prepare(true);
+    assert(!layout.bDisplayStretch && layout.fDisplayAspectRatio==float(Wide/Native));
+    // Actual source-selection omission reproduces the previous Native result.
+    assert(manager.LostImageMetadata(true).fDisplayAspectRatio==1);
+    assert(manager.Prepare(true).fDisplayAspectRatio==float(Wide/Native));
+    // Render target A may differ from selected display target B.
+    manager.displayFramebufPtr_=manager.b.fb_address;assert(manager.Prepare(true).fDisplayAspectRatio==1);
+    manager.displayFramebufPtr_=manager.a.fb_address;assert(manager.Prepare(true).fDisplayAspectRatio==float(Wide/Native));
+    manager.displayFramebufPtr_=manager.b.fb_address;assert(manager.Prepare(false).fDisplayAspectRatio==float(Wide/Native));
+    // Partial/depth/masked clears and resized images preserve existing color.
+    manager.ResetRenderSceneAspectAfterClear(false,true,0,0,512,272);
+    manager.ResetRenderSceneAspectAfterClear(true,false,0,0,512,272);
+    manager.ResetRenderSceneAspectAfterClear(true,true,0,0,240,272);
+    assert(manager.a.pspllrSceneAspect==Wide);
+    manager.a.bufferWidth=640;manager.a.renderWidth=640; // Resize alone preserves color.
+    assert(manager.a.pspllrSceneAspect==Wide);
+    manager.ResetRenderSceneAspectAfterClear(true,true,0,0,480,272);
+    assert(manager.a.pspllrSceneAspect==Native); // Logical image, not backing padding.
+    assert(PspllrMods::SetSceneAspect(Wide,true));
+    manager.NativeUpload(false,RASTER_COLOR,0,0,480,272);
+    manager.NativeUpload(true,RASTER_DEPTH,0,0,480,272);
+    manager.NativeUpload(true,RASTER_COLOR,0,0,240,272);
+    assert(manager.a.pspllrSceneAspect==Wide);
+    manager.NativeUpload(true,RASTER_COLOR,0,0,480,272);
+    assert(manager.a.pspllrSceneAspect==Native);
+    assert(PspllrMods::SetSceneAspect(Wide,true));
+    // An active offset display also needs its complete visible subrectangle.
+    manager.displayFramebufPtr_=manager.prevDisplayFramebufPtr_=manager.a.fb_address+32*4;
+    manager.NativeUpload(true,RASTER_COLOR,0,0,480,272);
+    manager.ResetRenderSceneAspectAfterClear(true,true,0,0,480,272);
+    assert(manager.a.pspllrSceneAspect==Wide);
+    manager.ResetRenderSceneAspectAfterClear(true,true,0,0,512,272);
+    assert(manager.a.pspllrSceneAspect==Native);
+    manager.displayFramebufPtr_=manager.prevDisplayFramebufPtr_=manager.a.fb_address;
+    assert(PspllrMods::SetSceneAspect(Wide,true));
+    // Logical size can describe a recent small draw, while a displayed offset
+    // still lies inside the larger backing image (actual FindDisplayVFB rule).
+    manager.a.height=51;manager.a.bufferHeight=400;
+    manager.displayFramebufPtr_=manager.prevDisplayFramebufPtr_=manager.a.fb_address+100*manager.a.FbStrideInBytes();
+    manager.NativeUpload(true,RASTER_COLOR,0,0,480,51);
+    manager.ResetRenderSceneAspectAfterClear(true,true,0,0,480,51);
+    assert(manager.a.pspllrSceneAspect==Wide);
+    manager.ResetRenderSceneAspectAfterClear(true,true,0,0,480,372);
+    assert(manager.a.pspllrSceneAspect==Native);
+    manager.a.height=manager.a.bufferHeight=272;
+    manager.displayFramebufPtr_=manager.prevDisplayFramebufPtr_=manager.a.fb_address;
+    assert(PspllrMods::SetSceneAspect(Wide,true));assert(manager.a.pspllrSceneAspect==Wide);
+    // Full color copying inherits source image; depth and partial color do not.
+    CopyImage(&manager.b,&manager.a,RASTER_DEPTH,0,0,480,272,0,0,480,272);
+    CopyImage(&manager.b,&manager.a,RASTER_COLOR,0,0,240,272,0,0,240,272);
+    assert(manager.a.pspllrSceneAspect==Wide);
+    CopyImage(&manager.b,&manager.a,RASTER_COLOR,0,0,manager.b.RenderX(480),272,0,0,manager.a.RenderX(480),272);
+    assert(manager.a.pspllrSceneAspect==Native);
+    assert(PspllrMods::SetSceneAspect(Wide,true));
+    assert(PspllrMods::SetSceneAspect(Native,true));assert(manager.a.pspllrSceneAspect==Native);
+    manager.displayFramebufPtr_=0;assert(manager.Prepare(true).fDisplayAspectRatio==1); // RAM/video.
+    manager.a.pspllrSceneAspect=Wide;manager.displayFramebufPtr_=manager.a.fb_address;
+    PspllrMods::selection.widescreen=false;assert(manager.Prepare(true).fDisplayAspectRatio==1);
+    PspllrMods::SetSceneAspectSink(nullptr);
+    return 0;
+}
+''')
+        # The actual new accessor is non-destructive; conservative base
+        # behavior keeps other/portable backends native for unmarked images.
+        image_files = _apply_image_dirty_accessor({}, cls.donor)
+        cls.compile('image-dirty', '#include <cassert>\nstruct Base {\n'+
+            definition(image_files['GPU/GPUCommon.h'].decode(), 'virtual bool CurFramebufferDirty() const')+
+            '\n};\nstruct Hardware : Base {bool curFramebufferDirty_=false;\n'+
+            definition(image_files['GPU/GPUCommonHW.h'].decode(), 'bool CurFramebufferDirty() const override')+r'''
+};
+int main() {
+    Base fallback;Hardware hardware;
+    assert(fallback.CurFramebufferDirty());
+    assert(!hardware.CurFramebufferDirty() && !hardware.CurFramebufferDirty());
+    hardware.curFramebufferDirty_=true;
+    assert(hardware.CurFramebufferDirty() && hardware.CurFramebufferDirty());
     return 0;
 }
 ''')
@@ -508,14 +642,15 @@ int main() {
         start = cls.transformed.index('\t\t\t\tif (gpu) {\n\t\t\t\t\tif (PspllrMods::Get().widescreen) {')
         end = cls.transformed.index('\n\t\t\t\tdraw->BeginFrame', start)
         per_frame = cls.transformed[start:end]
-        cls.compile('present', r'''
+        legacy_scene = 'PspllrApplyScenePresentation();' in per_frame
+        cls.compile('present', ('#define LEGACY_SCENE '+str(int(legacy_scene))+'\n')+r'''
 #include <cassert>
 int order=0;
 namespace PspllrMods {
 struct Selection { bool widescreen=false; } selection;
 const Selection &Get() { return selection; }
 }
-int front() { return PspllrMods::Get().widescreen ? 3 : 0; }
+int front() { return PspllrMods::Get().widescreen ? (LEGACY_SCENE ? 3 : 2) : 0; }
 int consumedScene=0;
 void PspllrApplyScenePresentation();
 enum class GPUBackend { DIRECT3D11,VULKAN,OPENGL,METAL };
@@ -528,7 +663,7 @@ struct GPU {
 void FlushPendingDrawing() { assert(PspllrMods::Get().widescreen && order++==0); }
 void Flush() { assert(PspllrMods::Get().widescreen && order++==1);consumedScene=7; }
 void PrepareCopyDisplayToOutput(int layout) {
-    assert(order++==front());assert(layout==(PspllrMods::Get().widescreen ? 7 : 0));
+    assert(order++==front());assert(layout==(PspllrMods::Get().widescreen && LEGACY_SCENE ? 7 : 0));
 }
 void CopyDisplayToOutput(int layout) { assert(order++==front()+2 && layout==g_Config.layout); }
 } gpuValue,*gpu=&gpuValue;
@@ -549,7 +684,7 @@ Draw::PresentMode PresentMode() const { return Draw::PresentMode::IMMEDIATE; }
             '\nint main() { for(int wide=0;wide!=2;++wide) {\n'
             'PspllrMods::selection.widescreen=wide!=0;order=0;consumedScene=g_Config.layout=0;\n'
             'Draw::DrawContext value; auto *draw=&value;\n'+per_frame+
-            '\nassert(order==(wide ? 10 : 7)); } return 0; }\n')
+            '\nassert(order==(wide ? (LEGACY_SCENE ? 10 : 9) : 7)); } return 0; }\n')
         cls.compile('audio', r'''
 #include <cassert>
 #include <cstdint>
@@ -761,6 +896,10 @@ int main() {
 
     def test_actual_poll_sdl_focus_unattended_and_legacy_xinput(self):
         result = self.run_binary('input-poll')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_non_destructive_pending_image_accessor_and_portable_default(self):
+        result = self.run_binary('image-dirty')
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_native_letterbox_clears_retained_stretch_after_wide(self):

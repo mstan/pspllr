@@ -4,6 +4,14 @@ Prepared and explicitly activated November 3, 2026 at the owner's request.
 The active `/goal` authorizes carrying out the full burndown below; owner-facing
 windows remain closed until an explicit launch request.
 
+**Latest owner checkpoint:** follow the [current bug burndown](PSPLLR-OWNER-BUG-BURNDOWN-20261103.md)
+and [next-session handoff](PSPLLR-OWNER-BUG-RESUME-20261103.md). The owner passed
+the Source60 flicker/pause corrections, then reported further dialogue, WARNING,
+Chill-start coverage and boss-entry exit defects. A default-On diagnostic Mods
+control is source-tested but needs native/UI rebuilding. Tomba-style HLE+AOT
+loading is explicitly queued after correctness. Existing eight-outcome acceptance
+is historical bounded readiness, not clearance of these new owner bugs.
+
 ## Target and defaults
 
 **Subsequent owner UI correction, November3:** window resizing is always available,
@@ -11,8 +19,12 @@ including native-aspect presentation, and has no Mods toggle. Widescreen and
 rendering quality remain opt-in. Controller choice must be discoverable on the
 normal shared Controller surface and support the actual DualSense directly in
 gameplay. MHX receives its real cover art through the existing boxart API.
-Source58's completed checks below remain historical proof of that earlier build;
-these three follow-up corrections are the current PLAN item.
+Source58's completed checks below remain historical proof of that earlier build.
+Source59 implements and reviews these three corrections. Owner feedback then
+identified two remaining presentation defects: intermittent native/wide output
+layout changes, and the pause veil leaving extended margins uncovered. Source60
+corrected both and the owner passed both checks. The newer defects and delivery
+work are in the current bug queue linked above; deeper gameplay remains separate.
 
 
 Deliver shared recomp-ui with a PSP-themed profile/skin and working, opt-in

@@ -2,6 +2,8 @@
 // PSPLLR's finite presentation configuration. No title addresses or hooks.
 #pragma once
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -15,6 +17,7 @@
 namespace PspllrMods {
 enum class Aspect { Adaptive, Ratio16_9, Ratio21_9, Ratio32_9 };
 enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDL };
+inline constexpr bool DiagnosticRecordingSupported = @DIAGNOSTICS@;
 struct PresentationSelection {
     bool resizable = true;
     int internalResolution = 1, supersampling = 1;
@@ -22,6 +25,7 @@ struct PresentationSelection {
     Aspect aspect = Aspect::Adaptive;
 };
 struct Selection : PresentationSelection {
+    bool diagnosticRecording = DiagnosticRecordingSupported;
     InputSource inputSource = InputSource::Auto;
     int gamepadIndex = 0;
     std::string controllerGuid, controllerPath;
@@ -43,6 +47,22 @@ inline std::mutex drawableMutex;
 inline DrawableSize drawable;
 inline ViewSnapshot frameView;
 inline double sceneAspect = 480.0 / 272.0;
+inline bool sceneAspectConsumed = false;
+// Read-only witness of the last owned copy-boundary layout application. This
+// does not claim that swapchain presentation completed or change render policy.
+inline std::atomic<double> appliedSceneAspect{480.0 / 272.0};
+inline std::atomic<std::uint32_t> copySequence{0};
+struct SceneAspectDecision {
+    bool imageDirty = true, consumed = false;
+    double aspect = 480.0 / 272.0;
+};
+inline SceneAspectDecision appliedSceneDecision; // Protected by drawableMutex.
+using SceneAspectSink = void (*)(double, bool);
+inline SceneAspectSink sceneAspectSink = nullptr;
+inline void SetSceneAspectSink(SceneAspectSink sink) {
+    std::lock_guard<std::mutex> lock(drawableMutex);
+    sceneAspectSink = sink;
+}
 inline const Selection &Get() { return selection; } // Immutable after pre-core admission.
 inline const std::string &GetConfigPath() { return configPath; }
 inline void SetDrawableSize(int width, int height) {
@@ -73,29 +93,64 @@ inline void BeginFrame(int width, int height) {
     drawable = {width > 0 ? width : 0, height > 0 ? height : 0};
     frameView = ResolveSnapshot(drawable);
     sceneAspect = 480.0 / 272.0;
+    sceneAspectConsumed = false;
 }
 inline ViewSnapshot FrameView() {
     std::lock_guard<std::mutex> lock(drawableMutex);
     return frameView;
 }
-// Only a guarded title projection hook marks a widened scene. Frames without
-// that consumer (menus/movies included) retain native presentation framing.
-inline bool SetSceneAspect(double value) {
-    std::lock_guard<std::mutex> lock(drawableMutex);
-    if (!frameView.selection.widescreen || !frameView.valid || !std::isfinite(value) ||
-        value < 480.0/272.0 || value > 32.0/9.0) return false;
-    sceneAspect = value;
+// Validated title geometry publishes its actually consumed scene aspect. New
+// unmarked content (menus/movies included) retains native presentation framing.
+inline bool SetSceneAspect(double value, bool fullScene = false) {
+    SceneAspectSink sink;
+    {
+        std::lock_guard<std::mutex> lock(drawableMutex);
+        if (!frameView.selection.widescreen || !frameView.valid || !std::isfinite(value) ||
+            value < 480.0/272.0 || value > 32.0/9.0) return false;
+        sceneAspect = value;
+        sceneAspectConsumed = true;
+        sink = sceneAspectSink;
+    }
+    // No framebuffer pointer is retained here. The owned host resolves the
+    // currently bound render image on the same GPU command/decoder thread.
+    if (sink) sink(value, fullScene);
     return true;
 }
 inline bool MarkWideScene() {
     std::lock_guard<std::mutex> lock(drawableMutex);
     if (!frameView.selection.widescreen || !frameView.valid) return false;
-    sceneAspect = frameView.aspect;
+    // A guest projection request cannot override geometry already consumed
+    // by this output image (including a retained paused world).
+    if (!sceneAspectConsumed) sceneAspect = frameView.aspect;
     return true;
 }
 inline double SceneAspect() {
     std::lock_guard<std::mutex> lock(drawableMutex);
     return sceneAspect;
+}
+inline SceneAspectDecision GetSceneAspectDecision(bool imageDirty) {
+    std::lock_guard<std::mutex> lock(drawableMutex);
+    return {imageDirty, sceneAspectConsumed, sceneAspect};
+}
+struct AppliedScene {
+    double aspect;
+    std::uint32_t sequence;
+    bool imageDirty, sceneAspectConsumed;
+    double sceneAspect;
+};
+inline void PublishAppliedSceneAspect(double aspect, const SceneAspectDecision &decision) {
+    std::lock_guard<std::mutex> lock(drawableMutex);
+    appliedSceneDecision = decision;
+    appliedSceneAspect.store(aspect, std::memory_order_relaxed);
+    copySequence.fetch_add(1, std::memory_order_relaxed);
+}
+inline AppliedScene GetAppliedScene() {
+    // The frame mutex pairs the selected inputs with this layout application.
+    std::lock_guard<std::mutex> lock(drawableMutex);
+    return {appliedSceneAspect.load(std::memory_order_relaxed),
+        copySequence.load(std::memory_order_relaxed),
+        appliedSceneDecision.imageDirty, appliedSceneDecision.consumed,
+        appliedSceneDecision.aspect};
 }
 inline const char *AspectName(Aspect aspect) {
     switch (aspect) {
@@ -160,13 +215,17 @@ inline std::string GetConfigJSON() {
     if (s.inputSource == InputSource::SDL)
         out << ",\"controller_guid\":" << JSONString(s.controllerGuid)
             << ",\"controller_path\":" << JSONString(s.controllerPath);
-    out << "}}";
+    out << "}";
+    // Preserve the canonical legacy/default-on bytes used by existing tapes.
+    if (DiagnosticRecordingSupported && !s.diagnosticRecording) out << ",\"diagnostic_recording\":false";
+    out << "}";
     return out.str();
 }
 inline std::string Identity() {
     const auto &s = Get();
     if (s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
-        s.inputSource == InputSource::Auto && s.gamepadIndex == 0) return "pspllr.mods.native.v1";
+        s.inputSource == InputSource::Auto && s.gamepadIndex == 0 &&
+        (!DiagnosticRecordingSupported || s.diagnosticRecording)) return "pspllr.mods.native.v1";
     return GetConfigJSON();
 }
 inline bool Parse(std::string input, Selection &out) {
@@ -210,6 +269,8 @@ inline bool Parse(std::string input, Selection &out) {
             }
         } else if (key=="resizable") { if (!boolean(v,candidate.resizable)) return false;
         } else if (key=="widescreen") { if (!boolean(v,candidate.widescreen)) return false;
+        } else if (key=="diagnostic_recording") { if (!boolean(v,candidate.diagnosticRecording) ||
+                (candidate.diagnosticRecording && !DiagnosticRecordingSupported)) return false;
         } else if (key=="internal_resolution") { if (!integer(v,candidate.internalResolution,1,4)) return false;
         } else if (key=="supersampling") { if (!integer(v,candidate.supersampling,1,SupersamplingSupported?2:1)) return false;
         } else if (key=="input") {
@@ -250,6 +311,9 @@ inline bool Parse(std::string input, Selection &out) {
             std::strcmp(Target,"mhx-ulus10068-v1.01"))) return false;
     out=candidate;
     return true;
+}
+inline std::string DiagnosticMode(const std::string &requested) {
+    return requested == "auto" ? (Get().diagnosticRecording ? "record" : "off") : requested;
 }
 inline bool Load(const std::string &path, bool vsh) {
     selection=Selection{}; configPath.clear(); BeginFrame(480,272);

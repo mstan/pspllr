@@ -242,6 +242,10 @@ def apply(files, root, *, source_identity=None):
         raise ValueError('diagnostics currently require native movie/ATRAC owned image entry')
     if 'original = false' not in files['Core/HLE/PspllrServices.h']:
         raise ValueError('original ATRAC diagnostic profile is not qualified')
+    # This capability belongs only to a build with the actual recorder linked.
+    files['Core/PspllrMods.h'] = replace_once(files['Core/PspllrMods.h'],
+        'inline constexpr bool DiagnosticRecordingSupported = false;',
+        'inline constexpr bool DiagnosticRecordingSupported = true;')
     fingerprint = hashlib.sha256()
     fingerprint.update(b'pspllr_playtest.py\0'+hashlib.sha256(Path(__file__).read_bytes()).digest())
     for name, data in sorted(files.items()):
@@ -371,13 +375,13 @@ def apply(files, root, *, source_identity=None):
 
     main=files['headless/Headless.cpp']
     main=replace_once(main,'namespace PspllrEntry {','#include "Core/PspllrPlaytest.h"\nnamespace PspllrEntry {')
-    main=replace_once(main,'    int port = 0;', '    std::string diagnosticMode="record",diagnosticRecord,diagnosticReplay,diagnosticResult;\n    bool diagnosticCandidate=false;\n    int port = 0;')
+    main=replace_once(main,'    int port = 0;', '    std::string diagnosticMode="auto",diagnosticRecord,diagnosticReplay,diagnosticResult;\n    bool diagnosticCandidate=false;\n    int port = 0;')
     main=replace_once(main,'"wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target"};','"wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target", "diagnostic_mode", "diagnostic_record", "diagnostic_replay", "diagnostic_result", "diagnostic_candidate"};')
     marker='    if (s.bootTarget != "image" && s.bootTarget != "vsh") return false;'
     main=replace_once(main,marker,marker+'''\n    if(!Text(root,"diagnostic_mode",s.diagnosticMode,false)||!Text(root,"diagnostic_record",s.diagnosticRecord,false)||!Text(root,"diagnostic_replay",s.diagnosticReplay,false)||!Text(root,"diagnostic_result",s.diagnosticResult,false))return false;
     for(auto n:root)if(!strcmp(n->key,"diagnostic_candidate")){if(n->value.getTag()!=JSON_TRUE&&n->value.getTag()!=JSON_FALSE)return false;s.diagnosticCandidate=n->value.getTag()==JSON_TRUE;}
     if(s.diagnosticMode!="off" && (s.bootTarget!="image"||PspllrServices::original||PspllrServices::originalMovie))return false;
-    if(s.diagnosticMode!="record"&&s.diagnosticMode!="replay"&&s.diagnosticMode!="off")return false;
+    if(s.diagnosticMode!="auto"&&s.diagnosticMode!="record"&&s.diagnosticMode!="replay"&&s.diagnosticMode!="off")return false;
     if(s.diagnosticMode=="replay" && (!s.press.empty()||s.diagnosticReplay.empty()||s.diagnosticResult.empty()))return false;
 ''')
     marker='    if (!Report(s, "started", 0)) return 2;'
