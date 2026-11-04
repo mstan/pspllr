@@ -7,21 +7,33 @@ from pspllr_mods import catalog, resolve_selection, migrate_selection
 
 
 class ModSelectionTests(unittest.TestCase):
-    def test_native_defaults_and_opt_in_ssaa(self):
+    def test_native_quality_defaults_and_fresh_fit_for_mhx(self):
         for target in ('xmb','mhx-ulus10068-v1.01'):
             value = resolve_selection(target)
             self.assertEqual((value['resizable'],value['internal_resolution'],
-                              value['supersampling'],value['widescreen']), (True,1,1,False))
+                              value['supersampling'],value['widescreen']), (True,1,1,target=='mhx-ulus10068-v1.01'))
             self.assertEqual(value['input'],dict(source='auto',gamepad_index=0))
+            self.assertEqual(value['aspect'],'adaptive')
             self.assertTrue(all(x['enabled_by_default'] is False for x in catalog(target)['features']
-                                if x['id'] != 'psp.diagnostics.recording'))
+                                if x['id'] not in ('psp.diagnostics.recording','mhx.enhancement.widescreen')))
             self.assertIn('psp.rendering.supersampling',[x['id'] for x in catalog(target)['features']])
             selected={'psp.rendering.supersampling':dict(enabled=True)}
             quality=resolve_selection(target,selected)
             self.assertEqual((quality['supersampling'],quality['internal_resolution'],
-                              quality['widescreen'],quality['resizable']),(2,1,False,True))
+                              quality['widescreen'],quality['resizable']),(2,1,target=='mhx-ulus10068-v1.01',True))
             selected['psp.rendering.supersampling']['enabled']=False
             self.assertEqual(resolve_selection(target,selected)['supersampling'],1)
+
+    def test_saved_widescreen_choices_override_fresh_fit_default(self):
+        target='mhx-ulus10068-v1.01'
+        for enabled in (False,True):
+            for aspect in ('adaptive','16:9','21:9','32:9'):
+                with self.subTest(enabled=enabled,aspect=aspect):
+                    state={'mhx.enhancement.widescreen':dict(enabled=enabled,options=dict(aspect=aspect))}
+                    before=copy.deepcopy(state)
+                    value=resolve_selection(target,state)
+                    self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
+                    self.assertEqual(state,before)
 
     def test_diagnostic_recording_default_legacy_and_saved_off(self):
         target='mhx-ulus10068-v1.01';identity='psp.diagnostics.recording'

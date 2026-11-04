@@ -11,6 +11,13 @@ hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
 
+**New Source61 owner feedback, November4:** follow
+[the presentation follow-up](docs/handoffs/PSPLLR-PRESENTATION-FOLLOWUP-20261104.md)
+for the Start overlay/menu, Spark Mandrill left boundary and content-qualified
+weapon-get/stage-select/boss-reveal framing, dialogue punctuation, Launch Octopus entry/stability and Storm Eagle clouds. Native06 fixes the reached presentation/entry issues, including actual paused resize with frozen physical history and the reproduced early Launch sky exit. Native06 is open for owner play; final source/archive/replay/private delivery gates remain pending. Source60 remains the delivered ZIP until replacement verification. Keep
+the owner's live run/profile untouched; use separate muted captures and retain
+pillarboxing where the original scene has no useful wider content.
+
 **Active owner bug queue, November4:** the picture-layout flicker and full-width
 pause veil remain explicitly owner accepted. B1's premature boss activation is
 fixed by the authored native encounter predicate; actual15 reaches combat with

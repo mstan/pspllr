@@ -155,18 +155,35 @@ class HostControls(unittest.TestCase):
                     self.assertEqual(progress.read_bytes(),b'preserve progress')
                     self.assertEqual(module.read_bytes(),b'explicit VSH input double')
 
-    def test_catalog_native_defaults_and_mod_owned_choices(self):
+    def test_catalog_fresh_fit_defaults_and_mod_owned_choices(self):
         text=launcher.catalog_text('mhx-ulus10068-v1.01',state())
         self.assertIn(launcher.hx('psp.rendering.supersampling'),text)
         self.assertTrue(all(not row['enabled_by_default'] for row in catalog('mhx-ulus10068-v1.01')['features']
-                            if row['id']!='psp.diagnostics.recording'))
+                            if row['id'] not in ('psp.diagnostics.recording','mhx.enhancement.widescreen')))
         self.assertIn(launcher.hx('Fit to screen'),text)
         self.assertNotIn(launcher.hx('mhx.enhancement.widescreen'),launcher.catalog_text('xmb',state()))
         self.assertIn('cover '+launcher.hx('assets/img/boxart.jpg'),launcher.catalog_text('mhx-ulus10068-v1.01',state(),'assets/img/boxart.jpg'))
         with self.assertRaises(ValueError):launcher.catalog_text('xmb',state(),'assets/img/boxart.jpg')
         resolved=resolve_selection('mhx-ulus10068-v1.01')
-        self.assertEqual((resolved['resizable'],resolved['widescreen'],resolved['internal_resolution'],resolved['supersampling']),(True,False,1,1))
+        self.assertEqual((resolved['resizable'],resolved['widescreen'],resolved['internal_resolution'],resolved['supersampling']),(True,True,1,1))
+        self.assertEqual(resolved['aspect'],'adaptive')
+        wide_line=next(x for x in text.splitlines() if x.startswith('feature '+launcher.hx('mhx.enhancement.widescreen')+' '))
+        self.assertTrue(wide_line.endswith(' 1'))
         self.assertNotIn(launcher.hx('psp.presentation.resizable'),text)
+
+    def test_saved_widescreen_off_and_aspect_survive_ui_roundtrip(self):
+        target='mhx-ulus10068-v1.01';identity='mhx.enhancement.widescreen'
+        for enabled in (False,True):
+            for aspect in ('adaptive','16:9','21:9','32:9'):
+                with self.subTest(enabled=enabled,aspect=aspect),tempfile.TemporaryDirectory() as folder:
+                    selected={identity:dict(enabled=enabled,options=dict(aspect=aspect))}
+                    value=state();value['mods']=copy.deepcopy(selected)
+                    line=next(x for x in launcher.catalog_text(target,value).splitlines() if x.startswith('feature '+launcher.hx(identity)+' '))
+                    self.assertTrue(line.endswith(' '+str(int(enabled))))
+                    path=Path(folder)/'result';path.write_text(result_text(target,mods=selected),encoding='utf-8')
+                    returned=launcher.read_result(path,target)
+                    self.assertEqual(returned['mods'][identity],selected[identity])
+                    self.assertEqual(value['mods'],selected)
 
     def test_real_typed_choices_roundtrip_and_missing_rows_reject(self):
         selected={'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
