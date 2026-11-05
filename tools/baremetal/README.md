@@ -241,3 +241,59 @@ small pyelftools installation remain under the workspace's ignored
 under the research worktree's ignored `artifacts/debug-symbol-pilot`. They are
 retained fixtures/evidence, not release assets. No game, firmware, graphics,
 audio or hardware session was launched.
+
+### Qualified continuation
+
+The owned compiler adapter now supplies the missing `bvfl`/`bvtl` likely flags
+after verifying and importing the unchanged pinned donor files. This also fixes
+decode references imported by its emitter. The current native branch-condition
+guard is unchanged. `tools/pspref/xmb_aot_branch_check.py` compiles original-flag
+and corrected donor bodies against actual extracted adopted interpreter branch
+and delay helpers. Across 24,576 executed register/memory cases, the original
+flags produce exactly 6,144 wrong untaken-delay results and the correction
+produces zero. All 128 native selections still reject the unadapted condition.
+The cases include the Melodie branch encoding, all four branch forms, both
+forward target shapes, register/store delay effects and varied register values.
+Of the total, 6,144 cases cover reserved selectors 6/7 for emulator compatibility
+only; they establish no hardware behavior. Reference PC, delay and one-cycle
+fixture charging are checked, but the donor's emitted functions have no cycle
+model. Native branch admission and its full cycle qualification remain open in
+`beads-tud.32`. No player runtime was rebuilt or changed.
+
+```powershell
+python -B tools/pspref/xmb_aot_branch_check.py --source-root <retained-adopted-checkout> --compiler-donor <pinned-compiler-checkout> --compiler <g++> --output <fresh-private-output>
+```
+
+`relocation_code_pointers()` additionally scans section-backed PSP `R_MIPS_32`
+records **without reading symbols**. It requires file-backed non-code source
+bytes, original ELF program-header indices and aligned, file-backed executable
+section targets. Duplicate/overlapping relocation writes are withheld instead
+of applying a partial relocation model. `--relocation-pointers` adds these
+observations to the symbol importer's output; the underlying collector also
+accepts stripped PRXs. Results are block candidates, not inferred functions.
+
+| Input | Exact sized entry targets | Additional entries beyond direct links and module entry | Interior block targets | Code targets outside accepted extents |
+|---|---:|---:|---:|---:|
+| Puzzle Bobble Pocket | 30 | 24 | 223 | 15 |
+| Melodie | 684 | 620 | 895 | 13 |
+
+Thus 644 additional function entries have independent pointer evidence in this
+corpus. All 3,963 admitted pointer records agree with the existing pinned PRX
+relocator. Removing each actual symbol table leaves the predictions unchanged;
+symbols label them afterward. The 1,118 interior targets remain block evidence
+without shortening host functions, and the 28 targets outside accepted extents
+remain unverified. No candidate is automatically registered or executed. There
+are still 644 sized entries outside the direct-link/module/pointer union; this
+is a finite corpus result, not a whole-game or general-finder completion count.
+
+All 3,864 donor bodies were also emitted with original and corrected flags.
+Only the single expected Melodie body changes; all other body hashes match.
+Fourteen importer/pointer tests and ten existing CPU/overlay controls pass;
+one optional current-runtime policy fixture is unavailable and skipped.
+The final aggregate and exact private evidence identities are in
+[PSP-DEBUG-SYMBOL-QUALIFICATION-20261105.json](../../docs/reference-results/PSP-DEBUG-SYMBOL-QUALIFICATION-20261105.json).
+The private corpus check remains under `artifacts/debug-symbol-pilot`, with its
+final outputs in `artifacts/pointer-discovery-final`; executed branch evidence
+is in `artifacts/vfpu-branch-check-final`. This qualifies useful offline discovery
+and the metadata correction, not new native instruction admission, hardware
+accuracy, gameplay behavior or a performance improvement.

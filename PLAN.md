@@ -716,6 +716,15 @@ and `beads-tud.31`. It adds qualified offline function-symbol input and identifi
 a guarded donor branch-likely metadata defect. It changes no product runtime,
 delivery acceptance counts or consumer/counterpart queue.
 
+The same research continuation corrects the owned adapter's VFPU likely metadata
+with 24,576 executed checks (6,144 old-result failures, zero corrected failures)
+while retaining native rejection. Symbol-independent R_MIPS_32 evidence adds
+644 confirmed entry targets beyond direct links/module entry across the two
+samples; 1,118 interior targets stay block evidence and 28 targets stay unverified.
+`beads-tud.33` owns that finite discovery qualification; `beads-tud.32` retains
+the native-admission/cycle obligation. Details and evidence are in the same
+tooling notes. No player rebuild, product gate or performance win is claimed.
+
 The [pre-refactor plan](PLAN-HISTORY-THROUGH-20261101.md) retains every prior line,
 receipt identity, rejected experiment, protected path and superseded decision.
 Its original bytes are preserved after an archive banner; original SHA256:

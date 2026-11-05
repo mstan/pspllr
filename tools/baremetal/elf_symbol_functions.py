@@ -15,8 +15,92 @@ import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
+import struct
 
 from elftools.elf.elffile import ELFFile
+
+
+def relocation_code_pointers(data: bytes, base: int) -> dict:
+    """Find section-backed PSP R_MIPS_32 code pointers without consulting symbols.
+
+    These are block candidates, never automatically function-walk roots. Only
+    allocated non-executable source bytes and executable target bytes qualify.
+    Overlapping relocation writes are excluded rather than partially relocated.
+    """
+    if type(base) is not int or base & 3 or not 0 <= base <= 0xffffffff:
+        raise ValueError('Require an aligned unsigned 32-bit load bias')
+    elf = ELFFile(BytesIO(data))
+    if elf.elfclass != 32 or not elf.little_endian or elf['e_machine'] != 'EM_MIPS' or elf['e_type'] != 0xffa0:
+        raise ValueError('Pointer discovery requires little-endian ELF32 PSP PRX')
+    segments = list(elf.iter_segments())
+    loads = [s for s in segments if s['p_type'] == 'PT_LOAD']
+    for s in loads:
+        if (s['p_filesz'] > s['p_memsz'] or s['p_offset'] + s['p_filesz'] > len(data) or
+                base + s['p_vaddr'] + s['p_memsz'] > 0x100000000):
+            raise ValueError('Invalid pointer-discovery PT_LOAD bounds')
+    for n, left in enumerate(loads):
+        for right in loads[n+1:]:
+            if left['p_memsz'] and right['p_memsz'] and left['p_vaddr'] < right['p_vaddr'] + right['p_memsz'] and right['p_vaddr'] < left['p_vaddr'] + left['p_memsz']:
+                raise ValueError('Overlapping pointer-discovery PT_LOAD extents')
+    if any(s['p_type'] in (0x700000a0, 0x700000a1) for s in segments):
+        raise ValueError('Only section-backed PSP relocations are supported here')
+    sections = list(elf.iter_sections())
+    records = []; writes = Counter()
+    for section_index, section in enumerate(sections):
+        if section['sh_type'] != 0x700000a0:
+            continue
+        if section['sh_size'] % 8 or section['sh_entsize'] != 8:
+            raise ValueError('Invalid PSP relocation record size')
+        if section['sh_offset'] + section['sh_size'] > len(data):
+            raise ValueError('PSP relocation records exceed the file')
+        for offset in range(0, section['sh_size'], 8):
+            site_offset, info = struct.unpack_from('<II', data, section['sh_offset'] + offset)
+            kind, source_index, target_index = info & 255, (info >> 8) & 255, (info >> 16) & 255
+            if kind in (0, 7):
+                continue
+            if any(i >= len(segments) or segments[i]['p_type'] != 'PT_LOAD' for i in (source_index, target_index)):
+                raise ValueError('PSP relocation references a non-load program header')
+            source = segments[source_index]
+            if site_offset + 4 > source['p_memsz']:
+                raise ValueError('PSP relocation write exceeds source segment')
+            site = source['p_vaddr'] + site_offset
+            writes.update(range(site, site + 4))
+            if kind == 2:
+                records.append((section_index, offset // 8, site, site_offset, source_index, target_index))
+    rejected = Counter(); candidates = []
+    for section_index, record_index, site, site_offset, source_index, target_index in records:
+        source = segments[source_index]
+        source_sections = [s for s in sections if s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 2 and
+                           s['sh_addr'] <= site < site + 4 <= s['sh_addr'] + s['sh_size'] and
+                           s['sh_offset'] + site - s['sh_addr'] == source['p_offset'] + site_offset]
+        if site_offset + 4 > source['p_filesz'] or len(source_sections) != 1 or source_sections[0]['sh_flags'] & 4:
+            rejected['not_file_backed_noncode_source'] += 1
+            continue
+        if any(writes[a] != 1 for a in range(site, site + 4)):
+            rejected['overlapping_relocation_write'] += 1
+            continue
+        addend = struct.unpack_from('<I', data, source['p_offset'] + site_offset)[0]
+        target_relative = (addend + base + segments[target_index]['p_vaddr']) & 0xffffffff
+        target_relative -= base
+        target_sections = [s for s in sections if s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 6 == 6 and
+                           s['sh_addr'] <= target_relative < target_relative + 4 <= s['sh_addr'] + s['sh_size']]
+        target_loads = [s for s in loads if s['p_flags'] & 1 and
+                        s['p_vaddr'] <= target_relative < target_relative + 4 <= s['p_vaddr'] + s['p_filesz']]
+        if (target_relative & 3 or len(target_sections) != 1 or len(target_loads) != 1 or
+                target_sections[0]['sh_offset'] + target_relative - target_sections[0]['sh_addr'] !=
+                target_loads[0]['p_offset'] + target_relative - target_loads[0]['p_vaddr']):
+            rejected['not_aligned_executable_file_bytes'] += 1
+            continue
+        candidates.append(dict(site=f'{base + site:08x}', target=f'{base + target_relative:08x}',
+                               source_section=source_sections[0].name,
+                               relocation_section_index=section_index, relocation_record_index=record_index,
+                               source_program_header=source_index, address_program_header=target_index))
+    candidates.sort(key=lambda c: (c['target'], c['site'], c['relocation_section_index'], c['relocation_record_index']))
+    if len(candidates) + sum(rejected.values()) != len(records):
+        raise AssertionError('Pointer accounting does not reconcile')
+    return dict(candidates=candidates, r32_records=len(records), rejected=dict(sorted(rejected.items())),
+                unique_targets=len({c['target'] for c in candidates}),
+                authority='Relocation-backed block candidates; no automatic function boundaries or registration')
 
 
 def extract(data: bytes, base: int, symbol_values: str) -> dict:
@@ -111,8 +195,12 @@ def main() -> None:
     parser.add_argument('--base', required=True, type=lambda v: int(v, 0), help='Additive load bias; use 0 for ET_EXEC at linked addresses')
     parser.add_argument('--symbol-values', required=True, choices=['section-relative', 'virtual'])
     parser.add_argument('--output', required=True, type=Path, help='New private output; never overwrites')
+    parser.add_argument('--relocation-pointers', action='store_true', help='Also export symbol-independent PSP R_MIPS_32 block candidates')
     args = parser.parse_args()
-    result = extract(args.elf.read_bytes(), args.base, args.symbol_values)
+    data = args.elf.read_bytes()
+    result = extract(data, args.base, args.symbol_values)
+    if args.relocation_pointers:
+        result['relocation_pointers'] = relocation_code_pointers(data, args.base)
     with args.output.open('x', encoding='utf-8', newline='\n') as stream:
         json.dump(result, stream, indent=2)
         stream.write('\n')
