@@ -483,6 +483,10 @@ def run(args):
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
     session=dict(schema='pspllr.session.v1',cpu_policy='aot-with-residual',services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=0,wall_seconds=180 if unattended else 0,guest_seconds=90 if unattended else 0,boot_target='vsh' if args.target=='xmb' else 'image')
+    if args.target=='mhx-ulus10068-v1.01':
+        # AppImages are read-only. Keep recordings with writable player data,
+        # including on Windows, instead of beside the installed executable.
+        session['diagnostic_record']=str(private_path(profile/'diagnostics'))
     if unattended:
         # Verify the actual UI-launched consumer through its existing capture
         # field; no debugger or automation output escapes this fresh launch.
