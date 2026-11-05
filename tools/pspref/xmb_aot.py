@@ -162,12 +162,17 @@ def donor(root):
         module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
     # The pinned decoder omits the two VFPU likely forms. Updating its metadata
     # also fixes decode references already imported by emitc, without editing
-    # checksum-pinned donor files. Native VFPU branch admission stays guarded.
+    # checksum-pinned donor files. Reserved VFPU branch selectors stay guarded.
     sys.modules['allegrex'].LIKELY.update(('bvfl','bvtl'))
     return sys.modules['allegrex'],sys.modules['emitc'],files
 
 
 def branch_condition(instruction,decoder,emitter):
+    if instruction.op in ('bvf','bvt','bvfl','bvtl'):
+        cc=(instruction.word>>18)&7
+        if cc>=6:raise ValueError('Reserved VFPU branch condition selector')
+        bit=f'((mips->vfpuCtrl[VFPU_CTRL_CC] >> {cc}) & 1u)'
+        return bit if instruction.op.startswith('bvt') else '!'+bit
     condition=emitter.branch_cond(instruction).replace('c->','mips->') if instruction.flow==decoder.BRANCH else 'true'
     if 'RT_' in condition:raise ValueError('Unadapted branch helper')
     return condition

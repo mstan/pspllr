@@ -32,7 +32,7 @@ def run(args):
     reference='\n'.join(body(text,name) for name in [
         'static inline void DelayBranchTo(', 'static inline void SkipLikely(', 'void Int_VBranch('])
     decoder,emitter,pins=donor(args.compiler_donor)
-    generated=[];cases=[];guarded=0
+    generated=[];cases=[];guarded=0;admitted=0
     for kind in range(4):
         for cc in range(8):
             for slot in [0x24420001,0xac820000]:  # addiu v0,v0,1 / sw v0,0(a0)
@@ -44,9 +44,11 @@ def run(args):
                     if item.likely!=(kind>=2):raise ValueError('Incorrect qualified likely metadata')
                     try:branch_condition(item,decoder,emitter)
                     except ValueError as error:
-                        if str(error)!='Unadapted branch helper':raise
+                        if cc<6 or str(error)!='Reserved VFPU branch condition selector':raise
                         guarded+=1
-                    else:raise ValueError('VFPU branch bypassed current native admission guard')
+                    else:
+                        if cc>=6:raise ValueError('Reserved selector admitted')
+                        admitted+=1
                     for legacy in [True,False]:
                         if legacy:decoder.LIKELY.difference_update(('bvfl','bvtl'))
                         try:
@@ -148,13 +150,13 @@ int main() {
         raise ValueError('Unexpected executed branch accounting')
     if pin(source)!=reference_pin:raise ValueError('Reference source changed during the check')
     record=dict(schema='pspllr.vfpu-branch-metadata-check.v1',status='passed',**totals,
-                guarded_native_selections=guarded,reference=reference_pin,compiler_sources=pins,
+                guarded_native_selections=guarded,admitted_native_selections=admitted,reference=reference_pin,compiler_sources=pins,
                 producer=pin(Path(__file__)),adapter=pin(Path(__file__).with_name('xmb_aot.py')),
                 source=pin(cpp),executable=pin(out/'check.exe'),command=command,
                 limitations=['Shared PPSSPP ancestry; no independent hardware qualification.',
                              'Selectors 6 and 7 are reserved and checked for emulator compatibility only.',
                              'Reference PC/delay/fixture-cycle effects checked; emitted donor functions have no cycle model.',
-                             'No native VFPU branch admitted; all 128 selections retain the existing guard.',
+                             'Native branch cycles are qualified separately by the actual AOT-group check.',
                              'Authored scalar delay slots only; no control instruction in a delay slot.'])
     write(out/'receipt.json',record)
     print(json.dumps({key:record[key] for key in ['status','cases','legacy_mismatches','fixed_mismatches','guarded_native_selections']}))

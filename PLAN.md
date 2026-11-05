@@ -9,7 +9,46 @@ it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 Read [NORTH-STAR.md](NORTH-STAR.md) before resuming. Historical next-action and
 hold instructions are superseded by this plan.
 
-## Outstanding work - read first
+## Debug symbol runtime and discovery burndown
+
+Owner-authorized November 5 under `beads-tud.34`: explore every follow-on area
+from the debugging.games PSP pilot and carry accepted changes through useful
+consumer validation and the next applicable release. This is the active queue
+for this research branch; the other product queues below remain preserved.
+Work solo. Reuse existing evidence and checks; prepared tools, archive counts,
+static emission and source agreement do not count as runtime qualification.
+
+| ID | Work area | State | Acceptance and remaining scope |
+|---|---|---|---|
+| D1 / `.34.1` | Actual discovery integration | Accepted | Toolkit `discover` and checked `compile` consume exact ELF/profile inputs through the pinned corrected compiler: 621 Puzzle and 3,243 Melodie functions translate. Forged extents/tables, changed ELF/compiler bytes and implicit title-hook names are controlled. Owned encrypted MHX rejects safely; its reached-code route remains required. |
+| D2 / `.34.2` | Explain discovery gaps | Accepted disposition | All 28 outside targets are exact module import stubs. All 644 residual entries have individual records: 50 HI/LO relocation associations, 594 without examined static references. The 66 encoded pairs match relocated values; only 12 are adjacent. Nonadjacent dataflow and residual reachability remain unverified. No guessed sizes or interior hardcaps. |
+| D3 / `.34.3` | DWARF and runtime contracts | Accepted bounded contracts | All 255 concrete debug ranges match sized symbol extents after normalization. Three selected ABI layouts compile against actual reference structs. Original memcpy/strlen/strtol routines match native groups on 370 independent MIPS reference pairs, including full GPR/HI/LO/32MiB RAM and eight errno cases. Hardware, devices and other SDK contracts remain outside qualification. |
+| D4 / `.34.4`, existing `.32` | VFPU conditions and cycles | Accepted correction | Actual cached/uncached AOT groups match adopted interpreter/block/cycle logic on 442,368 pairs; 128 reserved-selector guards and 1,922 execution barriers pass. Selectors 0–5 admitted by default, 6/7 retain fallback. Original metadata rejection probe exposes 6,144 legacy errors and zero corrected errors. Source-profile cycles are qualified, physical clocks are not. |
+| D5 / `.34.5` | Broader debug corpus | Accepted finite survey: 39/39 | 115 ELF files deduplicate to 109 inputs: 107 symbol/decoder probes, two stripped dispositions. 16,595,851 words decode with zero invalid results; 525 VFPU-likely words. Both linker maps and PBP containers inspected; mixed map rows cannot become blanket function roots. Legacy .debug is distinct from qualified DWARF2+ evidence. |
+| D6 / `.34.6` | Integration and delivery | In progress | Deliver toolkit 0.2.1 for Windows/Linux through standalone bundled-Python, source/license, archive, private remote readback and Nextcloud-copy gates. Existing PSP Menu and MHX player packages remain unchanged. Preserve saves/settings and one current asset per product/platform. |
+
+**Accepted areas: 5/6; release delivery remains.** The
+[content-pinned result record](docs/reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
+retains decisions and private evidence identities. Remaining limits include 594
+static-reference-unverified entries, nonadjacent HI/LO dataflow, 1,118 interior
+block targets, two stripped inputs and untested library/device contracts. These
+are scope limits, not proof of dead code, general runtime completion, whole-game
+accuracy or a performance improvement. Existing full-tree policy failures remain
+six stubs/two purity findings in baseline files; this scoped toolkit release does
+not claim those gates pass.
+
+Execute D1 and D2 with the existing two samples first. D5 acquisition/content
+inspection may proceed independently with bounded I/O/storage while builds wait.
+Then use qualified debug metadata for a few executable D3 contracts and complete
+D4's measured decision. Newly demonstrated defects enter the owning row; do not
+grow a generic instrumentation project. Keep source/binary identities and raw
+private evidence in the existing artifacts, with concise aggregate results in
+the repository and Beads. Commit and publish coherent validated decisions.
+When all rows pass, D6 includes cutting and delivering the release automatically;
+release-ready is not completion. Current player packages remain authoritative
+until their replacements have passed the normal gates.
+
+## Existing product work
 
 **New 0.2 video feedback, November 5:** follow
 [the three-item feedback queue](docs/handoffs/PSPLLR-VIDEO-FEEDBACK-20261105.md)

@@ -104,6 +104,8 @@ def relocation_code_pointers(data: bytes, base: int) -> dict:
 
 
 def extract(data: bytes, base: int, symbol_values: str) -> dict:
+    if data[:4]!=b'\x7fELF':
+        raise ValueError('Require a plaintext ELF; encrypted PSP executables and containers need prior unpacking/decryption')
     if type(base) is not int or not 0 <= base <= 0xffffffff or base & 3:
         raise ValueError('Require an aligned unsigned 32-bit load bias')
     if symbol_values not in ('section-relative', 'virtual'):
@@ -196,11 +198,15 @@ def main() -> None:
     parser.add_argument('--symbol-values', required=True, choices=['section-relative', 'virtual'])
     parser.add_argument('--output', required=True, type=Path, help='New private output; never overwrites')
     parser.add_argument('--relocation-pointers', action='store_true', help='Also export symbol-independent PSP R_MIPS_32 block candidates')
+    parser.add_argument('--dwarf', action='store_true', help='Also export explicitly normalized DWARF ranges and structure evidence')
     args = parser.parse_args()
     data = args.elf.read_bytes()
     result = extract(data, args.base, args.symbol_values)
     if args.relocation_pointers:
         result['relocation_pointers'] = relocation_code_pointers(data, args.base)
+    if args.dwarf:
+        from dwarf_evidence import inspect_dwarf
+        result['dwarf'] = inspect_dwarf(data, args.symbol_values)
     with args.output.open('x', encoding='utf-8', newline='\n') as stream:
         json.dump(result, stream, indent=2)
         stream.write('\n')

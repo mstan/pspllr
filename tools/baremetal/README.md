@@ -246,8 +246,8 @@ audio or hardware session was launched.
 
 The owned compiler adapter now supplies the missing `bvfl`/`bvtl` likely flags
 after verifying and importing the unchanged pinned donor files. This also fixes
-decode references imported by its emitter. The current native branch-condition
-guard is unchanged. `tools/pspref/xmb_aot_branch_check.py` compiles original-flag
+decode references imported by its emitter. At that checkpoint the native branch
+guard was unchanged. `tools/pspref/xmb_aot_branch_check.py` compiles original-flag
 and corrected donor bodies against actual extracted adopted interpreter branch
 and delay helpers. Across 24,576 executed register/memory cases, the original
 flags produce exactly 6,144 wrong untaken-delay results and the correction
@@ -297,3 +297,61 @@ final outputs in `artifacts/pointer-discovery-final`; executed branch evidence
 is in `artifacts/vfpu-branch-check-final`. This qualifies useful offline discovery
 and the metadata correction, not new native instruction admission, hardware
 accuracy, gameplay behavior or a performance improvement.
+
+### Completed November 5 follow-on research
+
+The six-row [burndown](../../PLAN.md#debug-symbol-runtime-and-discovery-burndown)
+and [aggregate evidence](../../docs/reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
+record the later decisions separately from the pilot's historical results.
+The toolkit's `discover` and checked `compile` commands now connect the bounded
+importer to the actual pinned compiler. Exact input/profile bytes and compiler
+sources are verified, inputs are frozen, and a neutral input filename prevents
+the donor's implicit basename-selected title hooks. Both original samples
+translate completely through this adapter. This is compiler compatibility;
+the owned encrypted MHX input still requires its normal preparation/capture
+route. Original guest code and maps are excluded from releases.
+
+All 28 previously unexplained targets are exact import stubs. The 644 residual
+entries have individual dispositions: 50 have HI16/LO16 relocation associations
+whose encoded arithmetic matches, and 594 lack examined static references.
+Only 12 of the 66 associated pairs are adjacent. Nonadjacent dataflow and actual
+reachability remain unverified; no candidate acquires an invented function size.
+
+`--dwarf` normalizes section-relative symbol values in an in-memory ELF copy
+before applying debug relocations. All 255 concrete function ranges in the two
+original samples match sized symbol extents, including their ends. Selected
+SysClock, ThreadInfo and controller ABI sizes/offsets compile against the actual
+adopted structures. Reserved controller bytes establish no optional stick
+behavior. Unsupported member expressions remain unqualified.
+
+Original memcpy/strlen and Melodie's `_strtol_r` execute through actual generated
+native groups against an independent Unicorn 2.1.4 MIPS32 reference: all 370
+cases match GPRs, HI/LO and full 32MiB RAM, including eight errno results.
+Unicorn is an optional private research dependency, not a bundled runtime or a
+VFPU/device/timing oracle. Native source-cycle totals are recorded separately.
+
+Valid VFPU branch selectors 0–5 are now admitted by default. The actual cached
+and uncached generator paths match adopted interpreter, block and cycle helpers
+on 442,368 paired cases, with 128 reserved-selector guards and 1,922 barrier
+checks. Selectors 6/7 retain fallback. The earlier donor rejection probe still
+produces 6,144 legacy mismatches and zero corrected mismatches. This qualifies
+source-profile scheduling, not physical PSP clocks. Reproduce with
+`tools/pspref/xmb_aot_native_branch_check.py --help`; the earlier metadata check
+remains independently runnable. Existing player binaries were not replaced.
+
+All 39 listed archives were inspected. The 115 ELF files yield 109 unique
+inputs: 107 sized-symbol/decoder probes and two stripped inputs with no symbol
+boundary authority. All 16,595,851 probed instruction words decode, including
+525 VFPU likely words. Five initially ambiguous PRXs use the actual independent
+ELF loader's section-relative symbol rule. Two linker maps mix code/data/linker
+rows: 26,975 exact function extents corroborate their matching ELF inputs, but
+the maps cannot safely seed every row or another stripped module. Both PBP
+containers hold encrypted PSP payloads; plaintext companions are probed on their
+own identities. Legacy `.debug` sections are distinct from DWARF2+ `.debug_info`;
+the whole corpus's debug types and gameplay are not thereby qualified.
+
+Private fixtures and raw evidence remain under
+`G:/Temp/Codex/psprecomp/debug-symbol-burndown-20261105`. The published aggregate
+pins those records and the relevant producers. Toolkit 0.2.1 bundles pyelftools
+with its license on both platforms; standalone packaging/readback results are
+recorded separately. The six baseline stubs/two purity findings remain visible.

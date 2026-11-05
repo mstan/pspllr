@@ -10,13 +10,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {'game': 'game_input.py', 'overlay': 'game_overlay.py',
             'xmb': 'xmb_delivery_overlay.py', 'native': 'xmb_build.py',
-            'ui': 'pspllr_launcher.py'}
-HELP = """PSPLLR 0.2.0 developer toolkit
+            'ui': 'pspllr_launcher.py', 'discover': 'elf_symbol_functions.py',
+            'compile': 'compile_discovery.py'}
+HELP = """PSPLLR 0.2.1 developer toolkit
 
 Usage: PSPLLR <command> [arguments]
        PSPLLR --framework <checkout> <command> [arguments]
 
   game       Inspect/admit an external owned game input
+  discover   Export checked ELF symbol and relocation discovery evidence
+  compile    Compile checked symbol input with the pinned compiler adapter
   overlay    Emit a qualified title's owned AOT/service/window overlay
   xmb        Prepare the qualified PSP XMB overlay
   native     Build a prepared Windows native runtime (MSVC required)
@@ -43,13 +46,13 @@ def main(argv=None):
     command=argv.pop(0)
     if command in ('version','--version'):
         identity=ROOT/'TOOLKIT-RELEASE.json'
-        print(identity.read_text(encoding='utf-8') if identity.exists() else 'PSPLLR 0.2.0 (source checkout)')
+        print(identity.read_text(encoding='utf-8') if identity.exists() else 'PSPLLR 0.2.1 (source checkout)')
         return 0
     if command=='python':
         if not argv: raise ValueError('python requires a script, -m module or -c expression')
         return subprocess.call([sys.executable,'-B',*argv])
     if command not in COMMANDS: raise ValueError('Unknown command: '+command+'; run PSPLLR --help')
-    script=framework/'tools/pspref'/COMMANDS[command]
+    script=framework/('tools/baremetal' if command=='discover' else 'tools/pspref')/COMMANDS[command]
     sys.path.insert(0,str(script.parent));sys.argv=[str(script),*argv]
     runpy.run_path(str(script),run_name='__main__')
     return 0
