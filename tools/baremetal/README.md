@@ -344,7 +344,7 @@ inputs: 107 sized-symbol/decoder probes and two stripped inputs with no symbol
 boundary authority. All 16,595,851 probed instruction words decode, including
 525 VFPU likely words. Five initially ambiguous PRXs use the actual independent
 ELF loader's section-relative symbol rule. Two linker maps mix code/data/linker
-rows: 26,975 exact function extents corroborate their matching ELF inputs, but
+rows: 26,975 map rows exactly match function extents in their companion ELFs, but
 the maps cannot safely seed every row or another stripped module. Both PBP
 containers hold encrypted PSP payloads; plaintext companions are probed on their
 own identities. Legacy `.debug` sections are distinct from DWARF2+ `.debug_info`;

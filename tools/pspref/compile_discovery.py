@@ -7,6 +7,7 @@ not qualify a playable game, unknown pointer extents, guest cycles or hardware.
 """
 import argparse
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import runpy
@@ -35,6 +36,11 @@ def run(args):
     for key in ['schema','input_sha256','input_bytes','image_base','symbol_values','functions','summary','jumptables']:
         if profile.get(key)!=canonical[key]:raise ValueError('Discovery differs from the exact ELF: '+key)
     if not canonical['functions']:raise ValueError('No sized functions authorized for compilation')
+    from elftools.elf.elffile import ELFFile
+    module=ELFFile(BytesIO(raw)).get_section_by_name('.rodata.sceModuleInfo')
+    if (module is None or module['sh_type']!='SHT_PROGBITS' or not module['sh_flags']&2 or
+            module['sh_size']<52 or module['sh_offset']+module['sh_size']>len(raw)):
+        raise ValueError('Compiler requires file-backed PSP module information; discovery alone cannot supply it')
     # Load the checksum-verified adapter first. The actual driver imports these
     # same module objects, including the qualified VFPU likely correction.
     donor(root)

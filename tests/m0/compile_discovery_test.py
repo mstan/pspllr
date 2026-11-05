@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import struct
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -15,13 +16,25 @@ from elf_symbol_functions import extract
 from elf_symbol_functions_test import fixture
 
 
+def module_fixture():
+    raw=bytearray(fixture())
+    names=b'\0.text\0.symtab\0.strtab\0.shstrtab\0.rodata.sceModuleInfo\0'
+    raw[0x240:0x240+len(names)]=names
+    struct.pack_into('<H',raw,44,2);struct.pack_into('<H',raw,48,6)
+    struct.pack_into('<8I',raw,84,1,0x1a0,0x100,0,52,52,6,4)
+    struct.pack_into('<10I',raw,0x300+5*40,33,1,2,0x100,0x1a0,52,0,0,4,0)
+    struct.pack_into('<I',raw,0x300+4*40+20,len(names))
+    struct.pack_into('<I',raw,0x100,0x03e00008)  # jr ra; nop
+    return bytes(raw)
+
+
 class CompileDiscoveryTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.elf=self.root/'UCUS98653.elf'
-        self.raw=fixture();self.elf.write_bytes(self.raw)
+        self.raw=module_fixture();self.elf.write_bytes(self.raw)
         self.profile=extract(self.raw,0x08804000,'section-relative')
         self.discovery=self.root/'profile.json'
         self.args=SimpleNamespace(compiler_donor=self.root,elf=self.elf,discovery=self.discovery,output=self.root/'output')
@@ -70,6 +83,14 @@ class CompileDiscoveryTests(unittest.TestCase):
         path=self.root/'recomp/recomp.py';path.parent.mkdir();path.write_bytes(b'changed')
         with patch.object(compile_discovery,'donor'),patch.object(compile_discovery.subprocess,'check_output',return_value=b'original'):
             with self.assertRaisesRegex(ValueError,'Pinned compiler input changed'):compile_discovery.run(self.args)
+        self.assertFalse(self.args.output.exists())
+
+    def test_generic_elf_without_psp_module_info_rejects_before_compiler(self):
+        self.elf.write_bytes(fixture())
+        self.profile=extract(fixture(),0x08804000,'section-relative');self.write_profile()
+        with patch.object(compile_discovery,'donor') as compiler:
+            with self.assertRaisesRegex(ValueError,'PSP module information'):compile_discovery.run(self.args)
+            compiler.assert_not_called()
         self.assertFalse(self.args.output.exists())
 
 

@@ -37,7 +37,8 @@
     "limits": [
       "594 entries have no examined static reference; reachability remains unverified.",
       "50 HI/LO relocation associations: 66 encoded pairs match, 12 adjacent; nonadjacent dataflow unverified.",
-      "Owned encrypted MHX input safely rejected; normal reached-code route remains required."
+      "Owned encrypted MHX input safely rejected; normal reached-code route remains required.",
+      "Compiler additionally requires file-backed PSP module information; generic MIPS ELF discovery does not imply compile support."
     ]
   },
   "dwarf": {
@@ -392,7 +393,7 @@
   "tests": {
     "importer_pointer": 14,
     "dwarf": 3,
-    "compile_guard": 3,
+    "compile_guard": 4,
     "actual_compiler_samples": 2,
     "owner_game_input_rejection": true
   },
@@ -465,8 +466,8 @@
       "sha256": "78b61b7c6e0ac46f77d39557f26b60e01465e75e3c478a52778d371b1470d6ff"
     },
     "tools/pspref/compile_discovery.py": {
-      "bytes": 4021,
-      "sha256": "a376cb9ed3844066706f536db10593046c501e52a0d44e021b6cbce48ecc5f0b"
+      "bytes": 4458,
+      "sha256": "b45a68b9bd8c37fb34bda628b6ee4c528535604e5b6db968d3adefd4bf0bad5f"
     },
     "tools/pspref/xmb_aot_native_branch_check.py": {
       "bytes": 13927,

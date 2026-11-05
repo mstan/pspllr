@@ -29,6 +29,8 @@ guessed extents. Relocation pointers inside a function remain block evidence.
 
 `compile` verifies the exact ELF/profile and compiler source identity, freezes
 the inputs and invokes the pinned compiler through the corrected decoder.
+It requires file-backed PSP module information in addition to sized symbols;
+a generic MIPS object without that contract is rejected before compilation.
 The compiler checkout must be revision `ef886b037bf936921835f563e03008dea87dfa3e`
 of the documented GPL donor; it is an external dependency. Generated guest code
 and discovery files stay private. Translation does not establish execution,
