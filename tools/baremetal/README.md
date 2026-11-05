@@ -165,3 +165,79 @@ in `../../docs/HARDWARE_ORACLE.md`. The user's PSP-1000 reports 6.60 ME-1.6;
 PSPLink 3.2.1 transport now works, while semantic probes await a reviewed
 metadata round trip and 6.61 firmware-specific results retain a separate
 exact-profile gate.
+
+## External debug-symbol corpus
+
+`elf_symbol_functions.py` exports explicitly sized function symbols as private,
+offline compiler input. It requires developer-only `pyelftools==0.32` and accepts
+one ELF at a time; it neither downloads inputs nor executes/registers code. The
+output's `image_base`, `functions` and empty `jumptables` fields are compatible
+with the pinned donor compiler's function-input shape. Additional provenance,
+alias and rejection fields preserve the evidence behind each entry.
+
+Both load bias and symbol-address interpretation are required. Do not infer
+symbol interpretation from the PSP ELF type: a PRX may retain section-relative
+symbol values. Confirm the chosen interpretation against module entry/exports,
+relocations or a qualified loaded image. Only aligned, explicitly sized functions
+inside allocated executable sections and exactly one consistent file-backed
+executable load segment are exported. Zero-sized and conflicting entries reject;
+interior symbols never shorten another symbol's declared extent. No guessed
+function ends or jump tables are supplied. Keep input binaries and output maps
+outside version control.
+
+```powershell
+python -B tools/baremetal/elf_symbol_functions.py <private-ELF> --base 0x08804000 --symbol-values section-relative --output <new-private-functions.json>
+python -B tests/m0/elf_symbol_functions_test.py -v
+```
+
+The November 5 [debugging.games PSP](https://debugging.games/PlayStation%20Portable)
+pilot inspected two small archives, not the whole collection. Independent LLVM
+symbol counts and each module's `_start`/entry agreement check the importer.
+The aggregate, content-pinned record is
+[PSP-DEBUG-SYMBOL-PILOT-20261105.json](../../docs/reference-results/PSP-DEBUG-SYMBOL-PILOT-20261105.json).
+
+| Input | Function symbols | Sized accepted entries | Entries without an incoming direct link in the inspected function bodies |
+|---|---:|---:|---:|
+| Puzzle Bobble Pocket ULKS46002 | 623 | 621 | 181 |
+| Melodie, September 2, 2005 | 3,243 | 3,243 | 1,109 |
+
+Puzzle Bobble's `.text` begins at relative `0x40`. Omitting the section origin
+reduces direct-link/sized-symbol matches from 440 to 8 and conflates a raw value
+used in two different sections. Explicit section-relative normalization fixes
+that interpretation; two zero-sized symbols remain excluded. The 1,290 entries
+without incoming direct links are useful independent seeds and discovery checks,
+not proof that a complete finder would miss them or that execution reaches them.
+Callbacks, address-taken functions and unused code need separate classification.
+
+The pinned compiler decodes all 284,731 words in the accepted extents without an
+invalid result and emits all 3,864 function bodies in memory. This proves bounded
+input/translation compatibility only. It establishes neither semantic accuracy,
+runtime coverage, correct jump-table recovery nor performance. Remaining direct
+targets, import stubs and source identities stay in the retained private results.
+
+Melodie also contains a `bvtl` in its VFPU library. The pinned donor decoder omits
+`bvfl`/`bvtl` from its likely set, so it reports ordinary delay-slot behavior.
+PPSSPP's independently inspected branch table and `Int_VBranch` explicitly annul
+the untaken likely delay. **The current PSPLLR native generator rejects the
+donor's unadapted `RT_VFPU_CC` condition and retains interpretation**, so this is
+a confirmed donor metadata defect and a required control before future native
+admission, not an established current player-runtime regression. No runtime
+behavior or game package changed in this pilot.
+The branch comparison is source corroboration from the donor's documented
+PPSSPP ancestry, not independent hardware qualification.
+
+Both inputs have DWARF, but debug relocations need separate qualification before
+using its addresses or layouts as authority. The useful next correctness cases
+are bounded SDK/library callers with known ABI, memory and error effects compared
+against the maintained original/interpreted counterparts. Symbols do not prove
+hardware timing, cache visibility, device semantics or firmware behavior, and
+names alone cannot transfer addresses or semantics into another game/revision.
+
+Nine authored importer tests pass. Existing source-policy checks retain six
+stubs and two purity failures in unchanged baseline files; this pilot does not
+claim a clean full-repository gate. Private archives, extracted inputs and the
+small pyelftools installation remain under the workspace's ignored
+`refs/debugging-games-psp`; maps, the exact rerunnable pilot and raw results remain
+under the research worktree's ignored `artifacts/debug-symbol-pilot`. They are
+retained fixtures/evidence, not release assets. No game, firmware, graphics,
+audio or hardware session was launched.

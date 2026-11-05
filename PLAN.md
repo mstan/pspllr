@@ -710,6 +710,12 @@ and unresolved hardware/reset assumptions remain preserved and unqualified.
 
 ## Records and history
 
+November 5: the bounded external debug-symbol pilot is recorded in
+[the baremetal tooling notes](tools/baremetal/README.md#external-debug-symbol-corpus)
+and `beads-tud.31`. It adds qualified offline function-symbol input and identifies
+a guarded donor branch-likely metadata defect. It changes no product runtime,
+delivery acceptance counts or consumer/counterpart queue.
+
 The [pre-refactor plan](PLAN-HISTORY-THROUGH-20261101.md) retains every prior line,
 receipt identity, rejected experiment, protected path and superseded decision.
 Its original bytes are preserved after an archive banner; original SHA256:
