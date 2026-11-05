@@ -39,3 +39,11 @@ in the pre-existing baseline. The new source adds none; these scoped toolkit
 gates do not assert a successful full-repository build or erase donor markers.
 The source commit's D6 row stays open until actual packaging and delivery pass;
 the subsequent delivery record is the authority for completion.
+
+Published and delivered November 5, 2026 from `19d85c2`. The
+[verified delivery record](releases/toolkit-0.2.1-delivery.json) resolves the
+annotated tag to that exact source commit and records standalone checks, full
+remote downloads/server digests and Nextcloud copy hashes. Both old toolkit
+archives were removed only after replacement verification. Disposable Windows
+and WSL packaging stages/download duplicates were cleaned; private corpus
+fixtures and necessary raw evidence remain outside Git and delivery folders.

@@ -8,9 +8,10 @@
     "D2": "accepted",
     "D3": "accepted",
     "D4": "accepted",
-    "D5": "accepted"
+    "D5": "accepted",
+    "D6": "delivered_verified"
   },
-  "release_state": "D6 pending standalone packaging and delivery",
+  "release_state": "Toolkit0.2.1 published privately and delivered to Nextcloud; all six scoped rows complete.",
   "discovery": {
     "consumed_functions": 3864,
     "qualified_adapter": true,
@@ -38,7 +39,8 @@
       "594 entries have no examined static reference; reachability remains unverified.",
       "50 HI/LO relocation associations: 66 encoded pairs match, 12 adjacent; nonadjacent dataflow unverified.",
       "Owned encrypted MHX input safely rejected; normal reached-code route remains required.",
-      "Compiler additionally requires file-backed PSP module information; generic MIPS ELF discovery does not imply compile support."
+      "Compiler additionally requires file-backed PSP module information; generic MIPS ELF discovery does not imply compile support.",
+      "Adjacent HI/LO evidence verifies encoded arithmetic only, not execution/path liveness; reviewed private record clarifies that label without changing counts or admission."
     ]
   },
   "dwarf": {
@@ -382,7 +384,16 @@
         "archive_sha256": "217db80c67ac9c71ea1c6dada7ab64c3cee262c2026fda82aae22bce6988d081",
         "files": 1
       }
-    ]
+    ],
+    "function_symbols": 253505,
+    "accepted_symbol_records": 252124,
+    "excluded_symbols": {
+      "zero_size_no_inferred_boundary": 156,
+      "undefined_or_special_section": 732,
+      "conflicting_alias_extent": 40,
+      "not_allocated_executable_bytes": 453
+    },
+    "conflicting_entry_groups": 20
   },
   "policy": {
     "stubs_failures": 6,
@@ -450,6 +461,50 @@
     "consumer/melodie-qualified/discovery-consumer.json": {
       "bytes": 884,
       "sha256": "4b9a5925f5c6b8bc6aa5f9b6b6e929db95dbc605135fc11a5092a819586e544e"
+    },
+    "gap-dispositions-reviewed.json": {
+      "bytes": 269861,
+      "sha256": "6b0458f5ac9e392320d06f0718a6d9e6f41bc5601738d3b1b144b0e6ae358803"
+    },
+    "symbol-exclusions.json": {
+      "bytes": 7563,
+      "sha256": "c229fe1466748b3d38a06fe92254115df3bd281a201f7cfa4ec66575773b71c3"
+    },
+    "superseded-checks/entry-import-regression.json": {
+      "bytes": 668,
+      "sha256": "238736edc93cb43c2a2883828c2086aa478a37d6f8fc78e4af08ac37116877a9"
+    },
+    "release-v021-final/windows-check.json": {
+      "bytes": 4318,
+      "sha256": "10c52128d8549eb7d082e3f74a0f66ea0d85301bf0de70335559afe73e66417e"
+    },
+    "release-v021-final/linux-check.json": {
+      "bytes": 2802,
+      "sha256": "40207898bba300e633cb16a10e3e81b1bd5db78601cca68261f6ad9a690dbc8e"
+    },
+    "release-v021-final/published-check.json": {
+      "bytes": 12125,
+      "sha256": "d8dd86a9f4258f94c0df68336818d89b477467c0714571c56f9b1c0aba55eb7f"
+    },
+    "release-v021-final/nextcloud-check.json": {
+      "bytes": 1090,
+      "sha256": "7ca00fdff2519dd4afbc558fda34a2570010ae100402ee2002051a64e4a95e34"
+    },
+    "final-cleanup.json": {
+      "bytes": 900,
+      "sha256": "cc38499e70d58751cefab899546e307a4ebe1a8b07f93b6870245edaf9beda84"
+    },
+    "final-linux-cleanup.json": {
+      "bytes": 69,
+      "sha256": "0539e3b7c13795d81d3d4a0aeab54122580e738bcd54546fd24ef8f562fe5158"
+    },
+    "release-v021-final/compiled-puzzle/discovery-consumer.json": {
+      "bytes": 883,
+      "sha256": "f9b3cb3cf35563fa2ec706a246d6fb6d6f5c8f3d9198655a71f59558cdf47a27"
+    },
+    "release-v021-final/compiled-melodie/discovery-consumer.json": {
+      "bytes": 884,
+      "sha256": "4413bc7b76bdf865cda025ffc3da8df834acbd99d13586a552f53ec5e88643d4"
     }
   },
   "producers": {
@@ -486,5 +541,49 @@
   "release_findings": [
     "Compiler requires PSP module info beyond generic ELF discovery; missing contract now rejects before compiler execution.",
     "Bundled python child now ignores inherited Python environment and user-site packages; Linux PYTHONHOME rejection probe exposed the prior failure."
-  ]
+  ],
+  "release": {
+    "version": "0.2.1",
+    "source_commit": "19d85c271eb860275626d573e91a49f6a0ec5613",
+    "url": "https://github.com/mstan/pspllr/releases/tag/v0.2.1",
+    "delivery_record": "docs/releases/toolkit-0.2.1-delivery.json"
+  },
+  "private_producers": {
+    "sdk_contracts.py": {
+      "bytes": 7609,
+      "sha256": "3b7aac6d8b1941409fbbed7066e1d8ca3cc741f0f806e4a8c90db5681499e9f8"
+    },
+    "abi_contracts.py": {
+      "bytes": 4008,
+      "sha256": "a92ca555140f70379b1c688c3870e5e8f91e5587d6f3c33efc0d2d965633210a"
+    },
+    "disposition.py": {
+      "bytes": 5090,
+      "sha256": "9cd925bc18a69a10d3dfaad84262d4f22ebc064f08ea484acf6a29c63c32c753"
+    },
+    "content_checks.py": {
+      "bytes": 3618,
+      "sha256": "1cd229fdf343218b43d8669a856ee482b8d3fd5f89a642181eeb002d6760653c"
+    },
+    "package_toolkit.py": {
+      "bytes": 6856,
+      "sha256": "c38986bd9f13d15cf45bf540ec38ca0e00ad23460a2ca469f48bfb1bc94f1cc1"
+    },
+    "package_linux.py": {
+      "bytes": 5064,
+      "sha256": "9e2a1c60b6efed7f5eabbf827117426b8d070f1de3491440abc85731ee43e783"
+    },
+    "publish_toolkit.py": {
+      "bytes": 4167,
+      "sha256": "6d8818dea2c7de60904e4a76b9e43df675dc851e97a7d74122220119e894b39b"
+    },
+    "deliver_toolkit.ps1": {
+      "bytes": 3335,
+      "sha256": "0166dda80692ecb8b168f77f9ca57bafa150fa10297d7aa5792ef4b738fcad0d"
+    }
+  },
+  "storage": {
+    "retained_private_task_bytes_at_completion": 823630789,
+    "scope": "Corpus archives/extracted fixtures, optional reference dependency, exact raw evidence, current release assets and manifests retained for reproducibility. Superseded packages, staging trees and download duplicates removed; no WSL task staging remains."
+  }
 }

@@ -14,7 +14,7 @@ hold instructions are superseded by this plan.
 Owner-authorized November 5 under `beads-tud.34`: explore every follow-on area
 from the debugging.games PSP pilot and carry accepted changes through useful
 consumer validation and the next applicable release. This is the active queue
-for this research branch; the other product queues below remain preserved.
+for this research branch, now completed; the other product queues remain preserved.
 Work solo. Reuse existing evidence and checks; prepared tools, archive counts,
 static emission and source agreement do not count as runtime qualification.
 
@@ -25,9 +25,9 @@ static emission and source agreement do not count as runtime qualification.
 | D3 / `.34.3` | DWARF and runtime contracts | Accepted bounded contracts | All 255 concrete debug ranges match sized symbol extents after normalization. Three selected ABI layouts compile against actual reference structs. Original memcpy/strlen/strtol routines match native groups on 370 independent MIPS reference pairs, including full GPR/HI/LO/32MiB RAM and eight errno cases. Hardware, devices and other SDK contracts remain outside qualification. |
 | D4 / `.34.4`, existing `.32` | VFPU conditions and cycles | Accepted correction | Actual cached/uncached AOT groups match adopted interpreter/block/cycle logic on 442,368 pairs; 128 reserved-selector guards and 1,922 execution barriers pass. Selectors 0–5 admitted by default, 6/7 retain fallback. Original metadata rejection probe exposes 6,144 legacy errors and zero corrected errors. Source-profile cycles are qualified, physical clocks are not. |
 | D5 / `.34.5` | Broader debug corpus | Accepted finite survey: 39/39 | 115 ELF files deduplicate to 109 inputs: 107 symbol/decoder probes, two stripped dispositions. 16,595,851 words decode with zero invalid results; 525 VFPU-likely words. Both linker maps and PBP containers inspected; mixed map rows cannot become blanket function roots. Legacy .debug is distinct from qualified DWARF2+ evidence. |
-| D6 / `.34.6` | Integration and delivery | In progress | Deliver toolkit 0.2.1 for Windows/Linux through standalone bundled-Python, source/license, archive, private remote readback and Nextcloud-copy gates. Existing PSP Menu and MHX player packages remain unchanged. Preserve saves/settings and one current asset per product/platform. |
+| D6 / `.34.6` | Integration and delivery | Delivered and verified | Toolkit 0.2.1 Windows/Linux/source published privately from `19d85c2`. Bundled-Python, discovery/compile, argument/environment/local-import checks, archive content readback, full remote download/server hashes and Nextcloud-copy gates pass. Old toolkit archives removed after verification; player packages/saves/settings preserved. See [delivery](docs/releases/toolkit-0.2.1-delivery.json). |
 
-**Accepted areas: 5/6; release delivery remains.** The
+**Completed areas: 6/6; release delivered.** The
 [content-pinned result record](docs/reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
 retains decisions and private evidence identities. Remaining limits include 594
 static-reference-unverified entries, nonadjacent HI/LO dataflow, 1,118 interior
@@ -62,7 +62,8 @@ The owner deferred the unreproduced wobble reports
 until the next report, after repeated D-pad checks and the original armored
 Storm defeat/exit check. Neither is claimed fixed. Preserve owner
 sessions/saves/settings and retain boot-only Linux
-acceptance; PSP Menu/toolkit remain at their unchanged 0.2.0 releases.
+acceptance; PSP Menu remains at 0.2.0. The subsequent toolkit 0.2.1 discovery
+release is recorded above.
 
 **New Source61 owner feedback, November4:** follow
 [the presentation follow-up](docs/handoffs/PSPLLR-PRESENTATION-FOLLOWUP-20261104.md)
