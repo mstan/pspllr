@@ -11,6 +11,7 @@
 #include <cstring>
 #include <set>
 #include <SDL.h>
+#include "standalone_bootstrap.h"
 PspLauncherHost* pspllr_launcher_host=nullptr;
 struct Choice{std::string value,label;};
 struct Option{std::string id,label,value,initial;std::vector<Choice> choices;};
@@ -81,6 +82,11 @@ static void save(const Catalog& c,const std::filesystem::path& output,int action
     out<<"end\n";out.close();if(!out)throw std::runtime_error("Cannot persist launcher result");
 }
 int main(int argc,char** argv){try{
+    if(argc==1){
+        char *base=SDL_GetBasePath();if(!base)throw std::runtime_error("Cannot resolve launcher package root");
+        const auto root=std::filesystem::u8path(base);SDL_free(base);
+        return PspllrStandalone::Run(PspllrStandalone::PackagePlan(root,PspllrStandalone::Executable(root,argv[0]),PspllrStandalone::ReadEnvironment()));
+    }
     if(argc!=4&&argc!=5)throw std::runtime_error("Usage: pspllr_launcher catalog result assets [--validate]");
     Catalog c=read_catalog(std::filesystem::u8path(argv[1]));active=&c;pspllr_launcher_host=&c.host;
     if(argc==5){if(std::strcmp(argv[4],"--validate"))throw std::runtime_error("Unknown launcher check");save(c,std::filesystem::u8path(argv[2]),1,c.image.c_str());return 0;}
@@ -88,4 +94,4 @@ int main(int argc,char** argv){try{
     RecompLauncherCGameInfo game{};launcher_profile_apply("psp",&game);game.name=c.title.c_str();game.region="PSP-1000";game.mods=&mods;game.disc_verify=verify;game.num_players=1;game.lock_device=0;game.hide_rebind=1;game.host_persists_paths=1;game.boxart_path=c.cover.empty()?nullptr:c.cover.c_str();
     char image[4096]{};int result=recomp_launcher_run_window(c.title.c_str(),&c.settings,&game,argv[3],c.image.c_str(),image,sizeof(image));
     save(c,std::filesystem::u8path(argv[2]),result,image[0]?image:c.image.c_str());return result==RECOMP_LAUNCHER_RESULT_UNAVAILABLE?2:0;
-}catch(const std::exception& e){std::fprintf(stderr,"[PSPLLR launcher] %s\n",e.what());return 2;}}
+}catch(const std::exception& e){std::fprintf(stderr,"[PSPLLR launcher] %s\n",e.what());if(argc==1)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"PSPLLR launcher",e.what(),nullptr);return 2;}}

@@ -10,11 +10,15 @@ from pathlib import Path, PurePosixPath
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 REVISION = 'ccc186e097b362555292b157ffd303abcea26fbf'
 HERE = Path(__file__).resolve().parent
+# The packaged interpreter runs in isolated mode. Only this shipped bridge
+# directory is an import root; the working directory and PYTHONPATH stay out.
+sys.path.insert(0, str(HERE))
 REPO = HERE.parents[1]
 ADAPTER = HERE / 'psp_launcher'
 INPUTS = {
@@ -24,7 +28,7 @@ INPUTS = {
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
 HOST_INPUTS = ('pspllr_launcher.py','pspllr_mods.py','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
-                  'psp_profile.h','theme.inc','system_ui.inc','controller_ui.inc','sha256_stream.h','NOTICE.md','README.md','test_launcher.py')))
+                  'psp_profile.h','theme.inc','system_ui.inc','controller_ui.inc','sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','NOTICE.md','README.md','test_launcher.py')))
 
 
 def replace(text, old, new):
@@ -372,7 +376,9 @@ def private_path(path):
     for part in (path,*path.parents):
         if part.exists() and (part.is_symlink() or getattr(part.lstat(),'st_file_attributes',0)&0x400 or part.is_file() and part.stat().st_nlink>1): raise ValueError('Linked private profile path')
     path=path.resolve()
-    if path.is_relative_to(REPO): raise ValueError('Keep player profiles outside Git')
+    # Portable Windows releases intentionally keep UserData beside the menu.
+    # A source checkout still must keep player data outside its Git boundary.
+    if (REPO/'.git').exists() and path.is_relative_to(REPO): raise ValueError('Keep player profiles outside Git')
     return path
 
 
@@ -476,7 +482,7 @@ def run(args):
     settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else '[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n'
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
-    session=dict(schema='pspllr.session.v1',cpu_policy='aot-with-residual',services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11',debugger_port=0,wall_seconds=180 if unattended else 0,guest_seconds=90 if unattended else 0,boot_target='vsh' if args.target=='xmb' else 'image')
+    session=dict(schema='pspllr.session.v1',cpu_policy='aot-with-residual',services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=0,wall_seconds=180 if unattended else 0,guest_seconds=90 if unattended else 0,boot_target='vsh' if args.target=='xmb' else 'image')
     if unattended:
         # Verify the actual UI-launched consumer through its existing capture
         # field; no debugger or automation output escapes this fresh launch.

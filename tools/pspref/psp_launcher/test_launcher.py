@@ -292,8 +292,19 @@ class HostControls(unittest.TestCase):
         with self.assertRaises(ValueError):launcher.private_path(launcher.REPO/'UserData')
         with self.assertRaises(ValueError):launcher.hx('bad\0path')
 
+    def test_portable_package_profile_is_allowed_but_git_checkout_is_not(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            with mock.patch.object(launcher,'REPO',root):
+                self.assertEqual(launcher.private_path(root/'UserData'),root/'UserData')
+                (root/'.git').write_text('gitdir: elsewhere\n')
+                with self.assertRaisesRegex(ValueError,'outside Git'):
+                    launcher.private_path(root/'UserData')
+
     def test_exact_shared_source_constructor_preserves_other_profiles(self):
-        source=Path(__import__('os').environ.get('PSPLLR_TEST_UI_SOURCE',''))
+        value=os.environ.get('PSPLLR_TEST_UI_SOURCE')
+        if not value:self.skipTest('set PSPLLR_TEST_UI_SOURCE to the pinned shared checkout')
+        source=Path(value)
         if not (source/'.git').exists():self.skipTest('set PSPLLR_TEST_UI_SOURCE to the pinned shared checkout')
         archive=subprocess.check_output(['C:/Program Files/Git/mingw64/bin/git.exe','-C',str(source),'archive','--format=zip',launcher.REVISION])
         with zipfile.ZipFile(io.BytesIO(archive)) as z:files={x.filename:z.read(x) for x in z.infolist() if not x.is_dir()}
