@@ -1,6 +1,6 @@
 # PSPLLR: execution plan and burndown
 
-Updated November 4, 2026. **This is the sole live queue.** Central Beads mirrors
+Updated November 5, 2026. **This is the sole live queue.** Central Beads mirrors
 it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 `beads-tud.30.16` and campaign `beads-2wy8.1`.
 
@@ -10,6 +10,20 @@ Read [NORTH-STAR.md](NORTH-STAR.md) before resuming. Historical next-action and
 hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
+
+**New 0.2 video feedback, November 5:** follow
+[the three-item feedback queue](docs/handoffs/PSPLLR-VIDEO-FEEDBACK-20261105.md)
+under `beads-7n7.1.6`: Launch water backdrop coverage, armored boss-victory
+alignment and Settings/Sound vertical alignment. Published private 0.2.0 is the
+baseline. Launch's adjacent-panel continuity fix passes independent Windows
+Native/Fit/32 rendering and current-build load checks; its private 0.2.1 title
+patch is delivered on GitHub and Nextcloud for Windows and Linux, with matching
+source and verified archive hashes. See [the delivery record](docs/releases/0.2.1-delivery.json).
+The owner deferred the unreproduced wobble reports
+until the next report, after repeated D-pad checks and the original armored
+Storm defeat/exit check. Neither is claimed fixed. Preserve owner
+sessions/saves/settings and retain boot-only Linux
+acceptance; PSP Menu/toolkit remain at their unchanged 0.2.0 releases.
 
 **New Source61 owner feedback, November4:** follow
 [the presentation follow-up](docs/handoffs/PSPLLR-PRESENTATION-FOLLOWUP-20261104.md)
