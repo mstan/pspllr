@@ -11,7 +11,9 @@ owned-input inspection; `overlay --help` describes title AOT/service overlays;
 `xmb --help` describes the qualified firmware overlay; `native --help` describes
 the MSVC Windows builder; `ui --help` describes shared PSP menu preparation and
 handoff. `--framework <checkout>` explicitly selects another source checkout.
-`python <script> [arguments]` runs a developer script with the bundled interpreter.
+`python <script> [arguments]` runs a developer script with the bundled interpreter,
+ignoring host Python environment settings and user-site packages while preserving
+the script's normal local imports.
 
 `discover` exports bounded symbol extents and optional relocation/DWARF evidence
 from a plaintext ELF32 MIPS input. Address mode and load bias are explicit:

@@ -50,7 +50,7 @@ def main(argv=None):
         return 0
     if command=='python':
         if not argv: raise ValueError('python requires a script, -m module or -c expression')
-        return subprocess.call([sys.executable,'-B',*argv])
+        return subprocess.call([sys.executable,'-E','-s','-B',*argv])
     if command not in COMMANDS: raise ValueError('Unknown command: '+command+'; run PSPLLR --help')
     script=framework/('tools/baremetal' if command=='discover' else 'tools/pspref')/COMMANDS[command]
     sys.path.insert(0,str(script.parent));sys.argv=[str(script),*argv]

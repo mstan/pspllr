@@ -23,6 +23,9 @@ build tools remain required. Original game/firmware images, private discovery
 maps/profiles, generated guest code and optional Unicorn research fixtures are
 excluded. The compiler source revision and decoder correction are checked
 before use; translation is not a playable-title qualification.
+The `python` subcommand also ignores host Python environment settings and
+user-site packages; standalone Linux validation exposed the inherited failure
+when a caller supplied an incompatible `PYTHONHOME`.
 
 The release gates are standalone bundled-interpreter command/argument checks,
 actual `discover` and `compile` against an authored ELF fixture on each platform,

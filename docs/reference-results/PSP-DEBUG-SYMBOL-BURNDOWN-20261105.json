@@ -482,5 +482,9 @@
     "Finite corpus survey and bounded executable contracts only; no whole-game/firmware/device/hardware qualification.",
     "No performance improvement asserted. Player packages remain unchanged.",
     "Original archives, extracted code, private maps/profiles, generated original-program code and Unicorn fixtures are not distributed."
+  ],
+  "release_findings": [
+    "Compiler requires PSP module info beyond generic ELF discovery; missing contract now rejects before compiler execution.",
+    "Bundled python child now ignores inherited Python environment and user-site packages; Linux PYTHONHOME rejection probe exposed the prior failure."
   ]
 }
