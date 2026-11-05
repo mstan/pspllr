@@ -46,6 +46,9 @@ report; broad whole-game, whole-firmware LLE and universal performance claims ar
 not made. Linux is a new native SDL3/OpenGL host and needs its own actual gates;
 Windows evidence alone cannot qualify it. Steam Deck SSH is currently unavailable.
 
-Current work/evidence is retained outside Git under the private Source61
-`release020*` staging records. Final release receipts must distinguish prepared,
-built, tested and delivered assets; this plan itself does not certify delivery.
+Both private `v0.2.0` releases are published and all six current player/toolkit
+packages are delivered to `G:/Nextcloud/Games/PSP`. The
+[verified delivery receipt](releases/0.2.0-delivery.json) records exact source
+commits, published asset hashes, remote SHA/access checks and destination hashes.
+Raw work/evidence remains outside Git in the private Source61 `release020*`
+records; source-only packaging predecessors are superseded and were not delivered.
