@@ -28,10 +28,13 @@ muted. Fresh MHX defaults are widescreenOn, Fit to screen, IR1/SSAA1; saved expl
 choices survive updates. No CD Speed or Fast Loading release packages are added.
 
 Required gates are actual standalone bundled-Python menu→native handoff, frozen
-source/dependency/license closure, corresponding-source rebuilds, bounded native
-controls/resize/quality/current-state checks, maintained build-selected reference
+source/dependency/license closure, maintained build-selected reference
 counterparts, archive inspection, private remote upload/download hash readback,
-and final Nextcloud-copy hash verification. XMB retains its intentional file
+and final Nextcloud-copy hash verification. Windows source rebuilds and bounded
+controls/resize/current-state checks are retained. The owner explicitly reduced
+Linux acceptance during preparation: boot into the PSP menu, and reach MHX
+stage-select/gameplay. No additional Linux cold source rebuild, save-state,
+controller, quality or long gameplay matrix is required. XMB retains its intentional file
 save-state guard for VSH mount ordering; in-place serializer verification and
 continued control are distinct from unsupported XMB file-save/load claims.
 
