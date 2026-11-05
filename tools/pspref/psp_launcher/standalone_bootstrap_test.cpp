@@ -30,6 +30,8 @@ int main(int argc,char **argv) {
     file(root/"python/pythonw.exe");file(root/"python/bin/python3");fs::create_directories(root/"assets");
     Environment env;env.home=scratch/"home";
     auto windows=PackagePlan(root,menu,env,true);assert(windows.profile==root/"UserData");assert(windows.arguments[0]==(root/"python/pythonw.exe").u8string());
+    assert(windows.arguments.back()=="mhx-ulus10068-v1.01");
+    env.unattended=true;assert(PackagePlan(root,menu,env,true).arguments.back()=="--unattended");env.unattended=false;
     assert(PackagePlan(fs::u8path(root.u8string()+"/"),menu,env,true).root==root);
     auto linuxPlan=PackagePlan(root,menu,env,false);assert(linuxPlan.profile==env.home/".local/share/pspllr/mhx-ulus10068-v1.01/UserData");
     env.xdgData=scratch/"xdg data";assert(PackagePlan(root,menu,env,false).profile==env.xdgData/"pspllr/mhx-ulus10068-v1.01/UserData");

@@ -77,6 +77,8 @@ qualification remains root-owned and must be muted/hidden explicitly.
 The bridge's `--unattended` requires an existing shared `LNG_SCRIPT`, enables
 `LNG_TEST_HIDDEN`/dummy audio and zeros native output volume without changing
 the persisted player volume. It is separate from normal owner launch behavior.
+The packaged menu accepts the same explicit `--unattended` switch for this
+hidden/muted end-to-end qualification. A normal no-argument launch never sets it.
 
 Finite Python controls (no window/compiler/game):
 

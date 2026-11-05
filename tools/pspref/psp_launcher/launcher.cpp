@@ -82,10 +82,11 @@ static void save(const Catalog& c,const std::filesystem::path& output,int action
     out<<"end\n";out.close();if(!out)throw std::runtime_error("Cannot persist launcher result");
 }
 int main(int argc,char** argv){try{
-    if(argc==1){
+    if(argc==1 || (argc==2 && !std::strcmp(argv[1],"--unattended"))){
         char *base=SDL_GetBasePath();if(!base)throw std::runtime_error("Cannot resolve launcher package root");
         const auto root=std::filesystem::u8path(base);SDL_free(base);
-        return PspllrStandalone::Run(PspllrStandalone::PackagePlan(root,PspllrStandalone::Executable(root,argv[0]),PspllrStandalone::ReadEnvironment()));
+        auto environment=PspllrStandalone::ReadEnvironment();environment.unattended=argc==2;
+        return PspllrStandalone::Run(PspllrStandalone::PackagePlan(root,PspllrStandalone::Executable(root,argv[0]),environment));
     }
     if(argc!=4&&argc!=5)throw std::runtime_error("Usage: pspllr_launcher catalog result assets [--validate]");
     Catalog c=read_catalog(std::filesystem::u8path(argv[1]));active=&c;pspllr_launcher_host=&c.host;

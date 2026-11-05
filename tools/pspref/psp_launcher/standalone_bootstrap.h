@@ -21,7 +21,7 @@
 
 namespace PspllrStandalone {
 namespace fs = std::filesystem;
-struct Environment { fs::path profile, xdgData, home; };
+struct Environment { fs::path profile, xdgData, home; bool unattended=false; };
 struct Plan {
     fs::path root, self, python, bridge, runtime, assets, profile, log;
     std::string target;
@@ -105,6 +105,7 @@ inline Plan PackagePlan(const fs::path &packageRoot,const fs::path &self,const E
     p.log=p.profile/"logs/launcher-bootstrap.log";
     p.arguments={p.python.u8string(),"-I","-B",p.bridge.u8string(),"run","--launcher",p.self.u8string(),
         "--runtime",p.runtime.u8string(),"--profile",p.profile.u8string(),"--target",p.target};
+    if(env.unattended)p.arguments.push_back("--unattended");
     return p;
 }
 
