@@ -12,6 +12,9 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../
 find_package(SDL2 CONFIG REQUIRED)
 set(RECOMP_UI_ENABLE_MODS ON CACHE BOOL "PSPLLR typed mod provider" FORCE)
 set(RECOMP_UI_SDL3 OFF CACHE BOOL "Pinned shared SDL2 launcher" FORCE)
+# A reconfigured build directory must follow the newly verified export rather
+# than retain recomp-ui's cached path to a previous prepared source tree.
+set(RECOMP_UI_ROOT "${PSPLLR_UI_SOURCE}" CACHE PATH "Verified PSP recomp-ui export" FORCE)
 include("${PSPLLR_UI_SOURCE}/recomp_ui.cmake")
 add_executable(pspllr_launcher launcher.cpp)
 if(WIN32)
