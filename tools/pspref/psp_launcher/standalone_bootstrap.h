@@ -100,6 +100,10 @@ inline Plan PackagePlan(const fs::path &packageRoot,const fs::path &self,const E
             base=env.home/".local/share";
         }
         if(!base.is_absolute())throw std::runtime_error("XDG_DATA_HOME must be an absolute path");
+        // System home/data roots may be aliases (for example SteamOS /home).
+        // Resolve that chosen base before appending our private namespace.
+        // Explicit PSPLLR_PROFILE spellings retain the strict alias audit.
+        base=fs::weakly_canonical(base);
         p.profile=(base/"pspllr"/p.target/"UserData").lexically_normal();
     }
     p.log=p.profile/"logs/launcher-bootstrap.log";

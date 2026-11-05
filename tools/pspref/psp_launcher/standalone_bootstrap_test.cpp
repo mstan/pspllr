@@ -35,6 +35,11 @@ int main(int argc,char **argv) {
     assert(PackagePlan(fs::u8path(root.u8string()+"/"),menu,env,true).root==root);
     auto linuxPlan=PackagePlan(root,menu,env,false);assert(linuxPlan.profile==env.home/".local/share/pspllr/mhx-ulus10068-v1.01/UserData");
     env.xdgData=scratch/"xdg data";assert(PackagePlan(root,menu,env,false).profile==env.xdgData/"pspllr/mhx-ulus10068-v1.01/UserData");
+#ifndef _WIN32
+    fs::create_directory(scratch/"system-data");fs::create_directory_symlink(scratch/"system-data",scratch/"data-alias");
+    env.xdgData=scratch/"data-alias";
+    assert(PackagePlan(root,menu,env,false).profile==scratch/"system-data/pspllr/mhx-ulus10068-v1.01/UserData");
+#endif
     env.profile=scratch/"existing profile";file(env.profile/"settings.ini","preserve saved choices");auto explicitProfile=PackagePlan(root,menu,env,false);assert(explicitProfile.profile==env.profile);
     env.profile.clear();env.xdgData="relative";rejects([&]{PackagePlan(root,menu,env,false);});env.xdgData.clear();env.home.clear();rejects([&]{PackagePlan(root,menu,env,false);});
     file(root/"launcher-target.txt","xmb\n");env.home=scratch/"home";assert(PackagePlan(root,menu,env,false).target=="xmb");
