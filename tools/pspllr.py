@@ -34,6 +34,18 @@ Prepared discovery/AOT inputs and external build tools remain necessary;
 this toolkit does not make an arbitrary PSP ISO playable.
 """
 
+PYTHON_ENTRY = """import os,runpy,sys
+mode=sys.argv.pop(1)
+sys.path.insert(0,os.getcwd() if mode.startswith('-') else os.path.dirname(os.path.abspath(mode)))
+if mode=='-m':
+    runpy.run_module(sys.argv.pop(1),run_name='__main__',alter_sys=True)
+elif mode=='-c':
+    exec(compile(sys.argv.pop(1),'<string>','exec'))
+else:
+    sys.argv[0]=mode
+    runpy.run_path(mode,run_name='__main__')
+"""
+
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
@@ -50,6 +62,10 @@ def main(argv=None):
         return 0
     if command=='python':
         if not argv: raise ValueError('python requires a script, -m module or -c expression')
+        # Embedded Windows Python omits script/cwd imports through its _pth.
+        # Restore normal entry paths explicitly without enabling host packages.
+        if not argv[0].startswith('-') or (argv[0] in ('-m','-c') and len(argv)>1):
+            return subprocess.call([sys.executable,'-E','-s','-B','-c',PYTHON_ENTRY,*argv])
         return subprocess.call([sys.executable,'-E','-s','-B',*argv])
     if command not in COMMANDS: raise ValueError('Unknown command: '+command+'; run PSPLLR --help')
     script=framework/('tools/baremetal' if command=='discover' else 'tools/pspref')/COMMANDS[command]
