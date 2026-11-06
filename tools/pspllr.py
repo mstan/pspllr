@@ -29,7 +29,7 @@ Usage: PSPLLR <command> [arguments]
 
 Use '<command> --help' for the existing producer's full interface.
 For player builds use PSPMenu or MaverickHunterXRecomp instead.
-Read docs/BUILD-TOOL.md. Supply your own original game/firmware files.
+Read docs/TOOLKIT.md. Supply your own original game/firmware files.
 Prepared discovery/AOT inputs and external build tools remain necessary;
 this toolkit does not make an arbitrary PSP ISO playable.
 """

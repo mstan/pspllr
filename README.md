@@ -23,7 +23,7 @@ Windows packages bundle Python and open directly; Linux player packages use
 AppImage and keep writable player data outside the application image.
 
 [Release layout and gates](docs/RELEASE-0.2.0.md) record platform assets, source
-closure and validation scope. [Developer toolkit instructions](docs/BUILD-TOOL.md)
+closure and validation scope. [Developer toolkit instructions](docs/TOOLKIT.md)
 describe the existing build producers. The toolkit does not make arbitrary PSP
 ISOs playable. Original firmware/game images are external inputs and are not
 included. Preserve native saves/settings and explicit mod/input/audio choices.

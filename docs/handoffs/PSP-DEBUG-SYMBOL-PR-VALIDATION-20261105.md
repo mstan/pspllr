@@ -1,6 +1,8 @@
-# Consolidated PSP PR: deferred consumer regression
+# Consolidated PSP PR: consumer regression
 
-Step 2 tracking: `beads-tud.36`, status **deferred / owner hold**. Consolidation
+Step 2 tracking: `beads-tud.36`, status **automated regression passed; owner merge approval pending**. The owner
+resumed step 2 on November 5 by asking to perform the documented validation.
+Step 3 and merge remain held. Consolidation
 repair is `beads-tud.38`; original PR preparation was `beads-tud.35`, and bounded
 research/standalone delivery was `beads-tud.34`.
 
@@ -12,10 +14,9 @@ reapplies both scopes in [PR #3](https://github.com/mstan/pspllr/pull/3).
 **Do not merge the replacement PR until combined
 validation and the required owner approval are complete.**
 
-Owner instruction, November 5, 2026: prepare the PR now (step 1). **Hold step 2
-(existing-consumer regression) and step 3 (further discovery/game coverage) until
-the owner explicitly resumes them.** Preparing this checklist does not authorize
-builds, regeneration, game launches, captures, benchmarks or merge.
+The earlier instruction held both later steps after PR preparation. The owner
+has now resumed existing-consumer regression. This authorizes its isolated
+builds, game runs and comparisons; further discovery and merge are still held.
 
 The implementation/release evidence is in
 [the corpus result](../reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
@@ -26,7 +27,7 @@ changes formerly in #1 and the discovery/compiler/VFPU changes formerly in #2.
 Prior tests and release/source identity checks are supporting context only;
 they do not substitute for the new combined consumer decision requested here.
 
-## Step 2: perform only after the owner resumes validation
+## Step 2: execution and acceptance
 
 1. Freeze the current engine base, the consolidated PR head, any compatible
    other PR heads and the qualified MHX and PSP Menu/XMB consumer heads. Record compiler,
@@ -87,3 +88,68 @@ examined incoming references and 50 HI/LO associations as candidates, not known
 bugs or proof of unused code. Their symbol-based compilation is already tested;
 full-game use and symbol-free recovery are separate questions. No such work is
 started by this handoff.
+
+## Resumed validation, November 5
+
+Frozen implementation: `49d8cddccab164f2e40cb5846541f81b79fee408`; restored main
+`37a2dda0cb7dc336801307eaf9a062ce1ddf43d1`; thin MHX consumer
+`f2b12806fe9c01a0d8bb8e9e39d5d6a5593062cf`. Compare with the qualified shipped
+MHX 0.2.1 and PSP Menu 0.2.0 products. The pre-PR main lacks the current
+launcher/window producer contracts; its CPU generator bytes equal the 0.2.0
+release generator used for the matched route regeneration.
+
+Private jobs, logs, source comparisons and per-consumer results are under
+`G:/Temp/Codex/psprecomp/pr3-consumer-validation-20261105`. Disposable builds and
+profiles are under `F:/Projects/psprecomp/pr3-validation-private-20261105`.
+See the [content-pinned final result](../reference-results/PSP-PR3-CONSUMER-VALIDATION-20261105.json)
+for exact builds, per-consumer results, timings, limits and retained evidence.
+
+Fresh focused symbol/compiler/DWARF/SDK/native-branch controls pass. Both current
+consumer routes regenerate byte-identically versus the release generator:
+MHX 93 files / 68,550 admitted sites and XMB 72 generated files. Relative to
+shipped MHX, only the diagnostic Runtime identity string differs; XMB runtime
+source is unchanged. All 17 launcher host files match both Windows source kits
+and the qualified Linux MHX source kit. No fresh Linux run is claimed.
+
+Fresh native builds for both consumers pass. MHX baseline/candidate gameplay,
+controls, current-build save/load, serializer verification, nonzero stereo
+audio and the actual rebuilt/bundled-Python menu-to-native path pass. PSP Menu
+baseline navigation, resize, supported serializer verification and continued
+control pass; file-save refusal is the expected inherited VSH guard.
+Candidate and maintained reference runs also pass, including the actual rebuilt
+PSP Menu/bundled-Python Play path. MHX paired Fit/wide/32:9 resize passes.
+The forced MHX reference build is a distinct PE; live observations report
+`mhxLoadingBackend=reference`, `mhxImageHashBackend=portable-sha256` and zero
+native loading jobs. Native runs report the native/system-SHA selection with
+56,599 native loading jobs. XMB reports the intended native versus
+original-library registry/controller selections in the actual entry reports.
+
+Two setup rejections are retained: a completed scheduled boot script releases
+its listed buttons and competes with later debugger input, so live-control
+checks restart from an exact same-build boot state with no script. Archive
+source timestamps also initially prevented reference recompilation; the
+identical-native-PE run is explicitly invalid reference evidence. Changed
+reference files were rebuilt with fresh timestamps; distinct PEs,
+compiler logs and live backend witnesses pass. Neither rejected setup is
+accepted as reference evidence or classified as a PR regression.
+
+The new `docs/BUILD-TOOL.md` filename violated source topology policy. It is
+renamed to `docs/TOOLKIT.md`, with README/CLI help corrected. The remaining
+undeclared historical PLAN file and four adopted movie-source marker findings
+are byte-unchanged from main; full-repository policy is not claimed green.
+
+Normal 60FPS-capped one-second samples were 0.910/0.991/1.012s for baseline MHX
+and 0.913/1.002/0.998s for candidate MHX; XMB was 0.917/0.992/1.010s versus
+0.906/1.009/0.989s. These are brief shared-host pacing observations, not an
+uncapped throughput benchmark or a speedup claim. Instruction profiling was
+disabled; zero instruction counters do not establish zero native execution or
+supply full PC coverage. Coverage/backend guards stay unrejected and the actual
+generated CPU/word/fallback code is unchanged. Corrected VFPU branches remain
+covered by the separate fresh executable branch controls, not these routes.
+
+All 17 UI host sources and reached rendering/geometry sources match previously
+owner-qualified products, so prior visual acceptance is reused without repeated
+owner launches. No new physical-controller feel or Linux acceptance is claimed.
+Further research and merge remain held. The PR is open/non-draft with auto-merge
+disabled. This completes scoped automated consumer regression; full-repository
+policy is still not green and owner merge approval remains required.

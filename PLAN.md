@@ -59,13 +59,16 @@ until their replacements have passed the normal gates.
    [Consolidated PR #3](https://github.com/mstan/pspllr/pull/3) reapplies both
    complete scopes on restored main and remains open and unmerged.
    Repair tracking is `beads-tud.38`; original PR-preparation was `beads-tud.35`.
-2. **Existing-consumer regression deferred:** `beads-tud.36` owns the
-   [step-2 checklist](docs/handoffs/PSP-DEBUG-SYMBOL-PR-VALIDATION-20261105.md).
-   The owner explicitly put this on hold. No regeneration, builds, game
-   launches, captures, benchmarks or owner playtest handoff start until resumption.
-   **Combined consumer validation has not run.** Prior focused tests, release
-   evidence and source identity comparisons do not complete that gate. Keep the
-   consolidated PR unmerged until the required validation and owner approval.
+2. **Existing-consumer regression resumed:** the owner asked to perform step 2.
+   `beads-tud.36` owns the
+   [validation checklist and current results](docs/handoffs/PSP-DEBUG-SYMBOL-PR-VALIDATION-20261105.md).
+   Fresh focused controls, matched route generation, both native and maintained
+   reference builds, MHX gameplay/state/audio/resize and PSP Menu navigation/
+   serializer/resize checks pass. Both rebuilt bundled-Python launcher Play
+   paths pass. The [final result](docs/reference-results/PSP-PR3-CONSUMER-VALIDATION-20261105.json)
+   records evidence, setup rejections and limits; legacy full-tree policy findings
+   remain. Keep the consolidated PR unmerged pending owner approval. Further
+   research stays held.
 3. **Further discovery/game coverage also on hold:** symbol-stripped finder
    comparisons and matching Puzzle Bobble/Melodie gameplay tracing remain
    unstarted follow-up work. The 594 entries without examined incoming references

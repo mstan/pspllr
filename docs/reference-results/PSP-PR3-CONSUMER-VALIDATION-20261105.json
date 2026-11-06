@@ -1,0 +1,579 @@
+{
+  "schema": "pspllr.consolidated-consumer-validation.v1",
+  "date_utc": "2026-11-06T04:56:22.594978+00:00",
+  "status": "AUTOMATED_CURRENT_CONSUMER_REGRESSION_PASS_MERGE_APPROVAL_PENDING",
+  "pr": "https://github.com/mstan/pspllr/pull/3",
+  "validated_implementation_head": "49d8cddccab164f2e40cb5846541f81b79fee408",
+  "restored_main": "37a2dda0cb7dc336801307eaf9a062ce1ddf43d1",
+  "thin_mhx_head": "f2b12806fe9c01a0d8bb8e9e39d5d6a5593062cf",
+  "baselines": {
+    "mhx": "Qualified shipped0.2.1 Windows source/PE",
+    "xmb": "Qualified shipped0.2.0 Windows source/PE",
+    "generation": "v0.2.0; CPU generator equals restored main37a2dda, whose older UI/window producer cannot express current product contracts"
+  },
+  "regeneration": [
+    {
+      "target": "mhx",
+      "baseline_generated": 93,
+      "candidate_generated": 93,
+      "baseline_candidate_changes": [],
+      "released_source_changes": [
+        {
+          "relative": "Core/PspllrPlaytest.inl",
+          "before": {
+            "bytes": 37526,
+            "sha256": "fb92ab9553150e0c0bfb0d6cdd24ae65ed17d738670120c9e1b17440ba250993"
+          },
+          "after": {
+            "bytes": 37526,
+            "sha256": "17523eff41862c886112d4b805035345ceca8ff6cb9a2e0890a03e8215ab78a2"
+          }
+        }
+      ]
+    },
+    {
+      "target": "xmb",
+      "baseline_generated": 72,
+      "candidate_generated": 72,
+      "baseline_candidate_changes": [],
+      "released_source_changes": []
+    }
+  ],
+  "focused_controls": {
+    "status": "FOCUSED_PR_CONTROLS_PASS",
+    "source_commit": "49d8cddccab164f2e40cb5846541f81b79fee408",
+    "checks": [
+      {
+        "name": "symbols",
+        "status": "passed",
+        "log_sha256": "e7e7c68b5c5b277179d0e252f55d51bf76506d5dda1aaf4ebd9d16a1dafd54b4"
+      },
+      {
+        "name": "dwarf",
+        "status": "passed",
+        "log_sha256": "2799a0a023e645c5dcc0f816aae37161ce5c3fc19e109aaeed81b28a6d6a304d"
+      },
+      {
+        "name": "compiler-guard",
+        "status": "passed",
+        "log_sha256": "ad22c62f30dd6b68f766e461121aa5970c79d8fbfbdfd00adb430385eb2b01a0"
+      },
+      {
+        "name": "mods",
+        "status": "passed",
+        "log_sha256": "5f5665bd3a07d6861f99978396f275edc8711d31cec934677407b041884b4372"
+      },
+      {
+        "name": "window",
+        "status": "passed",
+        "log_sha256": "4f50780bc1421000ee4076dcd43f0c1f238c82df09ec20aed18a385d2bd1d9d6"
+      },
+      {
+        "name": "entry",
+        "status": "passed",
+        "log_sha256": "802e52c356781c4a40a1f11c03581e9cd1c649260b72a32a3d9ab6313dd5dfbd"
+      },
+      {
+        "name": "overlay",
+        "status": "passed",
+        "log_sha256": "628486ffb55b90b26e251e16deb2bcb4690bff5725691b3392971283cf0f1ad7"
+      },
+      {
+        "name": "replay",
+        "status": "passed",
+        "log_sha256": "5ad72e2d8a02ec9e1cb2d9b7c0dfaeb6f47eb5833542c129d1d38453f7da500f"
+      },
+      {
+        "name": "launcher",
+        "status": "passed",
+        "log_sha256": "35a285b4f1eee61455b9e0b2c136dd3c815130c4cac4100abc5136fb508b2fe3"
+      },
+      {
+        "name": "thin-consumer",
+        "status": "passed",
+        "log_sha256": "810a14772459dc13fb269b7c8172a36821a7ce9f7cc341ec04483c49cce22201"
+      },
+      {
+        "name": "branch-metadata",
+        "status": "passed",
+        "log_sha256": "234b61f772fa04c9bf98e7ab197882d9a004ab8dbc2b6b068e8c8741f5da9b86"
+      },
+      {
+        "name": "branch-native",
+        "status": "passed",
+        "log_sha256": "04cf4e7e810df7dee57b9be5c4e98bfd21a75606d1a196a50750a9484645c235"
+      },
+      {
+        "name": "sdk_contracts",
+        "status": "passed",
+        "log_sha256": "730b32424e8ccff22c39201f757c402847ab796704004fe23462e66dc573399a"
+      },
+      {
+        "name": "abi_contracts",
+        "status": "passed",
+        "log_sha256": "6206a18ec9663efd37920e0aec7dbf25e5c6666f8aadb7644c2787270338aa60"
+      }
+    ],
+    "game_regression_complete": false
+  },
+  "consumers": [
+    {
+      "target": "mhx",
+      "decision": "PASS_BOUNDED_CURRENT_CONSUMER_AUTOMATION",
+      "baseline": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\mhx-baseline-r3-result.json",
+        "bytes": 650953,
+        "sha256": "8630acd60669895ce035671124a7d20327c48c86c4229e469b627e86b9de3819"
+      },
+      "candidate": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\mhx-candidate-result.json",
+        "bytes": 650857,
+        "sha256": "c8cc49d921ebe5ec65922bfef8026d24bf10e42045e2d3e25105fe1244c37a95"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\mhx-reference-r2-result.json",
+        "bytes": 650887,
+        "sha256": "2c2a50487e91d3a0c8892f812f337e51c3c8db5b8a0571d31d4e5bf9309d8bfe"
+      },
+      "native_build": {
+        "target": "mhx",
+        "exit_code": 0,
+        "seconds": 759.436999999918,
+        "argv": [
+          "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/MSBuild.exe",
+          "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\mhx\\Source\\runtime\\Windows\\PPSSPP.sln",
+          "/t:PPSSPPHeadless",
+          "/m:1",
+          "/p:Configuration=Release",
+          "/p:Platform=x64",
+          "/p:PlatformToolset=v143",
+          "/p:VCToolsVersion=14.41.34120",
+          "/p:WindowsTargetPlatformVersion=10.0.22621.0",
+          "/p:PreferredToolArchitecture=x64",
+          "/nologo",
+          "/v:minimal"
+        ],
+        "exe": {
+          "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\mhx\\Source\\runtime\\Windows\\x64\\Release\\PPSSPPHeadless.exe",
+          "bytes": 38388224,
+          "sha256": "64d842b6c489a219ff4f75a5c849d9bc369e1219215f9347c3ce38429486f05a"
+        }
+      },
+      "reference_build": {
+        "target": "mhx",
+        "source_delta": [
+          {
+            "relative": "Core/PspllrPlaytest.inl",
+            "sha256": "20c66e89aaf5694ed173b3c65784eeb3bcd469124dd96a2ab84f98fe155d311e",
+            "bytes": 37526
+          },
+          {
+            "relative": "Core/PspllrDigest.h",
+            "sha256": "32be5190a471005271b11251c38b536ae2f8bc63d9bfc4aa66f77fbc07af4063",
+            "bytes": 3648
+          },
+          {
+            "relative": "Core/MIPS/MhxLoading.h",
+            "sha256": "ebac9e2d44f4b10671271e485edac74f0dabb4c75f033e80a4950523b5893cd4",
+            "bytes": 886
+          }
+        ],
+        "selection": "Original-instruction loading and portable digest counterpart; same Source62 Launch fix and AOT body, native ATRAC/movie; separate compiled variant, not full LLE.",
+        "exit_code": 0,
+        "seconds": 341.68699999991804,
+        "exe": {
+          "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\artifacts\\mhx-reference\\PSPLLR.exe",
+          "bytes": 38385152,
+          "sha256": "3e6fc516ce95d1b004fc39faf26cea7dc2b5cec4b889ac52d3ac462fe3d776e2"
+        }
+      },
+      "normal_pacing": {
+        "guest_seconds_per_sample": 1,
+        "samples": 3,
+        "baseline_wall_seconds": [
+          0.910197,
+          0.991301,
+          1.012117
+        ],
+        "candidate_wall_seconds": [
+          0.912971,
+          1.002188,
+          0.997606
+        ],
+        "scope": "Normal60FPS-capped intervals on one shared host, not an uncapped throughput/speedup benchmark"
+      },
+      "coverage": {
+        "generator_files_identical": true,
+        "aot_coverage_rejected": false,
+        "cpu_backend_rejected": false,
+        "instruction_profile": "disabled; zero nativeInstructions counters do not measure executed native coverage",
+        "fallback_observations_retained": true
+      },
+      "ui": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\mhx-packaged-menu\\result.json",
+        "bytes": 7361,
+        "sha256": "3dc0b5dc2988c132c776e8f48061e2e6ba2c29d4ec0b06f29aa1cead19c0b936"
+      }
+    },
+    {
+      "target": "xmb",
+      "decision": "PASS_BOUNDED_CURRENT_CONSUMER_AUTOMATION",
+      "baseline": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\xmb-baseline-result.json",
+        "bytes": 629560,
+        "sha256": "1d1a1ded6a99ab7d13fd70c37feeba95a4833d1d06bf2908dd04f54a58bec8bd"
+      },
+      "candidate": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\xmb-candidate-result.json",
+        "bytes": 629493,
+        "sha256": "8e08cbe00099b87fe2a7be5494fe21ac22f09ff2df6c2856164060e5109167b7"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\xmb-reference-result.json",
+        "bytes": 629517,
+        "sha256": "b2ff99794a51e31d239628952b81697a1b926c62d5656208f1d08c0bf44eed9f"
+      },
+      "native_build": {
+        "target": "xmb",
+        "exit_code": 0,
+        "seconds": 1092.2970000000205,
+        "argv": [
+          "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/MSBuild.exe",
+          "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\xmb\\Source\\runtime\\Windows\\PPSSPP.sln",
+          "/t:PPSSPPHeadless",
+          "/m:1",
+          "/p:Configuration=Release",
+          "/p:Platform=x64",
+          "/p:PlatformToolset=v143",
+          "/p:VCToolsVersion=14.41.34120",
+          "/p:WindowsTargetPlatformVersion=10.0.22621.0",
+          "/p:PreferredToolArchitecture=x64",
+          "/nologo",
+          "/v:minimal"
+        ],
+        "exe": {
+          "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\xmb\\Source\\runtime\\Windows\\x64\\Release\\PPSSPPHeadless.exe",
+          "bytes": 51496448,
+          "sha256": "c7865dcb2b58a1850fa2f600618b57adb5a0c74efb413d001c63c66dac43b174"
+        }
+      },
+      "reference_build": {
+        "target": "xmb",
+        "source_delta": [
+          {
+            "relative": "headless/Headless.cpp",
+            "sha256": "0a439ee2767de7a462293ef4f20a6147a12d970671857cda11b198260fd23f55",
+            "bytes": 87798
+          },
+          {
+            "relative": "Core/HLE/sceVshBridge.cpp",
+            "sha256": "5948dc7cc9e40f80c07d5a56674f242dafdc2a63d511294afbd045c98758d004",
+            "bytes": 2423
+          },
+          {
+            "relative": "Core/HLE/PspllrRegistry.h",
+            "sha256": "b25473bbe08a9718792e93f3749ebc20048d56e9f88069549949a4d0e9343814",
+            "bytes": 2154
+          },
+          {
+            "relative": "Core/HLE/PspllrController.h",
+            "sha256": "211cecd71a396600c904b30c5938a94929e7f1a137b239838f69c70faec148bc",
+            "bytes": 2460
+          }
+        ],
+        "selection": null,
+        "exit_code": 0,
+        "seconds": 33.04700000002049,
+        "exe": {
+          "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\artifacts\\xmb-reference\\PSPLLR.exe",
+          "bytes": 51509248,
+          "sha256": "453bde739e29f9dc2ab2b3dd61ab283bb5fd8efd7607ab31d28293b90913ff69"
+        }
+      },
+      "normal_pacing": {
+        "guest_seconds_per_sample": 1,
+        "samples": 3,
+        "baseline_wall_seconds": [
+          0.916881,
+          0.991753,
+          1.010284
+        ],
+        "candidate_wall_seconds": [
+          0.906053,
+          1.009451,
+          0.988933
+        ],
+        "scope": "Normal60FPS-capped intervals on one shared host, not an uncapped throughput/speedup benchmark"
+      },
+      "coverage": {
+        "generator_files_identical": true,
+        "aot_coverage_rejected": false,
+        "cpu_backend_rejected": false,
+        "instruction_profile": "disabled; zero nativeInstructions counters do not measure executed native coverage",
+        "fallback_observations_retained": true
+      },
+      "ui": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\xmb-packaged-menu\\result.json",
+        "bytes": 1394,
+        "sha256": "073845a5a4a3bc7122b152030d80c8d7e1ebd7d80d7b4c05e1821f036493dbe5"
+      }
+    }
+  ],
+  "shared_ui": {
+    "status": "FRESH_UI_LINKED",
+    "menu": {
+      "bytes": 5783866,
+      "sha256": "b0f6750264fc17495a0c95950df8c33c529cd4e32afc2e649cba1851b65ca00f"
+    },
+    "build_log": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\ui-build.log",
+    "source": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\ui-mhx",
+    "previous_driver_exit": 1,
+    "note": "Build log reaches link49/49 and binary is present; source kit driver stopped before final receipt. Native builds use separate driver."
+  },
+  "windows_ui_source_comparison": [
+    {
+      "target": "mhx",
+      "compared_host_files": 17,
+      "changed": []
+    },
+    {
+      "target": "xmb",
+      "compared_host_files": 17,
+      "changed": []
+    }
+  ],
+  "linux": {
+    "compiler_sha256": {
+      "37a2dda": "e7a88b62f76603f4002d102f3e53c18f43ad155451bf609c6a2d4de81b3b62a7",
+      "v0.2.0": "e7a88b62f76603f4002d102f3e53c18f43ad155451bf609c6a2d4de81b3b62a7",
+      "49d8cdd": "78b61b7c6e0ac46f77d39557f26b60e01465e75e3c478a52778d371b1470d6ff"
+    },
+    "compiler_main_matches_release": true,
+    "linux_source_archive": "G:\\Temp\\Codex\\psprecomp\\mmx-native-20261028\\owned-mmx-movie-r3-20261030\\source62-video-feedback-20261105\\release021\\final-assets\\MaverickHunterXRecomp-linux-source-0.2.1.zip",
+    "linux_host_sources": [
+      {
+        "name": "pspllr_launcher.py",
+        "archive_sha256": "b2374f8695ca73bd7fb96d57dcdfaaa74979b412d4fcb6903ad3e404634d9a02",
+        "current_sha256": "b2374f8695ca73bd7fb96d57dcdfaaa74979b412d4fcb6903ad3e404634d9a02"
+      },
+      {
+        "name": "pspllr_mods.py",
+        "archive_sha256": "3f2728c6807a805851d9dc55e47edc166fd0c8513bc2f9c8ce164ef067430786",
+        "current_sha256": "3f2728c6807a805851d9dc55e47edc166fd0c8513bc2f9c8ce164ef067430786"
+      },
+      {
+        "name": "mods/catalog.json",
+        "archive_sha256": "806da68b22b37f1a91e8a363de3e56ba69b76f90b4ec9f62813288943c19784a",
+        "current_sha256": "806da68b22b37f1a91e8a363de3e56ba69b76f90b4ec9f62813288943c19784a"
+      },
+      {
+        "name": "mods/PspllrMods.h",
+        "archive_sha256": "84e8670a947673f9dae4e5fc1e80acea0afbf94b0d874d44570955a4f3b511a8",
+        "current_sha256": "84e8670a947673f9dae4e5fc1e80acea0afbf94b0d874d44570955a4f3b511a8"
+      },
+      {
+        "name": "psp_launcher/CMakeLists.txt",
+        "archive_sha256": "cca3daf6af461639ea992f76867186c356a594080e79bde959fd49459d09305f",
+        "current_sha256": "cca3daf6af461639ea992f76867186c356a594080e79bde959fd49459d09305f"
+      },
+      {
+        "name": "psp_launcher/launcher.cpp",
+        "archive_sha256": "6e6bfc8f55e259e93cd2c4e15e7950b55829a3ad3fb6fd48fff18bc3cd76dd4e",
+        "current_sha256": "6e6bfc8f55e259e93cd2c4e15e7950b55829a3ad3fb6fd48fff18bc3cd76dd4e"
+      },
+      {
+        "name": "psp_launcher/host.h",
+        "archive_sha256": "7a0230d58a107c18e139d05267dd5641b4a2eea0efd45633c53c17f1ca27af8e",
+        "current_sha256": "7a0230d58a107c18e139d05267dd5641b4a2eea0efd45633c53c17f1ca27af8e"
+      },
+      {
+        "name": "psp_launcher/psp_profile.h",
+        "archive_sha256": "214654f028d10dc5b1ade404e06a245cead7ebe41bbeb4635f0f432c9a3b56a9",
+        "current_sha256": "214654f028d10dc5b1ade404e06a245cead7ebe41bbeb4635f0f432c9a3b56a9"
+      },
+      {
+        "name": "psp_launcher/theme.inc",
+        "archive_sha256": "fd5305de77c6904fe930c64e75967b3857bc79a67f91a451c9e8df844e5452cb",
+        "current_sha256": "fd5305de77c6904fe930c64e75967b3857bc79a67f91a451c9e8df844e5452cb"
+      },
+      {
+        "name": "psp_launcher/system_ui.inc",
+        "archive_sha256": "f6928770315f0f52b9624480bcd5ca39df92fbb3315b559c39bca49c833f6e9e",
+        "current_sha256": "f6928770315f0f52b9624480bcd5ca39df92fbb3315b559c39bca49c833f6e9e"
+      },
+      {
+        "name": "psp_launcher/controller_ui.inc",
+        "archive_sha256": "4647a5e36f8707216d7c58057347d1823d90061290156edd9304f7b3f484385b",
+        "current_sha256": "4647a5e36f8707216d7c58057347d1823d90061290156edd9304f7b3f484385b"
+      },
+      {
+        "name": "psp_launcher/sha256_stream.h",
+        "archive_sha256": "5f3605c35902e1c1923e57c8ba5ca08fc51dad218bb6c3a3fad23c1b8c227d93",
+        "current_sha256": "5f3605c35902e1c1923e57c8ba5ca08fc51dad218bb6c3a3fad23c1b8c227d93"
+      },
+      {
+        "name": "psp_launcher/standalone_bootstrap.h",
+        "archive_sha256": "0273ee04432087934b7e775e5cb4ebafaa9223134063874f9febe57967dc256d",
+        "current_sha256": "0273ee04432087934b7e775e5cb4ebafaa9223134063874f9febe57967dc256d"
+      },
+      {
+        "name": "psp_launcher/standalone_bootstrap_test.cpp",
+        "archive_sha256": "dd3a4edc422dc77c680294793d8618863958dd207b9ad9fe4140a553a6e8fbba",
+        "current_sha256": "dd3a4edc422dc77c680294793d8618863958dd207b9ad9fe4140a553a6e8fbba"
+      },
+      {
+        "name": "psp_launcher/NOTICE.md",
+        "archive_sha256": "992c06712f26f769cdf7dff16864ce28b2010e81ac236797803a971833f19fa0",
+        "current_sha256": "992c06712f26f769cdf7dff16864ce28b2010e81ac236797803a971833f19fa0"
+      },
+      {
+        "name": "psp_launcher/README.md",
+        "archive_sha256": "3a4f684edf7bb42050ab8ea08b9a252fef7d78aa3ed0e91f82bf1a389a9f050a",
+        "current_sha256": "3a4f684edf7bb42050ab8ea08b9a252fef7d78aa3ed0e91f82bf1a389a9f050a"
+      },
+      {
+        "name": "psp_launcher/test_launcher.py",
+        "archive_sha256": "5925e561ff8e223320e3823cb6924f29d31e8da3bd6eb68087ec017e9a24e521",
+        "current_sha256": "5925e561ff8e223320e3823cb6924f29d31e8da3bd6eb68087ec017e9a24e521"
+      }
+    ],
+    "linux_host_source_changes": [],
+    "note": "Qualified released0.2.1 Linux menu/MHX entry acceptance reused only for identical host inputs and unchanged consumer CPU generation; no fresh Linux run claimed."
+  },
+  "mhx_adaptive_resize": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105\\mhx-resize-result.json",
+    "bytes": 5451,
+    "sha256": "da0a371e813e34ac7a2c128d758d682400e3280bb91e29e1260108052bd721ab"
+  },
+  "reference_selection": {
+    "mhx_loading": "reference",
+    "mhx_image_hash": "portable-sha256",
+    "mhx_native_loading_jobs": 0,
+    "xmb_controller": "original-library",
+    "xmb_registry": "original-library",
+    "scope": "Maintained build-selected original loading/digest and registry/controller counterparts over shared adopted lower services; not full LLE"
+  },
+  "policy": {
+    "status": "FULL_REPOSITORY_POLICY_NOT_GREEN",
+    "new_doc_finding_fixed": true,
+    "checks": [
+      {
+        "mode": "stubs",
+        "exit_code": 1,
+        "findings": 5,
+        "status": "UNCHANGED_BASELINE_FINDINGS_REMAIN",
+        "log": "policy-stubs.log"
+      },
+      {
+        "mode": "purity",
+        "exit_code": 1,
+        "findings": 1,
+        "status": "UNCHANGED_BASELINE_FINDINGS_REMAIN",
+        "log": "policy-purity.log"
+      }
+    ],
+    "baseline_identity": "37a2dda; identical PLAN archive and movie source files verified with git diff --quiet"
+  },
+  "post_validation_changes": "Documentation status/evidence and CLI help path only; rename rejected BUILD-TOOL.md to TOOLKIT.md. Consumer/compiler/launcher host inputs unchanged.",
+  "rejections": {
+    "scheduled_boot_script": "Two baseline live-button probes invalidated by competing test input release; corrected same-build state restart without schedule",
+    "stale_reference_build": "Initial incremental reference reused native objects/PE due archive timestamps; rejected and retained as INVALID_REFERENCE_SELECTION. Touched-source recompilation, distinct PE and live backend/counter witnesses pass."
+  },
+  "limits": [
+    "Current consumer generated routes do not exercise corrected VFPU branch cases; fresh442368 native pairs,128 reserved guards,1922 barriers and370 original SDK pairs supply separate bounded executable evidence.",
+    "Audio checks prove nonzero44.1kHz stereo emulation/capture, not a fresh listening or synchronization review.",
+    "Movement/state continuity and fire/jump input smoke are bounded gameplay, not all stages/combat/mechanics or full machine equivalence.",
+    "XMB file saves remain unsupported; supported serializer verify and post-verify control pass.",
+    "All17 launcher host files and reached rendering/geometry sources match previously owner-qualified products; reuse prior visual acceptance without repeated owner launches. No new physical-controller feel acceptance or fresh Linux run.",
+    "Further discovery/game research remains held. PR remains open/non-draft, auto-merge disabled; owner merge approval pending."
+  ],
+  "private_evidence_root": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105",
+  "retained_validation_root": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105",
+  "cleanup": {
+    "retained": [
+      "packages",
+      "artifacts",
+      "qa",
+      "ownership.json"
+    ],
+    "reason": "Keep tested candidates, selected reference binaries and reproducible QA evidence for the open PR; original archives/inputs remain in qualified source locations.",
+    "source_object_ui_scratch": [
+      {
+        "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\mhx",
+        "entries": 23240,
+        "bytes": 1407867714,
+        "removed": true
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\xmb",
+        "entries": 23192,
+        "bytes": 1529452182,
+        "removed": true
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\ui-build",
+        "entries": 145,
+        "bytes": 16225646,
+        "removed": true
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\ui-mhx",
+        "entries": 284,
+        "bytes": 16113640,
+        "removed": true
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\ui-xmb",
+        "entries": 280,
+        "bytes": 16016387,
+        "removed": true
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\tmp",
+        "entries": 1,
+        "bytes": 0,
+        "removed": true
+      }
+    ],
+    "owner": "beads-tud.36",
+    "raw_ui_worktree_removed": true
+  },
+  "retained_candidates": {
+    "mhx": {
+      "launcher": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\packages\\mhx\\MaverickHunterX.exe",
+      "native": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\packages\\mhx\\native\\PSPLLR.exe",
+      "reference": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\artifacts\\mhx-reference\\PSPLLR.exe"
+    },
+    "xmb": {
+      "launcher": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\packages\\xmb\\PSPMenu.exe",
+      "native": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\packages\\xmb\\native\\PSPLLR.exe",
+      "reference": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\artifacts\\xmb-reference\\PSPLLR.exe"
+    }
+  },
+  "source_inputs": {
+    "adopted_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+    "compiler_donor_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+    "shared_ui_revision": "ccc186e097b362555292b157ffd303abcea26fbf",
+    "owned_mhx_iso": {
+      "path": "E:/Downloads/Mega Man - Maverick Hunter X (USA).iso",
+      "bytes": 470515712,
+      "sha256": "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
+    },
+    "checked_source_archives": [
+      {
+        "target": "mhx",
+        "version": "0.2.1",
+        "bytes": 120463486,
+        "sha256": "c8764925a79c68d6885f370d895a38ac7d3da3c0c8e441dec97d7211de4322d6",
+        "frozen_sources_checked": 93
+      },
+      {
+        "target": "xmb",
+        "version": "0.2.0",
+        "bytes": 122691653,
+        "sha256": "13f7d3069cd747abf832e9e596f1c6f7c5fac0efcb9cce10e19dc3f546d51e11",
+        "frozen_sources_checked": 75
+      }
+    ]
+  }
+}
