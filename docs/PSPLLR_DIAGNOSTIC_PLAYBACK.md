@@ -18,11 +18,7 @@ collecting only `events.pprec`.
 
 A session contains `manifest.json`, the original `record-session.json`,
 `events.pprec`, `checkpoints.jsonl` and the initial settings/Memory Stick/NAND
-profile. Enhancement-enabled builds also freeze their effective mod selection in
-`initial/mod-selection.json`. Replay uses this snapshot, preserving the player's
-live settings. Consumed drawable sizes are recorded with their frame boundary
-and guest time so adaptive resizing can be reproduced.
-The manifest pins every input file, ISO identity, executable/runtime
+profile. The manifest pins every input file, ISO identity, executable/runtime
 source identity, native backends, PSP model and checkpoint policy. It never copies
 an ISO file. Initial profiles and state baselines can contain private saves,
 settings, firmware and guest memory: keep these diagnostic folders private
@@ -58,12 +54,6 @@ an existing output folder. Recorded scripted input, screenshots, audio dumps and
 debugger/output paths are removed. PPREPLAY supplies replay input; output paths,
 temporary directories and application-data paths point into the private copy.
 Automation stays hidden and muted while audio emulation remains enabled.
-Record normal gameplay, window resizing and the game's own pause menu. CPU
-debugger stepping and `runUntil` are outside the playback contract: those
-scheduler operations are not recorded and can change host-loop boundaries.
-Such a recording can fail the strict drawable order/time check even when its
-earlier sampled CPU/RAM checkpoints match. Keep that divergence as evidence;
-do not relax the replay checks or treat it as verified normal play.
 Admission uses the native recorder's limits: 256 KiB manifest, 64 KiB session/settings,
 4,096 captured files, 64 MiB per file, 192 MiB total and 216,000 frames. Sizes
 are checked before input hashing/copying; the owned-process timeout is bounded.
@@ -113,8 +103,3 @@ processes replayed all declared checkpoints for each segment successfully.
 This is bounded one-segment restore/replay acceptance, not arbitrary seek or
 cross-segment playback. Neither result establishes whole-machine equality,
 audiovisual quality, performance, exact runtime timing or old-state compatibility.
-
-The Source58 enhancement build additionally passes a fresh exact-build boot
-replay of 5,876 checkpoints/events with six consumed resizes between native
-and 32:9, including ordinary in-game pause/resume. Its separate debugger-managed
-allocation trace fails the strict drawable-time check and remains unverified.

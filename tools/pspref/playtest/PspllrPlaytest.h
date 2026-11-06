@@ -10,10 +10,6 @@ bool Configure(const std::string &session, const std::string &executable,
  const std::string &cpuReport,const std::string &entryReport,const std::string &sessionFile);
 void Start();
 void Frame();
-// Owned host/CPU frame thread only. Prepare drives the recorded real client
-// resize; Commit checks the validated consumed drawable before title input.
-bool PreparePresentation();
-bool CommitPresentation(int width,int height);
 void Ctrl(uint32_t buttons, const uint8_t analog[2][2], uint64_t us);
 void Discontinuity();
 // CPU-thread SaveState boundary. Never hold replayMutex while serializing.

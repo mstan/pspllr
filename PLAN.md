@@ -1,6 +1,6 @@
 # PSPLLR: execution plan and burndown
 
-Updated November 5, 2026. **This is the sole live queue.** Central Beads mirrors
+Updated November 2, 2026. **This is the sole live queue.** Central Beads mirrors
 it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 `beads-tud.30.16` and campaign `beads-2wy8.1`.
 
@@ -10,127 +10,6 @@ Read [NORTH-STAR.md](NORTH-STAR.md) before resuming. Historical next-action and
 hold instructions are superseded by this plan.
 
 ## Outstanding work - read first
-
-**New 0.2 video feedback, November 5:** follow
-[the three-item feedback queue](docs/handoffs/PSPLLR-VIDEO-FEEDBACK-20261105.md)
-under `beads-7n7.1.6`: Launch water backdrop coverage, armored boss-victory
-alignment and Settings/Sound vertical alignment. Published private 0.2.0 is the
-baseline. Launch's adjacent-panel continuity fix passes independent Windows
-Native/Fit/32 rendering and current-build load checks; its private 0.2.1 title
-patch is delivered on GitHub and Nextcloud for Windows and Linux, with matching
-source and verified archive hashes. See [the delivery record](docs/releases/0.2.1-delivery.json).
-The owner deferred the unreproduced wobble reports
-until the next report, after repeated D-pad checks and the original armored
-Storm defeat/exit check. Neither is claimed fixed. Preserve owner
-sessions/saves/settings and retain boot-only Linux
-acceptance; PSP Menu/toolkit remain at their unchanged 0.2.0 releases.
-
-**New Source61 owner feedback, November4:** follow
-[the presentation follow-up](docs/handoffs/PSPLLR-PRESENTATION-FOLLOWUP-20261104.md)
-for the Start overlay/menu, Spark Mandrill left boundary and content-qualified
-weapon-get/stage-select/boss-reveal framing, dialogue punctuation, Launch Octopus entry/stability and Storm Eagle clouds. Native06 fixes the reached presentation/entry issues, including actual paused resize with frozen physical history and the reproduced early Launch sky exit. Native06 is open for owner play; final source/archive/replay/private delivery gates remain pending. Source60 remains the delivered ZIP until replacement verification. Keep
-the owner's live run/profile untouched; use separate muted captures and retain
-pillarboxing where the original scene has no useful wider content.
-
-**Source61 respawn fix is ready for owner playtest:** P9/P10/P12/P13 remain qualified. P11's Sigma1 route report is resolved: the owner got lost, with no platform defect. New P14 Sigma2 checkpoint1 respawn admitted an unavailable preceding-room encounter in wide view; native15/game65c4786 restores original admission for that exact controller. Fresh-save failure/correction, root Native/Fit/32 init/load/controls and two real pit-death/automatic retries pass. Recomp-ui PID66008/host71660 points to the validated runtime15 and the active profile's fully upgraded copied slot0003; no checkpoint auto-load. Preserve the separate captured frozen13 run. Matching original-loading/digest counterpart16 passes its bounded28s boot/highway consumer. The distinct older06 null-model exception and final source/package/delivery gates remain pending. Native06 package01 is superseded/unpublished; Source60 remains canonical. Follow current-ui-launch.json and the follow-up for subsequent owner Play actions.
-
-**Active owner bug queue, November4:** the picture-layout flicker and full-width
-pause veil remain explicitly owner accepted. B1's premature boss activation is
-fixed by the authored native encounter predicate; actual15 reaches combat with
-matched active-input, audio and current-build save/load checks. B3's full-width
-WARNING tint and proportional artwork pass actual15 at Fit/32:9. B4's scoped
-Chill-start render anchor plus authored sky-gradient extension pass actual17,
-including player visibility, physical camera identity, movement and adaptive
-resize. B5's actual default-On Mods recording and saved-Off checks pass06.
-Ten current compiled title contracts and89 focused engine/UI/replay controls pass
-(one Windows symlink-privilege skip). Follow the
-[bug burndown](docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md) for exact
-identities, rejected candidates and limits. B2 now passes Alia32:9 in19 using
-the qualified static briefing domain, alongside retained X32:9/native/Fit evidence.
-B6 now passes bounded native/reference loading and host-file digest qualification:
-actual fresh-launch startup saves1.177s with recording On, stage-transition time
-remains neutral,22.85MB asset RAM matches, and a new1,680-checkpoint exact replay
-passes. B7 is delivered as the verified Source60 private draft/current MHX ZIP.
-All seven owner-bug outcomes are complete at their bounded scopes; see the
-burndown for immutable code/artifact identities and remaining broader work.
-Source60 is a bounded private update; broader gameplay and firmware/HLE
-acceptance remain separate. The original
-36,875-checkpoint tape/exact04 executable remain immutable; its accepted strict
-replay is retained. All work uses isolated muted profiles; the old owner05
-process had already ended before this resumed work.
-
-**Current owner UI feedback, November3:** make the owned window always resizable;
-remove the redundant resize mod while retaining native aspect and optional
-widescreen/quality. Expose normal named controller selection and direct SDL
-DualSense gameplay, preserving legacy XInput choices. Add MHX's actual US cover
-through the existing shared UI artwork API. These three product fixes supersede
-the earlier resize-opt-in requirement. Source59 implements and qualifies them:
-53 existing focused controls and10 thin-repo purity controls pass; both UI/native
-builds pass. Actual UI selects the live DualSense by name and exact GUID/path,
-persists it into native runtime configuration, and the scripted highway IR2/Fit
-case consumes three real resizes and exits0. This does not claim physical-button
-acceptance: unattended input is deliberately isolated. The corrected normal UI
-is open for the owner, reusing the saved Source58 UserData (IR2/SSAA2/Fit retained).
-No owner process was stopped. Complete Source59 preview/evidence is under
-`source59-launcher-feedback-20261103`; qualified Source58 archives/assets and all
-held evidence remain unchanged. No new controller framework, archive/source-build
-matrix, broader gameplay sweep or performance claim. Human controller feel and
-previously deferred mechanics remain open.
-
-
-**Active enhancement goal, owner-authorized November 3:**
-[PSP UI and enhancement-mod burndown](docs/handoffs/PSPLLR-UI-MODS-WIDESCREEN-BURNDOWN-20261103.md).
-The owner's November3 defaults are native PSP initially, with resizable
-presentation/rendering quality supplied as opt-in mods. Widescreen is mod-owned
-and initially disabled; its Aspect choice is Fit to screen, 16:9, 21:9 or 32:9.
-Fit defaults when the mod is enabled. The eight outcome rows include mandatory
-HUD anchoring, expanded activation/retention/culling and live Fit through32:9.
-Execution uses private draft [engine PR1](https://github.com/mstan/pspllr/pull/1)
-and [game PR1](https://github.com/mstan/MaverickHunterXRecomp/pull/1), tracked by
-`beads-tud.30.17.34` and `beads-7n7.1.3`. Engine code is
-`83559388e83268405e8905195fc441ef1a5fd2cd`; title code is
-`1e84bb46cf7e2aa936ab4b444ab17935a4f4cde0`. No merge or strategy push.
-
-The enhancement implementation and bounded pre-handoff checks pass. Current10
-uses the qualified native MHX executable9adae58774d9fc20e90cde975981cafe4bb480c5ab6a6754ebe48e5d9da5eebe;
-XMB05 uses362cec0a4a345593395d4c1dbc7b1312319f2a791dccff040b55776d9b3ea155.
-UI06 uses847ff680aa7bc329b3188e0f78f3300a6809e43d612f492030d199cc6092f757.
-Native/off, fixed16:9/21:9/32:9 and live Fit are qualified at their retained scope.
-HUD/pause framing uses actual GE aspect with original guest HUD stores intact.
-One newly allocated moving car behaved and retired without duplicate allocation
-through resizing. This does not prove every actor or flag0x10 one-shot semantics.
-
-The current10 normal-play tape verifies5876 checkpoints/events with six resizes
-and ordinary pause/resume. WideSSAA2 renders1936x544 to960x270; actual current-state
-restore retains held fire and fresh strict state replay verifies779 checkpoints.
-Both fresh extracted package UI-to-native boot/default checks pass with a clean
-System32-only PATH, native/off settings and persisted normal audio100 (QA muted).
-These cold checks reach XMB Saved Data Utility/MHX autosave notice; current10's
-separate exact-PE evidence establishes the observed highway/quality behavior.
-Existing fixed-view, live HUD/actor and saved-choice controls are reused.
-The debugger-managed tape remains strictly rejected outside the playback contract.
-
-Independent review corrections honor force1x compatibility FBO allocation and
-clear six inherited shared-UI test controls for normal launches. Original rejection
-probes and affected current runtime checks pass. Both native/UI corresponding-source
-builds pass; incremental UI configure validates current source with unchanged
-compiled C++ inputs. Packaged UI06 sidecars are current. Root verifies every file
-in both archives, all158 frozen native source pins and complete UI/SDK maps.
-The corrected MHX docs digest is locked exactly; source validators remain strict.
-
-M1-M8 implementation and pre-handoff acceptance are complete at the owner-approved
-validation depth. Both private draft assets pass actual download verification;
-one verified current ZIP per product replaces the earlier ZIPs with exact history
-retained. Same-reviewer source/artifact/remote gates pass; the final sync/current-
-central/readiness receipt is `source58-psp-ui-mods/root-final-gate.json` in retained
-evidence. This bounded goal prepares human validation; it does not pass its human
-observations or close the broader initiative. The prepared isolated normal-window/audio handoff is closed at
-`G:/Temp/Codex/psprecomp/mmx-native-20261028/owned-mmx-movie-r3-20261030/source58-psp-ui-mods/owner-validation`.
-Owner clarification explicitly defers deeper encounter/boss/right-HUD and expanded
-combined-quality observations to human validation; those remain Unverified.
-Controller feel, sustained audio/A-V and later human stage clear/progression-save
-are also open. Broader HLE/reference, held optimization and accepted CPU residual
-are preserved; no full-game/performance/final-release acceptance or merge is claimed.
 
 **Private stand-up checkpoint, November 3.** The owner called the running MHX
 "very very solid". Preserve that live session and existing native saves/settings.
@@ -142,7 +21,7 @@ game inputs and player data stay outside Git. Matching private checkpoint
 assets retain the complete supported source-rebuild path. The next requested
 conversation is PSP-themed recomp-ui, resizable native presentation, qualified
 internal resolution/SSAA and real adaptive Fit, using current XboxLLR references.
-The owner subsequently activated the linked enhancement goal.
+Do not implement that enhancement work merely because it is being discussed.
 Broader correctness/reference and human progression gaps below remain open.
 
 **Resolved: Source56 delivery; human-validation handoff ready.** `.17.32` is

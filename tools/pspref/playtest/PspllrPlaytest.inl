@@ -3,7 +3,6 @@
 #include "Core/PspllrPlaytest.h"
 #include "Core/PspllrPlaytestWriter.h"
 #include "Common/Crypto/sha256.h"
-#include "Core/PspllrDigest.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "Core/Config.h"
@@ -11,10 +10,6 @@
 #include "Core/MIPS/MIPS.h"
 #include "Core/SaveState.h"
 #include "Core/HLE/sceCtrl.h"
-#include "Core/PspllrMods.h"
-#if @WINDOW@
-#include "headless/PspllrWindow.h"
-#endif
 #include "ext/gason/gason.h"
 #include <filesystem>
 #include <sstream>
@@ -52,11 +47,6 @@ static Writer writer;
 static std::ifstream checkpoints;
 static uint32_t latchedButtons=0,latchedAnalog=0;
 static uint64_t lastHost=0;
-static std::string modsJSON,modsHash;
-static uint64_t modsBytes=0,presentationBoundary=0;
-static int presentationWidth=0,presentationHeight=0;
-static bool presentationPrepared=false;
-static bool finalCheckpointPending=false;
 
 static std::string Quote(const std::string &s) {
  std::string out="\"";const char *hex="0123456789abcdef";
@@ -71,10 +61,10 @@ static std::string Hash(const void *bytes,size_t size) {
 }
 static std::string HashFile(const fs::path &p,uint64_t &bytes,uint64_t limit) {
  std::ifstream in(p,std::ios::binary);if(!in)throw std::runtime_error("cannot read diagnostic input");
- PspllrDigest::Stream ctx(PspllrDigest::Native);std::array<uint8_t,65536>b{};bytes=0;
- while(in) {in.read((char*)b.data(),b.size());auto n=in.gcount();if(n<0||uint64_t(n)>limit-bytes)throw std::runtime_error("diagnostic file limit");bytes+=n;if(n && !ctx.update(b.data(),(uint32_t)n))throw std::runtime_error("diagnostic file hash failed");}
+ sha256_context ctx;sha256_starts(&ctx);std::array<uint8_t,65536>b{};bytes=0;
+ while(in) {in.read((char*)b.data(),b.size());auto n=in.gcount();if(n<0||uint64_t(n)>limit-bytes)throw std::runtime_error("diagnostic file limit");bytes+=n;if(n)sha256_update(&ctx,b.data(),(uint32_t)n);}
  if(!in.eof())throw std::runtime_error("diagnostic file read failed");
- std::array<uint8_t,32> digest{};if(!ctx.finish(digest))throw std::runtime_error("diagnostic file hash finalization failed");std::string out;const char *hex="0123456789abcdef";
+ uint8_t digest[32];sha256_finish(&ctx,digest);std::string out;const char *hex="0123456789abcdef";
  for(auto c:digest){out+=hex[c>>4];out+=hex[c&15];}return out;
 }
 struct JSON {
@@ -162,7 +152,7 @@ static std::string PinJSON(const fs::path &p,const std::string &name) {
  uint64_t bytes=0;auto sha=HashFile(p,bytes,FileLimit);return "{\"path\":"+Quote(name)+",\"bytes\":"+std::to_string(bytes)+",\"sha256\":"+Quote(sha)+"}";
 }
 static std::string Identity() {
- return "{\"executable\":{\"sha256\":"+Quote(exeHash)+",\"bytes\":"+std::to_string(exeBytes)+"},\"image\":{\"sha256\":"+Quote(imageHash)+",\"bytes\":"+std::to_string(imageBytes)+"},\"settings\":{\"sha256\":"+Quote(settingsHash)+",\"bytes\":"+std::to_string(settingsBytes)+"},\"mods\":{\"sha256\":"+Quote(modsHash)+",\"bytes\":"+std::to_string(modsBytes)+"},\"runtime\":"+Quote(Runtime)+",\"model\":\"PSP1000\",\"cpu_policy\":\"aot-with-residual\",\"backends\":{\"cpu\":\"aot-with-residual\",\"atrac\":\"native\",\"movie\":\"native\",\"controller\":\"native\"}}";
+ return "{\"executable\":{\"sha256\":"+Quote(exeHash)+",\"bytes\":"+std::to_string(exeBytes)+"},\"image\":{\"sha256\":"+Quote(imageHash)+",\"bytes\":"+std::to_string(imageBytes)+"},\"settings\":{\"sha256\":"+Quote(settingsHash)+",\"bytes\":"+std::to_string(settingsBytes)+"},\"runtime\":"+Quote(Runtime)+",\"model\":\"PSP1000\",\"cpu_policy\":\"aot-with-residual\",\"backends\":{\"cpu\":\"aot-with-residual\",\"atrac\":\"native\",\"movie\":\"native\",\"controller\":\"native\"}}";
 }
 static void Manifest(const std::string &state) {
  std::string files="[";bool first=true;
@@ -205,8 +195,7 @@ static void Admit(const fs::path &source) {
   if(!baselineBytes||baselineBytes>FileLimit||buttons>UINT32_MAX||analog>UINT32_MAX)throw std::runtime_error("invalid state baseline bounds/input");
   initialButtons=(uint32_t)buttons;initialAnalog=(uint32_t)analog;
  }
- auto id=Member(m,"identity"),ex=Member(id,"executable"),im=Member(id,"image"),settings=Member(id,"settings"),mods=Member(id,"mods"),back=Member(id,"backends");
- if(String(mods,"sha256")!=modsHash||Number(mods,"bytes")!=modsBytes)throw std::runtime_error("replay effective mod selection identity mismatch");
+ auto id=Member(m,"identity"),ex=Member(id,"executable"),im=Member(id,"image"),settings=Member(id,"settings"),back=Member(id,"backends");
  if((!candidate&&(String(ex,"sha256")!=exeHash||Number(ex,"bytes")!=exeBytes||String(id,"runtime")!=Runtime))||String(im,"sha256")!=imageHash||Number(im,"bytes")!=imageBytes||String(settings,"sha256")!=settingsHash||Number(settings,"bytes")!=settingsBytes||String(id,"model")!="PSP1000"||String(id,"cpu_policy")!="aot-with-residual"||String(back,"cpu")!="aot-with-residual"||String(back,"atrac")!="native"||String(back,"movie")!="native"||String(back,"controller")!="native")throw std::runtime_error("replay build/image/profile identity mismatch");
  auto ck=Member(m,"checkpoint");if(String(ck,"kind")!="sampled-ram-v1"||Number(ck,"bytes_per_frame")!=16384||Member(ck,"full_machine").getTag()!=JSON_FALSE)throw std::runtime_error("replay checkpoint format mismatch");
  rtc=Number(m,"rtc_origin");endFrames=Number(m,"frame_end");endUs=Number(m,"guest_us_end");
@@ -222,10 +211,9 @@ static void Admit(const fs::path &source) {
   uint64_t bytes=0;const auto sha=HashFile(q,bytes,FileLimit);
   if(bytes!=Number(row,"bytes")||sha!=String(row,"sha256")||total>TotalLimit-bytes)throw std::runtime_error("replay file integrity/budget mismatch");total+=bytes;
   if(name=="initial/settings.ini"&&(sha!=settingsHash||bytes!=settingsBytes))throw std::runtime_error("initial settings identity mismatch");
-  if(name=="initial/mod-selection.json"&&(sha!=modsHash||bytes!=modsBytes))throw std::runtime_error("initial mod selection identity mismatch");
   if(name=="baseline.ppst"&&(origin!="state"||sha!=baselineHash||bytes!=baselineBytes))throw std::runtime_error("state baseline identity mismatch");
  }
- for(auto name:{"events.pprec","checkpoints.jsonl","record-session.json","initial/settings.ini","initial/mod-selection.json"})if(!names.count(name))throw std::runtime_error("missing replay core file pin");
+ for(auto name:{"events.pprec","checkpoints.jsonl","record-session.json","initial/settings.ini"})if(!names.count(name))throw std::runtime_error("missing replay core file pin");
  if(origin=="state"&&(!names.count("baseline.ppst")||endUs<=beginUs))throw std::runtime_error("missing/nonadvancing state baseline");
  std::set<std::string> found;
  for(auto &e:fs::recursive_directory_iterator(source)) {
@@ -241,14 +229,13 @@ static void Admit(const fs::path &source) {
 }
 bool Configure(const std::string &session,const std::string &executable,const std::string &image,const std::string &settings,const std::string &memstick,const std::string &nand,const std::string &selected,const std::string &record,const std::string &replay,const std::string &result,bool allowCandidate,const std::string &cpuReport,const std::string &entryReport,const std::string &sessionFile) {
  std::lock_guard<std::recursive_mutex> lock(replayMutex);
- mode=PspllrMods::DiagnosticMode(selected);candidate=allowCandidate;
+ mode=selected;candidate=allowCandidate;
  if(mode=="off")return !candidate;
  configured=true;reason.clear();bool unsafe=true;
  try {
   if(mode!="record"&&mode!="replay")throw std::runtime_error("invalid diagnostic mode");
   if(!fs::u8path(settings).is_absolute()||!fs::u8path(memstick).is_absolute()||!fs::u8path(nand).is_absolute())throw std::runtime_error("diagnostics require absolute initial profile paths");
   std::vector<fs::path> protectedInputs={fs::u8path(image),fs::u8path(settings),fs::u8path(sessionFile),fs::u8path(memstick),fs::u8path(nand)};
-  if(!PspllrMods::GetConfigPath().empty())protectedInputs.push_back(fs::u8path(PspllrMods::GetConfigPath()));
   if(mode=="replay") {
    const auto input=fs::u8path(replay);if(!input.is_absolute())throw std::runtime_error("replay folder must be absolute");SafeParents(input);
    protectedInputs.push_back(input);
@@ -262,7 +249,6 @@ bool Configure(const std::string &session,const std::string &executable,const st
   if(!result.empty()){proposedResult=fs::u8path(result);Output(proposedResult,protectedInputs);}
   unsafe=false;
   exeHash=HashFile(fs::u8path(executable),exeBytes,256ull*1024*1024);imageHash=HashFile(fs::u8path(image),imageBytes,8ull*1024*1024*1024);settingsHash=HashFile(fs::u8path(settings),settingsBytes,65536);
-  modsJSON=PspllrMods::GetConfigJSON();const auto capturedMods=modsJSON+'\n';modsBytes=capturedMods.size();modsHash=Hash(capturedMods.data(),capturedMods.size());
   // Publish a writable result path only after every protected-input check.
   resultPath=proposedResult;
   if(mode=="replay") {
@@ -289,23 +275,9 @@ bool Configure(const std::string &session,const std::string &executable,const st
   if(!proposedResult.empty()&&(Within(proposedResult,fresh)||Within(fresh,proposedResult)))throw std::runtime_error("new recording namespace overlaps result");
   if(!fs::create_directory(fresh))throw std::runtime_error("diagnostic session already exists");folder=fresh;
   fs::create_directory(folder/"initial");fs::copy_file(fs::u8path(settings),folder/"initial/settings.ini");Write(folder/"record-session.json",session);
-  Write(folder/"initial/mod-selection.json",modsJSON);
   uint64_t total=0;unsigned count=0;CopyTree(fs::u8path(memstick),folder/"initial/memstick",total,count);CopyTree(fs::u8path(nand),folder/"initial/nand",total,count);
   Manifest("recording");indicator=1;fprintf(stderr,"PSPLLR diagnostics: recording %s\n",folder.u8string().c_str());return true;
  }catch(const std::exception &e){reason=e.what();failed=true;indicator=2;status="error";fprintf(stderr,"PSPLLR DIAGNOSTICS ERROR: %s\n",e.what());try{Result();}catch(...){}return mode=="record"&&!unsafe;}
-}
-// At most the just-consumed next host drawable may follow the last CPU
-// checkpoint. Input, IO, entropy, or multiple host-boundary tails stay invalid.
-static bool FlushRecordTail() {
- bool finalDrawable=false;
-#if @WINDOW@
- if(started&&frames&&presentationBoundary)finalDrawable=ReplayFinalDrawable(presentationBoundary-1,lastUs,true);
-#endif
- std::vector<uint8_t> tail;ReplayFlushBlob(&tail);
- if(tail.empty())return true;
- if(!finalDrawable)return false;
- if(!writer.Push(std::move(tail),Checkpoint{},false))throw std::runtime_error("final drawable writer failed/full");
- return true;
 }
 bool BeginStateRead() {
  if(!configured||mode=="off")return true;
@@ -318,11 +290,11 @@ bool BeginStateRead() {
  std::lock_guard<std::recursive_mutex> lock(replayMutex);
  transitioning=true;restartPending=false;
  try {
-  const bool cleanTail=FlushRecordTail();ReplayAbort();
+  std::vector<uint8_t> tail;ReplayFlushBlob(&tail);ReplayAbort();
   writer.Close();
   if(!writer.Good())throw std::runtime_error("state-boundary writer failure");
-  reason=cleanTail?"segment ended before a state-read attempt":"state read interrupted uncheckpointed events; prefix incomplete";
-  Manifest(started&&frames&&cleanTail?"complete":"incomplete");
+  reason=tail.empty()?"segment ended before a state-read attempt":"state read interrupted uncheckpointed events; prefix incomplete";
+  Manifest(started&&frames&&tail.empty()?"complete":"incomplete");
   // The committed prefix has its own immutable ownership now. Finish/error in a
   // failed or not-yet-started successor must never rewrite its manifest/pins.
   folder.clear();
@@ -353,14 +325,11 @@ static void CaptureStateSegment() {
  if(!resultPath.empty()&&(Within(resultPath,fresh)||Within(fresh,resultPath)))throw std::runtime_error("state segment overlaps result");
  if(!fs::create_directory(fresh))throw std::runtime_error("state segment already exists");
  folder=fresh;origin="state";frames=0;lastUs=beginUs;reason.clear();status="incomplete";
- presentationBoundary=0;presentationWidth=presentationHeight=0;presentationPrepared=false;
- finalCheckpointPending=false;
  SafeParents(liveSettings);const auto settings=Read(liveSettings,65536);
  settingsBytes=settings.size();settingsHash=Hash(settings.data(),settings.size());
  fs::create_directory(folder/"initial");
  std::ofstream ini(folder/"initial/settings.ini",std::ios::binary);ini.write(settings.data(),settings.size());ini.close();if(ini.fail())throw std::runtime_error("state settings copy failed");
  Write(folder/"record-session.json",recordSession);
- Write(folder/"initial/mod-selection.json",modsJSON);
  uint64_t total=0;unsigned count=0;CopyTree(liveMemstick,folder/"initial/memstick",total,count);CopyTree(liveNand,folder/"initial/nand",total,count);
  std::ofstream out(folder/"baseline.ppst",std::ios::binary);out.write((const char*)baseline.data(),baseline.size());out.close();if(out.fail())throw std::runtime_error("state baseline write failed");
  latchedButtons=initialButtons;latchedAnalog=initialAnalog;
@@ -399,66 +368,7 @@ void Start() {
    std::vector<uint8_t> bytes(sizeof(header));memcpy(bytes.data(),&header,sizeof(header));if(!writer.Open(folder,bytes))throw std::runtime_error("diagnostic writer open failed");
   }
   started=true;lastHost=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-#if @WINDOW@
-  if(mode=="record"&&origin=="state") {
-   // A state segment begins between host frames. Carry the actually consumed
-   // drawable as its initial boundary, before any resumed guest instruction.
-   const auto view=PspllrMods::FrameView();
-   if(!view.valid||!ReplayRecordDrawable(0,view.width,view.height,CoreTiming::GetGlobalTimeUs()))throw std::runtime_error("state initial drawable capture failed");
-   presentationWidth=view.width;presentationHeight=view.height;presentationBoundary=1;
-  }
-#endif
  }catch(const std::exception&e){expectedBaselineRead=false;Error(e.what());}
-}
-bool PreparePresentation() {
-#if @WINDOW@
- // First invocation is after PSP_Init/BOOT_DONE and before BeginHostFrame.
- // Start remains idempotent in the existing CPU loop and after state restores.
- Start();
- if(!Active())return !Replaying()||complete;
- int width=0,height=0;int next=0;
- {
-  std::lock_guard<std::recursive_mutex> lock(replayMutex);
-  if(presentationPrepared||presentationBoundary>=ReplayMaxItems){Error("drawable boundary order/limit");return false;}
-  presentationPrepared=true;
-  if(mode!="replay")return true;
-  next=ReplayNextDrawable(presentationBoundary,CoreTiming::GetGlobalTimeUs(),width,height,false);
-  if(next<0||(finalCheckpointPending&&next!=1)){Error("drawable event order/time divergence");return false;}
- }
- if(next==1) {
-  // Use the same real window-thread resize route as ordinary owned requests.
-  // Commit validates GetClientRect's consumed extent, never these requested bits.
-  if(PspllrMods::Get().resizable) {
-   if(!PspllrWindow::RequestResize(width,height)||!PspllrWindow::Events()){Error("recorded drawable could not resize actual client");return false;}
-  }
- }
-#endif
- return true;
-}
-static void CompleteReplay() {
- complete=true;status="verified";reason="all declared sampled checkpoints and captured events matched";indicator=0;Core_Stop();
-}
-bool CommitPresentation(int width,int height) {
-#if @WINDOW@
- if(!Active())return !Replaying()||complete;
- std::lock_guard<std::recursive_mutex> lock(replayMutex);
- if(!presentationPrepared||width<=0||height<=0||width>8192||height>8192){Error("invalid/unprepared consumed drawable");return false;}
- const uint64_t us=CoreTiming::GetGlobalTimeUs();
- if(mode=="replay") {
-  int expectedWidth=presentationWidth,expectedHeight=presentationHeight;
-  const int next=ReplayNextDrawable(presentationBoundary,us,expectedWidth,expectedHeight,false);
-  if(next<0||width!=expectedWidth||height!=expectedHeight){Error("consumed drawable divergence");return false;}
-  if(next==1&&ReplayNextDrawable(presentationBoundary,us,expectedWidth,expectedHeight,true)!=1){Error("drawable event cursor divergence");return false;}
- }else if(width!=presentationWidth||height!=presentationHeight) {
-  if(!ReplayRecordDrawable(presentationBoundary,width,height,us)){Error("drawable capture failed");return false;}
- }
- presentationWidth=width;presentationHeight=height;++presentationBoundary;presentationPrepared=false;
- if(finalCheckpointPending) {
-  if(!ReplayDiagnosticConsumed()){Error("replay trailing checkpoint/event mismatch");return false;}
-  finalCheckpointPending=false;CompleteReplay();
- }
-#endif
- return true;
 }
 void Ctrl(uint32_t buttons,const uint8_t analog[2][2],uint64_t) {
  std::lock_guard<std::recursive_mutex> lock(replayMutex);
@@ -470,7 +380,6 @@ void Frame() {
  std::lock_guard<std::recursive_mutex> lock(replayMutex);
  try {
   if(!started)throw std::runtime_error("diagnostic frame before boot start");
-  if(finalCheckpointPending)throw std::runtime_error("CPU checkpoint advanced before final drawable consumption");
   const uint64_t us=CoreTiming::GetGlobalTimeUs();if((frames&&us<=lastUs)||(origin=="state"&&us<=beginUs)||frames>=FrameLimit)throw std::runtime_error("guest time discontinuity/frame limit");
   const uint32_t blocks=Memory::g_MemorySize/16384;if(!blocks)throw std::runtime_error("invalid RAM domain");
   const uint32_t addr=0x08000000u+uint32_t(frames%blocks)*16384;if(!Memory::IsValidRange(addr,16384))throw std::runtime_error("invalid sampled RAM span");
@@ -486,16 +395,8 @@ void Frame() {
   }
   ++frames;lastUs=us;
   if(mode=="replay"&&frames==endFrames) {
-   if(us!=endUs||checkpoints.peek()!=EOF)throw std::runtime_error("replay trailing checkpoint/event mismatch");
-   if(ReplayDiagnosticConsumed())CompleteReplay();
-   else {
-#if @WINDOW@
-    if(!ReplayDiagnosticConsumed(true)||!ReplayFinalDrawable(presentationBoundary,us,false))throw std::runtime_error("replay trailing checkpoint/event mismatch");
-    finalCheckpointPending=true; // Only the precise next host commit may finish.
-#else
-    throw std::runtime_error("replay trailing checkpoint/event mismatch");
-#endif
-   }
+   if(us!=endUs||checkpoints.peek()!=EOF||!ReplayDiagnosticConsumed())throw std::runtime_error("replay trailing checkpoint/event mismatch");
+   complete=true;status="verified";reason="all declared sampled checkpoints and captured input events matched";indicator=0;Core_Stop();
   }
  }catch(const std::exception&e){Error(e.what());}
 }
@@ -504,7 +405,7 @@ int Finish(int hostResult) {
  if(!configured||mode=="off")return hostResult;
  try {
   if(mode=="record") {
-   if(started&&!failed&&!FlushRecordTail())Error("events remain after the last complete VBlank; capture incomplete");
+   if(started&&!failed){std::vector<uint8_t> tail;ReplayFlushBlob(&tail);if(!tail.empty())Error("events remain after the last complete VBlank; capture incomplete");}
    writer.Close();if(!writer.Good())Error("background writer I/O failed");
    if(!started||!frames||hostResult)Error("recording did not complete a healthy boot session");
    if(!failed){complete=true;status="verified";reason="recorded complete sampled checkpoints";}
