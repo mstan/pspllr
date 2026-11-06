@@ -9,6 +9,7 @@ import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX
 from pspllr_entry import CPP, apply, validate_report
+from pspllr_mods import apply as apply_mods, resolve_selection
 from xmb_build import executable_name
 
 
@@ -45,6 +46,11 @@ class CompiledEntryTests(unittest.TestCase):
         cls.folder = Path(cls.tmp.name)
         cls.exe = cls.folder/'entry.exe'
         source = cls.folder/'entry.cpp'
+        header = apply_mods({}, Path(__file__).resolve().parents[2],
+                            target='mhx-ulus10068-v1.01', widescreen_supported=True,
+                            diagnostic_recording_supported=True)['Core/PspllrMods.h']
+        (cls.folder/'Core').mkdir()
+        (cls.folder/'Core/PspllrMods.h').write_bytes(header)
         frozen = Path(os.environ['PSPLLR_POLICY_DONOR_ROOT'])/'headless/Headless.cpp'
         transformed = apply({'headless/Headless.cpp': frozen.read_bytes()})['headless/Headless.cpp'].decode()
         start = transformed.index('// PSPLLR fixes execution admission')
@@ -56,16 +62,31 @@ class CompiledEntryTests(unittest.TestCase):
         # Actual gason parser and entry C++; explicit lifecycle spy starts no CPU,
         # renderer, kernel or audio and reveals exactly when admission succeeded.
         source.write_text('#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n'
-            '#include <string>\n#include <vector>\n#define PPSSPP_PLATFORM(x) 0\n'
+            '#include <string>\n#include <vector>\n#include "Core/PspllrMods.h"\n#define PPSSPP_PLATFORM(x) 0\n'
             'namespace PspllrCpuPolicy { const char *const name="aot-with-residual"; }\n'
             'enum class CPUCore { INTERPRETER=3 };\n'
             'struct Config { bool bFuncReplacements=true,bVertexDecoderJit=true; '
-            'int iCpuCore=99,iDisableHLE=73,iForceEnableHLE=97; } g_Config;\n'
+            'int iCpuCore=99,iDisableHLE=73,iForceEnableHLE=97,iInternalResolution=1; } g_Config;\n'
             'static int PspllrAdoptedHostMain(int argc,const char *argv[]) {\n'
             +configuration+'\n'
             'if (g_Config.bFuncReplacements || g_Config.bVertexDecoderJit || '
             'g_Config.iCpuCore!=3 || g_Config.iDisableHLE || g_Config.iForceEnableHLE) return 71;\n'
             'std::puts("adopted-host-entered");\n'
+            'std::printf("internal=%d wide=%d input=%s\\n",g_Config.iInternalResolution,PspllrMods::Get().widescreen,PspllrMods::InputName(PspllrMods::Get().inputSource));\n'
+            'const auto canonical=PspllrMods::GetConfigJSON(); PspllrMods::Selection roundtrip;\n'
+            'if(!PspllrMods::Parse(canonical,roundtrip)||!roundtrip.resizable) return 78;\n'
+            'if(roundtrip.inputSource==PspllrMods::InputSource::SDL && (roundtrip.controllerGuid!=PspllrMods::Get().controllerGuid||roundtrip.controllerPath!=PspllrMods::Get().controllerPath)) return 79;\n'
+            'std::printf("mods-json=%s\\n",canonical.c_str());\n'
+            'std::printf("diagnostic-auto=%s replay=%s record=%s off=%s\\n",PspllrMods::DiagnosticMode("auto").c_str(),PspllrMods::DiagnosticMode("replay").c_str(),PspllrMods::DiagnosticMode("record").c_str(),PspllrMods::DiagnosticMode("off").c_str());\n'
+            'PspllrMods::BeginFrame(3840,1080); auto view=PspllrMods::FrameView();\n'
+            'if(std::abs(PspllrMods::SceneAspect()-480.0/272.0)>1e-9) return 74;\n'
+            'if(PspllrMods::MarkWideScene()!=PspllrMods::Get().widescreen) return 75;\n'
+            'if(PspllrMods::Get().widescreen && std::abs(PspllrMods::SceneAspect()-view.aspect)>1e-9) return 76;\n'
+            'if(PspllrMods::SetSceneAspect(9.0)) return 77;\n'
+            'std::printf("frame-aspect=%.9f\\n",view.aspect);\n'
+            'PspllrMods::SetDrawableSize(270,960);\n'
+            'if(PspllrMods::FrameView().width!=3840 || PspllrMods::Snapshot().width!=270) return 72;\n'
+            'PspllrMods::BeginFrame(0,0); if(PspllrMods::FrameView().valid || PspllrMods::MarkWideScene()) return 73;\n'
             'for(int i=0;i<argc;++i) std::puts(argv[i]); return 0; }\n'+CPP, encoding='utf-8')
         result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc', '/Od',
             '/I'+str(donor), str(source), str(donor/'ext/gason/gason.cpp'),
@@ -74,6 +95,35 @@ class CompiledEntryTests(unittest.TestCase):
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
             raise AssertionError(result.stdout+result.stderr)
+
+    def test_widescreen_rejects_without_compiled_title_hooks(self):
+        folder = self.folder/'without-title'
+        (folder/'Core').mkdir(parents=True)
+        (folder/'Core/PspllrMods.h').write_bytes(apply_mods({}, folder,
+            target='mhx-ulus10068-v1.01')['Core/PspllrMods.h'])
+        selected = resolve_selection('mhx-ulus10068-v1.01', {
+            'mhx.enhancement.widescreen': {'enabled': True}})
+        selected['diagnostic_recording']=False
+        native = resolve_selection('mhx-ulus10068-v1.01')
+        unsupported_recording = dict(native)
+        native.pop('diagnostic_recording')
+        source = folder/'admission.cpp'
+        source.write_text('#include <cassert>\n#include "Core/PspllrMods.h"\n'
+            'int main() { PspllrMods::Selection out;\n'
+            'assert(PspllrMods::Parse(R"json('+json.dumps(native)+')json",out));\n'
+            'assert(!PspllrMods::Parse(R"json('+json.dumps(unsupported_recording)+')json",out));\n'
+            'assert(!PspllrMods::Parse(R"json('+json.dumps(selected)+')json",out)); }\n', encoding='utf-8')
+        donor = Path(os.environ['PSPLLR_ENTRY_DONOR_ROOT'])
+        exe = folder/'admission.exe'
+        result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc',
+            '/I'+str(folder), '/I'+str(donor), str(source), str(donor/'ext/gason/gason.cpp'),
+            '/Fe:'+str(exe), '/link', '/INCREMENTAL:NO'], cwd=folder,
+            capture_output=True, text=True, timeout=60,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def probe(self, args):
         return subprocess.run([str(self.exe), *args], capture_output=True, text=True,
@@ -116,6 +166,122 @@ class CompiledEntryTests(unittest.TestCase):
         self.assertIn('--press=3:0x2000:0.15', result.stdout)
         report = json.loads((self.folder/'entry.json').read_bytes())
         validate_report(report, 0)
+
+    def test_long_existing_input_script_keeps_session_and_path_bounds(self):
+        value = self.session()
+        value['press'] = '3:0x20:0.1,' * 900
+        self.assertGreater(len(value['press']), 8192)
+        result = self.run_session(value)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('adopted-host-entered'), 1)
+        self.assertIn('--press=' + value['press'], result.stdout)
+        value['config'] = 'G:/' + 'x' * 8192
+        result = self.run_session(value)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn('adopted-host-entered', result.stdout)
+        value = self.session()
+        value['press'] = 'x' * 65536
+        result = self.run_session(value)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn('adopted-host-entered', result.stdout)
+
+    def test_actual_mod_config_consumption_and_rejection_before_lifecycle(self):
+        selection = resolve_selection('mhx-ulus10068-v1.01', {
+            'psp.rendering.internal-resolution':dict(enabled=True,options=dict(scale=3)),
+            'mhx.enhancement.widescreen':dict(enabled=True,options=dict(aspect='32:9'))},
+            input=dict(source='keyboard',gamepad_index=0))
+        mods = self.folder/'mods.json'
+        mods.write_text(json.dumps(selection),encoding='utf-8')
+        data = dict(self.session(),mod_config=str(mods))
+        result = self.run_session(data)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('internal=3 wide=1 input=keyboard',result.stdout)
+        self.assertIn('frame-aspect=3.555555556',result.stdout)
+        for aspect, expected in [('adaptive','3.555555556'),('16:9','1.777777778'),('21:9','2.333333333')]:
+            mods.write_text(json.dumps(dict(selection,aspect=aspect)),encoding='utf-8')
+            result = self.run_session(data)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertIn('frame-aspect='+expected,result.stdout)
+        for mutation in [dict(target='xmb'),dict(supersampling=2),dict(aspect='stretch'),
+                         dict(internal_resolution=True),
+                         dict(input=dict(source='unknown'))]:
+            mods.write_text(json.dumps(dict(selection,**mutation)),encoding='utf-8')
+            result = self.run_session(data)
+            self.assertEqual(result.returncode,2,result.stderr)
+            self.assertNotIn('adopted-host-entered',result.stdout)
+
+        malformed = ['{}','[]','{',json.dumps(selection)+'{}',
+                     json.dumps(dict(selection,unrecognized=True)),
+                     json.dumps(dict(selection,target=selection['target']+'\0foreign')),
+                     json.dumps(selection).replace('"schema":','"schema":"duplicate","schema":')]
+        for raw in malformed:
+            mods.write_text(raw,encoding='utf-8')
+            result = self.run_session(data)
+            self.assertEqual(result.returncode,2,result.stderr)
+            self.assertNotIn('adopted-host-entered',result.stdout)
+        mods.write_text(json.dumps(selection),encoding='utf-8')
+        result = self.run_session(dict(data,graphics='software'))
+        self.assertEqual(result.returncode,2,result.stderr)
+        self.assertNotIn('adopted-host-entered',result.stdout)
+        result = self.run_session(dict(data,cpu_report=str(mods)))
+        self.assertEqual(result.returncode,2)
+        self.assertEqual(json.loads(mods.read_text()),selection)
+        for path in ['', 'relative.json']:
+            result = self.run_session(dict(data,mod_config=path))
+            self.assertEqual(result.returncode,2)
+            self.assertNotIn('adopted-host-entered',result.stdout)
+
+    def test_actual_sdl_config_roundtrip_and_legacy_resize_capability(self):
+        selected=resolve_selection('mhx-ulus10068-v1.01',input=dict(source='sdl',gamepad_index=2,
+            controller_guid='0123456789abcdef'*2,controller_path='\\\\?\\hid#dualsense-\u03a9'))
+        selected['input']['controller_name']='DualSense Wireless Controller'
+        mods=self.folder/'sdl-mods.json';data=dict(self.session(),mod_config=str(mods))
+        def run(value):
+            mods.write_text(json.dumps(value),encoding='utf-8');return self.run_session(data)
+        result=run(dict(selected,resizable=False))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('input=sdl',result.stdout)
+        effective=json.loads(next(x[len('mods-json='):] for x in result.stdout.splitlines() if x.startswith('mods-json=')))
+        self.assertTrue(effective['resizable'])
+        self.assertEqual(effective['input']['controller_path'],selected['input']['controller_path'])
+        self.assertEqual(effective['input']['controller_guid'],selected['input']['controller_guid'])
+        self.assertNotIn('controller_name',effective['input'])
+        stale=dict(selected,input=dict(selected['input'],source='keyboard'))
+        result=run(stale);self.assertEqual(result.returncode,0,result.stderr)
+        effective=json.loads(next(x[len('mods-json='):] for x in result.stdout.splitlines() if x.startswith('mods-json=')))
+        self.assertNotIn('controller_guid',effective['input']);self.assertNotIn('controller_path',effective['input'])
+        for change in [dict(controller_guid='G'*32),dict(controller_guid=''),dict(controller_path=''),
+                       dict(controller_path='bad\npath'),dict(controller_path='bad\x7fpath'),
+                       dict(controller_path='x'*1025),dict(controller_name='x'*256)]:
+            bad=dict(selected,input=dict(selected['input'],**change))
+            with self.subTest(change=change):
+                result=run(bad);self.assertEqual(result.returncode,2,result.stderr);self.assertNotIn('adopted-host-entered',result.stdout)
+        invalid=dict(selected,input=dict(selected['input'],controller_path='PATH_TOKEN'))
+        mods.write_bytes(json.dumps(invalid).encode('utf-8').replace(b'PATH_TOKEN',b'\xff'))
+        result=self.run_session(data);self.assertEqual(result.returncode,2,result.stderr);self.assertNotIn('adopted-host-entered',result.stdout)
+        native=self.run_session(dict(self.session(),graphics='software'))
+        self.assertEqual(native.returncode,0,native.stderr)
+        self.assertIn('adopted-host-entered',native.stdout)
+
+    def test_actual_recording_choice_before_start_and_legacy_identity(self):
+        selected=resolve_selection('mhx-ulus10068-v1.01')
+        mods=self.folder/'recording-mods.json';data=dict(self.session(),mod_config=str(mods))
+        canonical=None
+        for flag in (None,True,False):
+            value=dict(selected)
+            if flag is None:value.pop('diagnostic_recording')
+            else:value['diagnostic_recording']=flag
+            mods.write_text(json.dumps(value),encoding='utf-8');result=self.run_session(data)
+            self.assertEqual(result.returncode,0,result.stderr)
+            expected='off' if flag is False else 'record'
+            self.assertIn('diagnostic-auto='+expected+' replay=replay record=record off=off',result.stdout)
+            effective=next(x[len('mods-json='):] for x in result.stdout.splitlines() if x.startswith('mods-json='))
+            if flag is None:canonical=effective
+            elif flag is True:self.assertEqual(effective,canonical)
+            else:self.assertFalse(json.loads(effective)['diagnostic_recording'])
+        mods.write_text(json.dumps(dict(selected,diagnostic_recording=1)),encoding='utf-8')
+        result=self.run_session(data);self.assertEqual(result.returncode,2,result.stderr)
+        self.assertNotIn('adopted-host-entered',result.stdout)
 
     def test_unavailable_and_malformed_selections_reject_before_lifecycle(self):
         for key, value in [('services', 'lle'), ('cpu_policy', 'jit'), ('graphics', 'automatic'),

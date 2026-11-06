@@ -1,0 +1,138 @@
+{
+  "schema": "psprecomp.debug-symbol-pilot.v1",
+  "cases": [
+    {
+      "label": "puzzle-bobble-pocket-ulks46002",
+      "archive": {
+        "bytes": 1545762,
+        "sha256": "08db47f5efbb648055a900260b4b6a80ddf0718b2e8c11a13d06c4b04030f657"
+      },
+      "elf": {
+        "bytes": 1180180,
+        "sha256": "828f572520875419aa09c121d07953642604a3cf0c34490899677dd06aa8b6e9"
+      },
+      "symbols": {
+        "function_symbols": 623,
+        "accepted_symbols": 621,
+        "unique_entries": 621,
+        "rejected": {
+          "zero_size_no_inferred_boundary": 2
+        }
+      },
+      "independent_llvm_function_symbols": 623,
+      "dwarf": {
+        "compilation_units": 99,
+        "subprogram_dies": 187,
+        "subprogram_dies_with_low_pc": 145
+      },
+      "module_entry_matches_start_symbol": true,
+      "static_instruction_words": 45198,
+      "invalid_decodes": 0,
+      "distinct_direct_link_targets": 530,
+      "sized_symbol_entries_with_direct_link": 440,
+      "sized_symbol_entries_without_direct_link": 181,
+      "direct_link_targets_at_import_stubs": 88,
+      "sized_symbol_entries_with_direct_link_if_values_misread": 8,
+      "donor_function_emission": {
+        "emitted": 621,
+        "rejected": {}
+      },
+      "branch_likely_findings": [],
+      "remaining_direct_link_target_count": 2
+    },
+    {
+      "label": "melodie-20050902",
+      "archive": {
+        "bytes": 438063,
+        "sha256": "a8359fd1b4b33ca0314618bffb294d7508fffb2aa624fbedae94c2ac17a9b39d"
+      },
+      "elf": {
+        "bytes": 1692033,
+        "sha256": "623f600ad3e99c2fcb9eedbd8b816e35439ba9891c3889dfb64abea9d835931e"
+      },
+      "symbols": {
+        "function_symbols": 3243,
+        "accepted_symbols": 3243,
+        "unique_entries": 3243,
+        "rejected": {}
+      },
+      "independent_llvm_function_symbols": 3243,
+      "dwarf": {
+        "compilation_units": 5,
+        "subprogram_dies": 227,
+        "subprogram_dies_with_low_pc": 110
+      },
+      "module_entry_matches_start_symbol": true,
+      "static_instruction_words": 239533,
+      "invalid_decodes": 0,
+      "distinct_direct_link_targets": 2235,
+      "sized_symbol_entries_with_direct_link": 2134,
+      "sized_symbol_entries_without_direct_link": 1109,
+      "direct_link_targets_at_import_stubs": 98,
+      "sized_symbol_entries_with_direct_link_if_values_misread": 2134,
+      "donor_function_emission": {
+        "emitted": 3243,
+        "rejected": {}
+      },
+      "branch_likely_findings": [
+        {
+          "donor_likely": false,
+          "expected_likely": true,
+          "native_generator_rejects_unadapted_condition": true
+        }
+      ],
+      "remaining_direct_link_target_count": 3
+    }
+  ],
+  "compiler_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "compiler_sources": [
+    {
+      "path": "recomp/allegrex.py",
+      "bytes": 6172,
+      "sha256": "4745782c7ceaebd2610bc3960161042e6091923f80ff4d4e79a6486e2032b7f3"
+    },
+    {
+      "path": "recomp/emitc.py",
+      "bytes": 14469,
+      "sha256": "ead24beda7c6a95a992e99de078288f36e6945aaf25b43b00a3ce2c808a09445"
+    },
+    {
+      "path": "recomp/pspelf.py",
+      "bytes": 8030,
+      "sha256": "516d44d86e0b23dbc1330c5e7c15f3a6cd0a9b17315af1c35737aee29d92206e"
+    },
+    {
+      "path": "recomp/recomp.py",
+      "bytes": 13680,
+      "sha256": "9567f7cb3d17863abe206618f8a8d567f18fea61b68db5bab75b83b2b761c353"
+    }
+  ],
+  "branch_reference": {
+    "path": "Core/MIPS/MIPSInt.cpp",
+    "bytes": 27431,
+    "sha256": "d59baf42d0356f3c7bb60d43df678e1ebb2143ee9ee25cca28cbf76e9c461d1f"
+  },
+  "importer": {
+    "path": "tools/baremetal/elf_symbol_functions.py",
+    "bytes": 6168,
+    "sha256": "d019beabed90ac3dcd405eebd1855ae162bb71aca136b74d1f826584ae814d0e"
+  },
+  "limitations": [
+    "No games, firmware, graphics or audio launched.",
+    "Static emission is not runtime correctness or performance validation.",
+    "No jump tables supplied and no private import NID database supplied to donor emission.",
+    "DWARF counts are metadata only; debug relocations are not address authority.",
+    "No symbol or code transfer across game versions is authorized by a name match."
+  ],
+  "source_url": "https://debugging.games/PlayStation%20Portable",
+  "private_results_sha256": "3313e246a3bb6be85a7f2bf745299a224da5a2c78abb853eaf561a49f1544370",
+  "validation": {
+    "authored_importer_tests": 9,
+    "current_runtime_changed": false,
+    "full_repository_policy_green": false,
+    "baseline_policy_violations": {
+      "stubs": 6,
+      "purity": 2
+    }
+  }
+}

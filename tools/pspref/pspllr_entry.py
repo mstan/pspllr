@@ -27,21 +27,23 @@ CPP = r'''
 #include <windows.h>
 #endif
 #include "ext/gason/gason.h"
+#include "Core/PspllrMods.h"
 
 #if !PPSSPP_PLATFORM(IOS)
 namespace PspllrEntry {
 struct Session {
-    std::string image, config, memstick, nand, cpuReport, entryReport;
+    std::string image, config, memstick, nand, cpuReport, entryReport, modConfig;
     std::string graphics, press, screenshots, dumpAudio, bootTarget = "image";
     int port = 0;
     double wall = 0, guest = 0;
 };
-static bool Text(const JsonValue &root, const char *key, std::string &out, bool required = true) {
+static bool Text(const JsonValue &root, const char *key, std::string &out, bool required = true,
+                 size_t maximum = 8192) {
     for (auto node : root) {
         if (std::strcmp(node->key, key)) continue;
         if (node->value.getTag() != JSON_STRING) return false;
         out = node->value.toString();
-        return out.size() <= 8192 && (!required || !out.empty());
+        return out.size() <= maximum && (!required || !out.empty());
     }
     return !required;
 }
@@ -71,7 +73,7 @@ static bool Parse(std::string input, Session &s) {
     while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
     if (*end) return false;
     const std::set<std::string> allowed = {"schema", "cpu_policy", "services", "image", "config",
-        "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port",
+        "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port", "mod_config",
         "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target"};
     std::set<std::string> seen;
     for (auto node : root) {
@@ -86,9 +88,11 @@ static bool Parse(std::string input, Session &s) {
         !Text(root, "memstick", s.memstick) || !Text(root, "nand", s.nand) ||
         !Text(root, "cpu_report", s.cpuReport) || !Text(root, "entry_report", s.entryReport) ||
         !Text(root, "graphics", s.graphics) ||
-        !Text(root, "press", s.press, false) || !Text(root, "screenshots", s.screenshots, false) ||
+        !Text(root, "press", s.press, false, 65536) || !Text(root, "screenshots", s.screenshots, false) ||
         !Text(root, "dump_audio", s.dumpAudio, false) ||
+        !Text(root, "mod_config", s.modConfig, false) ||
         !Text(root, "boot_target", s.bootTarget, false)) return false;
+    if (seen.count("mod_config") && s.modConfig.empty()) return false;
     if (s.bootTarget != "image" && s.bootTarget != "vsh") return false;
     double port = 0;
     if (!Number(root, "debugger_port", port) || port < 1 || port > 65535 || std::floor(port) != port ||
@@ -138,6 +142,11 @@ static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
     for (const auto &name : {s.image, s.config, std::string(sessionFile)}) {
         ResolvedPath path;
         if (!Resolve(name, path)) return false;
+        inputs.push_back(path);
+    }
+    if (!s.modConfig.empty()) {
+        ResolvedPath path;
+        if (!Resolve(s.modConfig, path)) return false;
         inputs.push_back(path);
     }
     if (s.bootTarget == "vsh") {
@@ -248,6 +257,16 @@ static int Main(int argc, const char *argv[]) {
         std::fprintf(stderr, "PSPLLR: output aliases an input/another output, or its identity cannot be resolved\n");
         return 2;
     }
+    if (!PspllrMods::Load(s.modConfig, s.bootTarget == "vsh")) {
+        std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\n");
+        return 2;
+    }
+    if (s.graphics != "d3d11" && (
+        PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||
+        PspllrMods::Get().widescreen)) {
+        std::fprintf(stderr, "PSPLLR: presentation mods require the supported D3D11 window\n");
+        return 2;
+    }
 #if defined(_WIN32)
     if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
 #else
@@ -285,7 +304,7 @@ int main(int argc, const char *argv[]) {
 def apply(files):
     files = dict(files)
     name = 'headless/Headless.cpp'
-    text = files[name].decode()
+    text = '#include "Core/PspllrMods.h"\n' + files[name].decode()
     text = replace_once(text, 'int main(int argc, const char* argv[]) {',
                         'static int PspllrAdoptedHostMain(int argc, const char* argv[]) {')
     text = replace_once(text, '\tcmdLineOptions.ApplyToConfig();',
@@ -295,6 +314,8 @@ def apply(files):
         '\tg_Config.bVertexDecoderJit = false;\n'
         '\tg_Config.iDisableHLE = 0;\n'
         '\tg_Config.iForceEnableHLE = 0;\n'
+        '\tif (!PspllrMods::GetConfigPath().empty())\n'
+        '\t\tg_Config.iInternalResolution = PspllrMods::Get().internalResolution;\n'
         '\tg_Config.iCpuCore = (int)CPUCore::INTERPRETER;\n')
     text = replace_once(text,
         'coreParameter.bUseVertexDecoderJit = cmdLineOptions.vertexJit.value_or(System_GetPropertyBool(SYSPROP_CAN_JIT));',
