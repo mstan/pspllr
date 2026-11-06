@@ -1,7 +1,7 @@
 {
   "schema": "pspllr.consolidated-consumer-validation.v1",
   "date_utc": "2026-11-06T04:56:22.594978+00:00",
-  "status": "AUTOMATED_CURRENT_CONSUMER_REGRESSION_PASS_MERGE_APPROVAL_PENDING",
+  "status": "SCOPED_CONSUMER_REGRESSION_ACCEPTED_AND_MERGED",
   "pr": "https://github.com/mstan/pspllr/pull/3",
   "validated_implementation_head": "49d8cddccab164f2e40cb5846541f81b79fee408",
   "restored_main": "37a2dda0cb7dc336801307eaf9a062ce1ddf43d1",
@@ -485,7 +485,7 @@
     "Movement/state continuity and fire/jump input smoke are bounded gameplay, not all stages/combat/mechanics or full machine equivalence.",
     "XMB file saves remain unsupported; supported serializer verify and post-verify control pass.",
     "All17 launcher host files and reached rendering/geometry sources match previously owner-qualified products; reuse prior visual acceptance without repeated owner launches. No new physical-controller feel acceptance or fresh Linux run.",
-    "Further discovery/game research remains held. PR remains open/non-draft, auto-merge disabled; owner merge approval pending."
+    "Further discovery/game research remains held. PR #3 merged after explicit owner approval on November6."
   ],
   "private_evidence_root": "G:\\Temp\\Codex\\psprecomp\\pr3-consumer-validation-20261105",
   "retained_validation_root": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105",
@@ -496,7 +496,7 @@
       "qa",
       "ownership.json"
     ],
-    "reason": "Keep tested candidates, selected reference binaries and reproducible QA evidence for the open PR; original archives/inputs remain in qualified source locations.",
+    "reason": "Retain exact tested binaries/profiles and raw evidence as the qualified PR3 baseline for future consumer regressions; remove when superseded. Cold source/object/UI build scratch and the private raw UI worktree were removed.",
     "source_object_ui_scratch": [
       {
         "path": "F:\\Projects\\psprecomp\\pr3-validation-private-20261105\\mhx",
@@ -575,5 +575,14 @@
         "frozen_sources_checked": 75
       }
     ]
+  },
+  "integration": {
+    "pr": 3,
+    "reviewed_head": "ad596914761def4193db7a49c72c804ca51a5f74",
+    "merge_commit": "29fa9596a2e58a89669b495ad8c240e1db430c5c",
+    "merged_at_utc": "2026-11-06T18:04:13Z",
+    "owner_approval": "Explicit user request: merge it then",
+    "merged_tree_matches_reviewed_head": true,
+    "followup": "Status-only documentation; no implementation changes or repeated tests"
   }
 }

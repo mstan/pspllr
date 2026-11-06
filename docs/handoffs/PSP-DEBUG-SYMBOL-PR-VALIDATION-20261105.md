@@ -1,8 +1,9 @@
 # Consolidated PSP PR: consumer regression
 
-Step 2 tracking: `beads-tud.36`, status **automated regression passed; owner merge approval pending**. The owner
+Step 2 tracking: `beads-tud.36`, status **validated, owner-approved and merged**. The owner
 resumed step 2 on November 5 by asking to perform the documented validation.
-Step 3 and merge remain held. Consolidation
+The owner approved merge on November 6; PR #3 merged as `29fa959`.
+Step 3 remains held. Consolidation
 repair is `beads-tud.38`; original PR preparation was `beads-tud.35`, and bounded
 research/standalone delivery was `beads-tud.34`.
 
@@ -11,12 +12,13 @@ PR pending validation. The agent incorrectly merged them without new combined
 consumer regression. Those merges and their bookkeeping were reverted; main
 `37a2dda` has exactly the pre-merge `a5e10a7` file tree. One replacement branch
 reapplies both scopes in [PR #3](https://github.com/mstan/pspllr/pull/3).
-**Do not merge the replacement PR until combined
-validation and the required owner approval are complete.**
+Combined validation passed, and the owner explicitly requested the merge on
+November 6. PR #3 is merged at `29fa9596a2e58a89669b495ad8c240e1db430c5c`.
 
 The earlier instruction held both later steps after PR preparation. The owner
 has now resumed existing-consumer regression. This authorizes its isolated
-builds, game runs and comparisons; further discovery and merge are still held.
+builds, game runs and comparisons. Subsequent owner approval authorized the
+completed merge; further discovery remains held.
 
 The implementation/release evidence is in
 [the corpus result](../reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
@@ -150,6 +152,17 @@ covered by the separate fresh executable branch controls, not these routes.
 All 17 UI host sources and reached rendering/geometry sources match previously
 owner-qualified products, so prior visual acceptance is reused without repeated
 owner launches. No new physical-controller feel or Linux acceptance is claimed.
-Further research and merge remain held. The PR is open/non-draft with auto-merge
-disabled. This completes scoped automated consumer regression; full-repository
-policy is still not green and owner merge approval remains required.
+The owner requested the merge on November 6 after this validation. PR #3 is
+merged as `29fa959`; `beads-tud.36` is complete. Further research remains held.
+Full-repository policy is still not green; the five unchanged findings remain
+separate from the accepted scoped consumer regression.
+
+## Integration recorded November 6
+
+Reviewed PR head: `ad596914761def4193db7a49c72c804ca51a5f74`. Merge commit:
+`29fa9596a2e58a89669b495ad8c240e1db430c5c` at `2026-11-06T18:04:13Z`. The merged tree
+exactly matches the validated PR head. No tests were rerun for the subsequent
+status-only documentation update. Toolkit 0.2.1 was already delivered for the
+completed research burndown; the merge records that existing validated work.
+Retain the frozen test binaries/profiles and raw evidence as the qualified PR3
+regression baseline; the 2.78 GiB cold source/object/UI scratch is already removed.
