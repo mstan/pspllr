@@ -22,7 +22,7 @@ import time
 
 from xmb_foundation import REVISION, SOURCE_PINS, checked, pin, write
 
-GIT = Path('C:/Program Files/Git/mingw64/bin/git.exe') if os.name == 'nt' else Path(shutil.which('git') or 'git')
+GIT = Path('C:/Program Files/Git/mingw64/bin/git.exe')
 MSBUILD = Path('C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/MSBuild.exe')
 SUBMODULES = {
     'ext/OpenXR-SDK': 'be392bf6949adeeabad5082aa79d12aacbda781f',

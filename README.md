@@ -7,14 +7,7 @@ Maverick Hunter X stand-up. The thin game repository is
 The earlier development history remains in this repository and in private
 `mstan/psprecomp`; no old strategy branch or review PR was merged to create it.
 
-## Private releases
-
-The [0.2.1 developer toolkit](docs/RELEASE-TOOLKIT-0.2.1.md) adds checked ELF
-discovery/compiler inputs, normalized DWARF evidence and qualified native VFPU
-branch generation. Its Windows/Linux packages are delivered; the
-[burndown](PLAN.md#debug-symbol-runtime-and-discovery-burndown) records all six
-completed areas and the remaining correctness limits. Player binaries retain
-their separately qualified release identities.
+## Private 0.2.0
 
 The release has two products: **PSPLLR**, the command-line developer toolkit,
 and **PSP Menu**, the standalone PSP-themed recomp-ui launcher for the qualified

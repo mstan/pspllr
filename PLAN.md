@@ -9,65 +9,7 @@ it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 Read [NORTH-STAR.md](NORTH-STAR.md) before resuming. Historical next-action and
 hold instructions are superseded by this plan.
 
-## Debug symbol runtime and discovery burndown
-
-Owner-authorized November 5 under `beads-tud.34`: explore every follow-on area
-from the debugging.games PSP pilot and carry accepted changes through useful
-consumer validation and the next applicable release. This is the active queue
-for this research branch, now completed; the other product queues remain preserved.
-Work solo. Reuse existing evidence and checks; prepared tools, archive counts,
-static emission and source agreement do not count as runtime qualification.
-
-| ID | Work area | State | Acceptance and remaining scope |
-|---|---|---|---|
-| D1 / `.34.1` | Actual discovery integration | Accepted | Toolkit `discover` and checked `compile` consume exact ELF/profile inputs through the pinned corrected compiler: 621 Puzzle and 3,243 Melodie functions translate. Forged extents/tables, changed ELF/compiler bytes and implicit title-hook names are controlled. Owned encrypted MHX rejects safely; its reached-code route remains required. |
-| D2 / `.34.2` | Explain discovery gaps | Accepted disposition | All 28 outside targets are exact module import stubs. All 644 residual entries have individual records: 50 HI/LO relocation associations, 594 without examined static references. The 66 encoded pairs match relocated values; only 12 are adjacent. Nonadjacent dataflow and residual reachability remain unverified. No guessed sizes or interior hardcaps. |
-| D3 / `.34.3` | DWARF and runtime contracts | Accepted bounded contracts | All 255 concrete debug ranges match sized symbol extents after normalization. Three selected ABI layouts compile against actual reference structs. Original memcpy/strlen/strtol routines match native groups on 370 independent MIPS reference pairs, including full GPR/HI/LO/32MiB RAM and eight errno cases. Hardware, devices and other SDK contracts remain outside qualification. |
-| D4 / `.34.4`, existing `.32` | VFPU conditions and cycles | Accepted correction | Actual cached/uncached AOT groups match adopted interpreter/block/cycle logic on 442,368 pairs; 128 reserved-selector guards and 1,922 execution barriers pass. Selectors 0–5 admitted by default, 6/7 retain fallback. Original metadata rejection probe exposes 6,144 legacy errors and zero corrected errors. Source-profile cycles are qualified, physical clocks are not. |
-| D5 / `.34.5` | Broader debug corpus | Accepted finite survey: 39/39 | 115 ELF files deduplicate to 109 inputs: 107 symbol/decoder probes, two stripped dispositions. 16,595,851 words decode with zero invalid results; 525 VFPU-likely words. Both linker maps and PBP containers inspected; mixed map rows cannot become blanket function roots. Legacy .debug is distinct from qualified DWARF2+ evidence. |
-| D6 / `.34.6` | Integration and delivery | Delivered and verified | Toolkit 0.2.1 Windows/Linux/source published privately from `19d85c2`. Bundled-Python, discovery/compile, argument/environment/local-import checks, archive content readback, full remote download/server hashes and Nextcloud-copy gates pass. Old toolkit archives removed after verification; player packages/saves/settings preserved. See [delivery](docs/releases/toolkit-0.2.1-delivery.json). |
-
-**Research/standalone-toolkit rows: 6/6; release delivered. Existing-consumer
-regression is a separate deferred gate, not completed game validation.** The
-[content-pinned result record](docs/reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
-retains decisions and private evidence identities. Remaining limits include 594
-static-reference-unverified entries, nonadjacent HI/LO dataflow, 1,118 interior
-block targets, two stripped inputs and untested library/device contracts. These
-are scope limits, not proof of dead code, general runtime completion, whole-game
-accuracy or a performance improvement. Existing full-tree policy failures remain
-six stubs/two purity findings in baseline files; this scoped toolkit release does
-not claim those gates pass.
-
-Execute D1 and D2 with the existing two samples first. D5 acquisition/content
-inspection may proceed independently with bounded I/O/storage while builds wait.
-Then use qualified debug metadata for a few executable D3 contracts and complete
-D4's measured decision. Newly demonstrated defects enter the owning row; do not
-grow a generic instrumentation project. Keep source/binary identities and raw
-private evidence in the existing artifacts, with concise aggregate results in
-the repository and Beads. Commit and publish coherent validated decisions.
-When all rows pass, D6 includes cutting and delivering the release automatically;
-release-ready is not completion. Current player packages remain authoritative
-until their replacements have passed the normal gates.
-
-### Review handoff and owner hold (November 5)
-
-1. **PR preparation complete:** [draft PR #2](https://github.com/mstan/pspllr/pull/2)
-   contains the tested debug-symbol changes and the future validation procedure
-   (`beads-tud.35`). It is stacked on launcher/UI PR #1 at preparation base
-   `f45bf1dee3a8cac012ad9063002a93ebe58c66b6`, keeping that parent's unrelated
-   changes outside this review diff. Retarget after the parent is merged;
-   opening this PR does not authorize either merge.
-2. **Existing-consumer regression deferred:** `beads-tud.36` owns the
-   [step-2 checklist](docs/handoffs/PSP-DEBUG-SYMBOL-PR-VALIDATION-20261105.md).
-   The owner explicitly put this on hold. No regeneration, builds, game
-   launches, captures, benchmarks or owner playtest handoff start until resumption.
-   Recorded focused tests and toolkit delivery do not complete this gate.
-3. **Further discovery/game coverage also on hold:** symbol-stripped finder
-   comparisons and matching Puzzle Bobble/Melodie gameplay tracing remain
-   unstarted follow-up work. The 594 entries without examined incoming references
-   and 50 HI/LO associations remain candidates; their runtime use is unproved.
-
-## Existing product work
+## Outstanding work - read first
 
 **New 0.2 video feedback, November 5:** follow
 [the three-item feedback queue](docs/handoffs/PSPLLR-VIDEO-FEEDBACK-20261105.md)
@@ -81,8 +23,7 @@ The owner deferred the unreproduced wobble reports
 until the next report, after repeated D-pad checks and the original armored
 Storm defeat/exit check. Neither is claimed fixed. Preserve owner
 sessions/saves/settings and retain boot-only Linux
-acceptance; PSP Menu remains at 0.2.0. The subsequent toolkit 0.2.1 discovery
-release is recorded above.
+acceptance; PSP Menu/toolkit remain at their unchanged 0.2.0 releases.
 
 **New Source61 owner feedback, November4:** follow
 [the presentation follow-up](docs/handoffs/PSPLLR-PRESENTATION-FOLLOWUP-20261104.md)
@@ -768,21 +709,6 @@ available qualified/adopted references cannot provide. The held P10/cache work
 and unresolved hardware/reset assumptions remain preserved and unqualified.
 
 ## Records and history
-
-November 5: the bounded external debug-symbol pilot is recorded in
-[the baremetal tooling notes](tools/baremetal/README.md#external-debug-symbol-corpus)
-and `beads-tud.31`. It adds qualified offline function-symbol input and identifies
-a guarded donor branch-likely metadata defect. It changes no product runtime,
-delivery acceptance counts or consumer/counterpart queue.
-
-The same research continuation corrects the owned adapter's VFPU likely metadata
-with 24,576 executed checks (6,144 old-result failures, zero corrected failures)
-while retaining native rejection. Symbol-independent R_MIPS_32 evidence adds
-644 confirmed entry targets beyond direct links/module entry across the two
-samples; 1,118 interior targets stay block evidence and 28 targets stay unverified.
-`beads-tud.33` owns that finite discovery qualification; `beads-tud.32` retains
-the native-admission/cycle obligation. Details and evidence are in the same
-tooling notes. No player rebuild, product gate or performance win is claimed.
 
 The [pre-refactor plan](PLAN-HISTORY-THROUGH-20261101.md) retains every prior line,
 receipt identity, rejected experiment, protected path and superseded decision.

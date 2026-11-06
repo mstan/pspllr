@@ -160,22 +160,7 @@ def donor(root):
     for name in ['allegrex','emitc']:
         spec=importlib.util.spec_from_file_location(name,root/('recomp/'+name+'.py'))
         module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
-    # The pinned decoder omits the two VFPU likely forms. Updating its metadata
-    # also fixes decode references already imported by emitc, without editing
-    # checksum-pinned donor files. Reserved VFPU branch selectors stay guarded.
-    sys.modules['allegrex'].LIKELY.update(('bvfl','bvtl'))
     return sys.modules['allegrex'],sys.modules['emitc'],files
-
-
-def branch_condition(instruction,decoder,emitter):
-    if instruction.op in ('bvf','bvt','bvfl','bvtl'):
-        cc=(instruction.word>>18)&7
-        if cc>=6:raise ValueError('Reserved VFPU branch condition selector')
-        bit=f'((mips->vfpuCtrl[VFPU_CTRL_CC] >> {cc}) & 1u)'
-        return bit if instruction.op.startswith('bvt') else '!'+bit
-    condition=emitter.branch_cond(instruction).replace('c->','mips->') if instruction.flow==decoder.BRANCH else 'true'
-    if 'RT_' in condition:raise ValueError('Unadapted branch helper')
-    return condition
 
 
 def selection(profile_path,discovery_path,limit,excluded=(),scope='navigation',module_capture=None,reached_blocks=False):
@@ -417,7 +402,8 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
                     if index+1>=len(target['words']) or decoder.decode(target['words'][index+1],pc+4).has_delay_slot:
                         raise ValueError('Control delay outside captured extent')
                     body=''
-                    condition=branch_condition(i,decoder,emitter)
+                    condition=emitter.branch_cond(i).replace('c->','mips->') if i.flow==decoder.BRANCH else 'true'
+                    if 'RT_' in condition:raise ValueError('Unadapted branch helper')
                 else:body=(extended_expression if scope=='whole' else expression)(i,emitter)
             except (ValueError,KeyError,emitter.Untranslatable) as exc:
                 unsupported.append({'pc':pc,'op':i.op,'reason':str(exc)});continue
