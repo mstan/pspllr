@@ -8,7 +8,8 @@ The owner clarified that former PRs #1 and #2 should be consolidated into one
 PR pending validation. The agent incorrectly merged them without new combined
 consumer regression. Those merges and their bookkeeping were reverted; main
 `37a2dda` has exactly the pre-merge `a5e10a7` file tree. One replacement branch
-reapplies both scopes. **Do not merge the replacement PR until combined
+reapplies both scopes in [PR #3](https://github.com/mstan/pspllr/pull/3).
+**Do not merge the replacement PR until combined
 validation and the required owner approval are complete.**
 
 Owner instruction, November 5, 2026: prepare the PR now (step 1). **Hold step 2
@@ -27,8 +28,8 @@ they do not substitute for the new combined consumer decision requested here.
 
 ## Step 2: perform only after the owner resumes validation
 
-1. Freeze the current engine base, this PR head, compatible parent/other PR
-   heads and the qualified MHX and PSP Menu/XMB consumer heads. Record compiler,
+1. Freeze the current engine base, the consolidated PR head, any compatible
+   other PR heads and the qualified MHX and PSP Menu/XMB consumer heads. Record compiler,
    adopted/reference source and original input/profile identities. Use one
    integration branch for compatible changes, isolated outputs and disposable
    copied profiles. Preserve running owner sessions, native saves and settings.
@@ -52,8 +53,9 @@ they do not substitute for the new combined consumer decision requested here.
    current-build save/load and continued execution using copied profiles;
    PSP Menu/XMB boot, navigation and continued control. Respect XMB's existing
    file-save guard; use only its supported serializer checks and label any
-   unsupported operation. Exercise affected paths and the parent PR's applicable
-   contracts; a passing bundle does not settle separate feature/default findings.
+   unsupported operation. Exercise affected runtime paths and the consolidated
+   launcher/UI/controller/mod/default contracts; prior individual checks do not
+   settle the combined consumer decision or separate feature/default findings.
    Preserve the owner's reduced Linux acceptance (menu boot and MHX gameplay
    entry) when Linux is affected; do not invent a larger Linux matrix.
 

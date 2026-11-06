@@ -56,7 +56,8 @@ until their replacements have passed the normal gates.
    separately. The agent had incorrectly merged them using prior evidence.
    Those integrations and their bookkeeping were reverted without rewriting
    history; `main` at `37a2dda` exactly matches the pre-merge `a5e10a7` file tree.
-   The replacement branch reapplies both complete scopes on restored main.
+   [Consolidated PR #3](https://github.com/mstan/pspllr/pull/3) reapplies both
+   complete scopes on restored main and remains open and unmerged.
    Repair tracking is `beads-tud.38`; original PR-preparation was `beads-tud.35`.
 2. **Existing-consumer regression deferred:** `beads-tud.36` owns the
    [step-2 checklist](docs/handoffs/PSP-DEBUG-SYMBOL-PR-VALIDATION-20261105.md).

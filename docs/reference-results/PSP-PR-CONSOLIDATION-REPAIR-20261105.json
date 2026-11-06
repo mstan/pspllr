@@ -34,5 +34,13 @@
   "merge_authorized": false,
   "auto_merge_enabled": false,
   "releases_and_player_artifacts_untouched": true,
-  "history_rewritten": false
+  "history_rewritten": false,
+  "consolidated_pr": {
+    "number": 3,
+    "url": "https://github.com/mstan/pspllr/pull/3",
+    "state": "OPEN",
+    "draft": false,
+    "auto_merge_enabled": false,
+    "initial_reapplication_commit": "0ac5ddefcc95976db74aac9d657e155b1cc019b3"
+  }
 }
