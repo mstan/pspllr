@@ -27,7 +27,8 @@ static emission and source agreement do not count as runtime qualification.
 | D5 / `.34.5` | Broader debug corpus | Accepted finite survey: 39/39 | 115 ELF files deduplicate to 109 inputs: 107 symbol/decoder probes, two stripped dispositions. 16,595,851 words decode with zero invalid results; 525 VFPU-likely words. Both linker maps and PBP containers inspected; mixed map rows cannot become blanket function roots. Legacy .debug is distinct from qualified DWARF2+ evidence. |
 | D6 / `.34.6` | Integration and delivery | Delivered and verified | Toolkit 0.2.1 Windows/Linux/source published privately from `19d85c2`. Bundled-Python, discovery/compile, argument/environment/local-import checks, archive content readback, full remote download/server hashes and Nextcloud-copy gates pass. Old toolkit archives removed after verification; player packages/saves/settings preserved. See [delivery](docs/releases/toolkit-0.2.1-delivery.json). |
 
-**Completed areas: 6/6; release delivered.** The
+**Research/standalone-toolkit rows: 6/6; release delivered. Existing-consumer
+regression is a separate deferred gate, not completed game validation.** The
 [content-pinned result record](docs/reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
 retains decisions and private evidence identities. Remaining limits include 594
 static-reference-unverified entries, nonadjacent HI/LO dataflow, 1,118 interior
@@ -47,6 +48,24 @@ the repository and Beads. Commit and publish coherent validated decisions.
 When all rows pass, D6 includes cutting and delivering the release automatically;
 release-ready is not completion. Current player packages remain authoritative
 until their replacements have passed the normal gates.
+
+### Review handoff and owner hold (November 5)
+
+1. **PR preparation complete:** [draft PR #2](https://github.com/mstan/pspllr/pull/2)
+   contains the tested debug-symbol changes and the future validation procedure
+   (`beads-tud.35`). It is stacked on launcher/UI PR #1 at preparation base
+   `f45bf1dee3a8cac012ad9063002a93ebe58c66b6`, keeping that parent's unrelated
+   changes outside this review diff. Retarget after the parent is merged;
+   opening this PR does not authorize either merge.
+2. **Existing-consumer regression deferred:** `beads-tud.36` owns the
+   [step-2 checklist](docs/handoffs/PSP-DEBUG-SYMBOL-PR-VALIDATION-20261105.md).
+   The owner explicitly put this on hold. No regeneration, builds, game
+   launches, captures, benchmarks or owner playtest handoff start until resumption.
+   Recorded focused tests and toolkit delivery do not complete this gate.
+3. **Further discovery/game coverage also on hold:** symbol-stripped finder
+   comparisons and matching Puzzle Bobble/Melodie gameplay tracing remain
+   unstarted follow-up work. The 594 entries without examined incoming references
+   and 50 HI/LO associations remain candidates; their runtime use is unproved.
 
 ## Existing product work
 
