@@ -49,24 +49,19 @@ When all rows pass, D6 includes cutting and delivering the release automatically
 release-ready is not completion. Current player packages remain authoritative
 until their replacements have passed the normal gates.
 
-### Review integration and owner-held follow-ups (November 5)
+### Review handoff and owner hold (November 5)
 
-1. **PRs merged:** the owner subsequently authorized merging on existing evidence.
-   [PR #1](https://github.com/mstan/pspllr/pull/1) merged as `417ae9d`, then
-   [PR #2](https://github.com/mstan/pspllr/pull/2) was retargeted to `main`
-   with an identical patch and merged as `6815bea`. Both merge trees exactly
-   match their reviewed heads. PR #1's implementation matches shipped 0.2.0;
-   PR #2's implementation matches tested/shipped toolkit 0.2.1. The
-   [integration record](docs/reference-results/PSP-PR-INTEGRATION-20261105.json)
-   captures the identities and acceptance limits (`beads-tud.37`). The earlier
-   PR-preparation task `beads-tud.35` remains complete.
+1. **PR preparation complete:** [draft PR #2](https://github.com/mstan/pspllr/pull/2)
+   contains the tested debug-symbol changes and the future validation procedure
+   (`beads-tud.35`). It is stacked on launcher/UI PR #1 at preparation base
+   `f45bf1dee3a8cac012ad9063002a93ebe58c66b6`, keeping that parent's unrelated
+   changes outside this review diff. Retarget after the parent is merged;
+   opening this PR does not authorize either merge.
 2. **Existing-consumer regression deferred:** `beads-tud.36` owns the
    [step-2 checklist](docs/handoffs/PSP-DEBUG-SYMBOL-PR-VALIDATION-20261105.md).
-   The owner kept this additional work on hold while authorizing the source
-   merge. No regeneration, builds, game
+   The owner explicitly put this on hold. No regeneration, builds, game
    launches, captures, benchmarks or owner playtest handoff start until resumption.
-   Reusing the existing qualified evidence for these merges does not mark this
-   additional consumer-validation follow-up passed or replace player artifacts.
+   Recorded focused tests and toolkit delivery do not complete this gate.
 3. **Further discovery/game coverage also on hold:** symbol-stripped finder
    comparisons and matching Puzzle Bobble/Melodie gameplay tracing remain
    unstarted follow-up work. The 594 entries without examined incoming references

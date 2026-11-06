@@ -2,34 +2,22 @@
 
 Step 2 tracking: `beads-tud.36`, status **deferred / owner hold**. PR preparation
 is `beads-tud.35`; the original bounded research/delivery is `beads-tud.34`.
-Review: [PR #1](https://github.com/mstan/pspllr/pull/1) and
-[PR #2](https://github.com/mstan/pspllr/pull/2) are now merged on `main`.
-Their [integration record](../reference-results/PSP-PR-INTEGRATION-20261105.json)
-is tracked by `beads-tud.37`.
+Review: [draft PR #2](https://github.com/mstan/pspllr/pull/2), stacked on
+[draft PR #1](https://github.com/mstan/pspllr/pull/1).
 
 Owner instruction, November 5, 2026: prepare the PR now (step 1). **Hold step 2
 (existing-consumer regression) and step 3 (further discovery/game coverage) until
 the owner explicitly resumes them.** Preparing this checklist does not authorize
-builds, regeneration, game launches, captures or benchmarks. The owner later
-explicitly requested merging the PRs if justified by existing evidence and
-allowed them to leave draft status. That subsequent instruction authorized the
-source integration described below; the hold on new step-2/step-3 execution
-remains in place.
+builds, regeneration, game launches, captures, benchmarks or merge.
 
 The implementation/release evidence is in
 [the corpus result](../reference-results/PSP-DEBUG-SYMBOL-BURNDOWN-20261105.json)
 and [toolkit delivery](../releases/toolkit-0.2.1-delivery.json). The completed
 survey and focused tests do not establish existing-game regression acceptance.
-The review was initially stacked on launcher/UI PR #1 because it uses that
-branch's toolkit entry point. Its preparation base was
-`f45bf1dee3a8cac012ad9063002a93ebe58c66b6`. The owner-approved integration merged
-#1 as `417ae9d`, retargeted #2 with a byte-identical patch, then merged #2 as
-`6815bea`. Both merge trees match their reviewed heads. The parent implementation
-matches the shipped 0.2.0 source; the child implementation matches the qualified
-0.2.1 toolkit source. Existing recorded tests, qualified consumer/source
-identities and prior owner acceptance support this bounded merge decision.
-No fresh regeneration, build, game test or benchmark was run; additional
-consumer qualification is still deferred, not recorded as passed.
+The review is stacked on launcher/UI PR #1 because this work uses that branch's
+toolkit entry point. At preparation its base is
+`f45bf1dee3a8cac012ad9063002a93ebe58c66b6`; do not merge the parent to prepare
+this PR. Retarget to main after the parent is merged and inspect the new diff.
 
 ## Step 2: perform only after the owner resumes validation
 
@@ -75,9 +63,8 @@ consumer qualification is still deferred, not recorded as passed.
    combined gate. If actual changed consumer builds need an owner visual check,
    prepare a concise normal-window/normal-audio handoff after automation passes;
    reuse prior acceptance when it applies and avoid repeated launches. Record
-   remaining limits. The current owner approval covers the reviewed source
-   integration only. Any new fixes or changed consumer outputs still need their
-   applicable acceptance and owner review; this merge does not pre-approve them.
+   remaining limits. Obtain the owner's merge approval; do not merge on the
+   strength of the toolkit release, synthetic tests or automatic checks alone.
 
 Step 2 is complete when each affected current consumer has a supported acceptance
 decision, no unresolved introduced regression remains, and required owner review
