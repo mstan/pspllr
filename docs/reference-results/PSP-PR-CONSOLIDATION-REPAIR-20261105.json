@@ -1,0 +1,46 @@
+{
+  "schema": "pspllr.pr-consolidation-repair.v1",
+  "issue": "beads-tud.38",
+  "status": "MAIN_RESTORED_CONSOLIDATED_PROPOSAL_PENDING",
+  "reason": "Agent mistakenly merged former PR1/PR2 without new combined consumer validation; owner intended one consolidated unmerged PR until validation.",
+  "main_restore": {
+    "status": "MAIN_RESTORED_WITH_REVERTS",
+    "main_before": "9a41aa5b68772a8c70f4afcf22e4d83d2c46dbd9",
+    "original_tree_source": "a5e10a7a942bb8a90194bad66c3689bb79e814c7",
+    "restored_main": "37a2dda0cb7dc336801307eaf9a062ce1ddf43d1",
+    "restored_tree": "ad32a5434b0e85dc4bf4329432a0c38edc7cffae",
+    "steps": [
+      {
+        "reverted": "9a41aa5b68772a8c70f4afcf22e4d83d2c46dbd9",
+        "revert_commit": "2440474e1ad6e3f0b44ac9eb7376aea3ad4683c8"
+      },
+      {
+        "reverted": "6815beabb83e5018179f9f9df1610a8592ba2042",
+        "revert_commit": "a909297e5d8801e58b4ff4c8aa57b66ea6233ed7"
+      },
+      {
+        "reverted": "417ae9da24dddbe2411bafab503e9f3b71a46a65",
+        "revert_commit": "37a2dda0cb7dc336801307eaf9a062ce1ddf43d1"
+      }
+    ],
+    "history_rewritten": false
+  },
+  "proposal_branch": "review/consolidated-psp-prs-20261105",
+  "original_combined_head": "76e1789867590f0e2e107ddfe9cec61c457f1169",
+  "proposal_code_matches_original_combined_head": true,
+  "combined_consumer_validation": "NOT_RUN",
+  "validation_issue": "beads-tud.36",
+  "validation_status": "deferred",
+  "merge_authorized": false,
+  "auto_merge_enabled": false,
+  "releases_and_player_artifacts_untouched": true,
+  "history_rewritten": false,
+  "consolidated_pr": {
+    "number": 3,
+    "url": "https://github.com/mstan/pspllr/pull/3",
+    "state": "OPEN",
+    "draft": false,
+    "auto_merge_enabled": false,
+    "initial_reapplication_commit": "0ac5ddefcc95976db74aac9d657e155b1cc019b3"
+  }
+}
