@@ -7,7 +7,21 @@ Maverick Hunter X stand-up. The thin game repository is
 The earlier development history remains in this repository and in private
 `mstan/psprecomp`; no old strategy branch or review PR was merged to create it.
 
-## Current stand-up
+## Private 0.2.0
+
+The release has two products: **PSPLLR**, the command-line developer toolkit,
+and **PSP Menu**, the standalone PSP-themed recomp-ui launcher for the qualified
+native XMB. Maverick Hunter X has its own private game repository.
+Windows packages bundle Python and open directly; Linux player packages use
+AppImage and keep writable player data outside the application image.
+
+[Release layout and gates](docs/RELEASE-0.2.0.md) record platform assets, source
+closure and validation scope. [Developer toolkit instructions](docs/BUILD-TOOL.md)
+describe the existing build producers. The toolkit does not make arbitrary PSP
+ISOs playable. Original firmware/game images are external inputs and are not
+included. Preserve native saves/settings and explicit mod/input/audio choices.
+
+## Native foundation and earlier stand-up
 
 The owned window hosts XMB and Maverick Hunter X with normal input and audio.
 Native AOT plus native HLE is the normal route, with substantial licensed
@@ -63,14 +77,21 @@ the accepted AOT/base route requires retained private discovery/profile inputs.
 The source-bundle rebuild above is the supported reproducible checkpoint path.
 Do not replace those inputs with empty seeds or fabricate reference coverage.
 
-## Remaining work and presentation
+## PSP launcher and optional enhancements
 
-The current owned window is fixed at 960x544, presenting native 480x272 PSP-wide
-content. There is no recomp-ui PSP profile or adaptive Fit control in this
-checkpoint. PSP-themed recomp-ui, resizable presentation, qualified internal
-resolution/supersampling and title-aware wider-aspect support are the next
-requested design discussion, using current XboxLLR/shared UI integrations.
-They are not implemented by this checkpoint.
+The enhancement branch integrates the pinned shared recomp-ui PSP profile and
+mod controls for resizable presentation, internal resolution and real
+supersampling. MaverickHunterXRecomp owns adaptive Fit to screen, fixed
+16:9/21:9/32:9 views, world coverage and HUD/pause anchoring. Fresh MHX profiles
+enable widescreen with Fit to screen and quality1x. Explicit saved
+Off/aspect/quality choices survive restarts.
+
+[The enhancement burndown](docs/handoffs/PSPLLR-UI-MODS-WIDESCREEN-BURNDOWN-20261103.md)
+records the exact current qualification and private-package handoff. Source56
+above remains an immutable earlier checkpoint. Deeper encounter/boss behavior
+and expanded combined-quality checks are deferred to the owner's human
+validation and remain unverified. Normal gameplay, resizing and game pause are
+within diagnostic playback's contract; CPU debugger stepping is not.
 
 Human controller feel, spawn pacing, sustained audio/A-V and actual stage clear
 followed by progression-slot save and fresh-process reload remain scoped checks.
