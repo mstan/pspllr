@@ -444,6 +444,7 @@ def run(args):
         cover='assets/img/boxart.jpg' if args.target=='mhx-ulus10068-v1.01' and (Path(args.launcher).resolve().parent/'assets/img/boxart.jpg').is_file() else ''
         catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists()),cover),encoding='utf-8')
         env={k:v for k,v in os.environ.items() if not k.startswith(('PSPLLR_','PSPRECOMP_','RT_','PSPWEB_'))}
+        if getattr(args,'review_port',0):env['PSPLLR_REVIEW_PAUSED']='1'
         for name in ('SDL_AUDIODRIVER','SDL_AUDIO_DRIVER','SDL_VIDEODRIVER'):env.pop(name,None)
         if not unattended:
             for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
@@ -482,7 +483,7 @@ def run(args):
     settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else '[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n'
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
-    session=dict(schema='pspllr.session.v1',cpu_policy='aot-with-residual',services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=0,wall_seconds=180 if unattended else 0,guest_seconds=90 if unattended else 0,boot_target='vsh' if args.target=='xmb' else 'image')
+    session=dict(schema='pspllr.session.v1',cpu_policy='aot-with-residual',services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=90 if unattended else 0,boot_target='vsh' if args.target=='xmb' else 'image')
     if args.target=='mhx-ulus10068-v1.01':
         # AppImages are read-only. Keep recordings with writable player data,
         # including on Windows, instead of beside the installed executable.
@@ -507,6 +508,7 @@ def main():
     for name in ('launcher','runtime','profile'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--target',choices=tuple(INPUTS),required=True);p.add_argument('--image',type=Path);p.add_argument('--nand',type=Path);p.add_argument('--local-inputs',type=Path)
     p.add_argument('--unattended',action='store_true',help='requires existing LNG_SCRIPT; shared hidden UI and muted native output')
+    p.add_argument('--review-port',type=int,default=0,help='loopback debugger port for the native scenario selector')
     args=parser.parse_args()
     result=prepare(args.source,args.output,args.git,args.cover_asset) if args.command=='prepare' else verify(args.output) if args.command=='verify' else stage(args.build,args.prepared_source,args.package,args.target) if args.command=='stage' else run(args)
     print(json.dumps({k:v for k,v in result.items() if k!='files'}))

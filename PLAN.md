@@ -4,6 +4,15 @@ Updated November 6, 2026. **This is the sole live queue.** Central Beads mirrors
 it under `beads-tud.30` / `beads-tud.30.17`; optimization also relates to
 `beads-tud.30.16` and campaign `beads-2wy8.1`.
 
+## Shared service migration
+
+`beads-tud.40` relates this bounded migration to `beads-69le5`. The
+[shared persistence adapter](docs/SHARED-PERSISTENCE.md) replaces state-file and
+diagnostic-metadata publication with the pinned shared implementation. PSP
+serialization, HLE, guest coverage, rendering/audio/input, mod writes and native
+saves remain their existing contracts. A built MHX Windows candidate and its
+individual native owner review are required before this migration is accepted.
+
 **Engineering resumed by the owner on November 1, 2026** through the saved
 [burndown goal](docs/handoffs/PSPLLR-NATIVE-HLE-BURNDOWN-GOAL-20261101.md).
 Read [NORTH-STAR.md](NORTH-STAR.md) before resuming. Historical next-action and

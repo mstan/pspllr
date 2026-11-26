@@ -27,7 +27,7 @@ def runtime_helpers(runtime):
     if runtime.get('data_guard_observations'):
         names.append('game_native_observe.py')
     if runtime.get('owned_entry'):
-        names.append('pspllr_entry.py')
+        names.extend(('pspllr_entry.py', 'pspllr_shared_services.py'))
     if runtime.get('mod_selection'):
         names.append('pspllr_mods.py')
     if runtime.get('owned_window'):
@@ -275,6 +275,9 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None,
         module = title_module(title_mod_producer)
         files = (module.apply(files, root, loading_backend=runtime['title_loading_backend'])
                  if 'title_loading_backend' in runtime else module.apply(files, root))
+    if runtime and runtime.get('owned_entry') and runtime.get('owned_window'):
+        from pspllr_shared_services import apply
+        files = apply(files, root)
     return files, summary
 
 
