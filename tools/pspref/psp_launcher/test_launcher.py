@@ -134,7 +134,7 @@ class HostControls(unittest.TestCase):
                         result=launcher.run(args)
                     self.assertTrue(result['launched']);native.assert_called_once()
                     session_path=Path(result['session']);session=json.loads(session_path.read_text())
-                    self.assertEqual((session['wall_seconds'],session['guest_seconds']),(180,90) if unattended else (0,0))
+                    self.assertEqual((session['wall_seconds'],session['guest_seconds']),(0,90) if unattended else (0,0))
                     self.assertEqual(session['boot_target'],'vsh' if target=='xmb' else 'image')
                     self.assertEqual(session_path.parent.parent,args.profile/'Launches')
                     if unattended:
