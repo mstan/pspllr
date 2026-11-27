@@ -5,3 +5,7 @@
 [submodule "external/recomp-diagnostics-core"]
 	path = external/recomp-diagnostics-core
 	url = https://github.com/mstan/recomp-diagnostics-core-candidate-20261124.git
+
+[submodule "external/mips-recomp-core"]
+	path = external/mips-recomp-core
+	url = https://github.com/mstan/mips-recomp-core.git
