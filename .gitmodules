@@ -1,3 +1,7 @@
 [submodule "external/recomp-persistence-core"]
 	path = external/recomp-persistence-core
 	url = https://github.com/mstan/recomp-persistence-core-candidate-20261124
+
+[submodule "external/recomp-diagnostics-core"]
+	path = external/recomp-diagnostics-core
+	url = https://github.com/mstan/recomp-diagnostics-core-candidate-20261124.git
