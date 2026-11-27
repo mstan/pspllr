@@ -8,7 +8,7 @@ from pathlib import Path
 import hashlib
 import re
 
-REVISION = 'c540b8fac4db2e88b0f8bf84f257690bc6026360'
+REVISION = '7ffe0fb430004d3e25e84440cc2198543b3842cf'
 PREFIX = 'ext/recomp-diagnostics-core/'
 FILES = ('include/recomp_diagnostics/opaque_writer.hpp', 'src/opaque_writer.cpp',
          'LICENSE', 'LICENSE-SCOPE.md', 'PROVENANCE.md')
