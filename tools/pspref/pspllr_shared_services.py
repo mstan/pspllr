@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 
-CORE_REVISION = '4ae875db5d517d7d7bbdb9806679d98e3cdc44d9'
+CORE_REVISION = 'cd651c1af573c2dddf61735cb6c721cd9cc9ec77'
 PREFIX = 'ext/recomp-persistence-core/'
 CORE_FILES = ('include/recomp_persistence/atomic_file.h', 'src/atomic_file.c',
               'LICENSE', 'PROVENANCE.md')
@@ -23,7 +23,7 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def apply(files, root, core=None):
+def apply(files, root, core=None, diagnostics=None):
     root = Path(root)
     result = dict(files)
     if core is None:
@@ -129,7 +129,8 @@ target_include_directories(Common PUBLIC ../ext/recomp-persistence-core/include)
     for relative in CORE_FILES:
         result[PREFIX+relative] = (core/relative).read_bytes()
     result[PREFIX+'revision.txt'] = (CORE_REVISION+'\n').encode('ascii')
-    return result
+    from pspllr_shared_diagnostics import apply as apply_diagnostics
+    return apply_diagnostics(result, root, diagnostics)
 
 
 def main():

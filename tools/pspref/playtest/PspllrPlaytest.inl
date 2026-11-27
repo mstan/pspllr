@@ -169,8 +169,10 @@ static void Manifest(const std::string &state) {
  if(started) {
   std::vector<fs::path> paths;
   for(auto &e:fs::recursive_directory_iterator(folder))if(e.is_regular_file()&&e.path()!=folder/"manifest.json"&&e.path()!=resultPath)paths.push_back(e.path());
-  uint64_t total=0;if(paths.size()>4096)throw std::runtime_error("recording file count bound");
-  for(auto &p:paths){const auto n=fs::file_size(p);if(n>FileLimit||total>TotalLimit-n)throw std::runtime_error("recording total/file bound");total+=n;}
+  const auto profile=recomp::diagnostics::OpaqueProfile::psp();
+  recomp::diagnostics::ArtifactBudget budget(profile.file_bytes,profile.session_bytes);
+  if(paths.size()>4096)throw std::runtime_error("recording file count bound");
+  for(auto &p:paths)if(!budget.charge(fs::file_size(p)))throw std::runtime_error("recording total/file bound");
   std::sort(paths.begin(),paths.end());
   for(auto &p:paths){if(!first)files+=',';first=false;files+=PinJSON(p,p.lexically_relative(folder).generic_u8string());}
  }
