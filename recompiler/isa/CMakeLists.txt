@@ -29,6 +29,7 @@ add_custom_command(
           "${PSP_ISA_GENERATED_DIR}"
   DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/gen_allegrex_isa.py"
           "${CMAKE_CURRENT_SOURCE_DIR}/allegrex_isa.py"
+          "${CMAKE_CURRENT_SOURCE_DIR}/../../external/mips-recomp-core/bindings/python/mips_integer.py"
   VERBATIM)
 
 add_library(psprecomp_allegrex_isa STATIC "${PSP_ISA_GENERATED_SOURCE}")

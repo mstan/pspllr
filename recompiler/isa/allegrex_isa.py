@@ -6,6 +6,25 @@ third-party implementations.
 """
 
 from dataclasses import dataclass
+import importlib.util
+from pathlib import Path
+
+_common_path = Path(__file__).resolve().parents[2] / "external/mips-recomp-core/bindings/python/mips_integer.py"
+_common_spec = importlib.util.spec_from_file_location("psp_mips_integer", _common_path)
+_common = importlib.util.module_from_spec(_common_spec)
+_common_spec.loader.exec_module(_common)
+
+
+def common_selector(name, table):
+    actual, selector = _common.SELECTORS[name]
+    if actual != table:
+        raise ValueError("wrong integer selector table: " + name)
+    return selector
+
+
+def regimm(name):
+    return (1 << 26) | (common_selector(name, "regimm") << 16)
+
 
 
 @dataclass(frozen=True)
@@ -42,13 +61,13 @@ class Row:
         return (~operand_bits) & 0xFFFFFFFF
 
 
-RS = Operand("rs", 21, 5)
-RT = Operand("rt", 16, 5)
-RD = Operand("rd", 11, 5)
-SA = Operand("sa", 6, 5)
-IMM = Operand("imm16", 0, 16, True)
-UIMM = Operand("uimm16", 0, 16)
-TARGET = Operand("target26", 0, 26)
+RS = Operand("rs", *_common.FIELDS["rs"])
+RT = Operand("rt", *_common.FIELDS["rt"])
+RD = Operand("rd", *_common.FIELDS["rd"])
+SA = Operand("sa", *_common.FIELDS["sa"])
+IMM = Operand("imm16", *_common.FIELDS["immediate"], True)
+UIMM = Operand("uimm16", *_common.FIELDS["immediate"])
+TARGET = Operand("target26", *_common.FIELDS["index"])
 CODE20 = Operand("code20", 6, 20)
 MSB = Operand("msb", 11, 5)
 EXT_SIZE_MINUS_ONE = Operand("ext_size_minus_one", 11, 5)
@@ -79,12 +98,18 @@ def v(word):
     return ((word, word),)
 
 
-def r(name, funct, operands=(RS, RT, RD), **kw):
+def r(name, funct=None, operands=(RS, RT, RD), **kw):
+    if funct is None:
+        funct = common_selector(name, "special")
+    kw.setdefault("control", _common.CONTROL.get(name, "linear"))
     return Row(name, funct, operands, vectors=v(funct), **kw)
 
 
-def i(name, opcode, operands=(RS, RT, IMM), **kw):
+def i(name, opcode=None, operands=(RS, RT, IMM), **kw):
+    if opcode is None:
+        opcode = common_selector(name, "primary")
     word = opcode << 26
+    kw.setdefault("control", _common.CONTROL.get(name, "linear"))
     return Row(name, word, operands, vectors=v(word), **kw)
 
 
@@ -185,55 +210,55 @@ IRQ_CONTROL_EXEC = {
 
 ROWS = [
     # Integer shifts, control and arithmetic.
-    r("sll", 0x00, (RT, RD, SA), **EXEC), r("srl", 0x02, (RT, RD, SA), **EXEC),
+    r("sll", operands=(RT, RD, SA), **EXEC), r("srl", operands=(RT, RD, SA), **EXEC),
     Row("rotr", 0x00200002, (RT, RD, SA), vectors=v(0x00200002), **EXEC),
-    r("sra", 0x03, (RT, RD, SA), **EXEC), r("sllv", 0x04, **EXEC),
-    r("srlv", 0x06, **EXEC),
+    r("sra", operands=(RT, RD, SA), **EXEC), r("sllv", **EXEC),
+    r("srlv", **EXEC),
     Row("rotrv", 0x00000046, (RS, RT, RD), vectors=v(0x46), **EXEC),
-    r("srav", 0x07, **EXEC),
-    r("jr", 0x08, (RS,), control="jump_register", **EXEC),
-    r("jalr", 0x09, (RS, RD), control="call_register", **EXEC),
+    r("srav", **EXEC),
+    r("jr", operands=(RS,), control=_common.CONTROL['jr'], **EXEC),
+    r("jalr", operands=(RS, RD), control=_common.CONTROL['jalr'], **EXEC),
     r("movz", 0x0A, **EXEC), r("movn", 0x0B, **EXEC),
-    Row("syscall", 0x0C, (CODE20,), control="exception", vectors=v(0x0C),
+    Row("syscall", common_selector("syscall", "special"), (CODE20,), control=_common.CONTROL['syscall'], vectors=v(0x0C),
         **SYSCALL_EXEC),
-    Row("break", 0x0D, (CODE20,), control="exception", vectors=v(0x0D),
+    Row("break", common_selector("break", "special"), (CODE20,), control=_common.CONTROL['break'], vectors=v(0x0D),
         **BREAK_EXEC),
     # Allegrex defines only the exact zero-stype form of SYNC.
     Row("sync", 0x0F, (), vectors=v(0x0F), **SYNC_EXEC),
-    r("mfhi", 0x10, (RD,), **EXEC), r("mthi", 0x11, (RS,), **EXEC),
-    r("mflo", 0x12, (RD,), **EXEC), r("mtlo", 0x13, (RS,), **EXEC),
+    r("mfhi", operands=(RD,), **EXEC), r("mthi", operands=(RS,), **EXEC),
+    r("mflo", operands=(RD,), **EXEC), r("mtlo", operands=(RS,), **EXEC),
     r("clz", 0x16, (RS, RD), **EXEC), r("clo", 0x17, (RS, RD), **EXEC),
-    r("mult", 0x18, (RS, RT), **EXEC), r("multu", 0x19, (RS, RT), **EXEC),
-    r("div", 0x1A, (RS, RT), **EXEC), r("divu", 0x1B, (RS, RT), **EXEC),
+    r("mult", operands=(RS, RT), **EXEC), r("multu", operands=(RS, RT), **EXEC),
+    r("div", operands=(RS, RT), **EXEC), r("divu", operands=(RS, RT), **EXEC),
     r("madd", 0x1C, (RS, RT), **EXEC), r("maddu", 0x1D, (RS, RT), **EXEC),
-    r("add", 0x20, **EXEC), r("addu", 0x21, **EXEC),
-    r("sub", 0x22, **EXEC), r("subu", 0x23, **EXEC),
-    r("and", 0x24, **EXEC), r("or", 0x25, **EXEC),
-    r("xor", 0x26, **EXEC), r("nor", 0x27, **EXEC),
-    r("slt", 0x2A, **EXEC), r("sltu", 0x2B, **EXEC),
+    r("add", **EXEC), r("addu", **EXEC),
+    r("sub", **EXEC), r("subu", **EXEC),
+    r("and", **EXEC), r("or", **EXEC),
+    r("xor", **EXEC), r("nor", **EXEC),
+    r("slt", **EXEC), r("sltu", **EXEC),
     r("max", 0x2C, **EXEC), r("min", 0x2D, **EXEC),
     r("msub", 0x2E, (RS, RT), **EXEC), r("msubu", 0x2F, (RS, RT), **EXEC),
 
-    Row("bltz", 0x04000000, (RS, IMM), control="branch", vectors=v(0x04000000), **EXEC),
-    Row("bgez", 0x04010000, (RS, IMM), control="branch", vectors=v(0x04010000), **EXEC),
+    Row("bltz", regimm("bltz"), (RS, IMM), control=_common.CONTROL['bltz'], vectors=v(0x04000000), **EXEC),
+    Row("bgez", regimm("bgez"), (RS, IMM), control=_common.CONTROL['bgez'], vectors=v(0x04010000), **EXEC),
     Row("bltzl", 0x04020000, (RS, IMM), control="branch_likely", vectors=v(0x04020000), **EXEC),
     Row("bgezl", 0x04030000, (RS, IMM), control="branch_likely", vectors=v(0x04030000), **EXEC),
-    Row("bltzal", 0x04100000, (RS, IMM), control="call", vectors=v(0x04100000), **EXEC),
-    Row("bgezal", 0x04110000, (RS, IMM), control="call", vectors=v(0x04110000), **EXEC),
+    Row("bltzal", regimm("bltzal"), (RS, IMM), control=_common.CONTROL['bltzal'], vectors=v(0x04100000), **EXEC),
+    Row("bgezal", regimm("bgezal"), (RS, IMM), control=_common.CONTROL['bgezal'], vectors=v(0x04110000), **EXEC),
     Row("bltzall", 0x04120000, (RS, IMM), control="call_likely", vectors=v(0x04120000), **EXEC),
     Row("bgezall", 0x04130000, (RS, IMM), control="call_likely", vectors=v(0x04130000), **EXEC),
-    i("j", 0x02, (TARGET,), control="jump", **EXEC),
-    i("jal", 0x03, (TARGET,), control="call", **EXEC),
-    i("beq", 0x04, control="branch", **EXEC),
-    i("bne", 0x05, control="branch", **EXEC),
-    i("blez", 0x06, (RS, IMM), control="branch", **EXEC),
-    i("bgtz", 0x07, (RS, IMM), control="branch", **EXEC),
-    i("addi", 0x08, **EXEC), i("addiu", 0x09, **EXEC),
-    i("slti", 0x0A, **EXEC), i("sltiu", 0x0B, **EXEC),
-    i("andi", 0x0C, (RS, RT, UIMM), **EXEC),
-    i("ori", 0x0D, (RS, RT, UIMM), **EXEC),
-    i("xori", 0x0E, (RS, RT, UIMM), **EXEC),
-    i("lui", 0x0F, (RT, UIMM), **EXEC),
+    i("j", operands=(TARGET,), control=_common.CONTROL['j'], **EXEC),
+    i("jal", operands=(TARGET,), control=_common.CONTROL['jal'], **EXEC),
+    i("beq", control=_common.CONTROL['beq'], **EXEC),
+    i("bne", control=_common.CONTROL['bne'], **EXEC),
+    i("blez", operands=(RS, IMM), control=_common.CONTROL['blez'], **EXEC),
+    i("bgtz", operands=(RS, IMM), control=_common.CONTROL['bgtz'], **EXEC),
+    i("addi", **EXEC), i("addiu", **EXEC),
+    i("slti", **EXEC), i("sltiu", **EXEC),
+    i("andi", operands=(RS, RT, UIMM), **EXEC),
+    i("ori", operands=(RS, RT, UIMM), **EXEC),
+    i("xori", operands=(RS, RT, UIMM), **EXEC),
+    i("lui", operands=(RT, UIMM), **EXEC),
     i("beql", 0x14, control="branch_likely", **EXEC),
     i("bnel", 0x15, control="branch_likely", **EXEC),
     i("blezl", 0x16, (RS, IMM), control="branch_likely", **EXEC),
@@ -546,10 +571,10 @@ ROWS = [
                                       "lhu", "lwr", "sb", "sh", "swl",
                                       "sw", "swr", "ll", "sc") else {}))
       for name, op in (
-        ("lb", 0x20), ("lh", 0x21), ("lwl", 0x22), ("lw", 0x23),
-        ("lbu", 0x24), ("lhu", 0x25), ("lwr", 0x26),
-        ("sb", 0x28), ("sh", 0x29), ("swl", 0x2A), ("sw", 0x2B),
-        ("swr", 0x2E), ("ll", 0x30), ("sc", 0x38))],
+        ("lb", None), ("lh", None), ("lwl", None), ("lw", None),
+        ("lbu", None), ("lhu", None), ("lwr", None),
+        ("sb", None), ("sh", None), ("swl", None), ("sw", None),
+        ("swr", None), ("ll", 0x30), ("sc", 0x38))],
     # The ordering boundary is executable, but selector, geometry, and
     # cross-agent effects remain fail-closed in the interpreter until the
     # HW-CACHE-001/-002 evidence admits them.

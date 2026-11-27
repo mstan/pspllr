@@ -17,8 +17,8 @@ def invoke(spec, output):
 
 
 def mutation_source(statement):
-    return "exec(compile(open(%r, encoding='utf-8').read(), %r, 'exec'))\n%s\n" % (
-        str(BASE_SPEC), str(BASE_SPEC), statement)
+    return "__file__ = %r\nexec(compile(open(%r, encoding='utf-8').read(), %r, 'exec'))\n%s\n" % (
+        str(BASE_SPEC), str(BASE_SPEC), str(BASE_SPEC), statement)
 
 
 cases = {
