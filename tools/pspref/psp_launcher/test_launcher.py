@@ -381,6 +381,8 @@ class HostControls(unittest.TestCase):
                     path=prepared/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
                 record=dict(schema='pspllr.shared-ui.v1',revision=launcher.REVISION,adapter='pspllr-psp-v1',
                             files={name:launcher.digest(prepared/name) for name in names},
+                            hash_provider=dict(revision=launcher.HASH_REVISION,
+                                files={name:launcher.digest(launcher.HASH_ROOT/name) for name in launcher.HASH_FILES}),
                             host_files={name:launcher.digest(launcher.HERE/name) for name in launcher.HOST_INPUTS})
                 manifest=prepared/'pspllr-ui.json';manifest.write_text(json.dumps(record))
                 for name in ('pspllr_launcher.exe','SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md','assets/owned.txt',
@@ -391,6 +393,7 @@ class HostControls(unittest.TestCase):
                 before=identity.read_bytes();built_manifest.write_bytes(b'mismatched build manifest')
                 with self.assertRaisesRegex(ValueError,'manifest differ'):launcher.stage(build,prepared,package,target)
                 self.assertFalse((package/'Launcher').exists());self.assertEqual(identity.read_bytes(),before)
+                self.assertFalse((package/'Source/Build.cmd').exists())
                 built_manifest.write_bytes(manifest.read_bytes())
                 result=launcher.stage(build,prepared,package,target)
                 self.assertEqual(result['status'],'staged-sdk-source-pins-missing')
@@ -401,7 +404,29 @@ class HostControls(unittest.TestCase):
                 self.assertEqual(saved['launcher']['external_sdk_source_status'],'MISSING_CORRESPONDING_SOURCE_PINS')
                 self.assertEqual((package/'Launcher/libwinpthread-1.dll').read_bytes(),b'explicit runtime/notice double')
                 for name,sha in record['host_files'].items():self.assertEqual(launcher.digest(package/'Source/launcher/tools/pspref'/name),sha)
+                for name,sha in record['hash_provider']['files'].items():
+                    self.assertEqual(launcher.digest(package/'Source/launcher/external/recomp-mod-core'/name),sha)
+                self.assertEqual(launcher.digest(package/'Source/Build.cmd'),
+                                 '9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9')
                 with self.assertRaisesRegex(ValueError,'already has a launcher'):launcher.stage(build,prepared,package,target)
+
+    def test_hash_source_identity_rejects_incomplete_or_changed_dependency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);prepared=root/'prepared';provider=root/'hash';prepared.mkdir()
+            for name in launcher.HASH_FILES:
+                path=provider/name;path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_bytes(('explicit source double: '+name).encode())
+            record=dict(schema='pspllr.shared-ui.v1',revision=launcher.REVISION,
+                        adapter='pspllr-psp-v1',files={})
+            manifest=prepared/'pspllr-ui.json';manifest.write_text(json.dumps(record))
+            with mock.patch.object(launcher,'HASH_ROOT',provider):
+                with self.assertRaisesRegex(ValueError,'Incomplete portable hash'):launcher.verify(prepared)
+                record['hash_provider']=dict(revision=launcher.HASH_REVISION,
+                    files={name:launcher.digest(provider/name) for name in launcher.HASH_FILES})
+                manifest.write_text(json.dumps(record))
+                self.assertEqual(launcher.verify(prepared),record)
+                (provider/'include/recomp_mod/sha256.h').write_bytes(b'changed dependency')
+                with self.assertRaisesRegex(ValueError,'Changed portable hash source'):launcher.verify(prepared)
 
 
 if __name__=='__main__':unittest.main()

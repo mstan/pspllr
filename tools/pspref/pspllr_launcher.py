@@ -21,12 +21,16 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 REPO = HERE.parents[1]
 ADAPTER = HERE / 'psp_launcher'
+HASH_ROOT = REPO / 'external/recomp-mod-core'
+HASH_REVISION = '7bf874d692243bba04edba9c277bb6b28153a5d8'
+HASH_FILES = ('LICENSE', 'cmake/RecompModHash.cmake',
+              'include/recomp_mod/sha256.h', 'src/rmod_sha256.c')
 INPUTS = {
     'xmb': ('dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f', 397158, 'PSP XMB'),
     'mhx-ulus10068-v1.01': ('da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27', 470515712, 'Mega Man Maverick Hunter X'),
 }
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_mods.py','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_mods.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'psp_profile.h','theme.inc','system_ui.inc','controller_ui.inc','sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','NOTICE.md','README.md','test_launcher.py')))
 
@@ -152,10 +156,18 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def hash_provider_identity(git='git'):
+    if subprocess.check_output([git, '-C', str(HASH_ROOT), 'rev-parse', 'HEAD'], text=True).strip() != HASH_REVISION:
+        raise ValueError('Unreviewed portable hash provider revision')
+    subprocess.run([git, '-C', str(HASH_ROOT), 'diff', '--quiet', 'HEAD', '--', *HASH_FILES], check=True)
+    return dict(revision=HASH_REVISION, files={name: digest(HASH_ROOT/name) for name in HASH_FILES})
+
+
 def prepare(source, output, git='git', cover_asset=None):
     source, output = Path(source).resolve(), Path(output).resolve()
     if output.exists() or output.is_relative_to(source) or source.is_relative_to(output) or output.is_relative_to(REPO):
         raise ValueError('Use a fresh private dependency folder outside both repositories')
+    hash_provider = hash_provider_identity(git)
     if subprocess.check_output([git,'-C',str(source),'rev-parse','HEAD'],text=True).strip() != REVISION:
         raise ValueError('Unreviewed shared recomp-ui revision')
     subprocess.run([git,'-C',str(source),'diff','--quiet','HEAD','--'],check=True)
@@ -192,6 +204,7 @@ def prepare(source, output, git='git', cover_asset=None):
     result = dict(schema='pspllr.shared-ui.v1',revision=REVISION,adapter='pspllr-psp-v1',
                   source_archive_sha256=hashlib.sha256(archive).hexdigest(),
                   host_files={name:digest(HERE/name) for name in HOST_INPUTS},
+                  hash_provider=hash_provider,
                   files={n:hashlib.sha256(b).hexdigest() for n,b in sorted(files.items())})
     (output/'pspllr-ui.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     return result
@@ -201,6 +214,12 @@ def verify(output):
     output = Path(output).resolve();result = read_json(output/'pspllr-ui.json', 1024*1024)
     if result['schema']!='pspllr.shared-ui.v1' or result['revision']!=REVISION or result['adapter']!='pspllr-psp-v1':
         raise ValueError('Unreviewed prepared PSP UI')
+    provider = result.get('hash_provider', {})
+    if provider.get('revision') != HASH_REVISION or set(provider.get('files', {})) != set(HASH_FILES):
+        raise ValueError('Incomplete portable hash source identity')
+    for name, sha in provider['files'].items():
+        if digest(HASH_ROOT/name) != sha:
+            raise ValueError('Changed portable hash source: ' + name)
     for name, sha in result['files'].items():
         path=output/name
         if not path.resolve().is_relative_to(output) or path.is_symlink() or digest(path)!=sha:
@@ -214,6 +233,7 @@ def verify(output):
 
 def stage(build, prepared_source, package, target):
     """Add UI/runtime/source to an existing fresh native stage; never archive."""
+    from source_build import emit_build_script
     if target not in INPUTS:raise ValueError('Unsupported launcher package target')
     build,prepared_source=Path(build).resolve(strict=True),Path(prepared_source).resolve(strict=True)
     package=private_path(package).resolve(strict=True)
@@ -233,6 +253,8 @@ def stage(build, prepared_source, package, target):
     for source in (build,prepared_source):
         if package.is_relative_to(source) or source.is_relative_to(package):raise ValueError('Source/build overlaps package stage')
     files={}
+    script = emit_build_script(package/'Source/Build.cmd')
+    files['Source/Build.cmd'] = digest(script)
     def copy(source,dest):
         source,dest=Path(source),Path(dest)
         for p in (source,*source.parents):
@@ -268,6 +290,12 @@ def stage(build, prepared_source, package, target):
         if digest(HERE/name)!=sha:raise ValueError('Prepared host changed during staging')
         copy(HERE/name,host/'tools/pspref'/name)
         if digest(host/'tools/pspref'/name)!=sha:raise ValueError('Copied host source identity mismatch')
+    for name, sha in manifest['hash_provider']['files'].items():
+        if digest(HASH_ROOT/name) != sha:
+            raise ValueError('Portable hash source changed during staging')
+        copy(HASH_ROOT/name, host/'external/recomp-mod-core'/name)
+        if digest(host/'external/recomp-mod-core'/name) != sha:
+            raise ValueError('Copied portable hash source identity mismatch')
     if verify(prepared_source)!=manifest:raise ValueError('Prepared source identity changed during staging')
     verify(shared)  # Uses this exact original host; relocated verify uses its copy.
     bridge='Source/launcher/tools/pspref/pspllr_launcher.py'

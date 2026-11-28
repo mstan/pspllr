@@ -9,3 +9,6 @@
 [submodule "external/mips-recomp-core"]
 	path = external/mips-recomp-core
 	url = https://github.com/mstan/mips-recomp-core.git
+[submodule "external/recomp-mod-core"]
+	path = external/recomp-mod-core
+	url = https://github.com/mstan/recomp-mod-core.git

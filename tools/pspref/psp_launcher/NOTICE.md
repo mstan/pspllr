@@ -14,3 +14,9 @@ Binary distributions must include matching prepared shared/adapter source,
 the prepared manifest, shared license, ImGui/stb/tinyfiledialogs and bundled font
 notices. Runtime dependencies retain their own licenses. UI implementation is
 not PSP runtime, enhancement, performance or counterpart qualification.
+
+The file-admission adapter uses recomp-mod-core's MIT-licensed, portable C11
+incremental SHA-256 primitive at revision
+`7bf874d692243bba04edba9c277bb6b28153a5d8`. Distributions include its license
+under `third_party/recomp-mod-core/LICENSE`. The native runtime's system-crypto
+selection is separate from this launcher adapter.
