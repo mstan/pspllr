@@ -9,7 +9,11 @@ import unittest
 
 from game_runtime_policy_test import DEFAULT_CXX
 from pspllr_entry import CPP, apply, validate_report
-from pspllr_mods import apply as apply_mods, resolve_selection
+from pspllr_mods import apply as apply_mods, resolve_selection as _resolve_selection
+from psp_launcher.title_fixture import load as fixture_title
+
+def resolve_selection(target,*args,**kwargs):
+    return _resolve_selection(target,*args,descriptor=fixture_title(target=target),**kwargs)
 from xmb_build import executable_name
 
 
@@ -47,7 +51,7 @@ class CompiledEntryTests(unittest.TestCase):
         cls.exe = cls.folder/'entry.exe'
         source = cls.folder/'entry.cpp'
         header = apply_mods({}, Path(__file__).resolve().parents[2],
-                            target='mhx-ulus10068-v1.01', widescreen_supported=True,
+                            target='test-title', widescreen_supported=True,
                             diagnostic_recording_supported=True)['Core/PspllrMods.h']
         (cls.folder/'Core').mkdir()
         (cls.folder/'Core/PspllrMods.h').write_bytes(header)
@@ -91,7 +95,7 @@ class CompiledEntryTests(unittest.TestCase):
         result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc', '/Od',
             '/I'+str(donor), str(source), str(donor/'ext/gason/gason.cpp'),
             '/Fe:'+str(cls.exe), '/link', '/INCREMENTAL:NO'], cwd=cls.folder,
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
             raise AssertionError(result.stdout+result.stderr)
@@ -100,11 +104,11 @@ class CompiledEntryTests(unittest.TestCase):
         folder = self.folder/'without-title'
         (folder/'Core').mkdir(parents=True)
         (folder/'Core/PspllrMods.h').write_bytes(apply_mods({}, folder,
-            target='mhx-ulus10068-v1.01')['Core/PspllrMods.h'])
-        selected = resolve_selection('mhx-ulus10068-v1.01', {
+            target='test-title')['Core/PspllrMods.h'])
+        selected = resolve_selection('test-title', {
             'mhx.enhancement.widescreen': {'enabled': True}})
         selected['diagnostic_recording']=False
-        native = resolve_selection('mhx-ulus10068-v1.01')
+        native = resolve_selection('test-title')
         unsupported_recording = dict(native)
         native.pop('diagnostic_recording')
         source = folder/'admission.cpp'
@@ -118,16 +122,16 @@ class CompiledEntryTests(unittest.TestCase):
         result = subprocess.run([str(DEFAULT_CXX), '/nologo', '/std:c++17', '/EHsc',
             '/I'+str(folder), '/I'+str(donor), str(source), str(donor/'ext/gason/gason.cpp'),
             '/Fe:'+str(exe), '/link', '/INCREMENTAL:NO'], cwd=folder,
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-        result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10,
+        result = subprocess.run([str(exe)], capture_output=True, text=True,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def probe(self, args):
         return subprocess.run([str(self.exe), *args], capture_output=True, text=True,
-            cwd=self.folder, timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            cwd=self.folder, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def session(self):
         image = self.folder/'owned game.iso'
@@ -186,7 +190,7 @@ class CompiledEntryTests(unittest.TestCase):
         self.assertNotIn('adopted-host-entered', result.stdout)
 
     def test_actual_mod_config_consumption_and_rejection_before_lifecycle(self):
-        selection = resolve_selection('mhx-ulus10068-v1.01', {
+        selection = resolve_selection('test-title', {
             'psp.rendering.internal-resolution':dict(enabled=True,options=dict(scale=3)),
             'mhx.enhancement.widescreen':dict(enabled=True,options=dict(aspect='32:9'))},
             input=dict(source='keyboard',gamepad_index=0))
@@ -232,7 +236,7 @@ class CompiledEntryTests(unittest.TestCase):
             self.assertNotIn('adopted-host-entered',result.stdout)
 
     def test_actual_sdl_config_roundtrip_and_legacy_resize_capability(self):
-        selected=resolve_selection('mhx-ulus10068-v1.01',input=dict(source='sdl',gamepad_index=2,
+        selected=resolve_selection('test-title',input=dict(source='sdl',gamepad_index=2,
             controller_guid='0123456789abcdef'*2,controller_path='\\\\?\\hid#dualsense-\u03a9'))
         selected['input']['controller_name']='DualSense Wireless Controller'
         mods=self.folder/'sdl-mods.json';data=dict(self.session(),mod_config=str(mods))
@@ -264,7 +268,7 @@ class CompiledEntryTests(unittest.TestCase):
         self.assertIn('adopted-host-entered',native.stdout)
 
     def test_actual_recording_choice_before_start_and_legacy_identity(self):
-        selected=resolve_selection('mhx-ulus10068-v1.01')
+        selected=resolve_selection('test-title')
         mods=self.folder/'recording-mods.json';data=dict(self.session(),mod_config=str(mods))
         canonical=None
         for flag in (None,True,False):

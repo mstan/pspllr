@@ -1,10 +1,10 @@
 # PSP shared launcher host
 
-The launcher uses shared recomp-ui `ccc186e097b362555292b157ffd303abcea26fbf`.
-Only an exported private dependency copy gets the authored PSP SystemProfile,
-wave/translucent skin, vector PSP button glyphs and host System card. Shared
-panels, picker, keyboard/controller navigation, Audio and Mods provider remain
-the real common implementation. No console UI fork or backend switch exists.
+The launcher uses a pinned shared recomp-ui source export without rewriting
+its source. Shared UI owns the PSP profile, wave theme, button glyphs and
+generic keyboard/install behavior. Its optional host-controls interface edits
+PSP-owned storage and input selections; the engine owns persistence and session
+translation. Other console profiles retain their existing behavior.
 
 Prepare/build (external output directories, SDL2 SDK, C/C++17 toolchain):
 
@@ -14,7 +14,8 @@ cmake -S tools/pspref/psp_launcher -B <private-launcher-build> -DPSPLLR_UI_SOURC
 cmake --build <private-launcher-build>
 ```
 
-For a title-owned cover, add `--cover-asset <title-assets/boxart.jpg>` to
+For a title-owned cover, add `--descriptor <game.toml>` and
+`--cover-asset <title-assets/boxart.jpg>` to
 prepare. Its adjacent `README.md` provenance is required and retained; both
 files are pinned in the prepared source. Existing shared asset staging and
 `GameInfo.boxart_path` display it for MHX. The engine downloads no artwork and
@@ -30,17 +31,20 @@ matching shared/host source in the resulting private package.
 Run the thin host bridge with a separately built native consumer:
 
 ```text
-python tools/pspref/pspllr_launcher.py run --launcher <pspllr_launcher.exe> --runtime <PSPLLR.exe> --target mhx-ulus10068-v1.01 --profile <new-private-profile> --image <owned-USA-v1.01.iso>
+python tools/pspref/pspllr_launcher.py run --launcher <pspllr_launcher.exe> --runtime <PSPLLR.exe> --target <game-target> --descriptor <game.toml> --profile <new-private-profile> --image <owned-game.iso>
 python tools/pspref/pspllr_launcher.py run --launcher <pspllr_launcher.exe> --runtime <XMB-PSPLLR.exe> --target xmb --profile <new-private-profile> --nand <admitted-NAND-source>
 ```
 
-Release0.2.0 also opens directly with no arguments. The package-root menu uses
-`launcher-target.txt` (`xmb` or `mhx-ulus10068-v1.01`), `native/PSPLLR.exe`
+Standalone packages open directly with no arguments. The package-root menu uses
+`launcher-target.txt` (the descriptor target) and normalized `title.json` for a game, `native/PSPLLR.exe`
 (Linux: `native/PSPLLR`), `tools/pspref/pspllr_launcher.py`, `assets/` and
 the bundled `python/pythonw.exe` (Linux: `python/bin/python3`). It starts the
 same typed bridge in isolated mode, without a shell or system Python lookup.
-Windows uses the GUI subsystem. The original catalog/result/validate protocol
-remains available for automation.
+Windows uses the GUI subsystem. The catalog v2/result v1/validate protocol remains available for automation.
+The game manifest owns title/disc/input admission, native-save namespace, title
+mods and hook/cover provenance. The engine owns the XMB descriptor. Normalized
+JSON carries that metadata into packages; no game identity registry is embedded
+in the engine. Native ELF and title hook admission remain independently guarded.
 
 Windows player data is portable under package-root `UserData`. Linux uses
 `${XDG_DATA_HOME:-$HOME/.local/share}/pspllr/<target>/UserData`, outside the

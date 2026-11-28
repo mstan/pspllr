@@ -29,7 +29,7 @@ def runtime_helpers(runtime):
     if runtime.get('owned_entry'):
         names.extend(('pspllr_entry.py', 'pspllr_shared_services.py'))
     if runtime.get('mod_selection'):
-        names.append('pspllr_mods.py')
+        names.extend(('pspllr_mods.py', 'pspllr_title.py'))
     if runtime.get('owned_window'):
         names.append('pspllr_window.py')
     if 'atrac_streaming_backend' in runtime:
@@ -211,7 +211,7 @@ def render(root, base_path, aot_profile=None, compiler_donor=None, runtime=None,
             from pspllr_entry import apply
             if runtime.get('mod_selection'):
                 from pspllr_mods import apply as apply_mods
-                files = apply_mods(files, root, 'mhx-ulus10068-v1.01',
+                files = apply_mods(files, root, runtime.get('title_mods', 'psp-game'),
                                    supersampling_supported=bool(runtime.get('owned_window')),
                                    widescreen_supported=bool(runtime.get('title_mods')))
             files = apply(files)

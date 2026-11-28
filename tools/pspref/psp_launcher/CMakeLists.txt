@@ -10,6 +10,8 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../pspllr_launcher.py"
   verify --output "${PSPLLR_UI_SOURCE}" COMMAND_ERROR_IS_FATAL ANY OUTPUT_QUIET)
 find_package(SDL2 CONFIG REQUIRED)
+set(PSPLLR_MOD_HASH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../external/recomp-mod-core")
+include("${PSPLLR_MOD_HASH_ROOT}/cmake/RecompModHash.cmake")
 set(RECOMP_UI_ENABLE_MODS ON CACHE BOOL "PSPLLR typed mod provider" FORCE)
 set(RECOMP_UI_SDL3 OFF CACHE BOOL "Pinned shared SDL2 launcher" FORCE)
 # A reconfigured build directory must follow the newly verified export rather
@@ -28,7 +30,11 @@ if(WIN32)
   endif()
 endif()
 target_include_directories(pspllr_launcher PRIVATE "${PSPLLR_UI_SOURCE}/src/common" "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(pspllr_launcher PRIVATE SDL2::SDL2)
+target_link_libraries(pspllr_launcher PRIVATE SDL2::SDL2 recomp-mod-core::hash)
+add_custom_command(TARGET pspllr_launcher POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-mod-core"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PSPLLR_MOD_HASH_ROOT}/LICENSE"
+    "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-mod-core/LICENSE")
 if(MINGW)
   target_link_options(pspllr_launcher PRIVATE -static-libgcc -static-libstdc++)
 endif()

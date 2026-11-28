@@ -9,7 +9,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-TARGETS = ('xmb', 'mhx-ulus10068-v1.01')
+from pspllr_title import load as load_title, validate as validate_title, token
+
 ASPECTS = ('adaptive', '16:9', '21:9', '32:9')
 RETIRED_RESIZABLE = 'psp.presentation.resizable'
 # Qualified D3D11 XMB/MHX consumers render above the drawable and resolve through
@@ -17,13 +18,14 @@ RETIRED_RESIZABLE = 'psp.presentation.resizable'
 SUPER_SAMPLING_AVAILABLE = True
 
 
-def catalog(target):
-    if target not in TARGETS:
-        raise ValueError('unsupported mod target')
+def catalog(target, descriptor=None):
+    descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
+    if descriptor['target']!=target:raise ValueError('Mod descriptor target mismatch')
     value = json.loads((ROOT/'mods/catalog.json').read_text(encoding='utf-8'))
+    value['features'].extend(descriptor['mod_features'])
     value['target'] = target
     value['features'] = [x for x in value['features']
-                         if (not x.get('targets') or target in x['targets'])
+                         if (x['id']!='psp.diagnostics.recording' or descriptor['diagnostic_recording'])
                          and (x['id'] != 'psp.rendering.supersampling' or SUPER_SAMPLING_AVAILABLE)]
     return value
 
@@ -42,9 +44,10 @@ def migrate_selection(state):
     return value
 
 
-def resolve_selection(target, state=None, *, input=None):
+def resolve_selection(target, state=None, *, input=None, descriptor=None):
     """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
-    available = {x['id']: x for x in catalog(target)['features']}
+    title=load_title(target=target) if descriptor is None else validate_title(descriptor)
+    available = {x['id']: x for x in catalog(target,title)['features']}
     if state is None:
         state = {}
     state = migrate_selection(state)
@@ -69,7 +72,7 @@ def resolve_selection(target, state=None, *, input=None):
                 raise ValueError('invalid typed mod option')
             options[name] = value
         active[identity] = (enabled, options)
-    wide, wide_options = active.get('mhx.enhancement.widescreen', (False, {'aspect':'adaptive'}))
+    wide, wide_options = active.get(title['widescreen_feature'], (False, {'aspect':'adaptive'}))
     internal, internal_options = active['psp.rendering.internal-resolution']
     ssaa, ssaa_options = active.get('psp.rendering.supersampling', (False, {'scale':2}))
     if input is None:
@@ -101,7 +104,7 @@ def resolve_selection(target, state=None, *, input=None):
 
 def apply(files, root, target='xmb', *, supersampling_supported=False, widescreen_supported=False,
           diagnostic_recording_supported=False):
-    if (target not in TARGETS or type(supersampling_supported) is not bool or
+    if (not token(target) or type(supersampling_supported) is not bool or
             type(widescreen_supported) is not bool or type(diagnostic_recording_supported) is not bool or
             (target == 'xmb' and (widescreen_supported or diagnostic_recording_supported))):
         raise ValueError('unsupported native mod profile')
