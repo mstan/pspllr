@@ -1,9 +1,58 @@
 {
   "schema": "pspllr.mod-catalog.v1",
   "features": [
-    {"id":"psp.diagnostics.recording","title":"Diagnostic recording","description":"Record inputs and diagnostic checkpoints for private bug replay. Applies next launch.","targets":["mhx-ulus10068-v1.01"],"enabled_by_default":true,"options":[]},
-    {"id":"psp.rendering.internal-resolution","title":"Internal rendering resolution","description":"Render at a higher PSP resolution.","enabled_by_default":false,"options":[{"id":"scale","type":"integer","default":2,"choices":[{"value":2,"label":"2×"},{"value":3,"label":"3×"},{"value":4,"label":"4×"}]}]},
-    {"id":"psp.rendering.supersampling","title":"Supersampling","description":"Render above presentation resolution and downsample.","enabled_by_default":false,"options":[{"id":"scale","type":"integer","default":2,"choices":[{"value":2,"label":"2×"}]}]},
-    {"id":"mhx.enhancement.widescreen","title":"Widescreen","description":"Expand the game view, including HUD and actor visibility fixes.","targets":["mhx-ulus10068-v1.01"],"enabled_by_default":true,"options":[{"id":"aspect","type":"choice","default":"adaptive","choices":[{"value":"adaptive","label":"Fit to screen"},{"value":"16:9","label":"16:9"},{"value":"21:9","label":"21:9"},{"value":"32:9","label":"32:9"}]}]}
+    {
+      "id": "psp.diagnostics.recording",
+      "title": "Diagnostic recording",
+      "description": "Record inputs and diagnostic checkpoints for private bug replay. Applies next launch.",
+      "enabled_by_default": true,
+      "options": []
+    },
+    {
+      "id": "psp.rendering.internal-resolution",
+      "title": "Internal rendering resolution",
+      "description": "Render at a higher PSP resolution.",
+      "enabled_by_default": false,
+      "options": [
+        {
+          "id": "scale",
+          "type": "integer",
+          "default": 2,
+          "choices": [
+            {
+              "value": 2,
+              "label": "2×"
+            },
+            {
+              "value": 3,
+              "label": "3×"
+            },
+            {
+              "value": 4,
+              "label": "4×"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "psp.rendering.supersampling",
+      "title": "Supersampling",
+      "description": "Render above presentation resolution and downsample.",
+      "enabled_by_default": false,
+      "options": [
+        {
+          "id": "scale",
+          "type": "integer",
+          "default": 2,
+          "choices": [
+            {
+              "value": 2,
+              "label": "2×"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

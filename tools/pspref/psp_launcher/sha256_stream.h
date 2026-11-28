@@ -7,8 +7,25 @@
 #include <stdexcept>
 #include <string>
 #include <recomp_mod/sha256.h>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 static std::string psp_file_sha256(const std::filesystem::path &path) {
+    for(auto part=std::filesystem::absolute(path);!part.empty();){
+        if(std::filesystem::is_symlink(std::filesystem::symlink_status(part)))
+            throw std::runtime_error("Linked PSP input path");
+#ifdef _WIN32
+        const auto attributes=GetFileAttributesW(part.c_str());
+        if(attributes!=INVALID_FILE_ATTRIBUTES && (attributes&FILE_ATTRIBUTE_REPARSE_POINT))
+            throw std::runtime_error("Reparse PSP input path");
+#endif
+        auto parent=part.parent_path();if(parent==part)break;part=parent;
+    }
+    if(!std::filesystem::is_regular_file(path))throw std::runtime_error("PSP input is not a regular file");
     const auto length = std::filesystem::file_size(path);
     const auto stamp = std::filesystem::last_write_time(path);
     if (length > 2147483648ull)

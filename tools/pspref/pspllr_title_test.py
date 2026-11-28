@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+from pspllr_title import load, validate, admit_image, XMB
+from psp_launcher.title_fixture import TITLE
+
+class TitleTests(unittest.TestCase):
+    def test_game_owned_manifest_when_selected(self):
+        path=os.environ.get('PSPLLR_TEST_GAME_MANIFEST')
+        if not path:self.skipTest('optional real consumer manifest')
+        value=load(path)
+        game=__import__('tomllib').loads(Path(path).read_text(encoding='utf-8'))
+        self.assertEqual(value['input'],{k:game['input'][k] for k in ('format','byte_size','sha256')})
+        self.assertEqual(value['title'],game['game']['title'])
+        self.assertEqual(value['save_namespace'],game['launcher']['save_namespace'])
+        self.assertEqual(value['hook_producer']['sha256'],hashlib.sha256((Path(path).parent/game['launcher']['hook_producer']).read_bytes()).hexdigest())
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/'title.json';p.write_text(json.dumps(value),encoding='utf-8')
+            self.assertEqual(load(p,value['target']),value)
+            with self.assertRaises(ValueError):load(p,'different-title')
+    def test_descriptor_rejections(self):
+        for key,bad in [('schema','other'),('target','../escape'),('save_namespace','other'),('boot_target','vsh'),('diagnostic_recording',1),('title','nul\0title'),('widescreen_feature','unknown')]:
+            value=copy.deepcopy(TITLE);value[key]=bad
+            with self.subTest(key=key),self.assertRaises(ValueError):validate(value)
+        for bad in [dict(format='iso',byte_size=True,sha256='a'*64),dict(format='iso',byte_size=2**32,sha256='a'*64),dict(format='iso',byte_size=42,sha256='A'*64)]:
+            value=copy.deepcopy(TITLE);value['input']=bad
+            with self.assertRaises(ValueError):validate(value)
+        value=copy.deepcopy(TITLE);value['mod_features']*=2
+        with self.assertRaises(ValueError):validate(value)
+        value=copy.deepcopy(TITLE);value['hook_producer']=dict(path='../outside',sha256='a'*64)
+        with self.assertRaises(ValueError):validate(value)
+        with self.assertRaises(ValueError):load(target='unregistered-title')
+        value=copy.deepcopy(XMB);value['input']['sha256']='a'*64
+        with self.assertRaises(ValueError):validate(value)
+    def test_original_image_whole_file_size_digest_and_mutation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/'owned.iso';raw=b'authored original input';p.write_bytes(raw)
+            value=copy.deepcopy(TITLE);value['input'].update(byte_size=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+            self.assertEqual(admit_image(p,value),p.resolve());self.assertEqual(p.read_bytes(),raw)
+            p.write_bytes(raw+b'x')
+            with self.assertRaises(ValueError):admit_image(p,value)
+            p.write_bytes(b'x'*len(raw))
+            with self.assertRaises(ValueError):admit_image(p,value)
+            p.write_bytes(raw)
+            original=hashlib.file_digest
+            def mutate(stream,kind):
+                digest=original(stream,kind);p.write_bytes(raw+b'x');return digest
+            with mock.patch('pspllr_title.hashlib.file_digest',side_effect=mutate),self.assertRaises(ValueError):admit_image(p,value)
+            with self.assertRaises((ValueError,OSError)):admit_image(Path(folder),value)
+
+if __name__=='__main__':unittest.main()

@@ -2,44 +2,59 @@
 """Finite catalog activation controls; native admission is in entry_test."""
 import copy
 import unittest
+import sys
+from pathlib import Path
+from unittest import mock
+sys.path.insert(0,str(Path(__file__).parent/'psp_launcher'))
+from title_fixture import load as fixture_title
+import pspllr_mods
 
 from pspllr_mods import catalog, resolve_selection, migrate_selection
 
 
 class ModSelectionTests(unittest.TestCase):
+    def setUp(self):
+        patcher=mock.patch.object(pspllr_mods,'load_title',side_effect=fixture_title)
+        patcher.start();self.addCleanup(patcher.stop)
+        # Parser/session tests use authored input doubles; descriptor validation
+        # has its own direct rejection coverage.
+        for module in (pspllr_mods,):
+            patcher=mock.patch.object(module,'validate_title',side_effect=copy.deepcopy)
+            patcher.start();self.addCleanup(patcher.stop)
+
     def test_native_quality_defaults_and_fresh_fit_for_mhx(self):
-        for target in ('xmb','mhx-ulus10068-v1.01'):
+        for target in ('xmb','test-title'):
             value = resolve_selection(target)
             self.assertEqual((value['resizable'],value['internal_resolution'],
-                              value['supersampling'],value['widescreen']), (True,1,1,target=='mhx-ulus10068-v1.01'))
+                              value['supersampling'],value['widescreen']), (True,1,1,target=='test-title'))
             self.assertEqual(value['input'],dict(source='auto',gamepad_index=0))
             self.assertEqual(value['aspect'],'adaptive')
             self.assertTrue(all(x['enabled_by_default'] is False for x in catalog(target)['features']
-                                if x['id'] not in ('psp.diagnostics.recording','mhx.enhancement.widescreen')))
+                                if x['id'] not in ('psp.diagnostics.recording','test.widescreen')))
             self.assertIn('psp.rendering.supersampling',[x['id'] for x in catalog(target)['features']])
             selected={'psp.rendering.supersampling':dict(enabled=True)}
             quality=resolve_selection(target,selected)
             self.assertEqual((quality['supersampling'],quality['internal_resolution'],
-                              quality['widescreen'],quality['resizable']),(2,1,target=='mhx-ulus10068-v1.01',True))
+                              quality['widescreen'],quality['resizable']),(2,1,target=='test-title',True))
             selected['psp.rendering.supersampling']['enabled']=False
             self.assertEqual(resolve_selection(target,selected)['supersampling'],1)
 
     def test_saved_widescreen_choices_override_fresh_fit_default(self):
-        target='mhx-ulus10068-v1.01'
+        target='test-title'
         for enabled in (False,True):
             for aspect in ('adaptive','16:9','21:9','32:9'):
                 with self.subTest(enabled=enabled,aspect=aspect):
-                    state={'mhx.enhancement.widescreen':dict(enabled=enabled,options=dict(aspect=aspect))}
+                    state={'test.widescreen':dict(enabled=enabled,options=dict(aspect=aspect))}
                     before=copy.deepcopy(state)
                     value=resolve_selection(target,state)
                     self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
                     self.assertEqual(state,before)
 
     def test_diagnostic_recording_default_legacy_and_saved_off(self):
-        target='mhx-ulus10068-v1.01';identity='psp.diagnostics.recording'
+        target='test-title';identity='psp.diagnostics.recording'
         feature=next(x for x in catalog(target)['features'] if x['id']==identity)
         self.assertTrue(feature['enabled_by_default'])
-        legacy={'mhx.enhancement.widescreen':dict(enabled=True,options=dict(aspect='32:9'))}
+        legacy={'test.widescreen':dict(enabled=True,options=dict(aspect='32:9'))}
         before=copy.deepcopy(legacy)
         self.assertTrue(resolve_selection(target,legacy)['diagnostic_recording'])
         self.assertEqual(legacy,before)
@@ -52,19 +67,19 @@ class ModSelectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):resolve_selection(target,{identity:dict(enabled=1)})
 
     def test_wide_dependency_and_explicit_choice_retained_without_quality(self):
-        state = {'mhx.enhancement.widescreen':dict(enabled=True,options=dict(aspect='21:9'))}
+        state = {'test.widescreen':dict(enabled=True,options=dict(aspect='21:9'))}
         before = copy.deepcopy(state)
-        value = resolve_selection('mhx-ulus10068-v1.01',state)
+        value = resolve_selection('test-title',state)
         self.assertEqual(state,before)
         self.assertTrue(value['resizable'])
         self.assertEqual((value['aspect'],value['internal_resolution'],value['supersampling']),('21:9',1,1))
-        state['mhx.enhancement.widescreen']['enabled']=False
-        disabled = resolve_selection('mhx-ulus10068-v1.01',state)
+        state['test.widescreen']['enabled']=False
+        disabled = resolve_selection('test-title',state)
         self.assertFalse(disabled['widescreen'])
         self.assertTrue(disabled['resizable'])
         self.assertEqual(disabled['aspect'],'21:9')
-        self.assertEqual(resolve_selection('mhx-ulus10068-v1.01',{
-            'mhx.enhancement.widescreen':dict(enabled=True)})['aspect'],'adaptive')
+        self.assertEqual(resolve_selection('test-title',{
+            'test.widescreen':dict(enabled=True)})['aspect'],'adaptive')
 
     def test_typed_unknown_and_cross_target_selections_reject(self):
         cases = [ {'unknown':{}}, {'psp.presentation.resizable':dict(enabled=1)},
@@ -75,9 +90,9 @@ class ModSelectionTests(unittest.TestCase):
                   {'psp.rendering.supersampling':dict(enabled=True,options=dict(scale=4))} ]
         for state in cases:
             with self.subTest(state=state), self.assertRaises(ValueError):
-                resolve_selection('mhx-ulus10068-v1.01',state)
+                resolve_selection('test-title',state)
         with self.assertRaises(ValueError):
-            resolve_selection('xmb',{'mhx.enhancement.widescreen':dict(enabled=True)})
+            resolve_selection('xmb',{'test.widescreen':dict(enabled=True)})
         for value in [dict(source='keyboard',gamepad_index=True),dict(source='unknown'),dict(gamepad_index=4),dict(remap=True)]:
             with self.subTest(input=value),self.assertRaises(ValueError):
                 resolve_selection('xmb',input=value)
@@ -86,12 +101,12 @@ class ModSelectionTests(unittest.TestCase):
         saved={'psp.presentation.resizable':{'enabled':False,'options':{}},
                'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}},
                'psp.rendering.supersampling':{'enabled':True,'options':{'scale':2}},
-               'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}}}
+               'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}}}
         before=copy.deepcopy(saved);migrated=migrate_selection(saved)
         self.assertEqual(saved,before)
         self.assertEqual(migrated,{k:v for k,v in before.items() if k!='psp.presentation.resizable'})
-        self.assertNotIn('psp.presentation.resizable',[x['id'] for x in catalog('mhx-ulus10068-v1.01')['features']])
-        value=resolve_selection('mhx-ulus10068-v1.01',saved)
+        self.assertNotIn('psp.presentation.resizable',[x['id'] for x in catalog('test-title')['features']])
+        value=resolve_selection('test-title',saved)
         self.assertEqual((value['resizable'],value['aspect'],value['internal_resolution'],value['supersampling']),(True,'32:9',1,2))
         with self.assertRaises(ValueError):resolve_selection('xmb',{'unknown-resize':{}})
 

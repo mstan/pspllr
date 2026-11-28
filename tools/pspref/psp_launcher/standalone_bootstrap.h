@@ -82,7 +82,7 @@ inline Plan PackagePlan(const fs::path &packageRoot,const fs::path &self,const E
     p.target.assign(std::istreambuf_iterator<char>(input),{});
     while(!p.target.empty() && (p.target.back()=='\r' || p.target.back()=='\n'))p.target.pop_back();
     if(!input.eof() && input.fail())throw std::runtime_error("Cannot read launcher-target.txt");
-    if(p.target!="xmb" && p.target!="mhx-ulus10068-v1.01")
+    if(p.target.empty() || p.target.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-")!=std::string::npos)
         throw std::runtime_error("Unsupported launcher target");
     p.python=p.root/(windows?"python/pythonw.exe":"python/bin/python3");
     p.bridge=p.root/"tools/pspref/pspllr_launcher.py";
@@ -109,6 +109,11 @@ inline Plan PackagePlan(const fs::path &packageRoot,const fs::path &self,const E
     p.log=p.profile/"logs/launcher-bootstrap.log";
     p.arguments={p.python.u8string(),"-I","-B",p.bridge.u8string(),"run","--launcher",p.self.u8string(),
         "--runtime",p.runtime.u8string(),"--profile",p.profile.u8string(),"--target",p.target};
+    if(p.target!="xmb") {
+        const auto descriptor=p.root/"title.json";
+        if(!fs::is_regular_file(descriptor)||fs::file_size(descriptor)>262144)throw std::runtime_error("Missing game-owned title.json");
+        p.arguments.push_back("--descriptor");p.arguments.push_back(descriptor.u8string());
+    }
     if(env.unattended)p.arguments.push_back("--unattended");
     return p;
 }

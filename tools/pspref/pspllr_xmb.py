@@ -18,7 +18,7 @@ from xmb_foundation import checked, pin, write
 SCHEMA = 'pspllr.xmb-owned-overlay.v1'
 HELPERS = ('game_runtime_policy.py', 'pspllr_entry.py', 'pspllr_registry.py',
            'pspllr_sysevent.py', 'pspllr_registry_io.py', 'pspllr_controller.py',
-           'pspllr_transfers.py', 'pspllr_mods.py')
+           'pspllr_transfers.py', 'pspllr_mods.py', 'pspllr_title.py')
 RUNTIME = dict(owned_entry='pspllr-session-v1', cpu_policy='aot-with-residual',
                mod_selection='pspllr.mod-selection.v1')
 MOD_TEMPLATES = ('PspllrMods.h', 'catalog.json')

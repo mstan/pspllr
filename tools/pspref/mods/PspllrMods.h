@@ -308,7 +308,7 @@ inline bool Parse(std::string input, Selection &out) {
     // Legacy profiles may still carry false; resizing is now an always-on host capability.
     candidate.resizable=true;
     if (candidate.widescreen && (!WidescreenSupported ||
-            std::strcmp(Target,"mhx-ulus10068-v1.01"))) return false;
+            std::strcmp(Target,"@TARGET@"))) return false;
     out=candidate;
     return true;
 }

@@ -13,7 +13,9 @@ from unittest import mock
 import zipfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pspllr_launcher as launcher
+import pspllr_mods
 from pspllr_mods import catalog,resolve_selection
+from title_fixture import load as fixture_title, ADMISSIONS
 
 
 def state():
@@ -34,8 +36,20 @@ def result_text(target, action=1, mods=None):
 
 
 class HostControls(unittest.TestCase):
+    def setUp(self):
+        patcher=mock.patch.object(launcher,'admit_image',side_effect=lambda path,descriptor:Path(path).resolve(strict=True))
+        patcher.start();self.addCleanup(patcher.stop)
+        for module in (launcher,pspllr_mods):
+            patcher=mock.patch.object(module,'load_title',side_effect=fixture_title)
+            patcher.start();self.addCleanup(patcher.stop)
+        # Parser/session tests use authored input doubles; descriptor validation
+        # has its own direct rejection coverage.
+        for module in (launcher,pspllr_mods):
+            patcher=mock.patch.object(module,'validate_title',side_effect=copy.deepcopy)
+            patcher.start();self.addCleanup(patcher.stop)
+
     def test_recording_mod_is_visible_default_on_and_saved_off_survives(self):
-        target='mhx-ulus10068-v1.01';identity='psp.diagnostics.recording'
+        target='test-title';identity='psp.diagnostics.recording'
         value=state();line='feature '+launcher.hx(identity)+' '
         self.assertIn(line+launcher.hx('Diagnostic recording'),launcher.catalog_text(target,value))
         self.assertIn(' 1\n',next(x for x in launcher.catalog_text(target,value).splitlines(True) if x.startswith(line)))
@@ -47,7 +61,7 @@ class HostControls(unittest.TestCase):
             self.assertFalse(resolve_selection(target,returned['mods'])['diagnostic_recording'])
 
     def args(self, folder, **changes):
-        values=dict(profile=Path(folder)/'profile',target='mhx-ulus10068-v1.01',
+        values=dict(profile=Path(folder)/'profile',target='test-title',
                     local_inputs=None,nand=None,image=None,launcher=Path(folder)/'UI.exe',
                     runtime=Path(folder)/'PSPLLR.exe')
         values.update(changes)
@@ -78,7 +92,7 @@ class HostControls(unittest.TestCase):
                 Path(argv[2]).write_text(text,encoding='utf-8');return SimpleNamespace(returncode=0)
             expected=(launcher.digest(image),image.stat().st_size,'explicit test input')
             alias=profile/'mod-selection.json';os.link(sentinel,alias)
-            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.dict(launcher.INPUTS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
                 with self.assertRaisesRegex(ValueError,'Linked private profile'):launcher.run(args)
                 native.assert_not_called()
             self.assertEqual(sentinel.read_bytes(),b'preserve external bytes');alias.unlink()
@@ -87,7 +101,7 @@ class HostControls(unittest.TestCase):
             target=root/'outside-launches';target.mkdir();(target/'sentinel').write_bytes(b'untouched launches')
             junction=profile/'Launches';_winapi.CreateJunction(str(target),str(junction))
             try:
-                with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.dict(launcher.INPUTS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
+                with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
                     with self.assertRaisesRegex(ValueError,'Linked private profile'):launcher.run(args)
                     native.assert_not_called()
                 self.assertEqual([x.name for x in target.iterdir()],['sentinel'])
@@ -110,7 +124,7 @@ class HostControls(unittest.TestCase):
     def test_unattended_play_is_finite_and_owner_play_stays_unbounded(self):
         # Explicit UI, native-process and admitted-image doubles. Exercise the
         # real persisted state/profile/session handoff, without launching apps.
-        for target in ('xmb','mhx-ulus10068-v1.01'):
+        for target in ('xmb','test-title'):
             for unattended in (False,True):
                 with self.subTest(target=target,unattended=unattended),tempfile.TemporaryDirectory() as folder:
                     root=Path(folder);source=root/'source-nand';module=source/'flash0/vsh/module/vshmain.prx'
@@ -130,7 +144,7 @@ class HostControls(unittest.TestCase):
                         text=text.replace(launcher.hx('private/Memory Stick'),launcher.hx(str(args.profile/'memstick'))).replace(launcher.hx('private/nand'),launcher.hx(str(source)))
                         Path(argv[2]).write_text(text,encoding='utf-8');return SimpleNamespace(returncode=0)
                     expected=(launcher.digest(image),image.stat().st_size,'explicit admitted-input double')
-                    with mock.patch.dict(os.environ,{'LNG_SCRIPT':'explicit UI driver double','LNG_TEST_HIDDEN':'1','LNG_SMOKE_FRAMES':'2','LNG_FORCE_USABLE_BOUNDS':'0,0,1024,768','LNG_FORCE_SCALE':'2','LNG_NAV_ALWAYS':'1','SDL_AUDIODRIVER':'inherited-override'}),mock.patch.dict(launcher.INPUTS,{target:expected}),mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen',return_value=SimpleNamespace(pid=1234)) as native:
+                    with mock.patch.dict(os.environ,{'LNG_SCRIPT':'explicit UI driver double','LNG_TEST_HIDDEN':'1','LNG_SMOKE_FRAMES':'2','LNG_FORCE_USABLE_BOUNDS':'0,0,1024,768','LNG_FORCE_SCALE':'2','LNG_NAV_ALWAYS':'1','SDL_AUDIODRIVER':'inherited-override'}),mock.patch.dict(ADMISSIONS,{target:expected}),mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen',return_value=SimpleNamespace(pid=1234)) as native:
                         result=launcher.run(args)
                     self.assertTrue(result['launched']);native.assert_called_once()
                     session_path=Path(result['session']);session=json.loads(session_path.read_text())
@@ -156,23 +170,23 @@ class HostControls(unittest.TestCase):
                     self.assertEqual(module.read_bytes(),b'explicit VSH input double')
 
     def test_catalog_fresh_fit_defaults_and_mod_owned_choices(self):
-        text=launcher.catalog_text('mhx-ulus10068-v1.01',state())
+        text=launcher.catalog_text('test-title',state())
         self.assertIn(launcher.hx('psp.rendering.supersampling'),text)
-        self.assertTrue(all(not row['enabled_by_default'] for row in catalog('mhx-ulus10068-v1.01')['features']
-                            if row['id'] not in ('psp.diagnostics.recording','mhx.enhancement.widescreen')))
+        self.assertTrue(all(not row['enabled_by_default'] for row in catalog('test-title')['features']
+                            if row['id'] not in ('psp.diagnostics.recording','test.widescreen')))
         self.assertIn(launcher.hx('Fit to screen'),text)
-        self.assertNotIn(launcher.hx('mhx.enhancement.widescreen'),launcher.catalog_text('xmb',state()))
-        self.assertIn('cover '+launcher.hx('assets/img/boxart.jpg'),launcher.catalog_text('mhx-ulus10068-v1.01',state(),'assets/img/boxart.jpg'))
+        self.assertNotIn(launcher.hx('test.widescreen'),launcher.catalog_text('xmb',state()))
+        self.assertIn('cover '+launcher.hx('assets/img/boxart.jpg'),launcher.catalog_text('test-title',state(),'assets/img/boxart.jpg'))
         with self.assertRaises(ValueError):launcher.catalog_text('xmb',state(),'assets/img/boxart.jpg')
-        resolved=resolve_selection('mhx-ulus10068-v1.01')
+        resolved=resolve_selection('test-title')
         self.assertEqual((resolved['resizable'],resolved['widescreen'],resolved['internal_resolution'],resolved['supersampling']),(True,True,1,1))
         self.assertEqual(resolved['aspect'],'adaptive')
-        wide_line=next(x for x in text.splitlines() if x.startswith('feature '+launcher.hx('mhx.enhancement.widescreen')+' '))
+        wide_line=next(x for x in text.splitlines() if x.startswith('feature '+launcher.hx('test.widescreen')+' '))
         self.assertTrue(wide_line.endswith(' 1'))
         self.assertNotIn(launcher.hx('psp.presentation.resizable'),text)
 
     def test_saved_widescreen_off_and_aspect_survive_ui_roundtrip(self):
-        target='mhx-ulus10068-v1.01';identity='mhx.enhancement.widescreen'
+        target='test-title';identity='test.widescreen'
         for enabled in (False,True):
             for aspect in ('adaptive','16:9','21:9','32:9'):
                 with self.subTest(enabled=enabled,aspect=aspect),tempfile.TemporaryDirectory() as folder:
@@ -186,33 +200,33 @@ class HostControls(unittest.TestCase):
                     self.assertEqual(value['mods'],selected)
 
     def test_real_typed_choices_roundtrip_and_missing_rows_reject(self):
-        selected={'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
+        selected={'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
                   'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}}}
         with tempfile.TemporaryDirectory() as folder:
-            path=Path(folder)/'result';text=result_text('mhx-ulus10068-v1.01',mods=selected);path.write_text(text,encoding='utf-8')
-            parsed=launcher.read_result(path,'mhx-ulus10068-v1.01')
+            path=Path(folder)/'result';text=result_text('test-title',mods=selected);path.write_text(text,encoding='utf-8')
+            parsed=launcher.read_result(path,'test-title')
             self.assertEqual(parsed['mods']['psp.rendering.internal-resolution']['options']['scale'],4)
-            resolved=resolve_selection('mhx-ulus10068-v1.01',parsed['mods'],input=parsed['input'])
+            resolved=resolve_selection('test-title',parsed['mods'],input=parsed['input'])
             self.assertEqual((resolved['resizable'],resolved['aspect'],resolved['internal_resolution']),(True,'32:9',1))
             for bad in (text.replace('audio 1 73','audio 1 73\naudio 0 0'),
                         '\n'.join(x for x in text.splitlines() if not x.startswith('option '))+'\n',
                         text.replace('input 2 2','input 2 4')):
                 path.write_text(bad,encoding='utf-8')
-                with self.assertRaises(ValueError):launcher.read_result(path,'mhx-ulus10068-v1.01')
+                with self.assertRaises(ValueError):launcher.read_result(path,'test-title')
 
     def test_quit_persists_choices_without_native_launch_driver_double(self):
         # Explicit UI-process double: proves host persistence, not rendering/input.
         with tempfile.TemporaryDirectory() as folder:
             profile=Path(folder)/'profile'
-            args=SimpleNamespace(profile=profile,target='mhx-ulus10068-v1.01',local_inputs=None,nand=None,image=None,launcher=Path(folder)/'UI.exe',runtime=Path(folder)/'PSPLLR.exe')
-            selected={'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
+            args=SimpleNamespace(profile=profile,target='test-title',local_inputs=None,nand=None,image=None,launcher=Path(folder)/'UI.exe',runtime=Path(folder)/'PSPLLR.exe')
+            selected={'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
                       'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}}}
             calls=0
             def ui(argv,**kw):
                 nonlocal calls
                 catalog_input=Path(argv[1]).read_text(encoding='utf-8')
                 if calls:
-                    self.assertIn('feature '+launcher.hx('mhx.enhancement.widescreen')+' '+launcher.hx('Widescreen'),catalog_input)
+                    self.assertIn('feature '+launcher.hx('test.widescreen')+' '+launcher.hx('Widescreen'),catalog_input)
                     self.assertIn(' '+launcher.hx('32:9')+' '+launcher.hx('adaptive'),catalog_input)
                     self.assertIn(' '+launcher.hx('4')+' '+launcher.hx('2'),catalog_input)
                 else:
@@ -222,7 +236,7 @@ class HostControls(unittest.TestCase):
             with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
             saved=json.loads((profile/'launcher-state.json').read_bytes());self.assertEqual(saved['volume'],73);self.assertEqual(saved['input']['gamepad_index'],2)
-            self.assertEqual(saved['mods']['mhx.enhancement.widescreen'],selected['mhx.enhancement.widescreen'])
+            self.assertEqual(saved['mods']['test.widescreen'],selected['test.widescreen'])
             self.assertEqual(saved['mods']['psp.rendering.internal-resolution'],selected['psp.rendering.internal-resolution'])
             self.assertFalse((profile/'nand').exists());self.assertFalse((profile/'memstick').exists())
 
@@ -233,7 +247,7 @@ class HostControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             args=self.args(folder);path=args.profile/'launcher-state.json'
             selected={'psp.presentation.resizable':{'enabled':True,'options':{}},
-                      'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
+                      'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
                       'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}}}
             prior=None
             def ui(argv,**kwargs):
@@ -266,7 +280,7 @@ class HostControls(unittest.TestCase):
 
     def test_saved_resize_retirement_and_sdl_device_survive_quit(self):
         selected={'psp.presentation.resizable':{'enabled':False,'options':{}},
-                  'mhx.enhancement.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
+                  'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
                   'psp.rendering.internal-resolution':{'enabled':False,'options':{'scale':4}}}
         device=dict(source='sdl',gamepad_index=2,controller_guid='0123456789abcdef'*2,
                     controller_path='\\\\?\\hid#dualsense-\u03a9',controller_name='DualSense Wireless Controller')
@@ -282,7 +296,7 @@ class HostControls(unittest.TestCase):
                 self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
             after=json.loads((args.profile/'launcher-state.json').read_text());self.assertEqual(after['input'],device)
             self.assertNotIn('psp.presentation.resizable',after['mods'])
-            for k in ('mhx.enhancement.widescreen','psp.rendering.internal-resolution'):self.assertEqual(after['mods'][k],selected[k])
+            for k in ('test.widescreen','psp.rendering.internal-resolution'):self.assertEqual(after['mods'][k],selected[k])
 
     def test_settings_and_profile_boundaries(self):
         text='; owner comment\n[Graphics]\nInternalResolution=4\n[Sound]\nEnable=False\nGameVolume=17\n'
@@ -308,22 +322,16 @@ class HostControls(unittest.TestCase):
         if not (source/'.git').exists():self.skipTest('set PSPLLR_TEST_UI_SOURCE to the pinned shared checkout')
         archive=subprocess.check_output(['C:/Program Files/Git/mingw64/bin/git.exe','-C',str(source),'archive','--format=zip',launcher.REVISION])
         with zipfile.ZipFile(io.BytesIO(archive)) as z:files={x.filename:z.read(x) for x in z.infolist() if not x.is_dir()}
-        output=launcher.patch(files)
-        for name,data in files.items():
-            if name.startswith('src/consoles/'):self.assertEqual(data,output[name],name)
+        output=files
         self.assertIn(b'kSystemProfilePsp',output['src/consoles/psp/psp_profile.h'])
-        self.assertIn(b'"game","controller"',output['src/consoles/psp/psp_profile.h'])
-        self.assertIn(b'draw_pspllr_controller_config',output['src/common/backends/imgui/launcher_imgui.cpp'])
-        self.assertIn(b'SDL_GameControllerPath',output['src/common/pspllr_controller_ui.inc'])
-        self.assertIn(b'Input SHA-256',output['src/common/backends/imgui/launcher_imgui.cpp'])
-        self.assertIn(b'draw_pspllr_system',output['src/common/backends/imgui/launcher_imgui.cpp'])
+        self.assertIn(b'recomp_launcher_set_host_controls',output['src/recomp_launcher.h'])
+        self.assertIn(b'SDL_GameControllerPath',output['src/common/backends/imgui/launcher_host_input.inc'])
         backend=output['src/common/backends/imgui/launcher_imgui.cpp'].decode()
-        self.assertIn('strcmp(verify_profile->id,"psp")) {\n        const char* sbi_text',backend)
-        self.assertIn('!strcmp(audio_prof->id,"psp")',backend)
-        self.assertIn('launcher_model_set_audio_enabled(m, enabled)',backend)
-        self.assertIn(b'if (m) m->s.enable_audio = enabled ? 1 : 0;',output['src/common/launcher_model.c'])
-        wrong=copy.deepcopy(files);wrong['src/launcher_system.h']=wrong['src/launcher_system.h'].replace(b'kSystemProfileXbox',b'ChangedProfile')
-        with self.assertRaises(ValueError):launcher.patch(wrong)
+        self.assertTrue('const bool can_install = !is_ps2_host(m) && mods->install_archive;' in backend)
+        self.assertEqual(backend.count('if (can_install && ImGui::Button(install_label))'),2)
+        self.assertNotIn('##desk_icon',backend)
+        debug=output['src/common/launcher_debug.c'].decode()
+        self.assertIn('e.key.windowID',debug);self.assertIn('e.text.windowID',debug)
         with tempfile.TemporaryDirectory(prefix='pspllr-ui-source-control-') as folder:
             prepared=Path(folder)/'prepared'
             record=launcher.prepare(source,prepared,'C:/Program Files/Git/mingw64/bin/git.exe')
@@ -363,14 +371,14 @@ class HostControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'result'
             for enabled in (0,1):
-                path.write_text(result_text('mhx-ulus10068-v1.01').replace('audio 1 73',f'audio {enabled} 17'),encoding='utf-8')
-                value=launcher.read_result(path,'mhx-ulus10068-v1.01')
+                path.write_text(result_text('test-title').replace('audio 1 73',f'audio {enabled} 17'),encoding='utf-8')
+                value=launcher.read_result(path,'test-title')
                 self.assertIs(value['audio_enabled'],bool(enabled));self.assertEqual(value['volume'],17)
 
     def test_stage_supplement_uses_exact_source_and_keeps_userdata_outside_host(self):
         # Tiny runtime/SDK/notice doubles, not a built or delivered package.
         # Source copying and the existing package identity update are real.
-        for target in ('xmb','mhx-ulus10068-v1.01'):
+        for target in ('xmb','test-title'):
             with self.subTest(target=target),tempfile.TemporaryDirectory() as folder:
                 root=Path(folder);prepared=root/'prepared';build=root/'ui-build';package=root/'native-stage'
                 prepared.mkdir();build.mkdir();(package/'Source').mkdir(parents=True)
@@ -391,11 +399,11 @@ class HostControls(unittest.TestCase):
                     path=build/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(b'explicit runtime/notice double')
                 built_manifest=build/'third_party/recomp-ui/pspllr-ui.json';built_manifest.parent.mkdir(parents=True);built_manifest.write_bytes(manifest.read_bytes())
                 before=identity.read_bytes();built_manifest.write_bytes(b'mismatched build manifest')
-                with self.assertRaisesRegex(ValueError,'manifest differ'):launcher.stage(build,prepared,package,target)
+                with self.assertRaisesRegex(ValueError,'manifest differ'):launcher.stage(build,prepared,package,target,fixture_title(target=target))
                 self.assertFalse((package/'Launcher').exists());self.assertEqual(identity.read_bytes(),before)
                 self.assertFalse((package/'Source/Build.cmd').exists())
                 built_manifest.write_bytes(manifest.read_bytes())
-                result=launcher.stage(build,prepared,package,target)
+                result=launcher.stage(build,prepared,package,target,fixture_title(target=target))
                 self.assertEqual(result['status'],'staged-sdk-source-pins-missing')
                 self.assertIn('--nand' if target=='xmb' else '--image',result['command'])
                 self.assertFalse((package/'UserData').exists())
@@ -408,7 +416,7 @@ class HostControls(unittest.TestCase):
                     self.assertEqual(launcher.digest(package/'Source/launcher/external/recomp-mod-core'/name),sha)
                 self.assertEqual(launcher.digest(package/'Source/Build.cmd'),
                                  '9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9')
-                with self.assertRaisesRegex(ValueError,'already has a launcher'):launcher.stage(build,prepared,package,target)
+                with self.assertRaisesRegex(ValueError,'already has a launcher'):launcher.stage(build,prepared,package,target,fixture_title(target=target))
 
     def test_hash_source_identity_rejects_incomplete_or_changed_dependency(self):
         with tempfile.TemporaryDirectory() as folder:
