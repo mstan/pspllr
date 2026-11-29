@@ -1,10 +1,10 @@
 [submodule "external/recomp-persistence-core"]
 	path = external/recomp-persistence-core
-	url = https://github.com/mstan/recomp-persistence-core-candidate-20261124
+	url = https://github.com/mstan/recomp-persistence-core
 
 [submodule "external/recomp-diagnostics-core"]
 	path = external/recomp-diagnostics-core
-	url = https://github.com/mstan/recomp-diagnostics-core-candidate-20261124.git
+	url = https://github.com/mstan/recomp-diagnostics-core.git
 
 [submodule "external/mips-recomp-core"]
 	path = external/mips-recomp-core
