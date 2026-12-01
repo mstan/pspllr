@@ -25,7 +25,7 @@ struct PresentationSelection {
     Aspect aspect = Aspect::Adaptive;
 };
 struct Selection : PresentationSelection {
-    bool diagnosticRecording = DiagnosticRecordingSupported;
+    bool diagnosticRecording = false;
     InputSource inputSource = InputSource::Auto;
     int gamepadIndex = 0;
     std::string controllerGuid, controllerPath;

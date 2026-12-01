@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 
-CORE_REVISION = 'cd651c1af573c2dddf61735cb6c721cd9cc9ec77'
+CORE_REVISION = '6d5d4a17284a1871087d6c06575c505b8de29ba2'
 PREFIX = 'ext/recomp-persistence-core/'
 CORE_FILES = ('include/recomp_persistence/atomic_file.h', 'src/atomic_file.c',
               'LICENSE', 'PROVENANCE.md')

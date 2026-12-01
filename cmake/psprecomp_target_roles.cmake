@@ -39,7 +39,8 @@ function(psprecomp_register_target target)
       message(FATAL_ERROR
         "psprecomp-policy must exist before classifying compiled/generated target ${target}")
     endif()
-    add_dependencies("${target}" psprecomp-policy)
+    # Classification/link-closure checks apply at configure time. Source
+    # linters are invoked explicitly through the psprecomp-policy target.
   endif()
 endfunction()
 

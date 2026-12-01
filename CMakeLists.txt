@@ -5,6 +5,26 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
     "In-source builds are forbidden. Configure with -S <source> -B <separate-build-dir>.")
 endif()
 
+set(PSPLLR_BUILD "native" CACHE STRING "native, lle, or qa-stop-on-miss")
+set_property(CACHE PSPLLR_BUILD PROPERTY STRINGS native lle qa-stop-on-miss)
+if(NOT PSPLLR_BUILD STREQUAL "lle")
+  if(NOT PSPLLR_BUILD STREQUAL "native" AND NOT PSPLLR_BUILD STREQUAL "qa-stop-on-miss")
+    message(FATAL_ERROR "Unknown PSPLLR_BUILD selection")
+  endif()
+  project(PSPLLR LANGUAGES NONE)
+  find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+  set(PSPLLR_BUILD_CACHE "$ENV{PSPLLR_BUILD_CACHE}" CACHE PATH "Shared PSP engine cache")
+  set(_pspllr_cache_arguments)
+  if(PSPLLR_BUILD_CACHE)
+    list(APPEND _pspllr_cache_arguments --cache "${PSPLLR_BUILD_CACHE}")
+  endif()
+  add_custom_target(pspllr-player ALL
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/pspref/native_build.py"
+      ${_pspllr_cache_arguments} --output "${CMAKE_BINARY_DIR}/app" --build "${PSPLLR_BUILD}"
+    USES_TERMINAL VERBATIM)
+  return()
+endif()
+
 project(psprecomp
   VERSION 0.0.1
   DESCRIPTION "Faithful PSP Allegrex static recompiler and LLE runtime"

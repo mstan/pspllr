@@ -155,7 +155,7 @@ u64 GetTicks(MIPSState*) { return ticks; }
 }
 // Keep a duplicate descriptor to inspect the actual report after its fclose.
 // All report writes use an anonymous CRT temporary file, never the mock path.
-struct Path { explicit Path(const char*) {} };
+struct Path { explicit Path(const char*) {} explicit Path(const std::string&) {} };
 FILE *reportReader=nullptr; int reportOpens=0;
 namespace File {
 FILE *OpenCFile(const Path&,const char*) {
@@ -177,7 +177,7 @@ NATIVE_MOCK = r'''
 namespace NativeXmbAot {
 @@RESULT@@;
 bool metadataReady=false, available=false, guardFails=false;
-u64 instructions=0;
+u64 instructions=0, totalNativeInstructions=0, unsupportedData=0, codeMisses=0;
 static Result Group(MIPSState *m,IRBlockState&,bool) {
     if (guardFails) return {};
     ++instructions; ++m->r[1]; ++m->space->payload; m->pc+=4; --m->downcount;
@@ -367,7 +367,7 @@ def harness(files, remove_fast_gate=False):
     probe = ('#include <cstdint>\nusing u64=std::uint64_t;using u32=std::uint32_t;\n' +
              declaration + '\nint policyLinkProbe() { return PspllrCpuPolicy::name ? 0 : 1; }\n')
     headless = files['headless/Headless.cpp'].decode()
-    report = definition(headless, 'static bool PspllrWriteCpuReport() {')
+    report = definition(headless, 'static bool PspllrWriteCpuReport(const char *phase = "exit") {')
     tail_start = headless.rindex('\tg_threadManager.Teardown();')
     tail_end = headless.index('\treturn retval;', tail_start) + len('\treturn retval;')
     tail = ('static int ReportMainTail() { int retval=0;\n' +
@@ -463,7 +463,7 @@ class NativePolicyTests(unittest.TestCase):
                         self.assertEqual(result.stdout, '')
                     else:
                         report = json.loads(result.stdout)
-                        self.assertEqual(report['schema'], 'pspllr.cpu-terminal.v1')
+                        self.assertEqual(report['schema'], 'pspllr.cpu-terminal.v2')
                         self.assertEqual(report['owner'], 'PSPLLR')
                         self.assertEqual(report['cpuPolicy'], 'aot-only')
                         self.assertEqual(report['interpreterDispatches'], 0)

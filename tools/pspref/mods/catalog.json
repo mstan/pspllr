@@ -5,7 +5,7 @@
       "id": "psp.diagnostics.recording",
       "title": "Diagnostic recording",
       "description": "Record inputs and diagnostic checkpoints for private bug replay. Applies next launch.",
-      "enabled_by_default": true,
+      "enabled_by_default": false,
       "options": []
     },
     {

@@ -98,7 +98,7 @@ def audio_capture(path):
 
 def terminal_policy(path, runtime):
     value = json.loads(path.read_bytes())
-    if (not isinstance(value, dict) or value.get('schema') != 'pspllr.cpu-terminal.v1' or value.get('owner') != 'PSPLLR' or
+    if (not isinstance(value, dict) or value.get('schema') not in ('pspllr.cpu-terminal.v1','pspllr.cpu-terminal.v2') or value.get('owner') != 'PSPLLR' or
             value.get('cpuPolicy') != runtime['cpu_policy'] or
             type(value.get('interpreterDispatches')) is not int or value['interpreterDispatches'] < 0 or
             type(value.get('aotCoverageRejected')) is not bool or
@@ -107,6 +107,12 @@ def terminal_policy(path, runtime):
             (not value['aotCoverageRejected'] and value['aotRejectedPC'] != 0) or
             (runtime['cpu_policy'] == 'aot-only' and value['interpreterDispatches'] != 0)):
         raise ValueError('PSPLLR terminal policy identity/counts differ from selected execution')
+    if value['schema']=='pspllr.cpu-terminal.v2' and (
+            value.get('phase')!='exit' or value.get('fallbackLinked') is not True or
+            any(type(value.get(key)) is not int or value[key]<0 for key in
+                ('nativeInstructions','fallbacks','codeMisses','unsupportedData')) or
+            value['fallbacks']!=value['interpreterDispatches']):
+        raise ValueError('PSPLLR terminal path counts are invalid')
     return value
 
 
