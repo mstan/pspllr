@@ -39,7 +39,8 @@ function(psprecomp_register_target target)
       message(FATAL_ERROR
         "psprecomp-policy must exist before classifying compiled/generated target ${target}")
     endif()
-    add_dependencies("${target}" psprecomp-policy)
+    # Classification/link-closure checks apply at configure time. Source
+    # linters are invoked explicitly through the psprecomp-policy target.
   endif()
 endfunction()
 
@@ -239,14 +240,6 @@ function(psprecomp_finalize_target_policy)
         "First-party target ${_target} has no explicit PSPrecomp role")
     endif()
 
-    get_property(_imported TARGET "${_target}" PROPERTY IMPORTED)
-    if(NOT _imported AND NOT _type STREQUAL "INTERFACE_LIBRARY")
-      get_property(_dependencies TARGET "${_target}" PROPERTY MANUALLY_ADDED_DEPENDENCIES)
-      if(NOT "psprecomp-policy" IN_LIST _dependencies)
-        message(FATAL_ERROR
-          "First-party compiled/generated target ${_target} does not depend on psprecomp-policy")
-      endif()
-    endif()
   endforeach()
 
   foreach(_target IN LISTS _targets)

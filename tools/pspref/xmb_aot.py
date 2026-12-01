@@ -77,6 +77,8 @@ static bool CheckRegBreakpoints(const MIPSState *, const MIPSInstruction *, MIPS
 namespace NativeXmbAot {
 struct Result { bool executed=false, ended=false, stopped=false; };
 u64 instructions = 0, unsupportedData = 0, codeMisses = 0;
+// Execution totals are independent of optional profiling and recording.
+u64 totalNativeInstructions = 0;
 inline bool faultDone = false;
 bool observing = false;
 inline sha256_context memoryContext;
@@ -119,6 +121,7 @@ static void W8(MIPSState *m,u32 a,u32 v) { m->space->WriteUnchecked_U8((u8)v,a);
 static void W16(MIPSState *m,u32 a,u32 v) { m->space->WriteUnchecked_U16((u16)v,a); }
 static void W32(MIPSState *m,u32 a,u32 v) { m->space->WriteUnchecked_U32(v,a); }
 static bool Advance(MIPSState *mips, IRBlockState &block, Result &result, u32 pc,u32 word,bool wasDelay) {
+    ++totalNativeInstructions;
     // Charge at each original boundary, just as the existing interpreter does.
     mips->downcount -= MIPSGetInstructionCycleEstimate(MIPSOpcode(word));
     if (mips->inDelaySlot && wasDelay) { mips->pc=mips->nextPC; mips->inDelaySlot=false; }

@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-REVISION = 'ef3092dfbd02b3267b9b3e4e917ac2984ed69d25'
+REVISION = 'a74258bd5d745cb93f634bda38f7ef52a39ef2f9'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -340,6 +340,13 @@ def run(args):
     from pspllr_mods import resolve_selection, migrate_selection
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     unattended=getattr(args,'unattended',False)
+    if unattended:
+        # The standalone QA entry still opens the real menu and requires Play.
+        # These expose its existing loopback/input interface, never a launch
+        # shortcut or a player execution-backend setting.
+        args.review_port=getattr(args,'review_port',0) or int(os.environ.get('PSPLLR_REVIEW_PORT','0'))
+        args.press=getattr(args,'press',None) or os.environ.get('PSPLLR_REVIEW_PRESS')
+        if not 0<=args.review_port<=65535:raise ValueError('Invalid review debugger port')
     profile=private_path(args.profile)
     state_path=private_path(profile/'launcher-state.json')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'auto','gamepad_index':0},mods={})
@@ -403,17 +410,26 @@ def run(args):
     settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else '[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n'
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
-    session=dict(schema='pspllr.session.v1',cpu_policy='aot-with-residual',services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=90 if unattended else 0,boot_target=descriptor['boot_target'])
+    # The executable owns the build selection. Player settings cannot enable
+    # stop-on-miss or switch the linked execution implementation.
+    description=json.loads(subprocess.check_output([str(Path(args.runtime).resolve()),'--describe'],text=True))
+    policy=description.get('cpuPolicy')
+    if policy not in ('aot-with-residual','aot-only','reference'):
+        raise ValueError('Unsupported runtime build selection')
+    session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
     if descriptor['diagnostic_recording']:
         # AppImages are read-only. Keep recordings with writable player data,
         # including on Windows, instead of beside the installed executable.
         session['diagnostic_record']=str(private_path(profile/'diagnostics'))
-    if unattended:
-        # Verify the actual UI-launched consumer through its existing capture
-        # field; no debugger or automation output escapes this fresh launch.
-        session['screenshots']=','.join(f'{at}:{launch/f"native-{at}.png"}' for at in (68,80))
+    if getattr(args,'press',None):
+        if not unattended and not getattr(args,'review_port',0):
+            raise ValueError('Scripted input requires an explicit unattended or review launch')
+        session['press']=args.press
     (launch/'session.json').write_text(json.dumps(session,indent=2)+'\n',encoding='utf-8')
-    process=subprocess.Popen([str(Path(args.runtime).resolve()),'--session',str(launch/'session.json')],cwd=Path(args.runtime).resolve().parent,env=env)
+    with (launch/'native.log').open('wb') as log:
+        process=subprocess.Popen([str(Path(args.runtime).resolve()),'--session',str(launch/'session.json')],
+            cwd=Path(args.runtime).resolve().parent,env=env,stdout=log,stderr=subprocess.STDOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
     return dict(status='started',launched=True,pid=process.pid,session=str(launch/'session.json'))
 
 
@@ -429,6 +445,7 @@ def main():
     p.add_argument('--target',required=True);p.add_argument('--descriptor',type=Path);p.add_argument('--image',type=Path);p.add_argument('--nand',type=Path);p.add_argument('--local-inputs',type=Path)
     p.add_argument('--unattended',action='store_true',help='requires existing LNG_SCRIPT; shared hidden UI and muted native output')
     p.add_argument('--review-port',type=int,default=0,help='loopback debugger port for the native scenario selector')
+    p.add_argument('--press',help='existing runtime button timeline, for an explicit unattended/review launch')
     args=parser.parse_args()
     result=prepare(args.source,args.output,args.git,args.cover_asset,load_title(args.descriptor) if args.descriptor else None) if args.command=='prepare' else verify(args.output) if args.command=='verify' else stage(args.build,args.prepared_source,args.package,args.target,load_title(args.descriptor,args.target)) if args.command=='stage' else run(args)
     print(json.dumps({k:v for k,v in result.items() if k!='files'}))

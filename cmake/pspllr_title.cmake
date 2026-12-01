@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+# A title declares its manifest; all build mechanism lives in the engine.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+  message(FATAL_ERROR "Use a separate build directory")
+endif()
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+get_filename_component(PSPLLR_ENGINE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(PSPLLR_BUILD_CACHE "$ENV{PSPLLR_BUILD_CACHE}" CACHE PATH "Shared PSP engine build cache")
+set(_pspllr_cache_arguments)
+if(PSPLLR_BUILD_CACHE)
+  list(APPEND _pspllr_cache_arguments --cache "${PSPLLR_BUILD_CACHE}")
+endif()
+set(PSPLLR_BUILD native CACHE STRING "native, lle, or qa-stop-on-miss")
+set_property(CACHE PSPLLR_BUILD PROPERTY STRINGS native lle qa-stop-on-miss)
+add_custom_target(pspllr-title ALL
+  COMMAND "${Python3_EXECUTABLE}" "${PSPLLR_ENGINE_ROOT}/tools/pspref/native_build.py"
+    --title "${CMAKE_SOURCE_DIR}/game.toml"
+    ${_pspllr_cache_arguments} --output "${CMAKE_BINARY_DIR}/app" --build "${PSPLLR_BUILD}"
+  USES_TERMINAL VERBATIM)

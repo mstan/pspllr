@@ -95,9 +95,9 @@ static bool Parse(std::string input, Session &s) {
     if (seen.count("mod_config") && s.modConfig.empty()) return false;
     if (s.bootTarget != "image" && s.bootTarget != "vsh") return false;
     double port = 0;
-    if (!Number(root, "debugger_port", port) || port < 1 || port > 65535 || std::floor(port) != port ||
-        !Number(root, "wall_seconds", s.wall) || s.wall < 1 || s.wall > 900 ||
-        !Number(root, "guest_seconds", s.guest) || s.guest < 1 || s.guest > 661) return false;
+    if (!Number(root, "debugger_port", port) || port < 0 || port > 65535 || std::floor(port) != port ||
+        !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
+        !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
     s.port = (int)port;
     if (s.graphics != "d3d11" && s.graphics != "software") return false;
     // Positional content must never be interpreted as a donor CLI option.
@@ -275,14 +275,15 @@ static int Main(int argc, const char *argv[]) {
     std::vector<std::string> args = {"PSPLLR", s.bootTarget == "vsh" ? "--vsh" : s.image,
         "--frame-stats", "--cpu=interpreter", "--graphics=" + s.graphics,
         "--appendconfig=" + s.config, "--memstick=" + s.memstick, "--nand=" + s.nand,
-        "--debugger=" + std::to_string(s.port), "--timeout-wall=" + std::to_string(s.wall),
-        "--timeout-emulated=" + std::to_string(s.guest)};
+        "--debugger=" + std::to_string(s.port)};
+    if (s.wall) args.push_back("--timeout-wall=" + std::to_string(s.wall));
+    if (s.guest) args.push_back("--timeout-emulated=" + std::to_string(s.guest));
     if (!s.press.empty()) args.push_back("--press=" + s.press);
     if (!s.screenshots.empty()) args.push_back("--screenshot-at=" + s.screenshots);
     if (!s.dumpAudio.empty()) args.push_back("--dump-audio=" + s.dumpAudio);
     std::vector<const char *> pointers;
     for (const auto &arg : args) pointers.push_back(arg.c_str());
-    if (!Report(s, "started", 0)) return 2;
+    if (!PspllrWriteCpuReport("startup") || !Report(s, "started", 0)) return 2;
     // One adopted lifecycle initializes the existing CPU/memory/kernel/UID/
     // scheduler/render/audio domain, executes it and tears it down exactly once.
     const int result = PspllrAdoptedHostMain((int)pointers.size(), pointers.data());

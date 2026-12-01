@@ -53,7 +53,55 @@ inherited engine source from each qualified generated runtime and executable.
 [PLAN.md](PLAN.md) remains the implementation queue;
 [NORTH-STAR.md](NORTH-STAR.md) records the adopted-foundation direction.
 
-## Rebuild the qualified stand-up
+## Quick player build
+
+Use Python 3.11+, Git, authenticated GitHub CLI, and MSYS2 with MinGW x64 GCC,
+CMake, Ninja, ccache and SDL2, plus MSYS bash/make and cmp. All submodule URLs
+use HTTPS. From a recursive clone, one tracked command builds PSP Menu:
+
+```powershell
+git clone --recurse-submodules https://github.com/mstan/pspllr.git
+cd pspllr
+./build.ps1 -Output ./build/app
+```
+
+For a title, run the same engine command with `-Title path/to/game.toml`.
+The default profile is quick MinGW (`-Og -g0`), without Release, LTO or PGO.
+`PSPLLR_BUILD_CACHE` or `-Cache` selects one shared source, engine-build and
+object cache for both PSP Menu and game consumers. On Windows with G: available
+it defaults to `G:/Caches/pspllr`. `-Jobs` defaults to two. Unchanged engine and
+dependency objects are reused when changing consumers.
+
+The default `-Build native` links native AOT/HLE and a continuing interpreter
+floor. A miss is counted and reported, then runs on that floor. The named
+`-Build qa-stop-on-miss` selection is reserved for coverage QA. `-Build lle`
+builds the retained strict LLE research runtime; its bounded firmware support
+does not imply a whole-game LLE counterpart. CPU selection is compiled in,
+and player settings cannot disable the native build's fallback.
+
+Every native launch prints startup and exit JSON path reports independently
+of optional recording. The launcher also saves those reports in its profile's
+`Launches` folder. Native instruction, interpreter/fallback, code-miss and
+unsupported-data counters identify what actually ran. Diagnostic recording
+defaults off in player builds, remains visible in Mods where supported, and
+honors a saved choice.
+
+The build automatically downloads and verifies the pinned complete
+corresponding-source distribution declared in `native_build.py` (PSP Menu) or
+the title manifest. This source distribution is a required build input, including
+the admitted generated AOT and dependency sources. Current engine policy and
+shared services are composed in the build cache; the downloaded source archive
+is unchanged. Generated code, images and build outputs never enter Git.
+Regeneration from only an ISO is not established: the historical discovery and
+profile inputs are still needed for that workflow. This command rebuilds the
+declared supported consumers, not arbitrary PSP images.
+
+Open `build/app/PSPMenu.exe` to select owned firmware. Title launchers ask for
+their supported original disc image. The original inputs remain read-only.
+Normal player launches are windowed with normal audio. Preserve the profile's
+native saves and saved settings across updates.
+
+## Historical source checkpoint
 
 Use the matching complete corresponding-source bundle supplied with the private
 checkpoint. It contains the pinned adopted runtime, frozen generated sources,
@@ -108,8 +156,9 @@ reference gaps remain open. Stand-up success does not erase those obligations.
 
 ## Research and provenance
 
-The original strict firmware research runtime, component tests and build.ps1
-remain available. Its accuracy frontier is separate from the usable native
+The original strict firmware research runtime remains available through
+`./build.ps1 -Build lle`; its component checks remain explicit developer tools.
+Its accuracy frontier is separate from the usable native
 product; full own firmware boot is not a universal prerequisite for useful
 consumer work. See [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md) and the individual
 qualification records for their demonstrated scope.

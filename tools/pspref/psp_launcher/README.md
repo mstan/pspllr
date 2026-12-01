@@ -83,6 +83,14 @@ The bridge's `--unattended` requires an existing shared `LNG_SCRIPT`, enables
 the persisted player volume. It is separate from normal owner launch behavior.
 The packaged menu accepts the same explicit `--unattended` switch for this
 hidden/muted end-to-end qualification. A normal no-argument launch never sets it.
+In that explicit mode, `PSPLLR_REVIEW_PORT` exposes the same loopback debugger
+as `--review-port`, and `PSPLLR_REVIEW_PRESS` supplies the existing runtime input
+timeline as `--press`. They still require the real menu's Play action. Normal
+player launches ignore these variables. There is no automatic run cutoff;
+close the owned run through `pspllr.session.close` after observing its picture.
+Startup and exit path reports are written under the profile's `Launches` folder,
+alongside `native.log`. These do not depend on diagnostic recording, which is
+off by default and remains a visible mod on consumers that support it.
 
 Finite Python controls (no window/compiler/game):
 

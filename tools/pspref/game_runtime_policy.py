@@ -1,14 +1,47 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """PSPLLR build-selected CPU policy for the adopted native execution domain.
 
-This owns selection and fail-closed behavior, not a second CPU or kernel. The
-donor's original interpreter remains available in explicit development captures
-and reference builds. The owner also accepts a measured residual on the MMX
-pilot; aot-with-residual names that policy explicitly. It is not all-native.
+This owns build selection, not a second CPU or kernel. Player builds select
+native AOT/HLE with a linked, counted interpreter floor that continues on a
+miss. The separately named aot-only QA build stops on a coverage miss.
 """
 from xmb_native_leaf import replace_once
 
 POLICIES = ('aot-with-residual', 'aot-only', 'capture', 'reference')
+
+PATH_REPORT = r'''
+namespace NativeXmbAot { extern u64 totalNativeInstructions, unsupportedData, codeMisses; }
+namespace PspllrCpuPolicy { extern const char *const name; extern u64 interpreterDispatches;
+extern u32 rejectedPC; extern bool rejected, backendRejected; }
+static bool PspllrWriteCpuReport(const char *phase = "exit") {
+    char report[1536];
+    const int size = std::snprintf(report, sizeof(report),
+        "{\"schema\":\"pspllr.cpu-terminal.v2\",\"owner\":\"PSPLLR\","
+        "\"phase\":\"%s\",\"cpuPolicy\":\"%s\",\"fallbackLinked\":true,"
+        "\"nativeInstructions\":%llu,\"interpreterDispatches\":%llu,"
+        "\"fallbacks\":%llu,\"codeMisses\":%llu,\"unsupportedData\":%llu,"
+        "\"aotCoverageRejected\":%s,\"cpuBackendRejected\":%s,\"aotRejectedPC\":%u}\n",
+        phase, PspllrCpuPolicy::name,
+        (unsigned long long)NativeXmbAot::totalNativeInstructions,
+        (unsigned long long)PspllrCpuPolicy::interpreterDispatches,
+        (unsigned long long)PspllrCpuPolicy::interpreterDispatches,
+        (unsigned long long)NativeXmbAot::codeMisses,
+        (unsigned long long)NativeXmbAot::unsupportedData,
+        PspllrCpuPolicy::rejected ? "true" : "false",
+        PspllrCpuPolicy::backendRejected ? "true" : "false", PspllrCpuPolicy::rejectedPC);
+    if (size < 0 || size >= (int)sizeof(report)) return false;
+    std::fputs(report, stderr);
+    const char *configured = std::getenv("PSPLLR_CPU_REPORT");
+    if (!configured || !*configured) return !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;
+    std::string path(configured);
+    if (!std::strcmp(phase, "startup")) path += ".startup.json";
+    FILE *out = File::OpenCFile(Path(path), "wb");
+    if (!out) return false;
+    const bool written = std::fwrite(report, 1, size, out) == (size_t)size;
+    const bool closed = std::fclose(out) == 0;
+    return written && closed && !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;
+}
+'''
 
 
 def apply_cpu_policy(files, policy):
@@ -147,22 +180,7 @@ def apply_headless_report(files):
     name = 'headless/Headless.cpp'
     text = files[name].decode()
     text = replace_once(text, '#include "Core/MIPS/NativeXmbLive.h"',
-        '#include "Core/MIPS/NativeXmbLive.h"\n'
-        'namespace PspllrCpuPolicy { extern const char *const name; extern u64 interpreterDispatches; '
-        'extern u32 rejectedPC; extern bool rejected, backendRejected; }\n'
-        'static bool PspllrWriteCpuReport() {\n'
-        '    const char *path=std::getenv("PSPLLR_CPU_REPORT");\n'
-        '    if (!path || !*path) return !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;\n'
-        '    FILE *out=File::OpenCFile(Path(path),"wb");\n'
-        '    if (!out) return false;\n'
-        '    const int result=std::fprintf(out, '
-        '"{\\"schema\\":\\"pspllr.cpu-terminal.v1\\",\\"owner\\":\\"PSPLLR\\",'
-        '\\"cpuPolicy\\":\\"%s\\",\\"interpreterDispatches\\":%llu,'
-        '\\"aotCoverageRejected\\":%s,\\"cpuBackendRejected\\":%s,\\"aotRejectedPC\\":%u}\\n",\n'
-        '        PspllrCpuPolicy::name,(unsigned long long)PspllrCpuPolicy::interpreterDispatches,\n'
-        '        PspllrCpuPolicy::rejected ? "true" : "false",PspllrCpuPolicy::backendRejected ? "true" : "false",PspllrCpuPolicy::rejectedPC);\n'
-        '    const bool closed=std::fclose(out)==0; return result>0 && closed && !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;\n'
-        '}\n')
+        '#include "Core/MIPS/NativeXmbLive.h"\n' + PATH_REPORT)
     text = replace_once(text, '\tg_threadManager.Teardown();\n\n\treturn retval;',
         '\tg_threadManager.Teardown();\n\n'
         '\tif (!PspllrWriteCpuReport()) retval=1;\n'

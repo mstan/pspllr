@@ -13,7 +13,9 @@ function(psprecomp_add_policy_gates)
     COMMENT "Enforcing firmware/game hygiene and oracle separation"
     VERBATIM)
 
-  add_custom_target(psprecomp-policy ALL)
+  # Historical clean-room source linters remain explicit developer tools.
+  # Quick player/research builds do not run repository-wide lint suites.
+  add_custom_target(psprecomp-policy)
   add_dependencies(psprecomp-policy
     psprecomp-stub-lint
     psprecomp-purity-audit)
