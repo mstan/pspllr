@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-REVISION = 'a74258bd5d745cb93f634bda38f7ef52a39ef2f9'
+REVISION = '15c5e8fa0cd8500ecb712755f9d496e718f3efd4'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -349,7 +349,7 @@ def run(args):
         if not 0<=args.review_port<=65535:raise ValueError('Invalid review debugger port')
     profile=private_path(args.profile)
     state_path=private_path(profile/'launcher-state.json')
-    state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'auto','gamepad_index':0},mods={})
+    state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
     if state_path.exists():
         saved=read_json(state_path)
         if saved.pop('schema',None)!='pspllr.launcher-state.v1' or saved.pop('target',None)!=args.target or set(saved)!=set(state): raise ValueError('Invalid persisted launcher state')

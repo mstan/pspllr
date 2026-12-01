@@ -120,7 +120,7 @@ int main(int argc,char** argv){try{
     RecompLauncherCHostControls controls{};controls.ctx=&c.host;controls.system_title="PSP storage and controls";
     controls.fields=fields;controls.field_count=2;controls.field_changed=field_changed;controls.get_input=get_input;controls.set_input=set_input;
     controls.input_help="Keyboard: arrows, Cross X, Circle A, Square Z, Triangle S, L/R Q/W, Start Enter, Select right Shift. Focus controls gameplay input.";
-    controls.legacy_xinput=1;controls.show_audio_enable=1;controls.hide_skip_launcher=1;
+    controls.show_audio_enable=1;controls.hide_skip_launcher=1;
     recomp_launcher_set_host_controls(&controls);
     char image[4096]{};int result=recomp_launcher_run_window(c.title.c_str(),&c.settings,&game,argv[3],c.image.c_str(),image,sizeof(image));
     recomp_launcher_set_host_controls(nullptr);

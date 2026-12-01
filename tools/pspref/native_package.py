@@ -75,7 +75,12 @@ def build_launcher(engine, cache, toolchain):
     identity.update(json.dumps(bridge.hash_provider_identity(git),sort_keys=True).encode())
     compiler=tool('g++',toolchain)
     identity.update((str(compiler.resolve())+str(compiler.stat().st_mtime_ns)).encode())
-    build=ui_root/'build';stamp=build/'pspllr-build-input.txt';key=identity.hexdigest()
+    # CMake binds a build tree to its source directory. Keep the small owned
+    # provider export stable when another recursive clone reuses this cache.
+    host=ui_root/'host'
+    for name in (engine/'tools/pspref/psp_launcher').iterdir():
+        if name.is_file():copy_file(name,host/name.name)
+    build=ui_root/'build-host';stamp=build/'pspllr-build-input.txt';key=identity.hexdigest()
     if (build/'pspllr_launcher.exe').is_file() and stamp.is_file() and stamp.read_text().strip()==key:
         print('Reusing the shared PSP launcher build',flush=True)
         return build
@@ -97,7 +102,8 @@ def build_launcher(engine, cache, toolchain):
     flags+=' -ffile-prefix-map='+engine.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'])
-    run([cmake,'-S',engine/'tools/pspref/psp_launcher','-B',build,'-G','Ninja',
+    run([cmake,'-S',host,'-B',build,'-G','Ninja',
+         '-DPSPLLR_ENGINE_ROOT='+str(engine),
          '-DPSPLLR_UI_SOURCE='+str(prepared),'-DCMAKE_BUILD_TYPE=Debug',
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
          '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
