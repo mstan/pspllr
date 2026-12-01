@@ -1,0 +1,35 @@
+# Runtime source provenance
+
+The player build fetches PPSSPP from `https://github.com/hrydgard/ppsspp.git`
+at `31e94fcf68e55d4794e436236dfcde10c817c0fb`, including pinned recursive
+dependencies through HTTPS. This adopted source already contains the runtime
+foundation used by the supported consumers. Its working tree stays clean.
+
+`native_source.py` exports canonical Git blobs into the machine cache and applies
+`patches/0001-owned-host.patch`. `0002-game-services.patch` preserves the existing
+disc-consumer service and diagnostic adapters. Both patches contain licensed
+host code, with the upstream copyright notices retained. Title-specific hook
+bodies and generated guest code are excluded. Shared persistence and diagnostics
+sources come from the engine's pinned submodules. Engine-owned headers are in
+this directory. CMake configures the owned build/mod templates, without rewriting
+upstream source text. Changed source gets a fresh timestamp when consumers
+switch; unchanged source and object cache entries are reused.
+
+The instruction decoder/emitter is fetched from
+`https://github.com/DrummingBird1/gow-psp-recomp.git` at
+`ef886b037bf936921835f563e03008dea87dfa3e`. Only `recomp/allegrex.py`,
+`recomp/emitc.py` and its licence are selected. No donor game data is used.
+The generated native runtime combines GPL-2.0-or-later PPSSPP with GPL-3.0
+compiler expressions and is distributed under GPL-3.0-only with component notices.
+
+The offline input loader builds PPSSPP's PRX decryption/KIRK and decompression
+code and this engine's PRX parser/relocator. It never executes guest code.
+Coverage guides contain only symbol addresses and compilation extents, with no
+instructions, ROM data or captured RAM. Original ISO/NAND bytes are read-only
+inputs; extracted modules, relocated images and generated C++ stay in the cache.
+Guest instruction guards and transactional mod checks remain active; modified
+instructions use the counted interpreter fallback rather than refusing mods.
+
+`-SourceArchive` produces corresponding source from the prepared runtime and
+committed engine/title recipe. Do not include the input-generation cache in a
+release. Original images and firmware files are not player package contents.

@@ -29,7 +29,7 @@ def stage_imports(binaries,toolchain):
     # Keep the cache's symbols and third-party redistributables unchanged.
     for binary in pending:
         if binary.suffix.lower()=='.exe':
-            run([tool('strip',toolchain),'--strip-debug',binary])
+            run([tool('strip',toolchain),'--strip-debug',binary],env=dict(os.environ,SOURCE_DATE_EPOCH='0'))
             # MinGW's precompiled CRT also uses __FILE__ in tls_atexit.c's
             # assertions. Prefix maps cannot change an already compiled CRT.
             # Normalize only this diagnostic literal, keeping its length and
@@ -102,6 +102,7 @@ def build_launcher(engine, cache, toolchain):
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
          '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
          '-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
+         '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--no-insert-timestamp',
          '-DCMAKE_PREFIX_PATH='+str(toolchain),'-DBUILD_TESTING=OFF'],env=env)
     run([cmake,'--build',build,'--target','pspllr_launcher','-j','2'],env=env)
     copy_file(prepared/'pspllr-ui.json',build/'third_party/recomp-ui/pspllr-ui.json')
@@ -109,14 +110,11 @@ def build_launcher(engine, cache, toolchain):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, admitted=None):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
     build=build_launcher(engine,cache,toolchain)
-    if admitted is None:
-        lock=json.loads((Path(runtime_build).parent/'source-input.json').read_text())
-        admitted=cache/'sources'/lock['sha256']/'unpacked/Source'
     output.mkdir(parents=True,exist_ok=True)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. -]{0,79}',executable):
         raise ValueError('Invalid declared executable name')
@@ -127,7 +125,11 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     shutil.copytree(Path(runtime_build)/'assets',native/'assets',dirs_exist_ok=True,copy_function=copy_file)
     for directory in ('assets','third_party'):
         if (build/directory).is_dir():shutil.copytree(build/directory,output/directory,dirs_exist_ok=True,copy_function=copy_file)
-    shutil.copytree(Path(admitted).parent/'Licenses',output/'notices',dirs_exist_ok=True,copy_function=copy_file)
+    notices=output/'notices';notices.mkdir(exist_ok=True)
+    for path in Path(runtime_source).rglob('*'):
+        if path.is_file() and (path.name.upper().startswith(('LICENSE','COPYING','NOTICE')) or path.name=='copyright'):
+            copy_file(path,notices/'runtime'/path.relative_to(runtime_source))
+    copy_file(engine/'tools/pspref/runtime/README.md',notices/'PSPLLR-SOURCE-PROVENANCE.md')
     for core in ('recomp-persistence-core','recomp-diagnostics-core'):
         copy_file(engine/'external'/core/'LICENSE',output/'third_party'/core/'LICENSE')
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
@@ -148,3 +150,22 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
     if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
     return output/launcher_name
+
+
+def corresponding_source(output, runtime, engine, title, record):
+    """Release output only: prepared runtime and its committed build recipe.
+
+    The private input-generation cache (ELFs, relocated images and NAND data)
+    is deliberately outside this archive. Players supply the original inputs.
+    """
+    import zipfile
+    output=Path(output).resolve();output.parent.mkdir(parents=True,exist_ok=True)
+    with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as archive:
+        for name in sorted(Path(runtime).rglob('*')):
+            if name.is_file():archive.write(name,'Source/runtime/'+name.relative_to(runtime).as_posix())
+        for repository,prefix in ((engine,'Source/engine'),*(([(Path(title).parent,'Source/title')] if title else []))):
+            paths=subprocess.check_output(['git','-C',str(repository),'ls-files','-z'],text=True).split('\0')
+            for relative in paths:
+                name=repository/relative
+                if relative and name.is_file() and name.name!='.git':archive.write(name,prefix+'/'+relative)
+        archive.writestr('build.json',json.dumps(record,indent=2)+'\n')

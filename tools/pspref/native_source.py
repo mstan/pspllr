@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Apply committed runtime patches to a canonical export, never the checkout."""
+from pathlib import Path
+import hashlib
+import json
+import shutil
+import subprocess
+import tarfile
+import os
+
+
+def copy_changed(source, target):
+    source, target = Path(source), Path(target)
+    if target.is_file() and source.stat().st_size == target.stat().st_size and source.read_bytes() == target.read_bytes():
+        return str(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    return str(target)
+
+
+def export(upstream, cache, revision):
+    output = cache / 'upstream-exports' / revision
+    marker = output / 'pspllr-export.json'
+    if marker.is_file(): return output
+    output.mkdir(parents=True, exist_ok=True)
+    modules = subprocess.check_output(['git', '-C', str(upstream), 'submodule', 'status', '--recursive'], text=True)
+    repositories = [(upstream, output)]
+    for line in modules.splitlines():
+        fields = line.strip().split()
+        if len(fields) >= 2:
+            repositories.append((upstream / fields[1], output / fields[1]))
+    for repository, destination in repositories:
+        destination.mkdir(parents=True, exist_ok=True)
+        process = subprocess.Popen(['git', '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE)
+        links=[]
+        try:
+            with tarfile.open(fileobj=process.stdout, mode='r|') as archive:
+                for member in archive:
+                    if member.issym() and os.name=='nt':
+                        checked=tarfile.data_filter(member,str(destination))
+                        links.append(checked)
+                    else: archive.extract(member,destination,filter='data')
+        finally:
+            process.stdout.close()
+        if process.wait(): raise ValueError('Cannot export pinned upstream source')
+        # Git for Windows also materializes symlinks as files when the account
+        # has no symlink privilege. Resolve these inside our private export.
+        while links:
+            pending=[]
+            for member in links:
+                target=destination/member.name
+                original=(target.parent/member.linkname).resolve()
+                if not original.is_relative_to(destination.resolve()):raise ValueError('Upstream link leaves its export')
+                if original.is_file():copy_changed(original,target)
+                else:pending.append(member)
+            if len(pending)==len(links):
+                # Some Unix-only packaging links point to files intentionally
+                # excluded by upstream's export-ignore rules. Match a Windows
+                # Git checkout (core.symlinks=false) for those unused links.
+                for member in pending:
+                    target=destination/member.name
+                    target.parent.mkdir(parents=True,exist_ok=True)
+                    target.write_text(member.linkname,encoding='utf-8')
+                break
+            links=pending
+    marker.write_text(json.dumps(dict(revision=revision, submodules=modules.splitlines()), indent=2)+'\n')
+    return output
+
+
+def materialize(engine, upstream, cache, work, *, game=False):
+    from native_build import run
+    from upstream_source import RUNTIME_REVISION
+    pristine = export(upstream, cache, RUNTIME_REVISION)
+    runtime = work / 'Source/runtime'
+    marker = work / 'host-source.json'
+    base_marker=work/'base-export-revision.txt'
+    patches = engine / 'tools/pspref/runtime/patches'
+    names = ('0001-owned-host.patch', '0002-game-services.patch')
+    identity = hashlib.sha256(str(game).encode())
+    for name in names: identity.update((patches / name).read_bytes())
+    key = identity.hexdigest()
+    if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
+        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
+        base_marker.write_text(RUNTIME_REVISION+'\n')
+    previous = json.loads(marker.read_text()) if marker.is_file() else {}
+    if previous.get('patch_key') != key:
+        paths = set()
+        for name in names:
+            for line in (patches / name).read_text().splitlines():
+                if line.startswith(('--- a/', '+++ b/')): paths.add(line[6:])
+        for relative in sorted(paths):
+            original, destination = pristine / relative, runtime / relative
+            if original.is_file(): copy_changed(original, destination)
+            elif destination.is_file(): destination.unlink()
+        for name in names[:2 if game else 1]:
+            run(['git', 'apply', '--whitespace=nowarn', patches / name], cwd=runtime)
+        marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
+    owned = engine / 'tools/pspref/runtime'
+    for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h'):
+        copy_changed(owned / relative, runtime / relative)
+    from pspllr_shared_services import CORE_FILES
+    from pspllr_shared_diagnostics import FILES
+    for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES)):
+        for name in files: copy_changed(engine / 'external' / core / name, runtime / 'ext' / core / name)
+    return runtime

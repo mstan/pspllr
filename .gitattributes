@@ -1,0 +1,2 @@
+# Runtime patches preserve upstream's mixed LF/CRLF context byte-for-byte.
+tools/pspref/runtime/patches/*.patch -text

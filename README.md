@@ -62,10 +62,12 @@ use HTTPS. From a recursive clone, one tracked command builds PSP Menu:
 ```powershell
 git clone --recurse-submodules https://github.com/mstan/pspllr.git
 cd pspllr
-./build.ps1 -Output ./build/app
+./build.ps1 -Nand D:/MyPSP/nand -Output ./build/app
 ```
 
-For a title, run the same engine command with `-Title path/to/game.toml`.
+For a title, run the same engine command with `-Title path/to/game.toml`
+and `-Image D:/MyGames/original.iso`. PSP Menu takes a player-supplied 6.61
+NAND directory with `flash0/vsh/module/vshmain.prx` and its firmware modules.
 The default profile is quick MinGW (`-Og -g0`), without Release, LTO or PGO.
 `PSPLLR_BUILD_CACHE` or `-Cache` selects one shared source, engine-build and
 object cache for both PSP Menu and game consumers. On Windows with G: available
@@ -86,15 +88,21 @@ unsupported-data counters identify what actually ran. Diagnostic recording
 defaults off in player builds, remains visible in Mods where supported, and
 honors a saved choice.
 
-The build automatically downloads and verifies the pinned complete
-corresponding-source distribution declared in `native_build.py` (PSP Menu) or
-the title manifest. This source distribution is a required build input, including
-the admitted generated AOT and dependency sources. Current engine policy and
-shared services are composed in the build cache; the downloaded source archive
-is unchanged. Generated code, images and build outputs never enter Git.
-Regeneration from only an ISO is not established: the historical discovery and
-profile inputs are still needed for that workflow. This command rebuilds the
-declared supported consumers, not arbitrary PSP images.
+The build reads the original ISO or NAND, decrypts and relocates its modules,
+resolves imports against the pinned runtime's ABI and original exports, and
+generates guest C++ in the cache. Committed coverage guides hold addresses and
+extents only. No release archive, captured RAM or precompiled game is an input.
+Title instruction hooks are composed by the title's producer; its hook bodies
+compile from the title repository. Generated code and original images stay
+outside Git. This supports the declared consumers, not arbitrary PSP images.
+
+Host source comes from a pinned PPSSPP commit and its recursive dependencies.
+A canonical export receives the engine's committed patch series; the upstream
+checkout stays clean. The shared engine owns the build, runtime adapters and
+packaging. See [source provenance](tools/pspref/runtime/README.md).
+Use `-SourceArchive path/to/source.zip` to produce a corresponding-source
+archive for release staging. That archive is an output and is never consumed
+by the build; it excludes the private image/NAND extraction cache.
 
 Open `build/app/PSPMenu.exe` to select owned firmware. Title launchers ask for
 their supported original disc image. The original inputs remain read-only.
