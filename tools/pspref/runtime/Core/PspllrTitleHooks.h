@@ -2,14 +2,18 @@
 // Optional consumer hook bodies. Mechanism and call sites stay in the engine.
 #pragma once
 #include <string>
+#include "Common/CommonTypes.h"
 #include "Core/PspllrBuildConfig.h"
-#if PSPLLR_HAS_TITLE_HOOKS
-#include "Core/PspllrConsumerHooks.h"
-#else
+class VertexDecoder;
+namespace json { class JsonWriter; }
 namespace PspllrTitleHooks {
+#if PSPLLR_HAS_TITLE_HOOKS
+bool AdmitImage(const std::string &, std::string &);
+void Decoded(const VertexDecoder *, const u8 *, int, u8 *, int);
+void Report(json::JsonWriter &);
+#else
 inline bool AdmitImage(const std::string &, std::string &) { return true; }
-template<class Decoder, class Source, class Position>
-inline void Decoded(Decoder *, Source, int, Position, int) {}
-template<class Writer> inline void Report(Writer &) {}
-}
+inline void Decoded(const VertexDecoder *, const u8 *, int, u8 *, int) {}
+inline void Report(json::JsonWriter &) {}
 #endif
+}

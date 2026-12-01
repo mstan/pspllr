@@ -31,18 +31,34 @@ def export(upstream, cache, revision):
             repositories.append((upstream / fields[1], output / fields[1]))
     for repository, destination in repositories:
         destination.mkdir(parents=True, exist_ok=True)
-        process = subprocess.Popen(['git', '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE)
+        print('Exporting pinned source:',repository,flush=True)
+        error_log=cache/'logs/upstream-export.log'
+        error_log.parent.mkdir(parents=True,exist_ok=True)
+        errors=error_log.open('ab')
+        errors.write(('\nExport: '+str(repository)+'\n').encode());errors.flush()
+        process = subprocess.Popen(['git', '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
         links=[]
         try:
             with tarfile.open(fileobj=process.stdout, mode='r|') as archive:
                 for member in archive:
+                    member=tarfile.data_filter(member,str(destination))
                     if member.issym() and os.name=='nt':
                         checked=tarfile.data_filter(member,str(destination))
                         links.append(checked)
-                    else: archive.extract(member,destination,filter='data')
+                    else:
+                        target=destination/member.name
+                        if member.isfile() and target.is_file():
+                            state=target.stat()
+                            if state.st_size==member.size and int(state.st_mtime)==member.mtime:continue
+                        archive.extract(member,destination,filter='data')
+            # Tar iteration stops at its end markers. Drain Git's remaining
+            # padding before closing the pipe, so Git cannot see a broken pipe.
+            process.stdout.read()
         finally:
             process.stdout.close()
-        if process.wait(): raise ValueError('Cannot export pinned upstream source')
+        result=process.wait();errors.close()
+        if result:
+            raise ValueError('Cannot export pinned upstream source: '+str(repository)+'\n'+error_log.read_text(errors='replace')[-4000:])
         # Git for Windows also materializes symlinks as files when the account
         # has no symlink privilege. Resolve these inside our private export.
         while links:

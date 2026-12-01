@@ -8,7 +8,7 @@
  	assets/upload
  	assets/lang
  	assets/shaders
-@@ -1813,3 +1812,24 @@
+@@ -1813,3 +1812,28 @@
  		DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/mime/packages"
  	)
  endif()
@@ -33,6 +33,10 @@
 +  "${CMAKE_CURRENT_SOURCE_DIR}/Core/PspllrMods.h" @ONLY)
 +configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/runtime/Core/PspllrBuildConfig.h.in"
 +  "${CMAKE_CURRENT_SOURCE_DIR}/Core/PspllrBuildConfig.h" @ONLY)
++
++if(PSPLLR_HAS_TITLE_HOOKS AND TARGET PPSSPPHeadless)
++  target_sources(PPSSPPHeadless PRIVATE Core/PspllrConsumerHooks.cpp)
++endif()
 --- a/Common/CMakeLists.txt
 +++ b/Common/CMakeLists.txt
 @@ -446,3 +446,12 @@

@@ -14,6 +14,8 @@ sources come from the engine's pinned submodules. Engine-owned headers are in
 this directory. CMake configures the owned build/mod templates, without rewriting
 upstream source text. Changed source gets a fresh timestamp when consumers
 switch; unchanged source and object cache entries are reused.
+Title callbacks use the engine's small typed interface and compile from a
+title-owned translation unit, keeping platform headers inside that unit.
 
 The instruction decoder/emitter is fetched from
 `https://github.com/DrummingBird1/gow-psp-recomp.git` at
