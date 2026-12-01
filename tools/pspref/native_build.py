@@ -297,12 +297,31 @@ def build(args,cache):
         stage_imports([output/'psp-runtime-lle.exe'],args.toolchain)
         return
     sys.path.insert(0,str(HERE))
-    from pspllr_title import load, admit_image
+    from pspllr_title import load, admit_image, source_file
     descriptor=load(args.title) if args.title else load(target='xmb')
     if args.image:admit_image(args.image,descriptor)
     metadata=tomllib.loads(args.title.read_text(encoding='utf-8')) if args.title else {}
     lock=metadata['build']['source'] if args.title else XMB_SOURCE
     admitted=acquire(lock,cache)
+    title_headers={}
+    if args.title and descriptor['hook_producer']:
+        # Instruction hooks are already composed in the pinned source input.
+        # Require the matching producer, then compile current title-owned hook
+        # bodies instead of silently taking old header bodies from that input.
+        identity=json.loads((admitted/'build-identity.json').read_text())
+        pins=identity['runtime_build_source_origin']['title_source_pins']
+        expected={row['relative']:row['sha256'] for row in pins}
+        producer=descriptor['hook_producer']
+        if expected.get(producer['path'])!=producer['sha256']:
+            raise ValueError('Changed instruction-hook producer requires matching generated source input')
+        from game_overlay import title_module
+        module=title_module(args.title.parent/producer['path'])
+        if module.TARGET!=descriptor['target']:raise ValueError('Title hook target mismatch')
+        for destination,name in module.HEADERS.items():
+            relative=Path(destination)
+            if relative.is_absolute() or '..' in relative.parts or ':' in destination:
+                raise ValueError('Unsafe title hook destination')
+            title_headers[destination]=source_file(args.title.parent,'src/mods/'+name,16*1024*1024)
     fingerprint=hashlib.sha256((lock['sha256']+args.build).encode())
     for name in ('native_build.py','game_runtime_policy.py','xmb_aot.py','mods/catalog.json',
                  'mods/PspllrMods.h','pspllr_shared_services.py','pspllr_shared_diagnostics.py'):
@@ -312,6 +331,8 @@ def build(args,cache):
     for core,names in (('recomp-persistence-core',CORE_FILES),('recomp-diagnostics-core',DIAGNOSTIC_FILES)):
         for name in names:fingerprint.update((ENGINE/'external'/core/name).read_bytes())
     if args.title:fingerprint.update(args.title.read_bytes())
+    for name,data in sorted(title_headers.items()):
+        fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest()[:20];work=cache/'engine'/args.build
     source=work/'Source'
     marker=work/'source-input.json'
@@ -321,10 +342,19 @@ def build(args,cache):
             destination=Path(destination)
             if destination.is_file() and Path(incoming).stat().st_size==destination.stat().st_size and sha(incoming)==sha(destination):
                 return str(destination)
-            return shutil.copy2(incoming,destination)
+            # A different consumer may have older archive timestamps than the
+            # objects in the shared tree. A changed file must be newer than
+            # those objects; identical files retain their timestamps/cache hits.
+            shutil.copyfile(incoming,destination)
+            destination.touch()
+            return str(destination)
         shutil.copytree(admitted,source,dirs_exist_ok=True,copy_function=copy_changed)
         marker.write_text(json.dumps(lock)+'\n',encoding='utf-8')
     upgrade_source(source,ENGINE,args.build,admitted,fingerprint.hexdigest())
+    for name,data in title_headers.items():
+        target=source/'runtime'/name
+        if not target.is_file() or target.read_bytes()!=data:
+            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
     ffmpeg=quick_ffmpeg(source,cache,args.toolchain,args.jobs)
     build=work/'build';cmake=tool('cmake',args.toolchain)
     flags='-Og -g0 -ffile-prefix-map='+source.as_posix()+'=/pspllr-source'
