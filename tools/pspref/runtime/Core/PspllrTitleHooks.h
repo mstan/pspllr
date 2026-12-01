@@ -8,8 +8,8 @@
 #else
 namespace PspllrTitleHooks {
 inline bool AdmitImage(const std::string &, std::string &) { return true; }
-template<class Decoder, class Position>
-inline void Decoded(Decoder *, int, int, Position, int) {}
+template<class Decoder, class Source, class Position>
+inline void Decoded(Decoder *, Source, int, Position, int) {}
 template<class Writer> inline void Report(Writer &) {}
 }
 #endif
