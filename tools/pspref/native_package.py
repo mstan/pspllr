@@ -130,6 +130,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
         if path.is_file() and (path.name.upper().startswith(('LICENSE','COPYING','NOTICE')) or path.name=='copyright'):
             copy_file(path,notices/'runtime'/path.relative_to(runtime_source))
     copy_file(engine/'tools/pspref/runtime/README.md',notices/'PSPLLR-SOURCE-PROVENANCE.md')
+    copy_file(cache/'upstream/allegrex-compiler/LICENSE',notices/'allegrex-compiler/LICENSE')
     for core in ('recomp-persistence-core','recomp-diagnostics-core'):
         copy_file(engine/'external'/core/'LICENSE',output/'third_party'/core/'LICENSE')
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
@@ -152,7 +153,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     return output/launcher_name
 
 
-def corresponding_source(output, runtime, engine, title, record):
+def corresponding_source(output, runtime, engine, title, record, *, compiler_source):
     """Release output only: prepared runtime and its committed build recipe.
 
     The private input-generation cache (ELFs, relocated images and NAND data)
@@ -168,4 +169,6 @@ def corresponding_source(output, runtime, engine, title, record):
             for relative in paths:
                 name=repository/relative
                 if relative and name.is_file() and name.name!='.git':archive.write(name,prefix+'/'+relative)
+        for relative in ('recomp/allegrex.py','recomp/emitc.py','LICENSE'):
+            archive.write(Path(compiler_source)/relative,'Source/compiler/'+relative)
         archive.writestr('build.json',json.dumps(record,indent=2)+'\n')

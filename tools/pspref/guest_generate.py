@@ -14,6 +14,9 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
     from xmb_live_overlay import index_dispatch
     plan, module, targets, input_record = generate_inputs(
         engine, upstream, cache, toolchain, jobs, coverage, image=image, nand=nand)
+    compiler = checkout(cache / 'upstream/allegrex-compiler', COMPILER_URL, xmb_aot.DONOR_REVISION,
+        recursive=False, marker='recomp/allegrex.py',
+        sparse=('/recomp/allegrex.py', '/recomp/emitc.py', '/LICENSE'))
     identity=hashlib.sha256(input_record.read_bytes())
     import subprocess
     identity.update(subprocess.check_output(['git','-C',str(engine),'rev-parse','HEAD']))
@@ -31,9 +34,6 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         if previous.get('directory')==identity.hexdigest() and target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest()==previous['sha256']:
             files={name:(output/'headers'/name).read_bytes() for name in previous['headers']}
             return target,files,output/'generation.json'
-    compiler = checkout(cache / 'upstream/allegrex-compiler', COMPILER_URL, xmb_aot.DONOR_REVISION,
-        recursive=False, marker='recomp/allegrex.py',
-        sparse=('/recomp/allegrex.py', '/recomp/emitc.py', '/LICENSE'))
     original = xmb_aot.extended_expression
     if title:
         from game_native_cpu import expression

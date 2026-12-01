@@ -250,7 +250,9 @@ def build(args,cache):
     from native_package import stage, corresponding_source
     launcher=stage(ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
                    metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime)
-    if args.source_archive:corresponding_source(args.source_archive,runtime,ENGINE,args.title,record)
+    if args.source_archive:
+        corresponding_source(args.source_archive,runtime,ENGINE,args.title,record,
+            compiler_source=cache/'upstream/allegrex-compiler')
     print('Shared launcher built:',launcher,flush=True)
 
 if __name__=='__main__':main()
