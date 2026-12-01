@@ -92,7 +92,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
     names = ('0001-owned-host.patch', '0002-game-services.patch')
-    identity = hashlib.sha256(str(game).encode())
+    identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     for name in names: identity.update((patches / name).read_bytes())
     key = identity.hexdigest()
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:

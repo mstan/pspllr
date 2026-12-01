@@ -26,9 +26,9 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
                 if name.is_file():identity.update(name.name.encode());identity.update(name.read_bytes())
     selection=cache/'guest-selections'/identity.hexdigest()
     if selection.is_file():
-        previous=json.loads(selection.read_text());output=cache/'guest-source'/previous['sha256']
+        previous=json.loads(selection.read_text());output=cache/'guest-source'/previous.get('directory','invalid-legacy-entry')
         target=output/'NativeXmbAot.inl'
-        if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest()==previous['sha256']:
+        if previous.get('directory')==identity.hexdigest() and target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest()==previous['sha256']:
             files={name:(output/'headers'/name).read_bytes() for name in previous['headers']}
             return target,files,output/'generation.json'
     compiler = checkout(cache / 'upstream/allegrex-compiler', COMPILER_URL, xmb_aot.DONOR_REVISION,
@@ -66,10 +66,12 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
     else:
         files = {}
     key = hashlib.sha256(generated).hexdigest()
-    output = cache / 'guest-source' / key
+    # Hook bodies may change while the generated instruction source stays
+    # identical. Keep their files under the full input identity as well.
+    output = cache / 'guest-source' / identity.hexdigest()
     output.mkdir(parents=True, exist_ok=True)
     target = output / 'NativeXmbAot.inl'
-    if not target.is_file(): target.write_bytes(generated)
+    if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest()!=key: target.write_bytes(generated)
     for name,data in files.items():
         header=output/'headers'/name;header.parent.mkdir(parents=True,exist_ok=True);header.write_bytes(data)
     (output / 'generation.json').write_text(json.dumps(dict(
@@ -78,5 +80,5 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         compiled_groups=summary['functions'], dispatch=dispatch,
         compiler_revision=xmb_aot.DONOR_REVISION), indent=2) + '\n')
     selection.parent.mkdir(parents=True,exist_ok=True)
-    selection.write_text(json.dumps(dict(sha256=key,headers=sorted(files)))+'\n')
+    selection.write_text(json.dumps(dict(sha256=key,directory=identity.hexdigest(),headers=sorted(files)))+'\n')
     return target, files, output / 'generation.json'

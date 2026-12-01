@@ -195,6 +195,7 @@ def build(args,cache):
         title=args.title,image=args.image,nand=args.nand)
     # Identity contains source contents and commits, never build-machine paths.
     fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+sha(generated)).encode())
+    fingerprint.update(Path(json.loads(generation.read_text())['input_record']).read_bytes())
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
     for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core'):
