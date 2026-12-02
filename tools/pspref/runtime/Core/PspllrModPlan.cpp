@@ -257,14 +257,14 @@ int Begin(void *) {
     return 0;
   }
 }
-int Read(void *, const char *space, u64 address, u8 *out, size_t n) {
+int Read(void *, const char *space, uint64_t address, uint8_t *out, size_t n) {
   if (std::strcmp(space, "ram") || address > 0xffffffffu || n > 0xffffffffu ||
       !Memory::IsValidRange((u32)address, (u32)n))
     return 0;
   std::memcpy(out, Memory::GetPointerUnchecked((u32)address), n);
   return 1;
 }
-int WriteBytes(void *, const char *space, u64 address, const u8 *data,
+int WriteBytes(void *, const char *space, uint64_t address, const uint8_t *data,
                size_t n) {
   if (std::strcmp(space, "ram") || address > 0xffffffffu || n > 0xffffffffu ||
       !Memory::IsValidRange((u32)address, (u32)n))

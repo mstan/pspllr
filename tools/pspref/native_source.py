@@ -145,8 +145,12 @@ def install_owned_sources(engine, runtime, *, game):
     """One authoritative movie source set for native and legacy build paths."""
     files={}
     if game:
-        from pspllr_movie import FILES
+        from pspllr_movie import FILES,audio_selection_source
         files={name:(engine/'tools/pspref/movie'/name).read_bytes() for name in FILES}
+        target=runtime/'Core/HLE/scePsmf.cpp'
+        text=target.read_text(encoding='utf-8')
+        adapted=audio_selection_source(text)
+        if text!=adapted:target.write_text(adapted,encoding='utf-8')
     if os.name!='nt':
         import pspllr_linux
         files['Core/PspllrMods.h']=(engine/'tools/pspref/mods/PspllrMods.h').read_bytes()
