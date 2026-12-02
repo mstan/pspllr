@@ -74,6 +74,32 @@ object cache for both PSP Menu and game consumers. On Windows with G: available
 it defaults to `G:/Caches/pspllr`. `-Jobs` defaults to two. Unchanged engine and
 dependency objects are reused when changing consumers.
 
+`-Profile release` selects the engine's optimized `-O2` profile for the native
+runtime, launcher and compiled dependencies, with separate build trees in that
+same cache. Neither profile uses LTO or PGO. The named execution selections below
+remain independent of build quality. Local iteration defaults to quick.
+
+For a release, build from a clean recursive clone of the default branches and
+add `-Profile release -Package path/to/player.zip` (Linux: the Python command
+below with `--profile release --package path/to/player.run`). The packager refuses quick or QA
+trees, checks both actual CMake configurations, and verifies that source commits,
+submodule pins and the shared UI are on their fetched default-branch histories.
+Use `-SourceArchive` alongside it for the matching corresponding source.
+
+On Linux, the shared entry is
+`python3 tools/pspref/native_build.py --title path/to/game.toml --image path/to/original.iso --output build/app`.
+The builder needs a C++ toolchain, CMake, Ninja, ccache, SDL development packages
+and FFmpeg development packages. The staged player includes Python and its
+runtime libraries; the player does not need a system Python installation.
+The Linux download is executable: run `chmod +x player.run` once if needed,
+then `./player.run`. It opens the normal launcher and forwards its arguments.
+It extracts into a private temporary folder and removes that folder when the
+launcher and game have both closed. Native saves, settings, recordings and the
+shared image library stay in their normal persistent data locations. Set
+`PSPLLR_PACKAGE_TMPDIR` to an existing absolute temporary directory if needed;
+shared writable directories must have the sticky bit. The Steam Deck supplies
+the shell, tar/gzip and standard system utilities and graphics/audio drivers.
+
 The default `-Build native` links native AOT/HLE and a continuing interpreter
 floor. A miss is counted and reported, then runs on that floor. The named
 `-Build qa-stop-on-miss` selection is a strict compiled-only sentinel. It stops
@@ -115,8 +141,27 @@ by the build; it excludes the private image/NAND extraction cache.
 
 Open `build/app/PSPMenu.exe` to select owned firmware. Title launchers ask for
 their supported original disc image. The original inputs remain read-only.
+An admitted image path is remembered in the per-user PSP image library and
+prefills other profiles and installations for that exact image. Existing
+profile choices take precedence; Play still validates the original file.
+MHX requires no separate firmware import; PSP Menu copies its selected NAND
+into its private writable profile automatically.
 Normal player launches are windowed with normal audio. Preserve the profile's
 native saves and saved settings across updates.
+
+`python tools/title_done.py --engine . --ui path/to/fetched-recomp-ui path/to/title`
+reports each completion condition from fetched Git refs. Package and human
+evidence are separate inputs; missing evidence is reported explicitly. The
+checker neither builds nor launches a game.
+
+For a staged title, run `tools/check_embedded_data.py --image original.iso
+--package path/to/app --generated-source path/to/NativeXmbAot.inl --json audit.json`.
+It checks long original-image runs and verifies the generated instruction-word
+metadata and live-code guards. Every non-padding byte-run finding requires
+review of its producer and actual use; an executable section is not an exemption.
+Short constants and transformed assets require source review. The image index
+stays in RAM. Pass the resulting report to `title_done.py --embedded-audit` to
+reuse it with exact package-file hashes instead of repeating the image scan.
 
 ## Source and build records
 
@@ -134,10 +179,10 @@ off. Generated guest C++, images, profiles, recordings and build outputs remain
 outside Git. Preserve the player's native saves and explicit settings.
 
 The producers under `tools/pspref/` also retain the original generation/adoption
-workflow. Full clean-clone regeneration from only an ISO is not yet established:
-the accepted AOT/base route requires retained private discovery/profile inputs.
-The source-bundle rebuild above is the supported reproducible checkpoint path.
-Do not replace those inputs with empty seeds or fabricate reference coverage.
+workflow. The shared command regenerates the declared title from its original
+ISO and committed address/extent guides. No private capture, discovery profile
+or earlier source bundle is a build input. These guides describe the supported
+consumer; they do not establish coverage for an arbitrary image.
 
 ## PSP launcher and optional enhancements
 

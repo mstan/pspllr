@@ -95,7 +95,15 @@ def _display(value,limit):
 
 class Packages(dict):
     def __init__(self):
-        super().__init__();self.notices=[];self.conflicts={}
+        super().__init__();self.notices=[];self.extra_notices=0;self.conflicts={}
+
+    def add_notice(self,path,title,error,status):
+        if len(self.notices)>=64:
+            self.extra_notices+=1
+            return
+        self.notices.append(dict(id='psp.mod-error.'+hashlib.sha256(str(path).encode()).hexdigest()[:16],
+            title=_display(title,127),description=_display(str(error),511),
+            enabled_by_default=False,options=[],_notice=True,_status=status))
 
     def features(self):
         result=[]
@@ -105,7 +113,12 @@ class Packages(dict):
             names=[self[other][1]['feature']['title'] for other in others]
             feature.update(_status=_display('Conflicts with '+', '.join(names),255) if names else 'Runtime plan',_conflicts=others)
             result.append(feature)
-        return result+self.notices
+        notices=list(self.notices)
+        if self.extra_notices:
+            notices.append(dict(id='psp.mod-error.more',title='More mod package notices',
+                description=f'{self.extra_notices} additional mod files or folders were skipped. Only the first 64 notices are listed. Fix those entries and reopen the launcher to see the remaining notices.',
+                enabled_by_default=False,options=[],_notice=True,_status='Additional entries skipped'))
+        return result+notices
 
 
 def discover(package_root,profile,descriptor):
@@ -114,18 +127,21 @@ def discover(package_root,profile,descriptor):
     # A user's installed copy replaces a bundled example with the same id.
     # Its actual operations/resources, rather than its path, enter identity.
     for root in (Path(package_root)/'mods/plans',Path(profile)/'mods/plans'):
-        if not root.exists():continue
-        for path in sorted(root.glob('*.json')):
+        try:
+            paths=sorted(path for path in root.iterdir() if path.suffix.lower()=='.json')
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            result.add_notice(root,'Could not read mod folder',error,'Folder unreadable; mods skipped')
+            continue
+        for path in paths:
             try:
                 value=read_package(path,descriptor);identity=value['feature']['id']
-                if identity in reserved:raise ValueError('Package uses a built-in feature identity')
+                if identity in reserved or identity.startswith('psp.mod-error.'):raise ValueError('Package uses a built-in feature identity')
                 if identity not in result and len(result)>=512:raise ValueError('Runtime mod package limit reached')
                 result[identity]=(path,value)
             except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,RecursionError) as error:
-                if len(result.notices)<64:
-                    result.notices.append(dict(id='psp.mod-error.'+hashlib.sha256(str(path).encode()).hexdigest()[:16],
-                        title=_display('Skipped: '+path.name,127),description=_display(str(error),511),
-                        enabled_by_default=False,options=[],_notice=True,_status='Invalid package; skipped'))
+                result.add_notice(path,'Skipped: '+path.name,error,'Invalid package; skipped')
     claims={identity:_claims(value['plan']) for identity,(_,value) in result.items()}
     for i,left in enumerate(result):
         for right in list(result)[i+1:]:

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tarfile
 import os
+import re
 
 
 def copy_changed(source, target):
@@ -83,6 +84,71 @@ def export(upstream, cache, revision):
     return output
 
 
+def menu_mod_patch(data):
+    """0002 adds game-only neighbours; Menu keeps Registry/controller/session data."""
+    cpu = 'Core/Debugger/WebSocket/CPUCoreSubscriber.cpp'
+    headless = 'headless/Headless.cpp'
+    text = data.decode('utf-8')
+    initial = (' #include "Core/PspllrPlaytest.h"\n'
+               ' #include "Core/PspllrMods.h"\n'
+               ' #include "Core/PspllrTitleHooks.h"\n')
+    menu_initial = (' #include "Core/HLE/PspllrController.h"\n'
+                    ' #include "Core/HLE/PspllrRegistry.h"\n'
+                    ' #include "Common/Crypto/sha256.h"\n'
+                    ' #include "Core/PspllrMods.h"\n'
+                    ' #include "Core/PspllrTitleHooks.h"\n')
+    if text.count(initial) != 1:
+        raise ValueError('Shared mod patch initial Menu include context changed')
+    text = text.replace(initial, menu_initial, 1)
+    rules = {
+        (cpu, '        j.writeBool("scalarJobsUsed",NativeXmbAot::scalarJobsUsed);'): (1, ()),
+        (headless, '#include "Core/PspllrPlaytest.h"'): (1, ()),
+        (headless, '\t\tPspllrPlaytest::Start();'): (1, ()),
+        (headless, '    std::string diagnosticMode="auto",diagnosticRecord,diagnosticReplay,diagnosticResult;'): (1, ()),
+        (headless, '    bool diagnosticCandidate=false;'): (1, ()),
+        (headless, '        "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port", "atrac_backend", "movie_backend", "reference_selections", "mod_config",'):
+            (1, ('        "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port", "registry_backend", "controller_backend", "mod_config",',)),
+        (headless, '        "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target", "diagnostic_mode", "diagnostic_record", "diagnostic_replay", "diagnostic_result", "diagnostic_candidate"};'):
+            (1, ('        "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target"};',)),
+        (headless, '    if(!Text(root,"diagnostic_mode",s.diagnosticMode,false)||!Text(root,"diagnostic_record",s.diagnosticRecord,false)||!Text(root,"diagnostic_replay",s.diagnosticReplay,false)||!Text(root,"diagnostic_result",s.diagnosticResult,false))return false;'): (1, ()),
+        (headless, '    for(auto n:root)if(!strcmp(n->key,"diagnostic_candidate")){if(n->value.getTag()!=JSON_TRUE&&n->value.getTag()!=JSON_FALSE)return false;s.diagnosticCandidate=n->value.getTag()==JSON_TRUE;}'): (1, ()),
+        (headless, '    if (PspllrServices::original) inputNames.push_back(AtracLibrary(s.nand));'):
+            (1, ('    if (PspllrRegistry::original) inputNames.push_back(RegistryLibrary(s));',
+                 '    if (PspllrController::original) inputNames.push_back(ControllerLibrary(s));')),
+    }
+    used = dict.fromkeys(rules, 0)
+    changed, path = [], ''
+    for line in text.splitlines():
+        if line.startswith('--- a/'):
+            path = line[6:]
+        key = (path, line[1:]) if line.startswith(' ') else None
+        if key in rules:
+            used[key] += 1
+            changed.extend(' ' + replacement for replacement in rules[key][1])
+        else:
+            changed.append(line)
+    if any(used[key] != count for key, (count, _) in rules.items()):
+        raise ValueError('Shared mod patch Menu context changed; review exact consumer anchors')
+    # Only context changed above. Recount those hunks, retaining all shared
+    # additions/removals and normal git-apply context checks on both consumers.
+    output, i = [], 0
+    while i < len(changed):
+        header = re.fullmatch(r'@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)', changed[i])
+        if not header:
+            output.append(changed[i]); i += 1; continue
+        start = i + 1; i = start
+        while i < len(changed) and not changed[i].startswith(('@@ ', '--- a/')):
+            i += 1
+        body = changed[start:i]
+        if sum(line.startswith(' ') for line in body) < 3:
+            raise ValueError('Menu mod hook must retain unique normal patch context')
+        old = sum(line[:1] in (' ', '-') for line in body)
+        new = sum(line[:1] in (' ', '+') for line in body)
+        output.append(f'@@ -{header[1]},{old} +{header[2]},{new} @@{header[3]}')
+        output.extend(body)
+    return ('\n'.join(output) + '\n').encode('utf-8')
+
+
 def materialize(engine, upstream, cache, work, *, game=False):
     from native_build import run
     from upstream_source import RUNTIME_REVISION
@@ -93,8 +159,10 @@ def materialize(engine, upstream, cache, work, *, game=False):
     patches = engine / 'tools/pspref/runtime/patches'
     names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
-    if os.name!='nt':identity.update(b'lf-export-v1')
-    for name in names: identity.update((patches / name).read_bytes())
+    identity.update(b'lf-export-v2')
+    prepared={name:(patches/name).read_bytes().replace(b'\r\n',b'\n') for name in names}
+    if not game:prepared[names[3]]=menu_mod_patch(prepared[names[3]])
+    for name in names:identity.update(prepared[name])
     key = identity.hexdigest()
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
         shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
@@ -109,22 +177,19 @@ def materialize(engine, upstream, cache, work, *, game=False):
             original, destination = pristine / relative, runtime / relative
             if original.is_file(): copy_changed(original, destination)
             elif destination.is_file(): destination.unlink()
-            if os.name!='nt' and destination.is_file():
+            if destination.is_file():
                 data=destination.read_bytes()
                 normalized=data.replace(b'\r\n',b'\n')
                 if data!=normalized:destination.write_bytes(normalized)
         selected = (names[0],) + ((names[1],) if game else ()) + names[2:]
         for name in selected:
-            patch=patches/name
-            if os.name!='nt':
-                # Git's Windows export follows CRLF attributes. Linux exports
-                # LF, so normalize the patch transport rather than weaken its
-                # context matching or change the upstream checkout.
-                normalized=work/'patches-lf'/name
-                normalized.parent.mkdir(parents=True,exist_ok=True)
-                normalized.write_bytes(patch.read_bytes().replace(b'\r\n',b'\n'))
-                patch=normalized
-            run(['git', 'apply', '--whitespace=nowarn', *(['--unidiff-zero'] if name=='0004-runtime-mod-plans.patch' else []), patch], cwd=runtime)
+            # Git archive follows platform attributes, while committed patch
+            # hunks may retain CRLF. Use LF for both sides on every host so
+            # context matches exactly without changing the upstream checkout.
+            patch=work/'patches-lf'/name
+            patch.parent.mkdir(parents=True,exist_ok=True)
+            patch.write_bytes(prepared[name])
+            run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
     for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp'):

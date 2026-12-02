@@ -124,7 +124,6 @@ struct MpegContext {
 	bool ignoreAvc;
 
 	bool isAnalyzed = false;
-	bool ringbufferNeedsReverse = false;
 
 	StreamInfoMap streamMap;
 	std::map<u32, bool> streamIgnoreMap;
