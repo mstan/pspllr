@@ -7,6 +7,8 @@ Fetch the clones first. Source checks read Git objects at --engine-ref and
 ancestors of fetched defaults. --package names an unpacked player package.
 Package contents and existing Play/owner evidence are separate from source
 findings: missing evidence is a Fail, never an invented gameplay Pass.
+--embedded-audit reuses check_embedded_data.py's actual receipt after checking
+its input/source identities and exact coverage of the current package hashes.
 
   title_done.py --engine ENGINE --ui UI TITLE --json result.json
   title_done.py ... --engine-ref HEAD --title-ref HEAD --package APP
@@ -50,12 +52,19 @@ def ancestor(repo, commit, ref):
         capture_output=True).returncode == 0
 
 
-def same_tree(repo, left, right):
+def same_player_inputs(repo, left, right):
+    """Preserve reviews across merges, docs and the two read-only audit tools."""
     if not left or not right:
         return False
     first = git(repo, 'rev-parse', '--verify', left + '^{tree}', required=False)
     second = git(repo, 'rev-parse', '--verify', right + '^{tree}', required=False)
-    return bool(first) and first == second
+    if not first or not second:
+        return False
+    if first == second:
+        return True
+    changed = git(repo, 'diff', '--name-only', left, right, '--').decode().splitlines()
+    return all(name == 'README.md' or name.startswith('docs/') or name in
+               ('tools/title_done.py', 'tools/check_embedded_data.py') for name in changed)
 
 
 def default_ref(repo):
@@ -93,6 +102,46 @@ class Tree:
 
 def read_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8')) if path and Path(path).is_file() else {}
+
+
+def embedded_audit(path, inventory, package, record, original):
+    if not path:
+        return [('embedded retail-data subsets need the release audit (strings/extensions cannot prove absence)', False)]
+    audit = read_json(path)
+    if not isinstance(audit, dict):
+        return [('embedded-data receipt must be a JSON object', False)]
+    source = audit.get('generated_source', {})
+    if not isinstance(source, dict):
+        source = {}
+    source_checks = source.get('checks', {})
+    if not isinstance(source_checks, dict):
+        source_checks = {}
+    generation = record.get('generation', {})
+    packaged_input = read_json(package / 'title.json').get('input', {})
+    files = audit.get('files', [])
+    if not isinstance(files, list):
+        files = []
+    recorded = {row.get('file'): dict(bytes=row.get('bytes'), sha256=row.get('sha256'))
+                for row in files if isinstance(row, dict)}
+    required = ('source_digest', 'instruction_count', 'metadata_matches_decoded_instructions',
+                'metadata_use', 'original_word_guard', 'scalar_guard_words', 'scalar_guard_use',
+                'transcript_fields', 'no_unknown_initialized_arrays')
+    return [('embedded-data receipt is missing, failed, or from an unsupported audit',
+             audit.get('schema') == 'pspllr.embedded-data.v1' and audit.get('pass') is True),
+            ('embedded-data receipt original-image identity differs from title/package admission',
+             audit.get('image_sha256') == original.get('sha256') == packaged_input.get('sha256') and
+             original.get('byte_size') == packaged_input.get('byte_size')),
+            ('embedded-data receipt build/generated-source identity differs from the package',
+             audit.get('engine_commit') == record.get('engine_commit') and
+             source.get('sha256') == record.get('guest_source_sha256') == generation.get('guest_source_sha256') and
+             bool(re.fullmatch('[0-9a-f]{64}', str(source.get('sha256')))) and
+             source.get('pass_') is True and
+             all(source_checks.get(name) is True for name in required) and
+             type(generation.get('compiled_instructions')) is int and generation['compiled_instructions'] > 0 and
+             source.get('decoded_instruction_count') == source.get('metadata_word_count') == generation.get('compiled_instructions')),
+            ('embedded-data receipt does not cover exactly every current nonempty package file and SHA-256',
+             bool(inventory) and len(files) == len(recorded) and recorded == inventory and
+             all(isinstance(row, dict) and row.get('findings') == [] for row in files))]
 
 
 def check(args):
@@ -213,6 +262,7 @@ def check(args):
     if package:
         paths = []
         binary_hashes = {}
+        inventory = {}
         payloads = []
         for path in package.rglob('*'):
             if not path.is_file():
@@ -232,11 +282,19 @@ def check(args):
                     wide = (hit[0][::2] for hit in re.finditer(rb'(?:[\x20-\x7e]\x00){6,}', data))
                     if any(MACHINE.search(value) for value in narrow) or any(MACHINE.search(value) for value in wide):
                         paths.append(name)
+            if args.embedded_audit and path.stat().st_size:
+                if name in binary_hashes:
+                    checksum = binary_hashes[name]
+                else:
+                    with path.open('rb') as stream:
+                        checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
+                inventory[name] = dict(bytes=path.stat().st_size, sha256=checksum)
         hygiene.extend([('package has original-input/generated-output candidate: ' + ', '.join(payloads[:8]), not payloads),
                         ('package build-machine paths: ' + ', '.join(paths), not paths),
-                        ('package runtime/licenses missing', bool(binary_hashes) and (package / 'notices').is_dir() and (package / 'third_party/recomp-ui').is_dir()),
-                        ('embedded retail-data subsets need the release audit (strings/extensions cannot prove absence)', False)])
-        package_notes = 'Package path/input/license inventory checked; binary SHA-256=' + json.dumps(binary_hashes, sort_keys=True) + '; embedded-data classification remains an external release audit'
+                        ('package runtime/licenses missing', bool(binary_hashes) and (package / 'notices').is_dir() and (package / 'third_party/recomp-ui').is_dir())])
+        hygiene.extend(embedded_audit(args.embedded_audit, inventory, package, record, meta['input']))
+        package_notes = 'Package path/input/license inventory checked; binary SHA-256=' + json.dumps(binary_hashes, sort_keys=True)
+        package_notes += '; embedded-data receipt=' + str(args.embedded_audit or 'not supplied') + ' (bounded exact long runs and generated instruction-source audit)'
     else:
         hygiene.append(('player package not supplied', False))
     row(9, hygiene, 'Git tree inventory only (not all historical refs); ' + package_notes)
@@ -245,13 +303,14 @@ def check(args):
     prior = bool(accepted) and all(item.get('result') == 'Pass' for item in accepted.values())
     accepted_engine = acceptance.get('engine_commit')
     retained = prior and ancestor(args.engine, accepted_engine, engine.commit)
-    row(10, [('current-content build/Play evidence missing', bool(record) and same_tree(args.engine, record.get('engine_commit'), engine.commit) and bool(terminal) and completed and bool(play.get('picture'))),
+    row(10, [('current-content build/Play evidence missing', bool(record) and same_player_inputs(args.engine, record.get('engine_commit'), engine.commit) and bool(terminal) and completed and bool(play.get('picture'))),
              ('current owner review missing (existing ancestor Passes remain accepted)' if retained else 'owner Pass receipt missing',
-              prior and same_tree(args.engine, accepted_engine, engine.commit))],
+              prior and same_player_inputs(args.engine, accepted_engine, engine.commit))],
         f'acceptance={args.acceptance or "not supplied"}; Play={args.play_report or "not supplied"}; preserved ancestor Passes={retained}; no new audio/controller/gameplay acceptance inferred')
     return dict(schema='pspllr.title-done.v1', engine_commit=engine.commit, title_commit=title.commit,
                 engine_default=engine_default, engine_ref=args.engine_ref, title_ref=args.title_ref,
-                ui_pin=ui_pin, package=str(package) if package else None, checks=rows)
+                ui_pin=ui_pin, package=str(package) if package else None,
+                embedded_audit=str(args.embedded_audit) if args.embedded_audit else None, checks=rows)
 
 
 def main():
@@ -262,6 +321,7 @@ def main():
     parser.add_argument('--title-ref', default='origin/main')
     parser.add_argument('--dependency', action='append', default=[], metavar='NAME=CLONE')
     parser.add_argument('--package', type=Path, help='unpacked player package, not a build cache')
+    parser.add_argument('--embedded-audit', type=Path, help='actual check_embedded_data.py JSON receipt; hashes verified, image scan not rerun')
     parser.add_argument('--acceptance', type=Path, help='existing owner acceptance JSON; never changes its results')
     parser.add_argument('--play-report', type=Path, help='existing startup/exit/picture report from actual launcher Play')
     parser.add_argument('--json', type=Path, help='optional output; keep private evidence outside the repository')

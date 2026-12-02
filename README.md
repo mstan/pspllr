@@ -141,6 +141,20 @@ into its private writable profile automatically.
 Normal player launches are windowed with normal audio. Preserve the profile's
 native saves and saved settings across updates.
 
+`python tools/title_done.py --engine . --ui path/to/fetched-recomp-ui path/to/title`
+reports each completion condition from fetched Git refs. Package and human
+evidence are separate inputs; missing evidence is reported explicitly. The
+checker neither builds nor launches a game.
+
+For a staged title, run `tools/check_embedded_data.py --image original.iso
+--package path/to/app --generated-source path/to/NativeXmbAot.inl --json audit.json`.
+It checks long original-image runs and verifies the generated instruction-word
+metadata and live-code guards. Every non-padding byte-run finding requires
+review of its producer and actual use; an executable section is not an exemption.
+Short constants and transformed assets require source review. The image index
+stays in RAM. Pass the resulting report to `title_done.py --embedded-audit` to
+reuse it with exact package-file hashes instead of repeating the image scan.
+
 ## Source and build records
 
 Use the recursive clone and `build.ps1` commands above with the original ISO or
