@@ -225,6 +225,7 @@ void DestroyHiddenWindow(void *,WindowDesc) { PspllrWindow::Shutdown(); }
 
 
 def replace(text, old, new):
+    if text.count(new)==1:return text
     if text.count(old) != 1:
         raise ValueError('Linux owned-host boundary changed: ' + old[:90])
     return text.replace(old, new, 1)
@@ -294,9 +295,10 @@ def apply(files, root):
     files['headless/PspllrLinuxHost.cpp'] = WINDOW.encode()
     name = 'headless/SDLHeadlessGLGraphicsContext.cpp'
     text = source(name)
-    start = text.index('const bool WINDOW_VISIBLE = false;')
-    end = text.index('void SDLHeadlessGLGraphicsContext::ShutdownSurface()', start)
-    text = text[:start] + text[end:]
+    if 'const bool WINDOW_VISIBLE = false;' in text:
+        start = text.index('const bool WINDOW_VISIBLE = false;')
+        end = text.index('void SDLHeadlessGLGraphicsContext::ShutdownSurface()', start)
+        text = text[:start] + text[end:]
     files[name] = text.encode()
     name = 'headless/SDLHeadlessGLGraphicsContext.h'
     text = replace(source(name), '#include "ppsspp_config.h"',
