@@ -20,8 +20,11 @@ def copy_file(source,target):
 
 
 def stage_imports(binaries,toolchain):
-    """Stage actual transitive MinGW imports; Windows supplies system DLLs."""
+    """Strip private debug metadata, then stage Windows imports if applicable."""
     from native_build import run,tool
+    if os.name!='nt':
+        for binary in binaries:run([tool('strip',Path(toolchain)),'--strip-debug',binary])
+        return
     toolchain=Path(toolchain);objdump=tool('objdump',toolchain)
     pending=list(map(Path,binaries));seen=set()
     # Prebuilt MinGW CRT objects carry their own DWARF source paths even with
@@ -144,7 +147,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
         if (build/name).is_file():copy_file(build/name,output/name)
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
-    if os.name=='nt':stage_imports([output/launcher_name,native/'PSPLLR.exe'],toolchain)
+    stage_imports([output/launcher_name,native/('PSPLLR'+suffix)],toolchain)
     host=output/'tools/pspref'
     for relative in ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)

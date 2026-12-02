@@ -63,6 +63,9 @@ FFmpeg, OpenGL/GLEW, PNG, JPEG and zlib. The default toolchain prefix is
 installation and system shared libraries. They are development packages,
 not self-contained Linux releases.
 
+Staging removes executable debug records on both platforms, including assembler
+records that do not honor C/C++ prefix maps. The build cache retains its symbols.
+
 The owned SDL3/OpenGL/audio host is prepared by `pspllr_linux.py` in the build
 export. Patch transport and touched text files use LF on Linux; Windows source
 preparation is unchanged. Neither platform patches a dependency checkout.

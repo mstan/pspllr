@@ -194,7 +194,7 @@ def build(args,cache):
         suffix='.exe' if os.name=='nt' else ''
         shutil.copy2(build/('runtime/psp-runtime'+suffix),output/('psp-runtime-lle'+suffix))
         from native_package import stage_imports
-        if os.name=='nt':stage_imports([output/'psp-runtime-lle.exe'],args.toolchain)
+        stage_imports([output/('psp-runtime-lle'+suffix)],args.toolchain)
         return
     from pspllr_title import load, admit_image, source_file
     from upstream_source import checkout, RUNTIME_REVISION
