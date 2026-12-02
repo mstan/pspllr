@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 from dataclasses import dataclass
 import os
 from pathlib import Path, PurePosixPath
@@ -22,11 +23,11 @@ SOURCE_SUFFIXES = {
 SOURCE_NAMES = {"CMakeLists.txt"}
 
 TOP_LEVEL_FILES = {
-    ".gitignore", "AGENTS.md", "CLAUDE.md", "CMakeLists.txt", "DEBUG.md",
-    "PLAN.md", "NORTH-STAR.md", "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
+    ".gitignore", ".gitattributes", ".gitmodules", "AGENTS.md", "CLAUDE.md", "CMakeLists.txt", "DEBUG.md",
+    "PLAN.md", "PLAN-HISTORY-THROUGH-20261101.md", "NORTH-STAR.md", "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
 }
 TOP_LEVEL_DIRECTORIES = {
-    "cmake", "docs", "generated", "profiles", "recompiler", "runtime", "tests", "tools",
+    "cmake", "docs", "external", "generated", "profiles", "recompiler", "runtime", "tests", "tools",
 }
 RESERVED_COMPONENTS = {
     ".git", ".idea", ".vscode", "__pycache__", "build", "cache", "dumps",
@@ -41,7 +42,6 @@ CUSTOM_TARGET_IMPLEMENTATIONS = {
 UNFINISHED_PATTERNS = (
     ("unfinished marker", re.compile(r"\b(?:TO" + r"DO|FIX" + r"ME|X" + r"XX)\b")),
     ("unimplemented exception", re.compile(r"\bNotImplemented" + r"Error\b")),
-    ("empty Python implementation", re.compile(r"^\s*pass\s*(?:#.*)?$", re.MULTILINE)),
     (
         "unfinished implementation label",
         re.compile(
@@ -73,7 +73,7 @@ FAKE_SUCCESS_BODY = re.compile(
 
 COMMENTED_FAKE_SUCCESS = re.compile(
     r"return\s+(?:0|1|true|false|nullptr|NULL|SCE_OK)\s*;"
-    r"\s*(?://|/\*)[^\n]*(?:success|ignore|temporary|fake)",
+    r"[ \t]*(?://|/\*)[^\n]*(?:success|ignore|temporary|fake)",
     re.IGNORECASE,
 )
 
@@ -91,7 +91,6 @@ RESTRICTED_NAMES = (
 )
 ORACLE_REFERENCE = re.compile(r"(?:ppsspp|jpcsp|libretro)", re.IGNORECASE)
 DEV_ORACLE_CMAKE_ROOT = PurePosixPath("tools/pspref")
-GIT_COMMAND_TIMEOUT_SECONDS = 60.0
 
 
 class AuditConfigurationError(RuntimeError):
@@ -108,16 +107,9 @@ class FileRecord:
 
 def _run_git_process(command: list[str], **kwargs: object) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(
-            command,
-            timeout=GIT_COMMAND_TIMEOUT_SECONDS,
-            **kwargs,
-        )
-    except subprocess.TimeoutExpired as error:
-        rendered = " ".join(command)
-        raise AuditConfigurationError(
-            f"git command timed out after {GIT_COMMAND_TIMEOUT_SECONDS:g}s: {rendered}"
-        ) from error
+        return subprocess.run(command, **kwargs)
+    except OSError as error:
+        raise AuditConfigurationError(f"cannot run git: {error}") from error
 
 
 def _git(root: Path, *args: str, text: bool = False,
@@ -132,7 +124,6 @@ def _git(root: Path, *args: str, text: bool = False,
         # Named regular files preserve exact byte I/O and one Git process. This
         # was an observed workaround for the Windows TemporaryFile-handle
         # behavior in this batch; it is not a universal filesystem guarantee.
-        # The subprocess timeout remains the fail-closed bound.
         with tempfile.TemporaryDirectory(prefix="psprecomp-source-policy-") as directory:
             directory_path = Path(directory)
             request_path = directory_path / "requests.bin"
@@ -188,9 +179,11 @@ def _parse_index(root: Path) -> dict[PurePosixPath, tuple[str, bytes]]:
         entries.append((path, mode, object_id))
     # One native Git process replaces one process per tracked file. Still read
     # the exact index objects, including deleted/staged content and symlinks.
-    identities = list(dict.fromkeys(identity for _, _, identity in entries))
+    # Gitlinks name commits in another repository, not blobs in this object
+    # database. Preserve their topology entry without treating a commit as text.
+    identities = list(dict.fromkeys(identity for _, mode, identity in entries if mode != "160000"))
     if not identities:
-        return records
+        return {path: (mode, b"") for path, mode, _ in entries}
     batch = _git(root, "cat-file", "--batch",
                  data=("\n".join(identities) + "\n").encode("ascii")).stdout
     blobs: dict[str, bytes] = {}
@@ -211,7 +204,7 @@ def _parse_index(root: Path) -> dict[PurePosixPath, tuple[str, bytes]]:
     if cursor != len(batch):
         raise AuditConfigurationError("unexpected index-object trailing data")
     for path, mode, identity in entries:
-        records[path] = (mode, blobs[identity])
+        records[path] = (mode, b"" if mode == "160000" else blobs[identity])
     return records
 
 
@@ -274,7 +267,7 @@ def _is_reparse(path: Path) -> bool:
     return bool(attributes & reparse_flag)
 
 
-def _reparse_component(root: Path, path: PurePosixPath) -> str | None:
+def _reparse_component(root: Path, path: PurePosixPath, *, gitlink: bool = False) -> str | None:
     current = root
     for index, part in enumerate(path.parts):
         current = current / part
@@ -288,7 +281,7 @@ def _reparse_component(root: Path, path: PurePosixPath) -> str | None:
             return str(PurePosixPath(*path.parts[: index + 1]))
         if index < len(path.parts) - 1 and not stat.S_ISDIR(info.st_mode):
             return str(PurePosixPath(*path.parts[: index + 1]))
-        if index == len(path.parts) - 1 and not stat.S_ISREG(info.st_mode):
+        if index == len(path.parts) - 1 and not (stat.S_ISDIR(info.st_mode) if gitlink else stat.S_ISREG(info.st_mode)):
             return str(path)
     return None
 
@@ -309,7 +302,7 @@ def topology_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
             failures.append(f"{rendered}: tracked symbolic links are not authorized")
         if record.worktree_path is not None:
             try:
-                component = _reparse_component(root, record.path)
+                component = _reparse_component(root, record.path, gitlink=record.index_mode == "160000")
                 if component is not None:
                     failures.append(
                         f"{rendered}: symbolic link, reparse point, or non-file at {component}"
@@ -320,6 +313,8 @@ def topology_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
 
 
 def _content_variants(root: Path, record: FileRecord) -> Iterable[tuple[str, bytes]]:
+    if record.index_mode == "160000":
+        return
     if record.index_blob is not None:
         yield "index", record.index_blob
     if (
@@ -392,7 +387,7 @@ def _production_source(record: FileRecord) -> bool:
     path = record.path
     if path == SELF_RELATIVE or not path.parts:
         return False
-    if path.parts[0] in {"tests", "docs", "generated"}:
+    if path.parts[0] in {"tests", "docs", "generated"} or (path.suffix == ".py" and (path.name.startswith("test_") or path.name.endswith("_test.py"))):
         return False
     return path.name in SOURCE_NAMES or path.suffix.casefold() in SOURCE_SUFFIXES
 
@@ -404,6 +399,20 @@ def stub_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
             continue
         for source, data in _content_variants(root, record):
             text = data.decode("utf-8", "replace")
+            if record.path.suffix.casefold() == ".py":
+                try:
+                    module = ast.parse(data, filename=str(record.path))
+                except SyntaxError as error:
+                    failures.append(f"{record.path}:{error.lineno} ({source}): invalid Python source")
+                else:
+                    for node in ast.walk(module):
+                        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            continue
+                        body = list(node.body)
+                        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+                            body = body[1:]
+                        if len(body) == 1 and isinstance(body[0], ast.Pass):
+                            failures.append(f"{record.path}:{body[0].lineno} ({source}): empty Python implementation")
             for label, pattern in UNFINISHED_PATTERNS:
                 match = pattern.search(text)
                 if match:

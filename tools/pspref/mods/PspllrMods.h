@@ -43,6 +43,7 @@ inline constexpr bool SupersamplingSupported = @SSAA@;
 inline constexpr bool WidescreenSupported = @WIDESCREEN@;
 inline Selection selection;
 inline std::string configPath;
+inline std::string runtimePlanIdentity;
 inline std::mutex drawableMutex;
 inline DrawableSize drawable;
 inline ViewSnapshot frameView;
@@ -218,6 +219,7 @@ inline std::string GetConfigJSON() {
     out << "}";
     // Preserve the canonical legacy/default-on bytes used by existing tapes.
     if (DiagnosticRecordingSupported && !s.diagnosticRecording) out << ",\"diagnostic_recording\":false";
+    if (!runtimePlanIdentity.empty()) out << ",\"runtime_plan\":" << JSONString(runtimePlanIdentity);
     out << "}";
     return out.str();
 }
@@ -225,7 +227,7 @@ inline std::string Identity() {
     const auto &s = Get();
     if (s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
         s.inputSource == InputSource::Auto && s.gamepadIndex == 0 &&
-        (!DiagnosticRecordingSupported || s.diagnosticRecording)) return "pspllr.mods.native.v1";
+        (!DiagnosticRecordingSupported || s.diagnosticRecording) && runtimePlanIdentity.empty()) return "pspllr.mods.native.v1";
     return GetConfigJSON();
 }
 inline bool Parse(std::string input, Selection &out) {
@@ -267,6 +269,7 @@ inline bool Parse(std::string input, Selection &out) {
                 else if (text=="32:9") candidate.aspect=Aspect::Ratio32_9;
                 else return false;
             }
+        } else if (key=="runtime_plan") { if (v.getTag()!=JSON_STRING || runtimePlanIdentity.empty() || v.toString()!=runtimePlanIdentity) return false;
         } else if (key=="resizable") { if (!boolean(v,candidate.resizable)) return false;
         } else if (key=="widescreen") { if (!boolean(v,candidate.widescreen)) return false;
         } else if (key=="diagnostic_recording") { if (!boolean(v,candidate.diagnosticRecording) ||

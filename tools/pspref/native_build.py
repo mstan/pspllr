@@ -217,15 +217,18 @@ def build(args,cache):
     upstream=phase('upstream checkout',checkout,cache/'upstream/ppsspp')
     generated,headers,generation=phase('input extraction and guest generation',generate,ENGINE,upstream,cache,args.toolchain,args.jobs,coverage,
         title=args.title,image=args.image,nand=args.nand)
+    from pspllr_plans import emit_recipes
+    plan_directory=phase('mod plan generation',emit_recipes,args.title,generation,cache,descriptor)
     # Identity contains source contents and commits, never build-machine paths.
     fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+sha(generated)).encode())
     fingerprint.update(Path(json.loads(generation.read_text())['input_record']).read_bytes())
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
-    for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core'):
+    for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core',ENGINE/'external/recomp-mod-core'):
         for name in sorted(folder.rglob('*')):
             if name.is_file() and '__pycache__' not in name.parts and name.name!='.git':
                 fingerprint.update(name.relative_to(folder).as_posix().encode());fingerprint.update(name.read_bytes())
+    fingerprint.update((ENGINE/'runtime/src/runtime/path_report.h').read_bytes())
     if args.title:fingerprint.update(args.title.read_bytes())
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
@@ -248,6 +251,7 @@ def build(args,cache):
     build=work/'build';cmake=tool('cmake',args.toolchain)
     flags='-Og -g0 -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
     flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
+    flags+=' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
     phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
@@ -257,10 +261,11 @@ def build(args,cache):
         '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain)),
         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
-        '-DHEADLESS=ON','-DHEADLESS_CROSS=ON','-DUNITTEST=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
+        '-DHEADLESS=ON','-DHEADLESS_CROSS=ON','-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
         '-DFFMPEG_DIR='+str(ffmpeg),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
         '-DPSPLLR_ENGINE_ROOT='+str(ENGINE),'-DPSPLLR_BUILD_ID='+key,
         '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
+        '-DPSPLLR_INPUT_SHA256='+descriptor['input']['sha256'],
         '-DPSPLLR_STOP_ON_MISS='+('1' if args.build=='qa-stop-on-miss' else '0'),
         '-DPSPLLR_HAS_TITLE_HOOKS='+('1' if headers else '0'),
         '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
@@ -275,7 +280,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory)
     if args.source_archive:
         phase('corresponding source output',corresponding_source,args.source_archive,runtime,ENGINE,args.title,record,
             compiler_source=HERE/'third_party/allegrex-compiler')

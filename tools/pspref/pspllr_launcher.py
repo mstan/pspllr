@@ -27,7 +27,7 @@ HASH_FILES = ('LICENSE', 'cmake/RecompModHash.cmake',
               'include/recomp_mod/sha256.h', 'src/rmod_sha256.c')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -229,13 +229,13 @@ def unhex(value):
     return result
 
 
-def catalog_text(target, state, cover='', descriptor=None):
+def catalog_text(target, state, cover='', descriptor=None, extra_features=()):
     from pspllr_mods import catalog, resolve_selection, migrate_selection
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
     if cover and (not descriptor['cover'] or cover!='assets/img/boxart.jpg'):
         raise ValueError('Cover belongs to the admitted title asset')
     state=dict(state,mods=migrate_selection(state.get('mods',{})))
-    resolve_selection(target,state.get('mods',{}),input=state.get('input'),descriptor=descriptor)
+    resolve_selection(target,state.get('mods',{}),input=state.get('input'),descriptor=descriptor,extra_features=extra_features)
     rows=['pspllr-launcher 2','target '+hx(target)+' '+hx(descriptor['title']),
           'image '+hx(state['image'])+' '+descriptor['input']['sha256'],
           'admission '+str(descriptor['input']['byte_size'])+' '+hx(descriptor['disc_id'])+' '+hx(descriptor['region'])+' '+hx(descriptor['boot_target']),
@@ -244,7 +244,7 @@ def catalog_text(target, state, cover='', descriptor=None):
           'input '+str(SOURCES.index(state['input']['source']))+' '+str(state['input']['gamepad_index']),
           'controller '+' '.join(hx(state['input'].get(k,'')) for k in ('controller_guid','controller_path','controller_name')),
           'cover '+hx(cover)]
-    for feature in catalog(target,descriptor)['features']:
+    for feature in catalog(target,descriptor,extra_features)['features']:
         saved=state.get('mods',{}).get(feature['id'],{})
         rows.append('feature '+' '.join([hx(feature['id']),hx(feature['title']),hx(feature['description']),str(int(saved.get('enabled',feature['enabled_by_default'])))]))
         for option in feature['options']:
@@ -255,14 +255,14 @@ def catalog_text(target, state, cover='', descriptor=None):
     return '\n'.join(rows+['end',''])
 
 
-def read_result(path,target,descriptor=None):
+def read_result(path,target,descriptor=None,extra_features=()):
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
     from pspllr_mods import catalog, resolve_selection
     path=Path(path)
     if path.stat().st_size>65536: raise ValueError('Oversized launcher result')
     lines=path.read_text(encoding='utf-8').splitlines()
     if lines[:1]!=['pspllr-launcher-result 1'] or lines[-1:]!=['end']: raise ValueError('Invalid launcher result schema')
-    features={x['id']:x for x in catalog(target,descriptor)['features']};state={'mods':{}};seen=set();controller={}
+    features={x['id']:x for x in catalog(target,descriptor,extra_features)['features']};state={'mods':{}};seen=set();controller={}
     for line in lines[1:-1]:
         fields=line.split();kind=fields[0]
         if kind=='feature' and len(fields)==3:
@@ -287,7 +287,7 @@ def read_result(path,target,descriptor=None):
     if any(controller.values()):state['input'].update(controller)
     for identity,feature in features.items():
         if set(state['mods'][identity]['options'])!={x['id'] for x in feature['options']}: raise ValueError('Incomplete launcher options')
-    resolve_selection(target,state['mods'],input=state['input'],descriptor=descriptor)
+    resolve_selection(target,state['mods'],input=state['input'],descriptor=descriptor,extra_features=extra_features)
     return state
 
 
@@ -348,6 +348,10 @@ def run(args):
         args.press=getattr(args,'press',None) or os.environ.get('PSPLLR_REVIEW_PRESS')
         if not 0<=args.review_port<=65535:raise ValueError('Invalid review debugger port')
     profile=private_path(args.profile)
+    from pspllr_plans import discover,selected
+    package_root=Path(args.descriptor).absolute().parent if getattr(args,'descriptor',None) else Path(args.launcher).absolute().parent
+    packages=discover(package_root,profile,descriptor)
+    plan_features=[value['feature'] for _,value in packages.values()]
     state_path=private_path(profile/'launcher-state.json')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
     if state_path.exists():
@@ -370,7 +374,7 @@ def run(args):
     with tempfile.TemporaryDirectory(prefix='pspllr-launcher-') as folder:
         folder=Path(folder);catalog_file=folder/'catalog.txt';result_file=folder/'result.txt'
         cover='assets/img/boxart.jpg' if descriptor['cover'] and (Path(args.launcher).resolve().parent/'assets/img/boxart.jpg').is_file() else ''
-        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists()),cover,descriptor),encoding='utf-8')
+        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists()),cover,descriptor,plan_features),encoding='utf-8')
         env={k:v for k,v in os.environ.items() if not k.startswith(('PSPLLR_','PSPRECOMP_','RT_','PSPWEB_'))}
         if getattr(args,'review_port',0):env['PSPLLR_REVIEW_PAUSED']='1'
         for name in ('SDL_AUDIODRIVER','SDL_AUDIO_DRIVER','SDL_VIDEODRIVER'):env.pop(name,None)
@@ -382,7 +386,7 @@ def run(args):
             env.update(LNG_TEST_HIDDEN='1',PSPLLR_UNATTENDED='1',SDL_AUDIODRIVER='dummy')
         completed=subprocess.run([str(Path(args.launcher).resolve()),str(catalog_file),str(result_file),str(Path(args.launcher).resolve().parent/'assets')],cwd=folder,env=env)
         if completed.returncode: raise ValueError('Shared PSP launcher failed; native consumer was not started')
-        state=read_result(result_file,args.target,descriptor)
+        state=read_result(result_file,args.target,descriptor,plan_features)
     action=state.pop('action')
     outside_source_nand(profile,args.target,state)
     profile.mkdir(parents=True,exist_ok=True)
@@ -406,7 +410,7 @@ def run(args):
     if args.target=='xmb':
         image=nand/'flash0/vsh/module/vshmain.prx'
         if not image.is_file() or digest(image)!=expected or not all((nand/n).is_file() for n in ('flash1/registry/system.ireg','flash1/registry/system.dreg')):raise ValueError('Private NAND profile is incomplete; preserve it and choose a fresh profile')
-    resolved=resolve_selection(args.target,state['mods'],input=state['input'],descriptor=descriptor);config=private_path(profile/'mod-selection.json');config.write_text(json.dumps(resolved,indent=2)+'\n',encoding='utf-8')
+    resolved=resolve_selection(args.target,state['mods'],input=state['input'],descriptor=descriptor,extra_features=plan_features);config=private_path(profile/'mod-selection.json');config.write_text(json.dumps(resolved,indent=2)+'\n',encoding='utf-8')
     settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else '[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n'
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
@@ -417,6 +421,8 @@ def run(args):
     if policy not in ('aot-with-residual','aot-only','reference'):
         raise ValueError('Unsupported runtime build selection')
     session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
+    plan_file=selected(packages,state['mods'],descriptor,launch/'mod-plan.json')
+    if plan_file:session['mod_plan']=str(plan_file.resolve())
     if descriptor['diagnostic_recording']:
         # AppImages are read-only. Keep recordings with writable player data,
         # including on Windows, instead of beside the installed executable.

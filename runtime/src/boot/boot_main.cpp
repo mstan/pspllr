@@ -1,3 +1,4 @@
+#include "../runtime/path_report.h"
 #include "boot_memory_controller.hpp"
 #include "boot_peripherals.hpp"
 #include "boot_system_control.hpp"
@@ -2553,11 +2554,23 @@ int run(Handoff handoff, const fs::path& output,
   std::cout << "{\"report\":" << json_string((output / "last_run_report.json").u8string())
             << ",\"stop_reason\":" << json_string(reason) << ",\"pc\":" << hex32(main.pc)
             << ",\"retired_instructions\":" << retired << "}\n";
+  PspllrPathReport::interpretedInstructions = retired;
   return reason == "instruction_budget" ? 3 : 2;
 }
 }  // namespace
 
 int main(int argc, char** argv) {
+  struct PathReport {
+    PathReport() { Write("startup"); }
+    ~PathReport() { Write("exit"); }
+    static void Write(const char *phase) {
+      std::cerr << "{\"schema\":\"pspllr.lle-path.v1\",\"phase\":\"" << phase
+        << "\",\"cpuPolicy\":\"lle\",\"nativeInstructions\":0,\"interpreterInstructions\":"
+        << PspllrPathReport::interpretedInstructions
+        << ",\"frameStages\":" << PspllrPathReport::frameRecord.JSON()
+        << ",\"frameSupport\":\"strict boot has no displayed-frame harness\"}\n";
+    }
+  } pathReport;
   std::optional<fs::path> output;
   Handoff handoff;
   const auto reject_image_output_aliases = [&]() {

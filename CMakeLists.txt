@@ -18,7 +18,10 @@ if(NOT PSPLLR_BUILD STREQUAL "lle")
   if(PSPLLR_BUILD_CACHE)
     list(APPEND _pspllr_cache_arguments --cache "${PSPLLR_BUILD_CACHE}")
   endif()
-  add_custom_target(pspllr-player ALL
+  include("${CMAKE_SOURCE_DIR}/cmake/psprecomp_target_roles.cmake")
+  include("${CMAKE_SOURCE_DIR}/cmake/psprecomp_policy_gates.cmake")
+  psprecomp_add_policy_gates()
+  psprecomp_add_generated_target(pspllr-player SHIPPING ALL
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/pspref/native_build.py"
       ${_pspllr_cache_arguments} --output "${CMAKE_BINARY_DIR}/app" --build "${PSPLLR_BUILD}"
     USES_TERMINAL VERBATIM)

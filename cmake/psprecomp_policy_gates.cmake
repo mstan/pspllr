@@ -1,15 +1,19 @@
 include_guard(GLOBAL)
 
 function(psprecomp_add_policy_gates)
-  set(_audit "${PROJECT_SOURCE_DIR}/cmake/audits/source_policy.py")
+  cmake_parse_arguments(ARG "" "ROOT" "" ${ARGN})
+  if(NOT ARG_ROOT)
+    set(ARG_ROOT "${PROJECT_SOURCE_DIR}")
+  endif()
+  set(_audit "${ARG_ROOT}/cmake/audits/source_policy.py")
 
   add_custom_target(psprecomp-stub-lint
-    COMMAND "${Python3_EXECUTABLE}" "${_audit}" stubs --root "${PROJECT_SOURCE_DIR}"
+    COMMAND "${Python3_EXECUTABLE}" "${_audit}" stubs --root "${ARG_ROOT}"
     COMMENT "Rejecting unfinished first-party implementation paths"
     VERBATIM)
 
   add_custom_target(psprecomp-purity-audit
-    COMMAND "${Python3_EXECUTABLE}" "${_audit}" purity --root "${PROJECT_SOURCE_DIR}"
+    COMMAND "${Python3_EXECUTABLE}" "${_audit}" purity --root "${ARG_ROOT}"
     COMMENT "Enforcing firmware/game hygiene and oracle separation"
     VERBATIM)
 
