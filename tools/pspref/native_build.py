@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build an owned PSP consumer with the shared quick toolchain and cache.
+"""Build an owned PSP consumer with the shared toolchain and cache.
 
 Original images stay external and read-only. Guest code is generated from
 them in the cache. The host is a pinned pristine upstream plus committed patches;
@@ -26,6 +26,13 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 PHASE_TIMINGS = []
+PROFILES = {'quick': ('Debug', '-Og -g0'), 'release': ('Release', '-O2 -g0 -DNDEBUG')}
+
+
+def profile_settings(profile):
+    """Engine-owned settings, shared by the runtime, launcher and dependencies."""
+    configuration,flags=PROFILES[profile]
+    return configuration,flags+' -fno-lto -fno-profile-generate -fno-profile-use'
 
 
 def phase(name, function, *args, **kwargs):
@@ -93,12 +100,12 @@ def tool(name, prefix):
         raise ValueError('Install the declared toolchain component: '+str(candidate))
     return candidate
 
-def quick_ffmpeg(source, cache, prefix, jobs):
+def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):
     from upstream_source import RUNTIME_REVISION
     compiler_version=subprocess.check_output([tool('gcc',prefix),'-dumpfullversion'],text=True).strip()
-    identity=hashlib.sha256((RUNTIME_REVISION+compiler_version).encode())
+    identity=hashlib.sha256((RUNTIME_REVISION+compiler_version+profile).encode())
     identity.update(inspect.getsource(quick_ffmpeg).encode())
-    output=cache/'dependencies'/('ffmpeg-mingw-quick-'+identity.hexdigest()[:16])
+    output=cache/'dependencies'/('ffmpeg-mingw-'+profile+'-'+identity.hexdigest()[:16])
     install=output/'install'
     stamp=install/'pspllr-quick-v2.txt'
     if stamp.is_file() and (install/'lib'/'libavcodec.a').is_file():return install
@@ -122,11 +129,11 @@ def quick_ffmpeg(source, cache, prefix, jobs):
         '--disable-debug','--disable-yasm','--disable-iconv','--disable-bzlib','--disable-lzma',
         '--disable-dxva2','--disable-d3d11va','--disable-vaapi','--disable-vdpau',
         '--disable-encoders','--disable-muxers','--disable-filters',
-        '--disable-everything','--optflags=-Og',
+        '--disable-everything','--optflags='+('-O2' if profile=='release' else '-Og'),
         '--enable-decoder=aac,atrac3,atrac3p,mp3,pcm_s16le,pcm_s8,h264,h263,h263p,mpeg2video',
         '--enable-demuxer=h264,mpegps,mpegvideo,avi,mp3,aac,oma,pcm_s16le,pcm_s8,wav',
         '--enable-parser=h264,aac,mpegaudio,mpegvideo',
-        '--extra-cflags=-Og -g0 -ffile-prefix-map='+source.resolve().as_posix()+'=/pspllr-source',
+        '--extra-cflags='+profile_settings(profile)[1]+' -ffile-prefix-map='+source.resolve().as_posix()+'=/pspllr-source',
         '--extra-ldflags=-static-libgcc']
     run([shell,'--noprofile','--norc',*config],cwd=output,env=env)
     # Upstream embeds its complete configure command and data directory in
@@ -141,7 +148,7 @@ def quick_ffmpeg(source, cache, prefix, jobs):
     make=prefix.parent/'usr'/'bin'/'make.exe'
     run([make,'-j'+str(jobs)],cwd=output,env=env)
     run([make,'install'],cwd=output,env=env)
-    stamp.write_text('PSPLLR quick MinGW, portable embedded configuration v2\n')
+    stamp.write_text('PSPLLR '+profile+' MinGW, portable embedded configuration v2\n')
     return install
 
 def main():
@@ -154,10 +161,14 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
+    p.add_argument('--profile',choices=tuple(PROFILES),default='quick',help='Shared build quality; releases require release')
+    p.add_argument('--package',type=Path,help='Release ZIP (Windows) or tar.gz (Linux); refuses a quick build')
     p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
     p.add_argument('--jobs',type=int,default=2)
     args=p.parse_args()
     if args.jobs<1:raise ValueError('jobs must be positive')
+    if args.package and (args.profile!='release' or args.build!='native'):
+        raise ValueError('Player packages require --profile release --build native')
     if args.title:args.title=args.title.resolve()
     if args.image:args.image=args.image.resolve()
     if args.nand:args.nand=args.nand.resolve()
@@ -179,14 +190,19 @@ def main():
 
 
 def build(args,cache):
+    configuration,optimization=profile_settings(args.profile)
+    profile_suffix='' if args.profile=='quick' else '-'+args.profile
+    if args.package:
+        from native_package import verify_release_sources
+        verify_release_sources(ENGINE,args.title,cache)
     if args.build=='lle':
-        build=cache/'lle';cmake=tool('cmake',args.toolchain)
-        flags='-Og -g0 -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
+        build=cache/('lle'+profile_suffix);cmake=tool('cmake',args.toolchain)
+        flags=optimization+' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
         flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
         flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
         run([cmake,'-S',ENGINE,'-B',build,'-G','Ninja',
-             '-DPSPLLR_BUILD=lle','-DCMAKE_BUILD_TYPE=Debug','-DBUILD_TESTING=OFF',
-             '-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
+             '-DPSPLLR_BUILD=lle','-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF','-DBUILD_TESTING=OFF',
+             '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
              '-DPSPRECOMP_BUILD_RUNTIME=ON','-DCMAKE_C_COMPILER='+str(tool('gcc',args.toolchain)),
              '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain))])
         run([cmake,'--build',build,'--target','psp-runtime','-j',args.jobs])
@@ -221,7 +237,13 @@ def build(args,cache):
     from pspllr_plans import emit_recipes
     plan_directory=phase('mod plan generation',emit_recipes,args.title,generation,cache,descriptor)
     # Identity contains source contents and commits, never build-machine paths.
-    fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+sha(generated)).encode())
+    fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+args.profile+sha(generated)).encode())
+    compiler_identity={}
+    for language,name in (('c','gcc'),('cxx','g++')):
+        compiler=tool(name,args.toolchain)
+        compiler_identity[language]={key:subprocess.check_output([compiler,option],text=True).strip()
+            for key,option in (('version','-dumpfullversion'),('target','-dumpmachine'))}
+    fingerprint.update(json.dumps(compiler_identity,sort_keys=True).encode())
     fingerprint.update(Path(json.loads(generation.read_text())['input_record']).read_bytes())
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
@@ -233,7 +255,7 @@ def build(args,cache):
     if args.title:fingerprint.update(args.title.read_bytes())
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
-    key=fingerprint.hexdigest();work=cache/'engine'/args.build
+    key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
     runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title))
     copy_changed(generated,runtime/'Core/MIPS/NativeXmbAot.inl')
     header_marker=work/'title-headers.json'
@@ -250,16 +272,18 @@ def build(args,cache):
     header_marker.write_text(json.dumps(sorted(headers))+'\n')
     from native_source import install_owned_sources
     install_owned_sources(ENGINE,runtime,game=bool(args.title))
-    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs) if os.name=='nt' else None
+    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs,args.profile) if os.name=='nt' else None
     build=work/'build';cmake=tool('cmake',args.toolchain)
-    flags='-Og -g0 -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
+    flags=optimization+' -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
     flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
     flags+=' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
     phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
-        '-DCMAKE_BUILD_TYPE=Debug','-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
-        '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else ''),
+        '-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
+        '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
+        '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
+        *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
         '-DCMAKE_C_COMPILER='+str(tool('gcc',args.toolchain)),
         '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain)),
         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
@@ -267,6 +291,7 @@ def build(args,cache):
         '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
         *(['-DFFMPEG_DIR='+str(ffmpeg)] if ffmpeg else []),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
         '-DPSPLLR_ENGINE_ROOT='+str(ENGINE),'-DPSPLLR_BUILD_ID='+key,
+        '-DPSPLLR_BUILD_PROFILE='+args.profile,'-DPSPLLR_OPTIMIZATION='+('-O2' if args.profile=='release' else '-Og'),
         '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
         '-DPSPLLR_INPUT_SHA256='+descriptor['input']['sha256'],
         '-DPSPLLR_STOP_ON_MISS='+('1' if args.build=='qa-stop-on-miss' else '0'),
@@ -277,16 +302,28 @@ def build(args,cache):
     phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
-        profile='quick',toolchain='mingw' if os.name=='nt' else 'gcc',upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
+        profile=args.profile,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
+        title_commit=(subprocess.check_output(['git','-C',str(args.title.parent),'rev-parse','HEAD'],text=True).strip() if args.title else None),
         guest_source_sha256=sha(generated),cache_key=key,generation={k:v for k,v in json.loads(generation.read_text()).items() if k!='input_record'},
         supersampling_supported=supersampling_supported)
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,profile=args.profile)
+    import pspllr_launcher as bridge
+    record['ui_commit']=bridge.REVISION
+    record['configured_profiles']={}
+    for component,tree in (('runtime',build),('launcher',cache/'ui'/('build-host'+profile_suffix))):
+        match=re.search(r'^CMAKE_BUILD_TYPE:STRING=(.*)$',(tree/'CMakeCache.txt').read_text(encoding='utf-8'),re.M)
+        if not match or match[1]!=configuration:raise ValueError('Configured build quality differs from the engine profile: '+component)
+        record['configured_profiles'][component]=match[1]
+    (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     if args.source_archive:
         phase('corresponding source output',corresponding_source,args.source_archive,runtime,ENGINE,args.title,record,
             compiler_source=HERE/'third_party/allegrex-compiler')
+    if args.package:
+        from native_package import package
+        phase('release packaging',package,args.package,output,build,ENGINE,args.title,cache)
     print('Shared launcher built:',launcher,flush=True)
 
 if __name__=='__main__':main()

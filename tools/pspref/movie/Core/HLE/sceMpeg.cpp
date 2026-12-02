@@ -187,10 +187,7 @@ void MpegContext::DoState(PointerWrap &p) {
 	auto s = p.Section("MpegContext", 6, 6);
 	if (!s)
 		return;
-	if (s >= 3)
-		Do(p, mpegwarmUp);
-	else
-		mpegwarmUp = 1000;
+	Do(p, mpegwarmUp);
 	DoArray(p, mpegheader, 2048);
 	Do(p, defaultFrameWidth);
 	Do(p, videoFrameCount);
@@ -217,27 +214,10 @@ void MpegContext::DoState(PointerWrap &p) {
 	Do(p, ignoreAvc);
 	Do(p, isAnalyzed);
 	Do<u32, StreamInfo>(p, streamMap);
-	if (s >= 4) {
-		Do(p, streamIgnoreMap);
-	} else if (p.mode == PointerWrap::MODE_READ) {
-		streamIgnoreMap.clear();
-		for (auto const &it : streamMap) {
-			if (it.second.type == MPEG_AVC_STREAM)
-				streamIgnoreMap[it.first] = ignoreAvc;
-			else if (it.second.type == MPEG_ATRAC_STREAM || it.second.type == MPEG_AUDIO_STREAM)
-				streamIgnoreMap[it.first] = ignoreAtrac;
-			else if (it.second.type == MPEG_PCM_STREAM)
-				streamIgnoreMap[it.first] = ignorePcm;
-			else
-				streamIgnoreMap[it.first] = false;
-		}
-	}
+	Do(p, streamIgnoreMap);
 	ringOwnership.VisitState([&](auto &value) { Do(p, value); });
 	if (p.mode == PointerWrap::MODE_READ && !ringOwnership.Valid()) p.SetError(PointerWrap::ERROR_FAILURE);
 	DoClass(p, mediaengine);
-	if (p.mode == p.MODE_READ) {
-		ringbufferNeedsReverse = s < 2;
-	}
 }
 
 static MpegContext *getMpegCtx(u32 mpegAddr) {
@@ -249,16 +229,7 @@ static MpegContext *getMpegCtx(u32 mpegAddr) {
 	if (found == g_mpegCtxs.end())
 		return nullptr;
 
-	MpegContext *res = found->second;
-	// Take this opportunity to upgrade savestates if necessary.
-	if (res->ringbufferNeedsReverse) {
-		auto ringbuffer = PSPPointer<SceMpegRingBuffer>::Create(res->mpegRingbufferAddr);
-		if (ringbuffer.IsValid()) {
-			ringbuffer->packetsAvail = ringbuffer->packets - ringbuffer->packetsAvail;
-		}
-		res->ringbufferNeedsReverse = false;
-	}
-	return res;
+	return found->second;
 }
 
 const std::map<u32, MpegContext *> &__MpegGetContexts() {

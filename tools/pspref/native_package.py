@@ -58,8 +58,8 @@ def stage_imports(binaries,toolchain):
             if source.is_dir():shutil.copytree(source,root/'third_party/mingw'/name,dirs_exist_ok=True,copy_function=copy_file)
 
 
-def build_launcher(engine, cache, toolchain):
-    from native_build import run,tool
+def build_launcher(engine, cache, toolchain, profile='quick'):
+    from native_build import run,tool,profile_settings
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
     git=shutil.which('git')
@@ -73,6 +73,7 @@ def build_launcher(engine, cache, toolchain):
         run([git,'-C',ui_source,'fetch','origin',bridge.REVISION])
         run([git,'-C',ui_source,'checkout','--detach',bridge.REVISION])
     identity=hashlib.sha256(bridge.REVISION.encode())
+    identity.update(profile.encode())
     for name in bridge.HOST_INPUTS:identity.update((engine/'tools/pspref'/name).read_bytes())
     identity.update(Path(__file__).read_bytes())
     identity.update(json.dumps(bridge.hash_provider_identity(git),sort_keys=True).encode())
@@ -83,7 +84,7 @@ def build_launcher(engine, cache, toolchain):
     host=ui_root/'host'
     for name in (engine/'tools/pspref/psp_launcher').iterdir():
         if name.is_file():copy_file(name,host/name.name)
-    build=ui_root/'build-host';stamp=build/'pspllr-build-input.txt';key=identity.hexdigest()
+    build=ui_root/('build-host' if profile=='quick' else 'build-host-'+profile);stamp=build/'pspllr-build-input.txt';key=identity.hexdigest()
     suffix='.exe' if os.name=='nt' else ''
     if (build/('pspllr_launcher'+suffix)).is_file() and stamp.is_file() and stamp.read_text().strip()==key:
         print('Reusing the shared PSP launcher build',flush=True)
@@ -102,17 +103,20 @@ def build_launcher(engine, cache, toolchain):
     shutil.copytree(exported,prepared,dirs_exist_ok=True,copy_function=copy_file)
     selected.write_text(name+'\n')
     cmake=tool('cmake',toolchain)
-    flags='-Og -g0 -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
+    configuration,optimization=profile_settings(profile)
+    flags=optimization+' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
     flags+=' -ffile-prefix-map='+engine.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'])
     run([cmake,'-S',host,'-B',build,'-G','Ninja',
          '-DPSPLLR_ENGINE_ROOT='+str(engine),
-         '-DPSPLLR_UI_SOURCE='+str(prepared),'-DCMAKE_BUILD_TYPE=Debug',
+         '-DPSPLLR_UI_SOURCE='+str(prepared),'-DCMAKE_BUILD_TYPE='+configuration,
+         '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
          '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
-         '-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
-         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else ''),
+         '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
+         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
+         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
          '-DCMAKE_PREFIX_PATH='+str(toolchain),'-DBUILD_TESTING=OFF'],env=env)
     run([cmake,'--build',build,'--target','pspllr_launcher','-j','2'],env=env)
     copy_file(prepared/'pspllr-ui.json',build/'third_party/recomp-ui/pspllr-ui.json')
@@ -120,11 +124,11 @@ def build_launcher(engine, cache, toolchain):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,profile='quick'):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
-    build=build_launcher(engine,cache,toolchain)
+    build=build_launcher(engine,cache,toolchain,profile)
     output.mkdir(parents=True,exist_ok=True)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. -]{0,79}',executable):
         raise ValueError('Invalid declared executable name')
@@ -149,7 +153,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
     stage_imports([output/launcher_name,native/('PSPLLR'+suffix)],toolchain)
     host=output/'tools/pspref'
-    for relative in ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','mods/catalog.json'):
+    for relative in ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','pspllr_inputs.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
     if plan_directory:shutil.copytree(plan_directory,output/'mods/plans',dirs_exist_ok=True,copy_function=copy_file)
     if title and descriptor.get('cover'):
@@ -164,10 +168,102 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
         if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
         if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
     else:
-        python=output/'python/bin/python3';python.parent.mkdir(parents=True,exist_ok=True)
-        python.write_text('#!/bin/sh\nexec /usr/bin/python3 "$@"\n',encoding='utf-8')
-        python.chmod(0o755)
+        from linux_package import stage as stage_linux
+        from native_build import tool
+        stage_linux(output,[output/launcher_name,native/('PSPLLR'+suffix)],tool('strip',toolchain))
+    licenses=output/'licenses';licenses.mkdir(exist_ok=True)
+    for name in ('notices','third_party'):
+        if (output/name).is_dir():shutil.copytree(output/name,licenses/name,dirs_exist_ok=True,copy_function=copy_file)
+    if (output/'python/LICENSE.txt').is_file():copy_file(output/'python/LICENSE.txt',licenses/'python/LICENSE.txt')
     return output/launcher_name
+
+
+def _default_commit(repository):
+    """Require fetched default-branch history and a pristine source checkout."""
+    repository=Path(repository)
+    def git(*arguments):
+        return subprocess.check_output(['git','-C',str(repository),*arguments],text=True).strip()
+    if git('status','--porcelain','--untracked-files=all'):
+        raise ValueError('Release sources must be clean: '+str(repository))
+    head=git('rev-parse','HEAD')
+    default=git('symbolic-ref','refs/remotes/origin/HEAD')
+    branch=default.removeprefix('refs/remotes/origin/')
+    subprocess.run(['git','-C',str(repository),'fetch','origin',branch],check=True)
+    result=subprocess.run(['git','-C',str(repository),'merge-base','--is-ancestor',head,default])
+    if result.returncode:
+        raise ValueError('Release source is outside the fetched default branch: '+str(repository))
+    return head
+
+
+def verify_release_sources(engine,title,cache,*,verify_ui=False):
+    """No release may depend on a dirty tree, side branch or mismatched pin."""
+    import tomllib
+    engine=Path(engine)
+    commit=_default_commit(engine)
+    identities={'engine_commit':commit,'title_commit':None}
+    if title:
+        title=Path(title);root=title.parent
+        identities['title_commit']=_default_commit(root)
+        manifest=tomllib.loads(title.read_text(encoding='utf-8'))
+        pins=re.findall(r'(?m)^\s*sha\s*=\s*"?([0-9a-f]{40})"?\s*$',
+            (root/manifest['engine']['pin_file']).read_text(encoding='utf-8'))
+        if len(pins)!=1:raise ValueError('Release title needs one declared engine SHA')
+        pin=pins[0]
+        link=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD:'+manifest['engine']['submodule']],text=True).strip()
+        if pin!=commit or link!=commit:
+            raise ValueError('Release engine checkout, gitlink and manifest pin must agree')
+    modules=subprocess.check_output(['git','-C',str(engine),'submodule','status','--recursive'],text=True)
+    if any(line and line[0]!=' ' for line in modules.splitlines()):
+        raise ValueError('Release submodules must be initialized at their tracked pins')
+    for line in modules.splitlines():
+        fields=line.split()
+        if len(fields)>1:_default_commit(engine/fields[1])
+    ui=Path(cache)/'ui/source'
+    if verify_ui:
+        if not ui.is_dir():raise ValueError('The pinned shared UI has not been built')
+        import pspllr_launcher as bridge
+        revision=subprocess.check_output(['git','-C',str(ui),'rev-parse','HEAD'],text=True).strip()
+        if revision!=bridge.REVISION:raise ValueError('Release UI cache differs from the tracked engine pin')
+        _default_commit(ui)
+        identities['ui_commit']=revision
+    return identities
+
+
+def package(archive,output,runtime_build,engine,title,cache):
+    """Archive a staged optimized player; a quick CMake tree is never accepted."""
+    import tarfile
+    import zipfile
+    archive,output=Path(archive),Path(output)
+    record=json.loads((output/'build.json').read_text(encoding='utf-8'))
+    if record.get('profile')!='release' or record.get('preset')!='native':
+        raise ValueError('Refusing to package a quick or QA build')
+    trees=[Path(runtime_build),Path(cache)/'ui/build-host-release']
+    for tree in trees:
+        contents=(tree/'CMakeCache.txt').read_text(encoding='utf-8')
+        if not re.search(r'^CMAKE_BUILD_TYPE:STRING=Release$',contents,re.M):
+            raise ValueError('Refusing to package a non-Release CMake tree: '+str(tree))
+        for language in ('C','CXX'):
+            match=re.search(r'^CMAKE_'+language+r'_FLAGS_RELEASE:STRING=(.*)$',contents,re.M)
+            if not match or '-O2' not in match[1] or '-Og' in match[1] or '-O0' in match[1]:
+                raise ValueError('Release compiler flags do not match the optimized engine profile')
+    identities=verify_release_sources(engine,title,cache,verify_ui=True)
+    if any(record.get(name)!=commit for name,commit in identities.items()):
+        raise ValueError('Staged release identities differ from their source checkouts')
+    if archive.exists():raise ValueError('Refusing to overwrite an existing package: '+str(archive))
+    files=sorted(name for name in output.rglob('*') if name.is_file())
+    for name in files:
+        relative=name.relative_to(output)
+        if name.is_symlink() or set(relative.parts)&{'.git','UserData','Launches','__pycache__'} or name.suffix.lower() in ('.iso','.chd','.cso','.pbp','.prx','.elf','.inl'):
+            raise ValueError('Private input, generated source or user data in player staging: '+str(relative))
+    archive.parent.mkdir(parents=True,exist_ok=True)
+    if os.name=='nt':
+        if archive.suffix.lower()!='.zip':raise ValueError('Windows packages use .zip')
+        with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as destination:
+            for name in files:destination.write(name,output.name+'/'+name.relative_to(output).as_posix())
+    else:
+        if not archive.name.endswith('.tar.gz'):raise ValueError('Linux packages use .tar.gz')
+        with tarfile.open(archive,'w:gz',compresslevel=6) as destination:
+            for name in files:destination.add(name,arcname=output.name+'/'+name.relative_to(output).as_posix(),recursive=False)
 
 
 def corresponding_source(output, runtime, engine, title, record, *, compiler_source):
@@ -180,7 +276,8 @@ def corresponding_source(output, runtime, engine, title, record, *, compiler_sou
     output=Path(output).resolve();output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as archive:
         for name in sorted(Path(runtime).rglob('*')):
-            if name.is_file():archive.write(name,'Source/runtime/'+name.relative_to(runtime).as_posix())
+            relative=name.relative_to(runtime).as_posix()
+            if name.is_file() and relative!='Core/MIPS/NativeXmbAot.inl':archive.write(name,'Source/runtime/'+relative)
         for repository,prefix in ((engine,'Source/engine'),*(([(Path(title).parent,'Source/title')] if title else []))):
             paths=subprocess.check_output(['git','-C',str(repository),'ls-files','-z'],text=True).split('\0')
             for relative in paths:

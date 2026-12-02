@@ -83,15 +83,27 @@
  }
 --- a/headless/Headless.cpp
 +++ b/headless/Headless.cpp
-@@ -3,2 +3,4 @@
+@@ -3,2 +3,5 @@
  #include "Core/PspllrTitleHooks.h"
 +#include "Core/PspllrModPlan.h"
 +#include "Core/PspllrPathReport.h"
++#include "Core/PspllrBuildConfig.h"
  // Headless version of PPSSPP, for testing using http://code.google.com/p/pspautotests/ .
-@@ -100,3 +102,4 @@
+@@ -100,3 +103,15 @@
      if (size < 0 || size >= (int)sizeof(report)) return false;
 -    std::fputs(report, stderr);
-+    const std::string complete=std::string(report,size-2)+",\"mods\":"+PspllrModPlan::ReportJSON()+"}\n";
++    // Guard rejections and absent compiled entries are different events.
++    // Page attempts are observed before interpretation; dispatches count handlers.
++    const std::string counters=",\"counterSemantics\":{"
++        "\"codeMisses\":\"compiled-word-guard-rejections; excludes absent entries\","
++        "\"unsupportedData\":\"native-data-admission-rejections; may retry\","
++        "\"fallbacks\":\"interpreter-instruction-dispatches, including absent entries\","
++        "\"fallbackAttemptsByPage\":\"pre-dispatch attempts grouped by physical PC page\"}";
++    const std::string quality=",\"buildQuality\":{\"profile\":\"" PSPLLR_BUILD_PROFILE
++        "\",\"optimization\":\"" PSPLLR_OPTIMIZATION "\",\"pgo\":false,\"lto\":false,"
++        "\"diagnosticRecordingSelected\":"+
++        std::string(PspllrMods::Get().diagnosticRecording ? "true" : "false")+"}";
++    const std::string complete=std::string(report,size-2)+counters+quality+",\"mods\":"+PspllrModPlan::ReportJSON()+"}\n";
 +    std::fputs(complete.c_str(), stderr);
      const char *configured = std::getenv("PSPLLR_CPU_REPORT");
 @@ -107,3 +110,3 @@

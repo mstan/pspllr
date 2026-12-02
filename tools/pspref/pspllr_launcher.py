@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-REVISION = '15c5e8fa0cd8500ecb712755f9d496e718f3efd4'
+REVISION = '8e64092ddb793be4e8ae3777a733c57e7053af90'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -27,7 +27,7 @@ HASH_FILES = ('LICENSE', 'cmake/RecompModHash.cmake',
               'include/recomp_mod/sha256.h', 'src/rmod_sha256.c')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -343,6 +343,7 @@ def outside_source_nand(profile, target, state):
 
 def run(args):
     from pspllr_mods import catalog, resolve_selection, migrate_selection
+    from pspllr_inputs import recalled_image, remember_image
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     unattended=getattr(args,'unattended',False)
     if unattended:
@@ -370,6 +371,7 @@ def run(args):
         if not state_path.exists():state.update(image=local.get('image',''),nand_source=local.get('nand',state['nand_source']))
     if args.nand: state['nand_source']=str(Path(args.nand).resolve())
     if args.image: state['image']=str(Path(args.image).resolve())
+    if not state['image']: state['image']=recalled_image(descriptor)
     if args.target=='xmb' and not state['image']: state['image']=str(Path(state['nand_source'])/'flash0/vsh/module/vshmain.prx')
     state['mods']=migrate_selection(state['mods'])
     available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
@@ -404,6 +406,7 @@ def run(args):
     os.replace(atomic,state_path)
     if action!=0:return dict(status='settings-saved',launched=False)
     image=admit_image(state['image'],descriptor);expected=descriptor['input']['sha256']
+    remember_image(image,descriptor)
     memstick=private_path(state['memstick']);memstick.mkdir(parents=True,exist_ok=True)
     nand=private_path(profile/'nand')
     if not nand.exists():
