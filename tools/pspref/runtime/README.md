@@ -39,6 +39,11 @@ instructions use the cached portable IR tier, with a counted interpreter fallbac
 CPU/filesystem boundaries; the adapter is `Core/PspllrModPlan.cpp`.
 See `docs/MOD-PLANS.md` for packages, guards and report fields.
 
+The native pipeline installs movie sources from `tools/pspref/movie`, the same
+authoritative files used by the legacy generator. They are not duplicated in
+the host patch series. Linux adaptation operates on that source map before
+writing changed files into the build export.
+
 `-SourceArchive` produces corresponding source from the prepared runtime and
 committed engine/title recipe. Do not include the input-generation cache in a
 release. Original images and firmware files are not player package contents.

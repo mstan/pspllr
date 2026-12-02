@@ -139,3 +139,19 @@ def materialize(engine, upstream, cache, work, *, game=False):
     for name in mod_files:copy_changed(engine/'external/recomp-mod-core'/name,runtime/'ext/recomp-mod-core'/name)
     copy_changed(engine/'runtime/src/runtime/path_report.h',runtime/'Core/PspllrPathReport.h')
     return runtime
+
+
+def install_owned_sources(engine, runtime, *, game):
+    """One authoritative movie source set for native and legacy build paths."""
+    files={}
+    if game:
+        from pspllr_movie import FILES
+        files={name:(engine/'tools/pspref/movie'/name).read_bytes() for name in FILES}
+    if os.name!='nt':
+        import pspllr_linux
+        files['Core/PspllrMods.h']=(engine/'tools/pspref/mods/PspllrMods.h').read_bytes()
+        files=pspllr_linux.apply(files,runtime)
+    for name,data in files.items():
+        target=runtime/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        if not target.is_file() or target.read_bytes()!=data:target.write_bytes(data)

@@ -623,15 +623,14 @@ bool MediaEngine::setVideoStream(int streamNum, bool force) {
 	return true;
 }
 
-bool MediaEngine::setAudioStream(int streamNum) {
+void MediaEngine::setAudioStream(int streamNum) {
 	if (m_audioStream == streamNum)
-		return true;
+		return;
 
 	m_audioStream = streamNum;
 	if (m_demux) {
 		m_demux->setAudioChannel(streamNum);
 	}
-	return true;
 }
 
 bool MediaEngine::setVideoDim(int width, int height)
@@ -776,7 +775,7 @@ int MediaEngine::preparePspllrAtracAu(u32 address,u32 es,s64 *pts,u32 *bytes) {
   m_pdata->pop_front(sector.data(),(int)sector.size());
   if(!movie.Append(sector)) return -1;
  }
- if(movie.audioParser.queued_units()==0) return 1; // No access unit yet: caller retains the pending input (distinct from EOF).
+ if(movie.audioParser.queued_units()==0) return 1; // Temporary drain, not EOF.
  if(!movie.AcquireAudio(address,es)) return -1;
  auto &unit=movie.activeAudio;
  const size_t size=unit->header.size()+unit->coded.size();
@@ -818,7 +817,7 @@ int MediaEngine::preparePspllrAvcAu(u32 auAddress,u32 es,s64 *pts,s64 *dts,u32 *
   m_pdata->pop_front(sector.data(),(int)sector.size());
   if(!movie.Append(sector)) return -1;
  }
- if(movie.parser.empty()) return 1; // Producer has no complete frame yet; retain pending input rather than reporting EOS.
+ if(movie.parser.empty()) return 1; // Temporary producer drain, never guessed EOS.
  if(!movie.AcquireVideo(auAddress,es)) return -1;
  *pts=movie.active->pts_90khz;*dts=movie.active->dts_90khz;
  *size=(u32)movie.active->elementary_stream.size();return 0;
@@ -941,7 +940,7 @@ bool MediaEngine::stepVideo(int videoPixelMode, bool skipFrame) {
 				}
 				if (m_pFrameRGB && !skipFrame) {
 					updateSwsFormat(videoPixelMode);
-					// The allocated RGB row stride is m_desWidth; retain that stride across format changes.
+					// TODO: Technically we could set this to frameWidth instead of m_desWidth for better perf.
 					// Update the linesize for the new format too.  We started with the largest size, so it should fit.
 					m_pFrameRGB->linesize[0] = getPixelFormatBytes(videoPixelMode) * m_desWidth;
 

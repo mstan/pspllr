@@ -73,7 +73,7 @@ FAKE_SUCCESS_BODY = re.compile(
 
 COMMENTED_FAKE_SUCCESS = re.compile(
     r"return\s+(?:0|1|true|false|nullptr|NULL|SCE_OK)\s*;"
-    r"[ \t]*(?://|/\*)[^\n]*(?:success|ignore|temporary|fake)",
+    r"\s*(?://|/\*)[^\n]*(?:success|ignore|temporary|fake)",
     re.IGNORECASE,
 )
 
@@ -91,6 +91,7 @@ RESTRICTED_NAMES = (
 )
 ORACLE_REFERENCE = re.compile(r"(?:ppsspp|jpcsp|libretro)", re.IGNORECASE)
 DEV_ORACLE_CMAKE_ROOT = PurePosixPath("tools/pspref")
+GIT_COMMAND_TIMEOUT_SECONDS = 60.0
 
 
 class AuditConfigurationError(RuntimeError):
@@ -107,7 +108,11 @@ class FileRecord:
 
 def _run_git_process(command: list[str], **kwargs: object) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(command, **kwargs)
+        return subprocess.run(command, timeout=GIT_COMMAND_TIMEOUT_SECONDS, **kwargs)
+    except subprocess.TimeoutExpired as error:
+        raise AuditConfigurationError(
+            f"git command timed out after {GIT_COMMAND_TIMEOUT_SECONDS:g}s: {' '.join(command)}"
+        ) from error
     except OSError as error:
         raise AuditConfigurationError(f"cannot run git: {error}") from error
 
@@ -374,11 +379,11 @@ def purity_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
             in_shipping_source = bool(path.parts) and path.parts[0] in {"runtime", "recompiler"}
             if (is_cmake and not in_dev_oracle_cmake) or in_shipping_source:
                 text = data.decode("utf-8", "replace")
-                match = ORACLE_REFERENCE.search(text)
-                if match:
+                for match in ORACLE_REFERENCE.finditer(text):
                     line = text.count("\n", 0, match.start()) + 1
+                    column = match.start() - text.rfind("\n", 0, match.start())
                     failures.append(
-                        f"{rendered}:{line} ({source}): external oracle identifier in shipping/all-CMake surface"
+                        f"{rendered}:{line}:{column} ({source}): external oracle identifier in shipping/all-CMake surface"
                     )
     return failures
 
@@ -387,7 +392,7 @@ def _production_source(record: FileRecord) -> bool:
     path = record.path
     if path == SELF_RELATIVE or not path.parts:
         return False
-    if path.parts[0] in {"tests", "docs", "generated"} or (path.suffix == ".py" and (path.name.startswith("test_") or path.name.endswith("_test.py"))):
+    if path.parts[0] in {"tests", "docs", "generated"}:
         return False
     return path.name in SOURCE_NAMES or path.suffix.casefold() in SOURCE_SUFFIXES
 
@@ -411,19 +416,19 @@ def stub_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
                         body = list(node.body)
                         if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
                             body = body[1:]
-                        if len(body) == 1 and isinstance(body[0], ast.Pass):
-                            failures.append(f"{record.path}:{body[0].lineno} ({source}): empty Python implementation")
+                        if not body or (len(body) == 1 and (isinstance(body[0], ast.Pass) or
+                                isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and body[0].value.value is Ellipsis)):
+                            failures.append(f"{record.path}:{body[0].lineno if body else node.lineno} ({source}): empty Python implementation")
             for label, pattern in UNFINISHED_PATTERNS:
-                match = pattern.search(text)
-                if match:
+                for match in pattern.finditer(text):
                     line = text.count("\n", 0, match.start()) + 1
-                    failures.append(f"{record.path}:{line} ({source}): {label}")
+                    column = match.start() - text.rfind("\n", 0, match.start())
+                    failures.append(f"{record.path}:{line}:{column} ({source}): {label}")
             if (
                 (record.path.name == "CMakeLists.txt" or record.path.suffix.casefold() == ".cmake")
                 and record.path not in CUSTOM_TARGET_IMPLEMENTATIONS
             ):
-                direct_custom = re.search(r"\badd_custom_target\s*\(", text, re.IGNORECASE)
-                if direct_custom:
+                for direct_custom in re.finditer(r"\badd_custom_target\s*\(", text, re.IGNORECASE):
                     line = text.count("\n", 0, direct_custom.start()) + 1
                     failures.append(
                         f"{record.path}:{line} ({source}): direct custom target bypasses "
@@ -435,10 +440,10 @@ def stub_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
                     ("named unconditional fake-success body", FAKE_SUCCESS_BODY),
                     ("commented unconditional fake-success return", COMMENTED_FAKE_SUCCESS),
                 ):
-                    match = pattern.search(text)
-                    if match:
+                    for match in pattern.finditer(text):
                         line = text.count("\n", 0, match.start()) + 1
-                        failures.append(f"{record.path}:{line} ({source}): {label}")
+                        column = match.start() - text.rfind("\n", 0, match.start())
+                        failures.append(f"{record.path}:{line}:{column} ({source}): {label}")
     return failures
 
 

@@ -47,3 +47,17 @@ time is not added to wall time. These are coarse partitions, not GPU timings
 or per-provider measurements. No recording or framebuffer readback is enabled
 by these counters. Strict LLE boot reports its interpreted instruction count
 and explicitly reports that it has no displayed-frame harness.
+
+Bad or incompatible installed packages are skipped individually and listed as
+disabled notices on Mods. Their saved selections are ignored, so a broken or
+removed package cannot prevent the menu opening. Static write, hook and overlay
+conflicts appear before Play; turn one conflicting plan off. RAM and image
+aliases claim the same physical bytes. Indirect targets are also checked when
+guest memory becomes available, with the application-time guard retained for
+targets whose pointers change later.
+
+The report's `fallbackAttemptsByPage` lists interpreter dispatch attempts in
+4 KiB guest-RAM pages, plus a count outside that range. It uses a bounded array
+and the existing dispatch callback, with no per-instruction allocation or
+recording. The counts identify changed executed routes; they are not a timing
+measurement or an optimization claim.

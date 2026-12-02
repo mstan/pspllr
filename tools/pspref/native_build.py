@@ -248,12 +248,8 @@ def build(args,cache):
         if not target.is_file() or target.read_bytes()!=data:
             target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
     header_marker.write_text(json.dumps(sorted(headers))+'\n')
-    if os.name!='nt':
-        import pspllr_linux
-        adapted=pspllr_linux.apply({'Core/PspllrMods.h':(ENGINE/'tools/pspref/mods/PspllrMods.h').read_bytes()},runtime)
-        for name,data in adapted.items():
-            target=runtime/name
-            if not target.is_file() or target.read_bytes()!=data:target.write_bytes(data)
+    from native_source import install_owned_sources
+    install_owned_sources(ENGINE,runtime,game=bool(args.title))
     ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs) if os.name=='nt' else None
     build=work/'build';cmake=tool('cmake',args.toolchain)
     flags='-Og -g0 -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'

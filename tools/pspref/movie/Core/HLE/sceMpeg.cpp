@@ -184,7 +184,7 @@ MpegContext::~MpegContext() {
 	delete mediaengine;
 }
 void MpegContext::DoState(PointerWrap &p) {
-	auto s = p.Section("MpegContext", 5, 5);
+	auto s = p.Section("MpegContext", 6, 6);
 	if (!s)
 		return;
 	if (s >= 3)
@@ -205,8 +205,6 @@ void MpegContext::DoState(PointerWrap &p) {
 	Do(p, mpegStreamSize);
 	Do(p, mpegFirstTimestamp);
 	Do(p, mpegLastTimestamp);
-	Do(p, mpegFirstDate);
-	Do(p, mpegLastDate);
 	Do(p, mpegRingbufferAddr);
 	DoArray(p, esBuffers, MPEG_DATA_ES_BUFFERS);
 	Do(p, avc);
@@ -345,10 +343,6 @@ static bool PspllrRingFree(MpegContext *ctx, u32 ringAddr, SceMpegRingBuffer &ri
  return true;
 }
 
-static u32 convertTimestampToDate(u32 ts) {
-	return ts;  // TODO
-}
-
 static u32 getMpegVersion(u32 mpegRawVersion) {
 	switch (mpegRawVersion) {
 		case PSMF_VERSION_0012: return MPEG_VERSION_0012;
@@ -367,8 +361,6 @@ static void AnalyzeMpeg(const u8 *buffer, u32 validSize, MpegContext *ctx) {
 	ctx->mpegStreamSize = bswap32(*(u32_le*)(buffer + PSMF_STREAM_SIZE_OFFSET));
 	ctx->mpegFirstTimestamp = getMpegTimeStamp(buffer + PSMF_FIRST_TIMESTAMP_OFFSET);
 	ctx->mpegLastTimestamp = getMpegTimeStamp(buffer + PSMF_LAST_TIMESTAMP_OFFSET);
-	ctx->mpegFirstDate = convertTimestampToDate(ctx->mpegFirstTimestamp);
-	ctx->mpegLastDate = convertTimestampToDate(ctx->mpegLastTimestamp);
 	ctx->mpegwarmUp = 0;
 	ctx->avc.avcDetailFrameWidth = (*(u8*)(buffer + 142)) * 0x10;
 	ctx->avc.avcDetailFrameHeight = (*(u8*)(buffer + 143)) * 0x10;

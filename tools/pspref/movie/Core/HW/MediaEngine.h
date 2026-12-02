@@ -90,8 +90,8 @@ public:
 	bool seekTo(s64 timestamp, int videoPixelMode);
 
 	bool setVideoStream(int streamNum, bool force = false);
-	// TODO: Return false if the stream doesn't exist.
-	bool setAudioStream(int streamNum);
+	// Registration can select a channel before its PES data arrives.
+	void setAudioStream(int streamNum);
 
 	u8 *getFrameImage();
 	int getRemainSize();

@@ -244,22 +244,27 @@ def catalog_text(target, state, cover='', descriptor=None, extra_features=()):
           'input '+str(SOURCES.index(state['input']['source']))+' '+str(state['input']['gamepad_index']),
           'controller '+' '.join(hx(state['input'].get(k,'')) for k in ('controller_guid','controller_path','controller_name')),
           'cover '+hx(cover)]
+    conflict_rows=[]
     for feature in catalog(target,descriptor,extra_features)['features']:
         saved=state.get('mods',{}).get(feature['id'],{})
         rows.append('feature '+' '.join([hx(feature['id']),hx(feature['title']),hx(feature['description']),str(int(saved.get('enabled',feature['enabled_by_default'])))]))
+        if '_status' in feature:
+            rows.append('status '+' '.join((hx(feature['id']),hx(feature['_status']),str(int(feature.get('_notice',False))))))
+        for other in feature.get('_conflicts',[]):
+            if feature['id']<other:conflict_rows.append('conflict '+hx(feature['id'])+' '+hx(other))
         for option in feature['options']:
             value=saved.get('options',{}).get(option['id'],option['default'])
             rows.append('option '+' '.join(hx(str(x)) for x in [feature['id'],option['id'],option.get('label',option['id'].title()),value,option['default']]))
             for choice in option['choices']:
                 rows.append('choice '+' '.join(hx(str(x)) for x in [feature['id'],option['id'],choice['value'],choice['label']]))
-    return '\n'.join(rows+['end',''])
+    return '\n'.join(rows+conflict_rows+['end',''])
 
 
 def read_result(path,target,descriptor=None,extra_features=()):
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
     from pspllr_mods import catalog, resolve_selection
     path=Path(path)
-    if path.stat().st_size>65536: raise ValueError('Oversized launcher result')
+    if path.stat().st_size>262144: raise ValueError('Oversized launcher result')
     lines=path.read_text(encoding='utf-8').splitlines()
     if lines[:1]!=['pspllr-launcher-result 1'] or lines[-1:]!=['end']: raise ValueError('Invalid launcher result schema')
     features={x['id']:x for x in catalog(target,descriptor,extra_features)['features']};state={'mods':{}};seen=set();controller={}
@@ -337,7 +342,7 @@ def outside_source_nand(profile, target, state):
 
 
 def run(args):
-    from pspllr_mods import resolve_selection, migrate_selection
+    from pspllr_mods import catalog, resolve_selection, migrate_selection
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     unattended=getattr(args,'unattended',False)
     if unattended:
@@ -351,7 +356,7 @@ def run(args):
     from pspllr_plans import discover,selected
     package_root=Path(args.descriptor).absolute().parent if getattr(args,'descriptor',None) else Path(args.launcher).absolute().parent
     packages=discover(package_root,profile,descriptor)
-    plan_features=[value['feature'] for _,value in packages.values()]
+    plan_features=packages.features()
     state_path=private_path(profile/'launcher-state.json')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
     if state_path.exists():
@@ -367,6 +372,9 @@ def run(args):
     if args.image: state['image']=str(Path(args.image).resolve())
     if args.target=='xmb' and not state['image']: state['image']=str(Path(state['nand_source'])/'flash0/vsh/module/vshmain.prx')
     state['mods']=migrate_selection(state['mods'])
+    available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
+    notices={f['id'] for f in plan_features if f.get('_notice')}
+    state['mods']={k:v for k,v in state['mods'].items() if k in available and k not in notices}
     outside_source_nand(profile,args.target,state)
     if type(state['audio_enabled']) is not bool or type(state['volume']) is not int or not 0<=state['volume']<=100: raise ValueError('Invalid persisted audio')
     # The input can change in the picker. Keep this transient exchange outside
@@ -388,6 +396,7 @@ def run(args):
         if completed.returncode: raise ValueError('Shared PSP launcher failed; native consumer was not started')
         state=read_result(result_file,args.target,descriptor,plan_features)
     action=state.pop('action')
+    state['mods']={k:v for k,v in state['mods'].items() if k not in notices}
     outside_source_nand(profile,args.target,state)
     profile.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=profile,prefix='launcher-state-',suffix='.tmp',delete=False) as stream:
