@@ -186,6 +186,7 @@ def check(args):
     ui_record = read_json(package / 'third_party/recomp-ui/pspllr-ui.json') if package else {}
     lineage.extend([('package source identities not supplied', bool(record) and bool(ui_record)),
                     ('package engine is outside default history', ancestor(args.engine, record.get('engine_commit'), engine_default)),
+                    ('package title source is missing or outside default history', ancestor(args.title, record.get('title_commit'), default_ref(args.title))),
                     ('package UI is outside master', ancestor(args.ui, ui_record.get('revision'), 'origin/master'))])
     row(1, lineage, f'{P}pspllr_launcher.py REVISION={ui_pin}; ' + '; '.join(dep_notes) + '; package build.json/UI receipt')
 

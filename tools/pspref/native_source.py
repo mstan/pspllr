@@ -124,7 +124,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
                 normalized.parent.mkdir(parents=True,exist_ok=True)
                 normalized.write_bytes(patch.read_bytes().replace(b'\r\n',b'\n'))
                 patch=normalized
-            run(['git', 'apply', '--whitespace=nowarn', *(['--unidiff-zero'] if name=='0004-runtime-mod-plans.patch' else []), patch], cwd=runtime)
+            run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
     for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp'):

@@ -1,6 +1,10 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1844 +1844,6 @@
+@@ -1840,5 +1840,10 @@
+   "${CMAKE_CURRENT_SOURCE_DIR}/Windows/win-version.h" @ONLY)
+ 
+ if(PSPLLR_HAS_TITLE_HOOKS AND TARGET PPSSPPHeadless)
+   target_sources(PPSSPPHeadless PRIVATE Core/PspllrConsumerHooks.cpp)
  endif()
 +
 +# Shared runtime plan transactions; pinned source exported without modification.
@@ -9,19 +13,39 @@
 +target_link_libraries(Core recomp-mod-core::core)
 --- a/Core/MIPS/IR/IRFrontend.h
 +++ b/Core/MIPS/IR/IRFrontend.h
-@@ -101,3 +101,3 @@
+@@ -97,11 +97,11 @@
+ 	// Returns true if a loaded state means blocks compiled before it can't run any more.
+ 	bool DoState(PointerWrap &p);
+ 	bool UpdateFCR31(u32 fcr31);  // returns true if the block cache needs clearing
+ 	bool CheckRounding(u32 blockAddress);  // returns true if we need a do-over
  
 -	void DoJit(u32 em_address, std::vector<IRInst> &instructions, u32 &mipsBytes);
 +	void DoJit(u32 em_address, std::vector<IRInst> &instructions, u32 &mipsBytes, u32 instructionLimit = 0);
  
+ 	void EatPrefix() override {
+ 		js.EatPrefix();
+ 	}
+ 
 --- a/Core/MIPS/IR/IRFrontend.cpp
 +++ b/Core/MIPS/IR/IRFrontend.cpp
-@@ -319,3 +319,3 @@
+@@ -315,11 +315,11 @@
+ 
+ MIPSOpcode IRFrontend::GetOffsetInstruction(int offset) {
+ 	return ReadOp(GetCompilerPC() + 4 * offset);
+ }
  
 -void IRFrontend::DoJit(u32 em_address, std::vector<IRInst> &instructions, u32 &mipsBytes) {
 +void IRFrontend::DoJit(u32 em_address, std::vector<IRInst> &instructions, u32 &mipsBytes, u32 instructionLimit) {
  	js.cancel = false;
-@@ -345,2 +345,10 @@
+ 	js.blockStart = em_address;
+ 	js.compilerPC = em_address;
+ 	js.downcountAmount = 0;
+ 	js.compiling = true;
+@@ -341,10 +341,18 @@
+ 		MIPSOpcode inst = IsMediaEngine() ? ReadOp(GetCompilerPC()) : ReadExecutedOp(GetCompilerPC());
+ 		js.downcountAmount += MIPSGetInstructionCycleEstimate(inst);
+ 		MIPSCompileOp(inst, this);
+ 		js.compilerPC += 4;
  		js.numInstructions++;
 +        // A patched instruction returns to the normal AOT dispatcher rather
 +        // than consuming neighbouring title hook bodies in a long IR block.
@@ -32,64 +56,152 @@
 +            js.compiling = false;
 +        }
  	}
+ 
+ 	if (js.cancel) {
+ 		// Clear the instructions to signal this was not compiled.
+ 		ir.Clear();
 --- a/Core/MIPS/MIPSTables.cpp
 +++ b/Core/MIPS/MIPSTables.cpp
-@@ -1 +1,2 @@
+@@ -1,5 +1,6 @@
 +#include "Core/PspllrModPlan.h"
  #include "Core/PspllrBuildConfig.h"
-@@ -1286,2 +1287,3 @@
+ // Copyright (c) 2012- PPSSPP Project.
+ 
+ // This program is free software: you can redistribute it and/or modify
+ // it under the terms of the GNU General Public License as published by
+@@ -1282,10 +1283,11 @@
+ static void RunUntilDowncountZeroFast(MIPSState *mips) {
+ 	while (mips->downcount >= 0 && coreState == CORE_RUNNING_CPU) {
+ 		// Run to the end of what the IR cores would run as one block.
+ 		IRBlockState block;
  		while (true) {
 +			if (PspllrModPlan::hasChangedCode && PspllrModPlan::TryPatchedIR(mips)) break;
  			const auto native=NativeXmbAot::Run(mips,block,false);
-@@ -1299,2 +1301,3 @@
+ 			if (native.stopped) return;
+ 			if (native.executed) { if (native.ended) break; continue; }
+ 
+ 			const u32 pc = mips->pc;
+@@ -1295,10 +1297,11 @@
+ 			}
+ 			const MIPSOpcode op = ReadExecutedOp(*mips->space, pc);
+ 
+ 			if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
  			const bool wasInDelaySlot = mips->inDelaySlot;
 +			PspllrModPlan::Interpreted(pc,false);
  			NativeXmbProfile::Instruction(mips, pc, op.encoding);
-@@ -1387,2 +1390,3 @@
+ 			const int cycles = ExecInstruction(mips, op);
+ 			if (cycles >= 0) ++PspllrCpuPolicy::interpreterDispatches;
+ 			if (cycles < 0) {
+ 				// Not a recognized instruction (invalid encoding, or an unimplemented kernel-mode only instruction
+@@ -1383,10 +1386,11 @@
+ 
+ static inline void InterpretInstruction(MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) {
+ 	if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
+ 	if (instr && instr->interpret) {
  		++PspllrCpuPolicy::interpreterDispatches;
 +        if (PspllrModPlan::InPatchedIR()) PspllrModPlan::Interpreted(mips->pc,true);
  		instr->interpret(mips, op);
-@@ -1436,2 +1440,3 @@
+ 	} else {
+ 		Core_ExecException(mips->pc, mips->pc, ExecExceptionType::ILLEGAL);
+ 	}
+ }
+@@ -1432,10 +1436,11 @@
+ 	while (mips->downcount >= 0 && coreState == CORE_RUNNING_CPU) {
+ 		// Run to the end of what the IR cores would run as one block. Don't stop in a delay slot!
+ 		// Well, unless we hit a memcheck in one, of course.
+ 		IRBlockState block;
  		while (true) {
 +			if (PspllrModPlan::hasChangedCode && PspllrModPlan::TryPatchedIR(mips)) break;
  			const auto native=NativeXmbAot::Run(mips,block,true);
-@@ -1472,2 +1477,3 @@
+ 			if (native.stopped) return;
+ 			if (native.executed) { if (native.ended) break; continue; }
+ 
+ 			const u32 pc = mips->pc;
+@@ -1468,10 +1473,11 @@
+ 				return;
+ 			}
+ 
+ 			if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
  			const bool wasInDelaySlot = mips->inDelaySlot;
 +			PspllrModPlan::Interpreted(pc,false);
  			NativeXmbProfile::Instruction(mips, pc, op.encoding);
+ 			InterpretInstruction(mips, instr, op);
+ 			mips->downcount -= GetInstructionCycleEstimate(instr);
+ 
+ 			// The reason we have to check this is the delay slot hack in Int_Syscall.
 --- a/GPU/Common/DrawEngineCommon.cpp
 +++ b/GPU/Common/DrawEngineCommon.cpp
-@@ -1047,3 +1047,5 @@
+@@ -1043,11 +1043,13 @@
+ 			}
+ 		} else {
+ 			// Decode the verts (and at the same time apply morphing/skinning). Simple.
+ 			const u8 *startPos = (const u8 *)dv.verts + indexLowerBound * dec->VertexSize();
  			dec->DecodeVerts(decodedPos, startPos, &dv.uvScale, count);
 +#if PSPLLR_HAS_TITLE_HOOKS
              PspllrTitleHooks::Decoded(dec, startPos, count, decodedPos, stride);
 +#endif
  		}
+ 		numDecodedVerts += count;
+ 	}
+ 	numDecodedVerts_ = numDecodedVerts;
+ 	decodeVertsCounter_ = i;
 --- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
 +++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
-@@ -273,1 +273,3 @@
+@@ -268,11 +268,13 @@
+         auto &j = req.Respond();
+         j.writeBool("enabled",enabled);
+         j.writeFloat("nativeInstructions",(double)NativeXmbAot::instructions);
+         j.writeFloat("nativeUnsupportedData",(double)NativeXmbAot::unsupportedData);
+         j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);
 +#if PSPLLR_HAS_TITLE_HOOKS
          PspllrTitleHooks::Report(j);
 +#endif
+         j.writeBool("scalarJobsUsed",NativeXmbAot::scalarJobsUsed);
+         j.writeString("cpuPolicy",PspllrCpuPolicy::name);
+         j.writeFloat("interpreterDispatches",(double)PspllrCpuPolicy::interpreterDispatches);
+         j.writeBool("aotCoverageRejected",PspllrCpuPolicy::rejected);
+         j.writeBool("cpuBackendRejected",PspllrCpuPolicy::backendRejected);
 --- a/Core/Debugger/WebSocket/GameSubscriber.cpp
 +++ b/Core/Debugger/WebSocket/GameSubscriber.cpp
-@@ -1 +1,2 @@
+@@ -1,5 +1,6 @@
 +#include "Core/PspllrModPlan.h"
  // Copyright (c) 2018- PPSSPP Project.
-@@ -84,2 +85,4 @@
+ 
+ // This program is free software: you can redistribute it and/or modify
+ // it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 2.0 or later versions.
+@@ -80,10 +81,12 @@
+     json.writeBool("sceneAspectConsumed", applied.sceneAspectConsumed);
+     json.writeFloat("sceneAspect", applied.sceneAspect);
+     json.writeString("modIdentity", PspllrMods::Identity());
+     json.writeInt("internalResolution", view.selection.internalResolution);
      json.writeInt("supersampling", view.selection.supersampling);
 +    std::string runtimeMods;Core_RunOnCPUThread([&]{runtimeMods=PspllrModPlan::ReportJSON();});
 +    json.writeString("runtimeMods",runtimeMods);
  }
+ 
+ namespace {
+ 
+ // Filled in by the savestate callback, on the emu thread.
 --- a/headless/Headless.cpp
 +++ b/headless/Headless.cpp
-@@ -3,2 +3,5 @@
+@@ -1,8 +1,11 @@
+ #include "Core/PspllrPlaytest.h"
+ #include "Core/PspllrMods.h"
  #include "Core/PspllrTitleHooks.h"
 +#include "Core/PspllrModPlan.h"
 +#include "Core/PspllrPathReport.h"
 +#include "Core/PspllrBuildConfig.h"
  // Headless version of PPSSPP, for testing using http://code.google.com/p/pspautotests/ .
-@@ -100,3 +103,15 @@
+ // See headless/README.md.
+ // To build on non-windows systems, just run CMake in the SDL directory, it will build both a normal ppsspp and the headless version.
+ //
+ // Example command line to run a test in the VS debugger (useful to debug failures):
+@@ -96,18 +99,30 @@
+         (unsigned long long)NativeXmbAot::codeMisses,
+         (unsigned long long)NativeXmbAot::unsupportedData,
+         PspllrCpuPolicy::rejected ? "true" : "false",
+         PspllrCpuPolicy::backendRejected ? "true" : "false", PspllrCpuPolicy::rejectedPC);
      if (size < 0 || size >= (int)sizeof(report)) return false;
 -    std::fputs(report, stderr);
 +    // Guard rejections and absent compiled entries are different events.
@@ -106,60 +218,148 @@
 +    const std::string complete=std::string(report,size-2)+counters+quality+",\"mods\":"+PspllrModPlan::ReportJSON()+"}\n";
 +    std::fputs(complete.c_str(), stderr);
      const char *configured = std::getenv("PSPLLR_CPU_REPORT");
-@@ -107,3 +110,3 @@
+     if (!configured || !*configured) return !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;
+     std::string path(configured);
+     if (!std::strcmp(phase, "startup")) path += ".startup.json";
+     FILE *out = File::OpenCFile(Path(path), "wb");
      if (!out) return false;
 -    const bool written = std::fwrite(report, 1, size, out) == (size_t)size;
 +    const bool written = std::fwrite(complete.data(), 1, complete.size(), out) == complete.size();
      const bool closed = std::fclose(out) == 0;
-@@ -630,2 +633,3 @@
+     return written && closed && !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;
+ }
+ 
+ 
+@@ -626,10 +641,11 @@
+ 		PSP_Shutdown(true);
+ 		return false;
+ 	}
+ 
  	System_Notify(SystemNotification::BOOT_DONE);
 +	PspllrModPlan::BootLoaded();
  	PspllrWindow::Show();
-@@ -700,2 +704,3 @@
+ 
+ 	PSP_UpdateDebugStats((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::DEBUG_STATS || g_Config.bLogFrameDrops);
+ 
+ 	if (gpu) {
+@@ -696,10 +712,11 @@
+ 			g_bootFailed = true;
+ 			rebootFailed = true;
+ 			return false;
+ 		}
  		System_Notify(SystemNotification::BOOT_DONE);
 +		PspllrModPlan::BootLoaded();
  		draw = coreParameter.graphicsContext ? coreParameter.graphicsContext->GetDrawContext() : nullptr;
-@@ -716,2 +721,3 @@
+ 		if (draw) {
+ 			draw->BeginFrame(Draw::DebugFlags::NONE);
+ 		}
+ 		if (gpu) {
+@@ -712,10 +729,11 @@
+ 		coreState = coreParameter.startBreak ? CORE_STEPPING_CPU : CORE_RUNNING_CPU;
+ 		return true;
+ 	};
+ 
  	while (coreState == CORE_RUNNING_CPU || coreState == CORE_STEPPING_CPU || rebootIfRequested()) {
 +		if (!PspllrPathReport::frameRecord.start) PspllrPathReport::frameRecord.Begin();
  		// Savestate loads/saves are queued and applied here, same as EmuScreen::render does in the
-@@ -772,1 +778,3 @@
+ 		// app. Without this, --state silently did nothing at all.
+ 		if (!PspllrWindow::Poll()) { Core_Stop(); break; }
+ 		SaveState::Process();
+ 
+@@ -767,15 +785,19 @@
+ 
+ 		// Finer steps when input is scripted, so short presses land.
+ 		int blockTicks = (int)usToCycles(1000000 / 60);
+ 		const uint64_t loopStart=contentReport.Enabled() && !contentReport.rows.empty() ? NativeXmbContent::Ns() : 0;
+ 		PspllrPlaytest::Start();
 +		PspllrPathReport::frameRecord.Stage(1);
  		PSP_RunLoopFor(blockTicks);
 +		PspllrPathReport::frameRecord.Stage(0);
-@@ -776,2 +784,4 @@
+ 		if (loopStart) { contentReport.loopNs+=NativeXmbContent::Ns()-loopStart; ++contentReport.loopCalls; }
+ 
+ 		// If we were rendering, this might be a nice time to do something about it.
  		if (coreState == CORE_NEXTFRAME) {
 +			PspllrModPlan::Frame();
 +			PspllrPathReport::frameRecord.Stage(2);
  			contentReport.Boundary();
-@@ -814,2 +824,3 @@
+ 			NativeXmbLive::FrameEnd();
+ 			const uint64_t housekeepingStart=contentReport.Enabled() ? NativeXmbContent::Ns() : 0;
+ 			// INFO_LOG(Log::System, "(frame)");
+ 			coreState = CORE_RUNNING_CPU;
+@@ -810,10 +832,11 @@
+ 			if (gpu) {
+ 				PspllrApplyFramePresentation(graphicsContext);
+ 				gpu->BeginHostFrame(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
+ 			}
  			if (contentReport.Enabled()) contentReport.housekeepingNs+=NativeXmbContent::Ns()-housekeepingStart;
 +			PspllrPathReport::frameRecord.End();
  		}
-@@ -1769,3 +1780,3 @@
+ 		// Without a debugger nothing can resume a stop, so it ends the run.
+ 		if (coreState == CORE_STEPPING_CPU && !opt.debugger) {
+ 			const auto stop = Core_GetSteppingReason();
+ 			std::fprintf(stderr, "PSPLLR: unhandled CPU stop: %s pc=%08x related=%08x\n",
+@@ -1765,11 +1788,11 @@
+ 
+ #if !PPSSPP_PLATFORM(IOS)
+ #include "Core/PspllrPlaytest.h"
+ namespace PspllrEntry {
  struct Session {
 -    std::string image, config, memstick, nand, cpuReport, entryReport, modConfig;
 +    std::string image, config, memstick, nand, cpuReport, entryReport, modConfig, modPlan;
      std::string graphics, press, screenshots, dumpAudio, bootTarget = "image";
-@@ -1852,3 +1863,3 @@
+     std::string diagnosticMode="auto",diagnosticRecord,diagnosticReplay,diagnosticResult;
+     bool diagnosticCandidate=false;
+     int port = 0;
+     double wall = 0, guest = 0;
+@@ -1848,11 +1871,11 @@
+     const std::set<std::string> allowed = {"schema", "cpu_policy", "services", "image", "config",
+         "memstick", "nand", "cpu_report", "entry_report", "graphics", "debugger_port", "atrac_backend", "movie_backend", "reference_selections", "mod_config",
+         "wall_seconds", "guest_seconds", "press", "screenshots", "dump_audio", "boot_target", "diagnostic_mode", "diagnostic_record", "diagnostic_replay", "diagnostic_result", "diagnostic_candidate"};
+     std::set<std::string> seen;
      for (auto node : root) {
 -        if (!allowed.count(node->key) || !seen.insert(node->key).second) return false;
 +        if ((std::strcmp(node->key,"mod_plan") && !allowed.count(node->key)) || !seen.insert(node->key).second) return false;
      }
-@@ -1872,2 +1883,3 @@
+     std::string schema, policy, services = "native-adopted";
+     if (!Text(root, "schema", schema) || schema != "pspllr.session.v1" ||
+         !Text(root, "cpu_policy", policy) || policy != PspllrCpuPolicy::name ||
+         !Text(root, "services", services, false) || services != "native-adopted") return false;
+@@ -1868,10 +1891,11 @@
+         !Text(root, "cpu_report", s.cpuReport) || !Text(root, "entry_report", s.entryReport) ||
+         !Text(root, "graphics", s.graphics) ||
+         !Text(root, "press", s.press, false, 65536) || !Text(root, "screenshots", s.screenshots, false) ||
+         !Text(root, "dump_audio", s.dumpAudio, false) ||
          !Text(root, "mod_config", s.modConfig, false) ||
 +        !Text(root, "mod_plan", s.modPlan, false) ||
          !Text(root, "boot_target", s.bootTarget, false)) return false;
-@@ -1929,1 +1941,3 @@
+     if (seen.count("mod_config") && s.modConfig.empty()) return false;
+     if (s.bootTarget != "image" && s.bootTarget != "vsh") return false;
+     if(!Text(root,"diagnostic_mode",s.diagnosticMode,false)||!Text(root,"diagnostic_record",s.diagnosticRecord,false)||!Text(root,"diagnostic_replay",s.diagnosticReplay,false)||!Text(root,"diagnostic_result",s.diagnosticResult,false))return false;
+     for(auto n:root)if(!strcmp(n->key,"diagnostic_candidate")){if(n->value.getTag()!=JSON_TRUE&&n->value.getTag()!=JSON_FALSE)return false;s.diagnosticCandidate=n->value.getTag()==JSON_TRUE;}
+@@ -1924,11 +1948,13 @@
+ }
+ static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
+     std::vector<ResolvedPath> inputs;
+     std::vector<std::string> inputNames = {s.image, s.config, std::string(sessionFile)};
+     if (PspllrServices::original) inputNames.push_back(AtracLibrary(s.nand));
 -    for (const auto &name : inputNames) {
 +    for (const auto &name : PspllrModPlan::InputPaths()) inputNames.push_back(name);
 +    if (!s.modPlan.empty()) inputNames.push_back(s.modPlan);
 +    for (const std::string &name : inputNames) {
-@@ -2062,2 +2076,3 @@
+         ResolvedPath path;
+         if (!Resolve(name, path)) return false;
+         inputs.push_back(path);
+     }
+     if (!s.modConfig.empty()) {
+@@ -2058,13 +2084,19 @@
+     if (!PspllrMods::Load(s.modConfig, s.bootTarget == "vsh")) {
+         std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\n");
+         return 2;
+     }
      std::string titleAdmissionReason;
 +#if PSPLLR_HAS_TITLE_HOOKS
      if (!PspllrTitleHooks::AdmitImage(s.image, titleAdmissionReason)) {
-@@ -2065,2 +2080,7 @@
+         std::fprintf(stderr, "PSPLLR: %s\n", titleAdmissionReason.c_str());
          return 2;
 +    }
 +#endif
@@ -167,16 +367,36 @@
 +        (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
 +        std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
      }
+     if (s.graphics != "d3d11" && (
+         PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||
+         PspllrMods::Get().widescreen)) {
+         std::fprintf(stderr, "PSPLLR: presentation mods require the supported D3D11 window\n");
 --- a/Core/FileSystems/MetaFileSystem.cpp
 +++ b/Core/FileSystems/MetaFileSystem.cpp
-@@ -1 +1,2 @@
+@@ -1,5 +1,6 @@
 +#include "Core/PspllrModPlan.h"
  // Copyright (c) 2012- PPSSPP Project.
-@@ -167,2 +168,3 @@
+ 
+ // This program is free software: you can redistribute it and/or modify
+ // it under the terms of the GNU General Public License as published by
+ // the Free Software Foundation, version 2.0 or later versions.
+@@ -163,10 +164,11 @@
+ }
+ 
+ IFileSystem *MetaFileSystem::GetHandleOwner(u32 handle) const
+ {
  	std::lock_guard<std::recursive_mutex> guard(lock);
 +	if (auto *overlay=PspllrModPlan::OverlayOwner(handle)) return overlay;
  	for (size_t i = 0; i < fileSystems.size(); i++)
-@@ -355,4 +357,7 @@
+ 	{
+ 		if (fileSystems[i].system->OwnsHandle(handle))
+ 			return fileSystems[i].system.get();
+ 	}
+@@ -351,12 +353,15 @@
+ {
+ 	std::lock_guard<std::recursive_mutex> guard(lock);
+ 	std::string of;
+ 	MountPoint *mount;
  	int error = MapFilePath(filename, &of, &mount);
 -	if (error == 0)
 +	if (error == 0) {
@@ -185,19 +405,47 @@
  		return mount->system->OpenFile(of, access, mount->prefix.c_str());
 +    }
  	else
-@@ -369,2 +374,4 @@
+ 		return error;
+ }
+ 
+ PSPFileInfo MetaFileSystem::GetFileInfo(std::string filename)
+@@ -365,10 +370,12 @@
+ 	std::string of;
+ 	IFileSystem *system;
+ 	int error = MapFilePath(filename, &of, &system);
+ 	if (error == 0)
  	{
 +		PSPFileInfo info;const auto colon=filename.find(':');
 +        if (colon!=std::string::npos && PspllrModPlan::OverlayInfo(filename.substr(0,colon+1)+of,info)) return info;
  		return system->GetFileInfo(of);
-@@ -392,3 +399,5 @@
+ 	}
+ 	else
+ 	{
+ 		PSPFileInfo bogus;
+@@ -388,11 +395,13 @@
+ 	std::lock_guard<std::recursive_mutex> guard(lock);
+ 	std::string of;
+ 	IFileSystem *system;
+ 	int error = MapFilePath(path, &of, &system);
  	if (error == 0) {
 -		return system->GetDirListing(of, exists);
 +		auto entries=system->GetDirListing(of,exists);const auto colon=path.find(':');
 +        if (colon!=std::string::npos) PspllrModPlan::OverlayListing(std::string(path.substr(0,colon+1))+of,entries);
 +        return entries;
  	} else {
-@@ -653,2 +662,3 @@
+ 		std::vector<PSPFileInfo> empty;
+ 		if (exists)
+ 			*exists = false;
+ 		return empty;
+@@ -649,10 +658,11 @@
+ 	auto s = p.Section("MetaFileSystem", 1);
+ 	if (!s)
+ 		return;
+ 
  	Do(p, current);
 +    PspllrModPlan::DoState(p);
  
+ 	// Save/load per-thread current directory map
+ 	Do(p, currentDir);
+ 
+ 	u32 n = (u32) fileSystems.size();

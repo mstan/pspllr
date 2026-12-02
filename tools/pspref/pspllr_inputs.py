@@ -15,7 +15,10 @@ def library_path():
         path = Path(os.environ['LOCALAPPDATA']) / 'pspllr/library/images.json'
     else:
         base = Path(os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share'))
-        path = base / 'pspllr/library/images.json'
+        if not base.is_absolute():
+            raise ValueError('The image library needs an absolute data path')
+        # Resolve aliased OS data roots before checking our private namespace.
+        path = base.resolve() / 'pspllr/library/images.json'
     if not path.is_absolute():
         raise ValueError('The image library needs an absolute data path')
     for part in (path, *path.parents):
