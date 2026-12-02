@@ -238,15 +238,9 @@ def apply(files, root):
     def source(name):
         return files[name].decode() if name in files else (root / name).read_text(encoding='utf-8')
     name = 'Core/PspllrMods.h'
-    text = replace(source(name), 'enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDL };',
-        'enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDLController\n'
-        '#if !defined(SDL)\n'
-        '    , SDL = SDLController  // Existing non-SDL-host source spelling.\n'
-        '#endif\n'
-        '};')
-    if text.count('InputSource::SDL') != 4:
-        raise ValueError('Changed SDL input selection boundaries')
-    files[name] = text.replace('InputSource::SDL', 'InputSource::SDLController').encode()
+    # CMake configures this template again; its portable spelling must live in
+    # the shared template, rather than only in a pre-configure generated copy.
+    files[name] = source(name).encode()
     name = 'Core/HW/PspllrMovie.inl'
     if name in files or (root / name).is_file():
         text = replace(source(name), '  u64 video=0,audio=0;', '  std::uint64_t video=0,audio=0;')
