@@ -162,7 +162,7 @@ def main():
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
     p.add_argument('--profile',choices=tuple(PROFILES),default='quick',help='Shared build quality; releases require release')
-    p.add_argument('--package',type=Path,help='Release ZIP (Windows) or tar.gz (Linux); refuses a quick build')
+    p.add_argument('--package',type=Path,help='Release ZIP (Windows) or executable .run (Linux); refuses a quick build')
     p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
     p.add_argument('--jobs',type=int,default=2)
     args=p.parse_args()

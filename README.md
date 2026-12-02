@@ -81,7 +81,7 @@ remain independent of build quality. Local iteration defaults to quick.
 
 For a release, build from a clean recursive clone of the default branches and
 add `-Profile release -Package path/to/player.zip` (Linux: the Python command
-below with `--package path/to/player.tar.gz`). The packager refuses quick or QA
+below with `--profile release --package path/to/player.run`). The packager refuses quick or QA
 trees, checks both actual CMake configurations, and verifies that source commits,
 submodule pins and the shared UI are on their fetched default-branch histories.
 Use `-SourceArchive` alongside it for the matching corresponding source.
@@ -91,6 +91,14 @@ On Linux, the shared entry is
 The builder needs a C++ toolchain, CMake, Ninja, ccache, SDL development packages
 and FFmpeg development packages. The staged player includes Python and its
 runtime libraries; the player does not need a system Python installation.
+The Linux download is executable: run `chmod +x player.run` once if needed,
+then `./player.run`. It opens the normal launcher and forwards its arguments.
+It extracts into a private temporary folder and removes that folder when the
+launcher and game have both closed. Native saves, settings, recordings and the
+shared image library stay in their normal persistent data locations. Set
+`PSPLLR_PACKAGE_TMPDIR` to an existing absolute temporary directory if needed;
+shared writable directories must have the sticky bit. The Steam Deck supplies
+the shell, tar/gzip and standard system utilities and graphics/audio drivers.
 
 The default `-Build native` links native AOT/HLE and a continuing interpreter
 floor. A miss is counted and reported, then runs on that floor. The named

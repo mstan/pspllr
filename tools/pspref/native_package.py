@@ -231,7 +231,6 @@ def verify_release_sources(engine,title,cache,*,verify_ui=False):
 
 def package(archive,output,runtime_build,engine,title,cache):
     """Archive a staged optimized player; a quick CMake tree is never accepted."""
-    import tarfile
     import zipfile
     archive,output=Path(archive),Path(output)
     record=json.loads((output/'build.json').read_text(encoding='utf-8'))
@@ -261,9 +260,10 @@ def package(archive,output,runtime_build,engine,title,cache):
         with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as destination:
             for name in files:destination.write(name,output.name+'/'+name.relative_to(output).as_posix())
     else:
-        if not archive.name.endswith('.tar.gz'):raise ValueError('Linux packages use .tar.gz')
-        with tarfile.open(archive,'w:gz',compresslevel=6) as destination:
-            for name in files:destination.add(name,arcname=output.name+'/'+name.relative_to(output).as_posix(),recursive=False)
+        import tomllib
+        from linux_run_package import write
+        executable=(tomllib.loads(Path(title).read_text(encoding='utf-8'))['build']['executable'] if title else 'PSPMenu')
+        write(archive,output,files,executable)
 
 
 def corresponding_source(output, runtime, engine, title, record, *, compiler_source):
