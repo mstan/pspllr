@@ -76,10 +76,19 @@ dependency objects are reused when changing consumers.
 
 The default `-Build native` links native AOT/HLE and a continuing interpreter
 floor. A miss is counted and reported, then runs on that floor. The named
-`-Build qa-stop-on-miss` selection is reserved for coverage QA. `-Build lle`
+`-Build qa-stop-on-miss` selection is a strict compiled-only sentinel. It stops
+on the first uncovered instruction, including loader/bootstrap code. The current
+MHX image boot stops at 0x08000000 after 38 compiled instructions; that result
+does not measure the game's later coverage. Use the default build's continuing
+fallback report to inspect a playable route. `-Build lle`
 builds the retained strict LLE research runtime; its bounded firmware support
 does not imply a whole-game LLE counterpart. CPU selection is compiled in,
 and player settings cannot disable the native build's fallback.
+
+The LLE target is for bounded firmware/device/CPU research with explicit inputs,
+not for playing MHX or validating native HLE. A successful `--help` invocation
+proves its command-line entry starts; it does not prove firmware boot. Neither
+named variant's startup check qualifies whole-game reference behavior.
 
 Every native launch prints startup and exit JSON path reports independently
 of optional recording. The launcher also saves those reports in its profile's

@@ -22,6 +22,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -101,6 +102,8 @@ std::map<std::string, std::shared_ptr<OverlayFile>> pendingOverlays;
 std::vector<std::pair<u32, u32>> changedRanges;
 std::map<u32, IRBlock> blocks;
 std::string originalHash, binding;
+std::array<u64, 8192> fallbackPages{};
+u64 fallbackOutside = 0;
 std::vector<std::string> inputPaths;
 bool loaded = false, inIR = false;
 u64 irBlocks = 0, irWordsCompiled = 0, irRecompiles = 0, patchedFallbacks = 0,
@@ -254,14 +257,14 @@ int Begin(void *) {
     return 0;
   }
 }
-int Read(void *, const char *space, u64 address, u8 *out, size_t n) {
+int Read(void *, const char *space, uint64_t address, uint8_t *out, size_t n) {
   if (std::strcmp(space, "ram") || address > 0xffffffffu || n > 0xffffffffu ||
       !Memory::IsValidRange((u32)address, (u32)n))
     return 0;
   std::memcpy(out, Memory::GetPointerUnchecked((u32)address), n);
   return 1;
 }
-int WriteBytes(void *, const char *space, u64 address, const u8 *data,
+int WriteBytes(void *, const char *space, uint64_t address, const uint8_t *data,
                size_t n) {
   if (std::strcmp(space, "ram") || address > 0xffffffffu || n > 0xffffffffu ||
       !Memory::IsValidRange((u32)address, (u32)n))
@@ -302,6 +305,44 @@ bool Ready(const Plan &p) {
       return false;
   }
   return true;
+}
+bool WritesOverlap(const Write &a, const Write &b, bool resolve) {
+  u32 x, y;
+  if (resolve && Resolve(a.at, x) && Resolve(b.at, y))
+    return x < (u64)y + b.expected.size() && y < (u64)x + a.expected.size();
+  if (a.at.indirect != b.at.indirect)
+    return false;
+  if (a.at.indirect) {
+    if ((a.at.base & 0x3fffffffu) != (b.at.base & 0x3fffffffu))
+      return false;
+    x = a.at.offset;
+    y = b.at.offset;
+  } else {
+    if (!Resolve(a.at, x) || !Resolve(b.at, y))
+      return false;
+  }
+  return x < (u64)y + b.expected.size() && y < (u64)x + a.expected.size();
+}
+void CheckConflicts(bool resolve) {
+  for (size_t i = 0; i < plans.size(); ++i)
+    for (size_t j = i + 1; j < plans.size(); ++j) {
+      auto &a = plans[i];
+      auto &b = plans[j];
+      bool overlap = false;
+      for (const auto &x : a.writes)
+        for (const auto &y : b.writes)
+          overlap |= WritesOverlap(x, y, resolve);
+      for (const auto &x : a.hooks)
+        overlap |= std::find(b.hooks.begin(), b.hooks.end(), x) != b.hooks.end();
+      for (const auto &x : a.overlays)
+        for (const auto &y : b.overlays)
+          overlap |= x.path == y.path;
+      if (overlap) {
+        a.status = b.status = "rejected";
+        a.reason = "Conflicts with " + b.id;
+        b.reason = "Conflicts with " + a.id;
+      }
+    }
 }
 void Apply(Plan &p) {
   rmod_context *raw = rmod_create();
@@ -564,6 +605,7 @@ bool Configure(const std::string &path, const std::string &image,
           p.overlays.begin(), p.overlays.end(),
           [](const Overlay &a, const Overlay &b) { return a.path < b.path; });
     }
+    CheckConflicts(false);
     std::ostringstream canonical;
     canonical << PspllrMods::JSONString(originalHash)
               << PspllrMods::JSONString(PspllrMods::Target);
@@ -610,6 +652,7 @@ void BootLoaded() {
     }
   }
   loaded = true;
+  CheckConflicts(true);
   Poll("boot");
 }
 const std::vector<std::string> &InputPaths() { return inputPaths; }
@@ -622,6 +665,11 @@ void Frame() {
 }
 bool InPatchedIR() { return inIR; }
 void Interpreted(u32 pc, bool fromIR) {
+  const u32 physical = pc & 0x3fffffffu;
+  if (physical >= 0x08000000u && physical < 0x0a000000u)
+    ++fallbackPages[(physical - 0x08000000u) >> 12];
+  else
+    ++fallbackOutside;
   if (fromIR || Touches(pc))
     ++patchedFallbacks;
 }
@@ -707,8 +755,18 @@ std::string ReportJSON() {
         << ",\"fingerprint\":" << PspllrMods::JSONString(p.fingerprint)
         << ",\"rollbackClean\":" << (p.rollbackClean ? "true" : "false") << '}';
   }
-  return out.str() +
-         "],\"frameStages\":" + PspllrPathReport::frameRecord.JSON() + "}";
+  out << "],\"fallbackAttemptsByPage\":[";
+  comma = false;
+  for (size_t i = 0; i < fallbackPages.size(); ++i)
+    if (fallbackPages[i]) {
+      if (comma) out << ',';
+      comma = true;
+      out << "{\"page\":" << (0x08000000u + (u32)i * 4096)
+          << ",\"attempts\":" << fallbackPages[i] << '}';
+    }
+  out << "],\"fallbackAttemptsOutsideRAM\":" << fallbackOutside
+      << ",\"frameStages\":" << PspllrPathReport::frameRecord.JSON() << '}';
+  return out.str();
 }
 bool OpenOverlay(MetaFileSystem *allocator, const std::string &path, int access,
                  int &result) {

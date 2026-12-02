@@ -50,12 +50,33 @@ def asset_bytes(name):
     return data
 
 
+def audio_selection_source(text):
+    """Adapt both PSMF callers to the setter's honest void contract."""
+    replacements=(
+        ('\tif (next == psmfplayer->audioStreamNum || !psmfplayer->mediaengine->setAudioStream(next)) {\n'
+         '\t\treturn hleReportError(Log::ME, SCE_PSMFPLAYER_ERROR_INVALID_STREAM, "no stream to switch to");\n\t}\n',
+         '\tif (next == psmfplayer->audioStreamNum) {\n'
+         '\t\treturn hleReportError(Log::ME, SCE_PSMFPLAYER_ERROR_INVALID_STREAM, "no stream to switch to");\n\t}\n'
+         '\tpsmfplayer->mediaengine->setAudioStream(next);\n'),
+        ('\tif (psmfplayer->totalAudioStreams < 2 || !psmfplayer->mediaengine->setAudioStream(audioStreamNum)) {\n'
+         '\t\treturn hleReportError(Log::ME, SCE_PSMFPLAYER_ERROR_INVALID_STREAM, "unable to change stream");\n\t}\n',
+         '\tpsmfplayer->mediaengine->setAudioStream(audioStreamNum);\n'))
+    for old,new in replacements:
+        if new in text:continue
+        text=replace_once(text,old,new)
+    return text
+
+
 def apply(files, root, backend, atrac_backend):
     if backend not in BACKENDS or atrac_backend not in BACKENDS:
         raise ValueError('Unsupported fixed movie/ATRAC selection')
     files = dict(files)
     for name in FILES:
         files[name] = asset_bytes(name)
+    from xmb_native_leaf import git
+    name='Core/HLE/scePsmf.cpp'
+    text=files[name].decode() if name in files else git(root,'show','HEAD:'+name)+'\n'
+    files[name]=audio_selection_source(text).encode()
 
     name = 'Core/HLE/PspllrServices.h'
     text = files[name].decode()

@@ -88,9 +88,9 @@ def extract(archive, output):
         source.extractall(output)
 
 def tool(name, prefix):
-    candidate = prefix/'bin'/(name+'.exe')
+    candidate = prefix/'bin'/(name+('.exe' if os.name=='nt' else ''))
     if not candidate.is_file():
-        raise ValueError('Install the declared MinGW toolchain component: '+str(candidate))
+        raise ValueError('Install the declared toolchain component: '+str(candidate))
     return candidate
 
 def quick_ffmpeg(source, cache, prefix, jobs):
@@ -154,7 +154,7 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
-    p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64'))
+    p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
     p.add_argument('--jobs',type=int,default=2)
     args=p.parse_args()
     if args.jobs<1:raise ValueError('jobs must be positive')
@@ -191,9 +191,10 @@ def build(args,cache):
              '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain))])
         run([cmake,'--build',build,'--target','psp-runtime','-j',args.jobs])
         output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
-        shutil.copy2(build/'runtime/psp-runtime.exe',output/'psp-runtime-lle.exe')
+        suffix='.exe' if os.name=='nt' else ''
+        shutil.copy2(build/('runtime/psp-runtime'+suffix),output/('psp-runtime-lle'+suffix))
         from native_package import stage_imports
-        stage_imports([output/'psp-runtime-lle.exe'],args.toolchain)
+        stage_imports([output/('psp-runtime-lle'+suffix)],args.toolchain)
         return
     from pspllr_title import load, admit_image, source_file
     from upstream_source import checkout, RUNTIME_REVISION
@@ -247,7 +248,9 @@ def build(args,cache):
         if not target.is_file() or target.read_bytes()!=data:
             target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
     header_marker.write_text(json.dumps(sorted(headers))+'\n')
-    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs)
+    from native_source import install_owned_sources
+    install_owned_sources(ENGINE,runtime,game=bool(args.title))
+    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs) if os.name=='nt' else None
     build=work/'build';cmake=tool('cmake',args.toolchain)
     flags='-Og -g0 -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
     flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
@@ -256,13 +259,13 @@ def build(args,cache):
     env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
     phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
         '-DCMAKE_BUILD_TYPE=Debug','-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
-        '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--no-insert-timestamp',
+        '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else ''),
         '-DCMAKE_C_COMPILER='+str(tool('gcc',args.toolchain)),
         '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain)),
         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
-        '-DHEADLESS=ON','-DHEADLESS_CROSS=ON','-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
-        '-DFFMPEG_DIR='+str(ffmpeg),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
+        '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
+        *(['-DFFMPEG_DIR='+str(ffmpeg)] if ffmpeg else []),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
         '-DPSPLLR_ENGINE_ROOT='+str(ENGINE),'-DPSPLLR_BUILD_ID='+key,
         '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
         '-DPSPLLR_INPUT_SHA256='+descriptor['input']['sha256'],
@@ -274,8 +277,8 @@ def build(args,cache):
     phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
-        profile='quick',toolchain='mingw',upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
-        guest_source_sha256=sha(generated),cache_key=key,generation=json.loads(generation.read_text()),
+        profile='quick',toolchain='mingw' if os.name=='nt' else 'gcc',upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
+        guest_source_sha256=sha(generated),cache_key=key,generation={k:v for k,v in json.loads(generation.read_text()).items() if k!='input_record'},
         supersampling_supported=supersampling_supported)
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source

@@ -39,6 +39,33 @@ instructions use the cached portable IR tier, with a counted interpreter fallbac
 CPU/filesystem boundaries; the adapter is `Core/PspllrModPlan.cpp`.
 See `docs/MOD-PLANS.md` for packages, guards and report fields.
 
+The native pipeline installs movie sources from `tools/pspref/movie`, the same
+authoritative files used by the legacy generator. They are not duplicated in
+the host patch series. Linux adaptation operates on that source map before
+writing changed files into the build export.
+
 `-SourceArchive` produces corresponding source from the prepared runtime and
 committed engine/title recipe. Do not include the input-generation cache in a
 release. Original images and firmware files are not player package contents.
+
+## Linux quick builds
+
+The same tracked pipeline builds native Linux packages:
+
+```sh
+python3 -B engine/tools/pspref/native_build.py --title game.toml --image /path/to/original.iso --cache /path/to/shared-cache --output /path/to/package --jobs 2
+```
+
+Install a C/C++ toolchain, CMake, Ninja, ccache, pkg-config, Python 3.11 or
+newer, and development packages for SDL3/SDL3_ttf, SDL2 (shared launcher),
+FFmpeg, OpenGL/GLEW, PNG, JPEG and zlib. The default toolchain prefix is
+`/usr`; `--toolchain` selects another prefix. Packages use the host Python 3
+installation and system shared libraries. They are development packages,
+not self-contained Linux releases.
+
+Staging removes executable debug records on both platforms, including assembler
+records that do not honor C/C++ prefix maps. The build cache retains its symbols.
+
+The owned SDL3/OpenGL/audio host is prepared by `pspllr_linux.py` in the build
+export. Patch transport and touched text files use LF on Linux; Windows source
+preparation is unchanged. Neither platform patches a dependency checkout.

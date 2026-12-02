@@ -109,8 +109,6 @@ struct MpegContext {
 	u32 mpegStreamSize;
 	s64 mpegFirstTimestamp;
 	s64 mpegLastTimestamp;
-	u32 mpegFirstDate;
-	u32 mpegLastDate;
 	u32 mpegRingbufferAddr;
 	int mpegwarmUp;
 	bool esBuffers[MPEG_DATA_ES_BUFFERS];

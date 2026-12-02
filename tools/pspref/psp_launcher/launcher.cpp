@@ -15,7 +15,7 @@
 PspLauncherHost* pspllr_launcher_host=nullptr;
 struct Choice{std::string value,label;};
 struct Option{std::string id,label,value,initial;std::vector<Choice> choices;};
-struct Feature{std::string id,title,description;bool enabled=false;std::vector<Option> options;};
+struct Feature{std::string id,title,description;bool enabled=false;std::vector<Option> options;std::string status;bool notice=false;std::vector<std::string> conflicts;};
 struct Catalog{std::string target,title,image,identity,error,cover,serial,region,boot;uint64_t image_bytes=0;PspLauncherHost host;RecompLauncherCSettings settings{};std::vector<Feature> features;};
 static Catalog* active=nullptr;
 template<size_t N>static void put(char (&out)[N],const std::string& value){if(value.size()>=N)throw std::runtime_error("Launcher field too long");std::memcpy(out,value.c_str(),value.size()+1);}
@@ -29,11 +29,11 @@ static Feature* find(Catalog& c,const char* id){for(auto& f:c.features)if(f.id==
 static Option* find(Feature* f,const char* id){if(f)for(auto& o:f->options)if(o.id==id)return &o;return nullptr;}
 static int number(const std::string& value,int maximum){if(value.empty()||value.size()>3||value.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Invalid numeric launcher field");int n=std::stoi(value);if(n>maximum)throw std::runtime_error("Launcher number outside range");return n;}
 static Catalog read_catalog(const std::filesystem::path& path){
-    if(std::filesystem::file_size(path)>65536)throw std::runtime_error("Oversized launcher catalog");
+    if(std::filesystem::file_size(path)>32*1024*1024)throw std::runtime_error("Oversized launcher catalog");
     std::ifstream input(path);Catalog c;c.settings.enable_audio=1;c.settings.volume=100;c.settings.audio_freq=44100;c.settings.window_scale=2;
     std::string line;bool header=false,end=false;unsigned lines=0;std::set<std::string> seen;
     while(std::getline(input,line)){
-        if(++lines>256||line.size()>16384||end)throw std::runtime_error("Invalid catalog bounds");
+        if(++lines>300000||line.size()>16384||end)throw std::runtime_error("Invalid catalog bounds");
         std::istringstream stream(line);std::vector<std::string> t;std::string field;while(stream>>field)t.push_back(field);
         if(!header){if(t!=std::vector<std::string>{"pspllr-launcher","2"})throw std::runtime_error("Invalid catalog schema");header=true;continue;}
         auto x=[&](size_t i){return unhex(t.at(i));};if(t.empty())throw std::runtime_error("Empty catalog row");
@@ -50,7 +50,9 @@ static Catalog read_catalog(const std::filesystem::path& path){
         else if(t[0]=="input"&&t.size()==3){c.host.input_source=number(t[1],4);c.host.gamepad_index=number(t[2],3);}
         else if(t[0]=="controller"&&t.size()==4){put(c.host.controller_guid,x(1));put(c.host.controller_path,x(2));put(c.host.controller_name,x(3));}
         else if(t[0]=="cover"&&t.size()==2){c.cover=x(1);if(!c.cover.empty()&&c.cover!="assets/img/boxart.jpg")throw std::runtime_error("Unsupported target cover path");}
-        else if(t[0]=="feature"&&t.size()==5&&c.features.size()<8){if(find(c,x(1).c_str())||(t[4]!="0"&&t[4]!="1"))throw std::runtime_error("Invalid feature");c.features.push_back({x(1),x(2),x(3),t[4]=="1",{}});}
+        else if(t[0]=="feature"&&t.size()==5&&c.features.size()<1024){if(find(c,x(1).c_str())||(t[4]!="0"&&t[4]!="1"))throw std::runtime_error("Invalid feature");c.features.push_back({x(1),x(2),x(3),t[4]=="1",{}});}
+        else if(t[0]=="status"&&t.size()==4){auto* f=find(c,x(1).c_str());if(!f||!f->status.empty()||(t[3]!="0"&&t[3]!="1"))throw std::runtime_error("Invalid mod status");f->status=x(2);f->notice=t[3]=="1";if(f->notice)f->enabled=false;}
+        else if(t[0]=="conflict"&&t.size()==3){auto* a=find(c,x(1).c_str());auto* b=find(c,x(2).c_str());if(!a||!b||a==b)throw std::runtime_error("Invalid mod conflict");a->conflicts.push_back(b->id);b->conflicts.push_back(a->id);}
         else if(t[0]=="option"&&t.size()==6){auto* f=find(c,x(1).c_str());if(!f||f->options.size()>=4||find(f,x(2).c_str()))throw std::runtime_error("Invalid option");f->options.push_back({x(2),x(3),x(4),x(5),{}});}
         else if(t[0]=="choice"&&t.size()==5){auto* o=find(find(c,x(1).c_str()),x(2).c_str());if(!o||o->choices.size()>=8)throw std::runtime_error("Invalid choice");o->choices.push_back({x(3),x(4)});}
         else if(t==std::vector<std::string>{"end"})end=true;
@@ -62,11 +64,11 @@ static Catalog read_catalog(const std::filesystem::path& path){
     for(auto& f:c.features)for(auto& o:f.options)if(std::none_of(o.choices.begin(),o.choices.end(),[&](auto& choice){return choice.value==o.value;}))throw std::runtime_error("Unsupported persisted option");return c;
 }
 static int count(void* p){return int(((Catalog*)p)->features.size());}
-static int package_get(void* p,int i,RecompLauncherCModPackage* out){auto& c=*(Catalog*)p;if(!out||i<0||size_t(i)>=c.features.size())return 0;auto& f=c.features[i];*out={};put(out->id,f.id);put(out->name,f.title);put(out->version,"1.0.0");put(out->description,f.description);put(out->status,"Built in");out->enabled=f.enabled;return 1;}
-static int feature_get(void* p,int i,RecompLauncherCModFeature* out){auto& c=*(Catalog*)p;if(!out||i<0||size_t(i)>=c.features.size())return 0;auto& f=c.features[i];*out={};put(out->id,"main");put(out->package_id,f.id);put(out->name,f.title);put(out->package_name,f.title);put(out->package_version,"1.0.0");put(out->description,f.description);put(out->group,"Presentation");out->enabled=f.enabled;out->option_count=int(f.options.size());return 1;}
+static int package_get(void* p,int i,RecompLauncherCModPackage* out){auto& c=*(Catalog*)p;if(!out||i<0||size_t(i)>=c.features.size())return 0;auto& f=c.features[i];*out={};put(out->id,f.id);put(out->name,f.title);put(out->version,"1.0.0");put(out->description,f.description);put(out->status,f.status.empty()?"Built in":f.status);out->enabled=f.enabled;out->has_error=f.notice;return 1;}
+static int feature_get(void* p,int i,RecompLauncherCModFeature* out){auto& c=*(Catalog*)p;if(!out||i<0||size_t(i)>=c.features.size())return 0;auto& f=c.features[i];*out={};put(out->id,"main");put(out->package_id,f.id);put(out->name,f.title);put(out->package_name,f.title);put(out->package_version,"1.0.0");put(out->description,f.description);put(out->group,f.notice?"Mod package notices":f.status.empty()?"Presentation":"Runtime plans");put(out->status,f.status);out->has_error=f.notice;out->enabled=f.enabled;out->option_count=int(f.options.size());return 1;}
 static int option_get(void* p,const char* package,const char*,int i,RecompLauncherCModOption* out){auto* f=find(*(Catalog*)p,package);if(!f||!out||i<0||size_t(i)>=f->options.size())return 0;auto& o=f->options[i];*out={};put(out->id,o.id);put(out->label,o.label);put(out->value,o.value);put(out->default_value,o.initial);out->type=RECOMP_MOD_OPTION_CHOICE;out->choice_count=int(o.choices.size());return 1;}
 static int choice_get(void* p,const char* package,const char*,const char* id,int i,RecompLauncherCModChoice* out){auto* o=find(find(*(Catalog*)p,package),id);if(!o||!out||i<0||size_t(i)>=o->choices.size())return 0;*out={};put(out->value,o->choices[i].value);put(out->label,o->choices[i].label);return 1;}
-static int enable(void* p,const char* package,const char*,int on){auto* f=find(*(Catalog*)p,package);if(!f||(on!=0&&on!=1))return 0;f->enabled=on!=0;return 1;}
+static int enable(void* p,const char* package,const char*,int on){auto& c=*(Catalog*)p;auto* f=find(c,package);if(!f||f->notice||(on!=0&&on!=1))return 0;c.error.clear();if(on)for(const auto& id:f->conflicts){auto* other=find(c,id.c_str());if(other&&other->enabled){c.error=f->title+" conflicts with "+other->title+". Turn one off.";return 0;}}f->enabled=on!=0;return 1;}
 static int package_enable(void* p,const char* package,int on){return enable(p,package,"main",on);}
 static int option_set(void* p,const char* package,const char*,const char* id,const char* value){auto* o=find(find(*(Catalog*)p,package),id);if(!o||!value||std::none_of(o->choices.begin(),o->choices.end(),[&](auto& c){return c.value==value;}))return 0;o->value=value;return 1;}
 static int verify(const char* image,RecompLauncherCDiscVerify* out){
@@ -74,6 +76,7 @@ static int verify(const char* image,RecompLauncherCDiscVerify* out){
     try{if(!image||std::filesystem::file_size(std::filesystem::u8path(image))!=active->image_bytes||psp_file_sha256(std::filesystem::u8path(image))!=active->identity)return 1;out->iso_ok=1;out->verdict=1;put(out->serial,active->serial);put(out->region,active->region);}catch(const std::exception&){}return 1;
 }
 static int commit(void* p,const char* image){auto& c=*(Catalog*)p;c.error.clear();RecompLauncherCDiscVerify checked{};
+    for(const auto& f:c.features)if(f.enabled)for(const auto& id:f.conflicts){auto* other=find(c,id.c_str());if(other&&other->enabled){c.error=f.title+" conflicts with "+other->title+". Turn one off.";return 0;}}
     if(!verify(image,&checked)||checked.verdict!=1){c.error="Choose the matching admitted ISO / VSH module.";return 0;}
     if(!c.host.memstick[0]||!c.host.nand[0]){c.error="Choose native Memory Stick and NAND profile folders.";return 0;}return 1;
 }
