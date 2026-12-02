@@ -16,12 +16,18 @@ HERE = Path(__file__).resolve().parent
 
 def build_loader(engine, upstream, cache, toolchain, jobs):
     from native_build import run, tool
-    build = cache / 'input-loader'
+    from native_source import copy_changed
+    source = cache / 'input-loader-source'
+    for relative in ('tools/pspref/input_loader/CMakeLists.txt','tools/pspref/input_loader/input_loader.cpp',
+                     'tools/baremetal/prx_loader.cpp','tools/baremetal/prx_loader.h'):
+        copy_changed(engine/relative,source/relative)
+    # CMake source paths remain stable when another recursive clone shares cache.
+    build = cache / 'input-loader-v2'
     flags = '-Og -g0 -ffile-prefix-map=' + engine.as_posix() + '=/pspllr-engine'
     flags += ' -ffile-prefix-map=' + cache.as_posix() + '=/pspllr-cache'
     flags += ' -ffile-prefix-map=' + toolchain.as_posix() + '=/mingw'
     env = dict(os.environ, PATH=str(toolchain / 'bin') + os.pathsep + os.environ['PATH'])
-    run([tool('cmake', toolchain), '-S', HERE / 'input_loader', '-B', build, '-G', 'Ninja',
+    run([tool('cmake', toolchain), '-S', source / 'tools/pspref/input_loader', '-B', build, '-G', 'Ninja',
          '-DPSPLLR_UPSTREAM=' + str(upstream), '-DCMAKE_BUILD_TYPE=Debug',
          '-DCMAKE_C_COMPILER=' + str(tool('gcc', toolchain)),
          '-DCMAKE_CXX_COMPILER=' + str(tool('g++', toolchain)),
