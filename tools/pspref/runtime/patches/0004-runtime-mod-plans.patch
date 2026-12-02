@@ -138,11 +138,11 @@
          !Text(root, "mod_config", s.modConfig, false) ||
 +        !Text(root, "mod_plan", s.modPlan, false) ||
          !Text(root, "boot_target", s.bootTarget, false)) return false;
-@@ -1928,2 +1940,4 @@
-     if (PspllrServices::original) inputNames.push_back(AtracLibrary(s.nand));
+@@ -1929,1 +1941,3 @@
+-    for (const auto &name : inputNames) {
 +    for (const auto &name : PspllrModPlan::InputPaths()) inputNames.push_back(name);
 +    if (!s.modPlan.empty()) inputNames.push_back(s.modPlan);
-     for (const auto &name : inputNames) {
++    for (const std::string &name : inputNames) {
 @@ -2062,2 +2076,3 @@
      std::string titleAdmissionReason;
 +#if PSPLLR_HAS_TITLE_HOOKS
