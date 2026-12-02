@@ -47,3 +47,16 @@ time is not added to wall time. These are coarse partitions, not GPU timings
 or per-provider measurements. No recording or framebuffer readback is enabled
 by these counters. Strict LLE boot reports its interpreted instruction count
 and explicitly reports that it has no displayed-frame harness.
+
+Linux quick builds use the same tracked generator and shared cache:
+
+```sh
+python3 -B engine/tools/pspref/native_build.py --title game.toml --image /path/game.iso --cache /path/pspllr-cache --output build/app --jobs 2
+```
+
+The Linux development toolchain is GCC/G++, CMake, Ninja and ccache, with
+SDL2 for the launcher, SDL3/SDL3_ttf and OpenGL for the runtime, and the system
+FFmpeg development libraries. Python 3.12 is required at `/usr/bin/python3`.
+These development packages use those declared system libraries and interpreter.
+Set TMPDIR and XDG cache/data locations to a writable development drive when
+building or running under WSL. WSL audio does not qualify player audio.

@@ -16,7 +16,11 @@
 
 namespace PspllrMods {
 enum class Aspect { Adaptive, Ratio16_9, Ratio21_9, Ratio32_9 };
-enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDL };
+enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDLController
+#if !defined(SDL)
+    , SDL = SDLController
+#endif
+};
 inline constexpr bool DiagnosticRecordingSupported = @DIAGNOSTICS@;
 struct PresentationSelection {
     bool resizable = true;
@@ -166,7 +170,7 @@ inline const char *InputName(InputSource source) {
     case InputSource::Keyboard: return "keyboard";
     case InputSource::Gamepad: return "gamepad";
     case InputSource::Disabled: return "none";
-    case InputSource::SDL: return "sdl";
+    case InputSource::SDLController: return "sdl";
     default: return "auto";
     }
 }
@@ -213,7 +217,7 @@ inline std::string GetConfigJSON() {
         << ",\"internal_resolution\":" << s.internalResolution << ",\"supersampling\":" << s.supersampling
         << ",\"widescreen\":" << (s.widescreen ? "true" : "false") << ",\"aspect\":\"" << AspectName(s.aspect)
         << "\",\"input\":{\"source\":\"" << InputName(s.inputSource) << "\",\"gamepad_index\":" << s.gamepadIndex;
-    if (s.inputSource == InputSource::SDL)
+    if (s.inputSource == InputSource::SDLController)
         out << ",\"controller_guid\":" << JSONString(s.controllerGuid)
             << ",\"controller_path\":" << JSONString(s.controllerPath);
     out << "}";
@@ -290,7 +294,7 @@ inline bool Parse(std::string input, Selection &out) {
                     else if (source=="keyboard") candidate.inputSource=InputSource::Keyboard;
                     else if (source=="gamepad") candidate.inputSource=InputSource::Gamepad;
                     else if (source=="none") candidate.inputSource=InputSource::Disabled;
-                    else if (source=="sdl") candidate.inputSource=InputSource::SDL;
+                    else if (source=="sdl") candidate.inputSource=InputSource::SDLController;
                     else return false;
                 } else if (name=="controller_guid" || name=="controller_path" || name=="controller_name") {
                     if (item->value.getTag()!=JSON_STRING) return false;
@@ -303,7 +307,7 @@ inline bool Parse(std::string input, Selection &out) {
             if (candidate.controllerGuid.empty()!=candidate.controllerPath.empty()) return false;
             if (!candidate.controllerGuid.empty() && (!ControllerGUID(candidate.controllerGuid) ||
                     !ControllerText(candidate.controllerPath,1024))) return false;
-            if (candidate.inputSource==InputSource::SDL && candidate.controllerGuid.empty()) return false;
+            if (candidate.inputSource==InputSource::SDLController && candidate.controllerGuid.empty()) return false;
         } else return false;
     }
     for (const char *required:{"schema","target","resizable","internal_resolution","supersampling","widescreen","aspect"})

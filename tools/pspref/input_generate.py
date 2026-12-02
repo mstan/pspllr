@@ -28,7 +28,7 @@ def build_loader(engine, upstream, cache, toolchain, jobs):
          '-DCMAKE_C_FLAGS_DEBUG=' + flags, '-DCMAKE_CXX_FLAGS_DEBUG=' + flags,
          '-DCMAKE_PREFIX_PATH=' + str(toolchain)], env=env)
     run([tool('cmake', toolchain), '--build', build, '-j', jobs], env=env)
-    return build / 'pspllr-input-loader.exe', env
+    return build / ('pspllr-input-loader'+('.exe' if os.name=='nt' else '')), env
 
 
 def link_modules(modules, abi, native_imports=()):
