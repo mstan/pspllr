@@ -13,9 +13,6 @@ from pspllr_title import load as load_title, validate as validate_title, token
 
 ASPECTS = ('adaptive', '16:9', '21:9', '32:9')
 RETIRED_RESIZABLE = 'psp.presentation.resizable'
-# Qualified D3D11 XMB/MHX consumers render above the drawable and resolve through
-# SSAA(Gauss). Catalog availability does not change fresh-profile activation.
-SUPER_SAMPLING_AVAILABLE = True
 
 
 def catalog(target, descriptor=None):
@@ -25,8 +22,7 @@ def catalog(target, descriptor=None):
     value['features'].extend(descriptor['mod_features'])
     value['target'] = target
     value['features'] = [x for x in value['features']
-                         if (x['id']!='psp.diagnostics.recording' or descriptor['diagnostic_recording'])
-                         and (x['id'] != 'psp.rendering.supersampling' or SUPER_SAMPLING_AVAILABLE)]
+                         if (x['id']!='psp.diagnostics.recording' or descriptor['diagnostic_recording'])]
     return value
 
 

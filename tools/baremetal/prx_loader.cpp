@@ -953,6 +953,7 @@ LoadedPrx PrxImage::load(std::uint32_t load_address) const {
     }
   }
   loaded.imports = inventory_section_imports(sections_, loaded, load_address);
+  std::optional<std::uint32_t> module_runtime_address;
   if (module_info_file_offset_.has_value()) {
     const auto& source = segments_.front();
     const auto segment_runtime = checked_add32(
@@ -961,7 +962,24 @@ LoadedPrx PrxImage::load(std::uint32_t load_address) const {
     const auto module_runtime = checked_add32(
         segment_runtime, *module_info_file_offset_ - source.file_offset,
         "SceModuleInfo runtime address");
-    loaded.module_info = read_module_info(loaded, module_runtime);
+    module_runtime_address = module_runtime;
+  } else {
+    // Ordinary section-backed game PRXs carry SceModuleInfo here. Retain its
+    // original export inventory as well as the .lib.stub import inventory:
+    // offline source generation must link the disc's original libraries.
+    for (const auto& section : sections_) {
+      if (section.name == ".rodata.sceModuleInfo") {
+        require(section.size >= 52U && (section.flags & 2U) != 0U,
+                "invalid allocated SceModuleInfo section");
+        module_runtime_address = checked_add32(
+            load_address, section.virtual_address,
+            "section-backed SceModuleInfo runtime address");
+        break;
+      }
+    }
+  }
+  if (module_runtime_address.has_value()) {
+    loaded.module_info = read_module_info(loaded, *module_runtime_address);
     loaded.exports = inventory_export_range(
         loaded, loaded.module_info->export_top,
         loaded.module_info->export_end);

@@ -1,0 +1,40 @@
+# Runtime source provenance
+
+The player build fetches PPSSPP from `https://github.com/hrydgard/ppsspp.git`
+at `31e94fcf68e55d4794e436236dfcde10c817c0fb`, including pinned recursive
+dependencies through HTTPS. This adopted source already contains the runtime
+foundation used by the supported consumers. Its working tree stays clean.
+
+`native_source.py` exports canonical Git blobs into the machine cache and applies
+`patches/0001-owned-host.patch`. `0002-game-services.patch` preserves the existing
+disc-consumer service and diagnostic adapters. Both patches contain licensed
+host code, with the upstream copyright notices retained. Title-specific hook
+bodies and generated guest code are excluded. Shared persistence and diagnostics
+sources come from the engine's pinned submodules. Engine-owned headers are in
+this directory. CMake configures the owned build/mod templates, without rewriting
+upstream source text. Changed source gets a fresh timestamp when consumers
+switch; unchanged source and object cache entries are reused.
+Title callbacks use the engine's small typed interface and compile from a
+title-owned translation unit, keeping platform headers inside that unit.
+`0003-shader-translation-lifetime.patch` gives both consumers the standard
+shader-translator initialization/shutdown lifetime, including SSAA shaders.
+
+The instruction decoder/emitter is vendored under
+`tools/pspref/third_party/allegrex-compiler`, with its GPL licence and hashes
+verified against `DrummingBird1/gow-psp-recomp` commit
+`ef886b037bf936921835f563e03008dea87dfa3e`. Only `recomp/allegrex.py`,
+`recomp/emitc.py` and its licence are used; no compiler fetch or donor game data.
+The generated native runtime combines GPL-2.0-or-later PPSSPP with GPL-3.0
+compiler expressions and is distributed under GPL-3.0-only with component notices.
+
+The offline input loader builds PPSSPP's PRX decryption/KIRK and decompression
+code and this engine's PRX parser/relocator. It never executes guest code.
+Coverage guides contain only symbol addresses and compilation extents, with no
+instructions, ROM data or captured RAM. Original ISO/NAND bytes are read-only
+inputs; extracted modules, relocated images and generated C++ stay in the cache.
+Guest instruction guards and transactional mod checks remain active; modified
+instructions use the counted interpreter fallback rather than refusing mods.
+
+`-SourceArchive` produces corresponding source from the prepared runtime and
+committed engine/title recipe. Do not include the input-generation cache in a
+release. Original images and firmware files are not player package contents.

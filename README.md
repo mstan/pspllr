@@ -62,10 +62,12 @@ use HTTPS. From a recursive clone, one tracked command builds PSP Menu:
 ```powershell
 git clone --recurse-submodules https://github.com/mstan/pspllr.git
 cd pspllr
-./build.ps1 -Output ./build/app
+./build.ps1 -Nand D:/MyPSP/nand -Output ./build/app
 ```
 
-For a title, run the same engine command with `-Title path/to/game.toml`.
+For a title, run the same engine command with `-Title path/to/game.toml`
+and `-Image D:/MyGames/original.iso`. PSP Menu takes a player-supplied 6.61
+NAND directory with `flash0/vsh/module/vshmain.prx` and its firmware modules.
 The default profile is quick MinGW (`-Og -g0`), without Release, LTO or PGO.
 `PSPLLR_BUILD_CACHE` or `-Cache` selects one shared source, engine-build and
 object cache for both PSP Menu and game consumers. On Windows with G: available
@@ -86,45 +88,41 @@ unsupported-data counters identify what actually ran. Diagnostic recording
 defaults off in player builds, remains visible in Mods where supported, and
 honors a saved choice.
 
-The build automatically downloads and verifies the pinned complete
-corresponding-source distribution declared in `native_build.py` (PSP Menu) or
-the title manifest. This source distribution is a required build input, including
-the admitted generated AOT and dependency sources. Current engine policy and
-shared services are composed in the build cache; the downloaded source archive
-is unchanged. Generated code, images and build outputs never enter Git.
-Regeneration from only an ISO is not established: the historical discovery and
-profile inputs are still needed for that workflow. This command rebuilds the
-declared supported consumers, not arbitrary PSP images.
+The build reads the original ISO or NAND, decrypts and relocates its modules,
+resolves imports against the pinned runtime's ABI and original exports, and
+generates guest C++ in the cache. Committed coverage guides hold addresses and
+extents only. No release archive, captured RAM or precompiled game is an input.
+Title instruction hooks are composed by the title's producer; its hook bodies
+compile from the title repository. Generated code and original images stay
+outside Git. This supports the declared consumers, not arbitrary PSP images.
+
+Host source comes from a pinned PPSSPP commit and its recursive dependencies.
+A canonical export receives the engine's committed patch series; the upstream
+checkout stays clean. The shared engine owns the build, runtime adapters and
+packaging. See [source provenance](tools/pspref/runtime/README.md).
+Use `-SourceArchive path/to/source.zip` to produce a corresponding-source
+archive for release staging. That archive is an output and is never consumed
+by the build; it excludes the private image/NAND extraction cache.
 
 Open `build/app/PSPMenu.exe` to select owned firmware. Title launchers ask for
 their supported original disc image. The original inputs remain read-only.
 Normal player launches are windowed with normal audio. Preserve the profile's
 native saves and saved settings across updates.
 
-## Historical source checkpoint
+## Source and build records
 
-Use the matching complete corresponding-source bundle supplied with the private
-checkpoint. It contains the pinned adopted runtime, frozen generated sources,
-dependency sources, licenses/notices and the already-qualified `Source/Build.cmd`.
-Generated guest AOT, game/firmware images, profiles, recordings and builds are
-not committed to Git. The private XMB asset is `PSP.XMB.-.PSPLLR.zip`; MMX's
-matching asset belongs to its thin game repository. Retrieve with authenticated
-GitHub CLI, then extract into a fresh ignored local directory:
+Use the recursive clone and `build.ps1` commands above with the original ISO or
+NAND. A release archive is never a build input. The Allegrex compiler's two GPL
+Python files are committed with their licence and pinned provenance under
+`tools/pspref/third_party/allegrex-compiler`; the build does not fetch that repo.
+The PPSSPP export reports its pinned commit even without a Git working tree.
 
-```powershell
-gh release download standup-source56 --repo mstan/pspllr --pattern "PSP.XMB.-.PSPLLR.zip" --dir local-checkpoints/source56
-Expand-Archive -LiteralPath 'local-checkpoints/source56/PSP.XMB.-.PSPLLR.zip' -DestinationPath 'local-checkpoints/source56/xmb'
-& './local-checkpoints/source56/xmb/Source/Build.cmd'
-```
-
-The existing Windows build requires Visual Studio 2022 Community C++ tools,
-MSVC 14.41.34120 and Windows SDK 10.0.22621.0. It uses bounded `/MP2` and `/m:1`.
-Its output is `Source/runtime/Windows/x64/Release/PPSSPPHeadless.exe`, using the
-owned GUI host despite the inherited target name. Rebuilt evidence PEs differ
-from the tested delivery PEs; compilation is not bit-identical binary or fresh
-runtime acceptance. Preserve exact build identities when validating a change.
-The packaged `Play.cmd` uses external owned firmware/game inputs and keeps new
-native saves/settings under `UserData`; preserve players' explicit choices.
+Each command writes `build.json` and `build-timings.json` beside the launcher.
+The latter records wall time for checkout, input extraction/generation, host
+preparation, FFmpeg, configure, compilation and staging. Supersampling support
+is derived from the same catalog that offers the mod; fresh activation stays
+off. Generated guest C++, images, profiles, recordings and build outputs remain
+outside Git. Preserve the player's native saves and explicit settings.
 
 The producers under `tools/pspref/` also retain the original generation/adoption
 workflow. Full clean-clone regeneration from only an ISO is not yet established:

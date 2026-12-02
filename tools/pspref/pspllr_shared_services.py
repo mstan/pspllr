@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Adopt shared atomic publication without changing PSP serialization or replay.
 
-The complete corresponding-source kit remains a supported build input. This
-adapter can also compose with the ordinary game overlay before its files are
-frozen. CPU, media, renderer, input and native Memory Stick formats are unchanged.
+The default player build applies the committed runtime patch series to pinned
+upstream source. This legacy adoption adapter can also compose an explicit
+developer overlay. CPU, media, renderer, input and Memory Stick formats are unchanged.
 """
 from pathlib import Path
 import argparse

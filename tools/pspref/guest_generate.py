@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Compile original input words; host composition uses committed patch series."""
+from pathlib import Path
+import hashlib
+import json
+
+def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, image=None, nand=None):
+    import xmb_aot
+    from input_generate import generate_inputs
+    from xmb_live_overlay import index_dispatch
+    plan, module, targets, input_record = generate_inputs(
+        engine, upstream, cache, toolchain, jobs, coverage, image=image, nand=nand)
+    compiler = Path(__file__).resolve().parent / 'third_party/allegrex-compiler'
+    xmb_aot.compiler_files(compiler)
+    identity=hashlib.sha256(input_record.read_bytes())
+    import subprocess
+    identity.update(subprocess.check_output(['git','-C',str(engine),'rev-parse','HEAD']))
+    for name in sorted((engine/'tools/pspref').glob('*.py')):
+        identity.update(name.name.encode());identity.update(name.read_bytes())
+    if title:
+        identity.update(Path(title).read_bytes())
+        for folder in (Path(title).parent/'tools',Path(title).parent/'src/mods'):
+            for name in sorted(folder.glob('*')):
+                if name.is_file():identity.update(name.name.encode());identity.update(name.read_bytes())
+    selection=cache/'guest-selections'/identity.hexdigest()
+    if selection.is_file():
+        previous=json.loads(selection.read_text());output=cache/'guest-source'/previous.get('directory','invalid-legacy-entry')
+        target=output/'NativeXmbAot.inl'
+        if previous.get('directory')==identity.hexdigest() and target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest()==previous['sha256']:
+            files={name:(output/'headers'/name).read_bytes() for name in previous['headers']}
+            return target,files,output/'generation.json'
+    original = xmb_aot.extended_expression
+    if title:
+        from game_native_cpu import expression
+        from game_native_syscall import expression as syscall_expression, HEADER_INCLUDES
+        xmb_aot.extended_expression = lambda instruction, emitter: (
+            syscall_expression(instruction) if instruction.op == 'syscall' else
+            expression(instruction, emitter, original))
+    try:
+        generated, summary = xmb_aot.render(upstream, None, None, compiler,
+            limit=plan['limit'], scope='whole', reached_blocks=True,
+            scalar_jobs=bool(plan['scalar_jobs']), targets_override=(module, targets), guest_only=True)
+    finally:
+        xmb_aot.extended_expression = original
+    if title:
+        generated = HEADER_INCLUDES.encode() + generated
+    generated, dispatch = index_dispatch(generated)
+    if title:
+        from pspllr_memory import apply as code_guard
+        from pspllr_diagnostics import apply_instruction_calls
+        from game_overlay import title_module
+        import tomllib
+        metadata = tomllib.loads(Path(title).read_text(encoding='utf-8'))
+        producer = title_module(Path(title).parent / metadata['launcher']['hook_producer'])
+        files = code_guard({xmb_aot.HEADER: generated}, upstream)
+        files['Core/MIPS/NativeXmbProfile.h'] = (
+            engine / 'tools/pspref/runtime/Core/MIPS/NativeXmbProfile.h').read_bytes()
+        files = apply_instruction_calls(files, summary['compiled_instructions'])
+        files = producer.apply_guest(files[xmb_aot.HEADER])
+        generated = files.pop(xmb_aot.HEADER)
+    else:
+        files = {}
+    key = hashlib.sha256(generated).hexdigest()
+    # Hook bodies may change while the generated instruction source stays
+    # identical. Keep their files under the full input identity as well.
+    output = cache / 'guest-source' / identity.hexdigest()
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / 'NativeXmbAot.inl'
+    if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest()!=key: target.write_bytes(generated)
+    for name,data in files.items():
+        header=output/'headers'/name;header.parent.mkdir(parents=True,exist_ok=True);header.write_bytes(data)
+    (output / 'generation.json').write_text(json.dumps(dict(
+        schema='pspllr.input-generation.v1', input_record=str(input_record),
+        guest_source_sha256=key, compiled_instructions=summary['compiled_instructions'],
+        compiled_groups=summary['functions'], dispatch=dispatch,
+        compiler_revision=xmb_aot.DONOR_REVISION), indent=2) + '\n')
+    selection.parent.mkdir(parents=True,exist_ok=True)
+    selection.write_text(json.dumps(dict(sha256=key,directory=identity.hexdigest(),headers=sorted(files)))+'\n')
+    return target, files, output / 'generation.json'

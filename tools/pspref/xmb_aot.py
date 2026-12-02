@@ -152,14 +152,27 @@ static void Swr(MIPSState *m,u32 a,u32 v) {
 '''
 
 
-def donor(root):
+def compiler_files(root):
     from xmb_build import GIT,git
-    if git(root,'rev-parse','HEAD') != DONOR_REVISION: raise ValueError('Wrong compiler donor revision')
+    root=Path(root)
+    bundled=Path(__file__).resolve().parent/'third_party/allegrex-compiler'
+    if root.resolve()==bundled.resolve():
+        provenance=json.loads((root/'upstream.json').read_text())
+        if provenance['revision']!=DONOR_REVISION:raise ValueError('Wrong bundled compiler revision')
+        expected=provenance['files']
+    else:
+        if git(root,'rev-parse','HEAD') != DONOR_REVISION: raise ValueError('Wrong compiler donor revision')
+        expected={name:hashlib.sha256(subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name],
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))).hexdigest()
+            for name in ('recomp/allegrex.py','recomp/emitc.py','LICENSE')}
     files=[]
     for name in ['recomp/allegrex.py','recomp/emitc.py','LICENSE']:
-        data=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name],
-            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        checked(root/name,hashlib.sha256(data).hexdigest());files.append(pin(root/name))
+        checked(root/name,expected[name]);files.append(pin(root/name))
+    return files
+
+
+def donor(root):
+    files=compiler_files(root)
     for name in ['allegrex','emitc']:
         spec=importlib.util.spec_from_file_location(name,root/('recomp/'+name+'.py'))
         module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
@@ -377,13 +390,14 @@ def extended_expression(i,emitter):
     return expression(i,emitter)
 
 
-def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False,scalar_jobs=False):
+def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False,scalar_jobs=False,*,targets_override=None,guest_only=False):
     if not 1<=limit<=2048 or fault_kind not in ('register','store') or (reference and fault_pc is not None):
         raise ValueError('Invalid bounded AOT selection')
     if scalar_jobs and (scope!='whole' or not predecode or reference or fault_pc is not None):
         raise ValueError('Scalar jobs require the normal predecoded whole-route native selection')
     decoder,emitter,_=donor(donor_root)
-    module,targets=selection(profile_path,discovery_path,limit,excluded,scope,module_capture,reached_blocks)
+    module,targets=(targets_override if targets_override is not None else
+        selection(profile_path,discovery_path,limit,excluded,scope,module_capture,reached_blocks))
     pruned=reference and module_capture is not None
     generated=RUNTIME;addresses=set();unsupported=[];groups=[];indexed_words=[];scalar_parts=[]
     if scope=='whole':generated+=SCALAR_RUNTIME
@@ -543,6 +557,13 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
 #pragma float_control(pop)
 #endif
 '''
+    summary={'module':module,'functions':len(groups),'compiled_instructions':len(addresses),
+                  'unsupported':unsupported,'selected_function_addresses':[t['address'] for t in targets],
+                  'excluded_function_addresses':sorted(set(excluded))}
+    if reached_blocks:summary['reached_pc_blocks']=sum(t.get('origin')=='reached_pc_block' for t in targets)
+    if scalar_jobs:summary['scalar_jobs']=len(scalar_parts)
+    if guest_only:
+        return generated.encode(),summary
     files=delivery_render(root);files[HEADER]=generated.encode()
     name='Core/MIPS/MIPSTables.cpp';text=files[name].decode()
     anchor='// This is the fast runloop for the interpreter.'
@@ -586,11 +607,6 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
         text=replace_once(text,'\tmap["native.xmb.witness.start"] = &NativeXmbWitnessStart;',
             '\tmap["native.xmb.cpu.state"] = &NativeXmbCpuState;\n\tmap["native.xmb.witness.start"] = &NativeXmbWitnessStart;')
     files[name]=text.encode()
-    summary={'module':module,'functions':len(groups),'compiled_instructions':len(addresses),
-                  'unsupported':unsupported,'selected_function_addresses':[t['address'] for t in targets],
-                  'excluded_function_addresses':sorted(set(excluded))}
-    if reached_blocks:summary['reached_pc_blocks']=sum(t.get('origin')=='reached_pc_block' for t in targets)
-    if scalar_jobs:summary['scalar_jobs']=len(scalar_parts)
     return files,summary
 
 
