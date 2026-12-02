@@ -35,7 +35,7 @@
 +  "${CMAKE_CURRENT_SOURCE_DIR}/Core/PspllrBuildConfig.h" @ONLY)
 +string(SUBSTRING "${PSPLLR_UPSTREAM_REVISION}" 0 7 PSPLLR_UPSTREAM_SHORT)
 +configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/runtime/git-version.cpp.in"
-+  "${CMAKE_CURRENT_SOURCE_DIR}/git-version.cpp" @ONLY)
++  "${CMAKE_BINARY_DIR}/git-version.cpp" @ONLY)
 +configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/runtime/Windows/win-version.h.in"
 +  "${CMAKE_CURRENT_SOURCE_DIR}/Windows/win-version.h" @ONLY)
 +
