@@ -81,7 +81,8 @@ def build_launcher(engine, cache, toolchain):
     for name in (engine/'tools/pspref/psp_launcher').iterdir():
         if name.is_file():copy_file(name,host/name.name)
     build=ui_root/'build-host';stamp=build/'pspllr-build-input.txt';key=identity.hexdigest()
-    if (build/'pspllr_launcher.exe').is_file() and stamp.is_file() and stamp.read_text().strip()==key:
+    suffix='.exe' if os.name=='nt' else ''
+    if (build/('pspllr_launcher'+suffix)).is_file() and stamp.is_file() and stamp.read_text().strip()==key:
         print('Reusing the shared PSP launcher build',flush=True)
         return build
     exported=ui_root/'exports'/identity.hexdigest()[:20]
@@ -108,7 +109,7 @@ def build_launcher(engine, cache, toolchain):
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
          '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
          '-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
-         '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--no-insert-timestamp',
+         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else ''),
          '-DCMAKE_PREFIX_PATH='+str(toolchain),'-DBUILD_TESTING=OFF'],env=env)
     run([cmake,'--build',build,'--target','pspllr_launcher','-j','2'],env=env)
     copy_file(prepared/'pspllr-ui.json',build/'third_party/recomp-ui/pspllr-ui.json')
@@ -124,10 +125,11 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     output.mkdir(parents=True,exist_ok=True)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. -]{0,79}',executable):
         raise ValueError('Invalid declared executable name')
-    launcher_name=executable+'.exe'
-    copy_file(build/'pspllr_launcher.exe',output/launcher_name)
+    suffix='.exe' if os.name=='nt' else ''
+    launcher_name=executable+suffix
+    copy_file(build/('pspllr_launcher'+suffix),output/launcher_name)
     native=output/'native';native.mkdir(exist_ok=True)
-    copy_file(Path(runtime_build)/'PSPLLR.exe',native/'PSPLLR.exe')
+    copy_file(Path(runtime_build)/('PSPLLR'+suffix),native/('PSPLLR'+suffix))
     shutil.copytree(Path(runtime_build)/'assets',native/'assets',dirs_exist_ok=True,copy_function=copy_file)
     for directory in ('assets','third_party'):
         if (build/directory).is_dir():shutil.copytree(build/directory,output/directory,dirs_exist_ok=True,copy_function=copy_file)
@@ -142,7 +144,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
         if (build/name).is_file():copy_file(build/name,output/name)
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
-    stage_imports([output/launcher_name,native/'PSPLLR.exe'],toolchain)
+    if os.name=='nt':stage_imports([output/launcher_name,native/'PSPLLR.exe'],toolchain)
     host=output/'tools/pspref'
     for relative in ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
@@ -152,11 +154,16 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
         copy_file(Path(title).parent/descriptor['cover']['notice_path'],output/'assets/img/BOXART-NOTICE.md')
     (output/'title.json').write_text(json.dumps(descriptor,indent=2)+'\n',encoding='utf-8')
     (output/'launcher-target.txt').write_text(descriptor['target']+'\n',encoding='utf-8')
-    archive=cache/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
-    if not archive.is_file():
-        urllib.request.urlretrieve(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',archive)
-    if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
-    if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
+    if os.name=='nt':
+        archive=cache/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
+        if not archive.is_file():
+            urllib.request.urlretrieve(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',archive)
+        if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
+        if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
+    else:
+        python=output/'python/bin/python3';python.parent.mkdir(parents=True,exist_ok=True)
+        python.write_text('#!/bin/sh\nexec /usr/bin/python3 "$@"\n',encoding='utf-8')
+        python.chmod(0o755)
     return output/launcher_name
 
 
