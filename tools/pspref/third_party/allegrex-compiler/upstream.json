@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/DrummingBird1/gow-psp-recomp",
+  "revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "files": {
+    "recomp/allegrex.py": "4745782c7ceaebd2610bc3960161042e6091923f80ff4d4e79a6486e2032b7f3",
+    "recomp/emitc.py": "ead24beda7c6a95a992e99de078288f36e6945aaf25b43b00a3ce2c808a09445",
+    "LICENSE": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052"
+  }
+}

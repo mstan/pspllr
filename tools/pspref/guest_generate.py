@@ -4,19 +4,14 @@ from pathlib import Path
 import hashlib
 import json
 
-COMPILER_URL = 'https://github.com/DrummingBird1/gow-psp-recomp.git'
-
-
 def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, image=None, nand=None):
     import xmb_aot
     from input_generate import generate_inputs
-    from upstream_source import checkout
     from xmb_live_overlay import index_dispatch
     plan, module, targets, input_record = generate_inputs(
         engine, upstream, cache, toolchain, jobs, coverage, image=image, nand=nand)
-    compiler = checkout(cache / 'upstream/allegrex-compiler', COMPILER_URL, xmb_aot.DONOR_REVISION,
-        recursive=False, marker='recomp/allegrex.py',
-        sparse=('/recomp/allegrex.py', '/recomp/emitc.py', '/LICENSE'))
+    compiler = Path(__file__).resolve().parent / 'third_party/allegrex-compiler'
+    xmb_aot.compiler_files(compiler)
     identity=hashlib.sha256(input_record.read_bytes())
     import subprocess
     identity.update(subprocess.check_output(['git','-C',str(engine),'rev-parse','HEAD']))

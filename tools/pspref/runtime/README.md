@@ -17,10 +17,11 @@ switch; unchanged source and object cache entries are reused.
 Title callbacks use the engine's small typed interface and compile from a
 title-owned translation unit, keeping platform headers inside that unit.
 
-The instruction decoder/emitter is fetched from
-`https://github.com/DrummingBird1/gow-psp-recomp.git` at
+The instruction decoder/emitter is vendored under
+`tools/pspref/third_party/allegrex-compiler`, with its GPL licence and hashes
+verified against `DrummingBird1/gow-psp-recomp` commit
 `ef886b037bf936921835f563e03008dea87dfa3e`. Only `recomp/allegrex.py`,
-`recomp/emitc.py` and its licence are selected. No donor game data is used.
+`recomp/emitc.py` and its licence are used; no compiler fetch or donor game data.
 The generated native runtime combines GPL-2.0-or-later PPSSPP with GPL-3.0
 compiler expressions and is distributed under GPL-3.0-only with component notices.
 

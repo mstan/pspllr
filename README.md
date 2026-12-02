@@ -109,30 +109,20 @@ their supported original disc image. The original inputs remain read-only.
 Normal player launches are windowed with normal audio. Preserve the profile's
 native saves and saved settings across updates.
 
-## Historical source checkpoint
+## Source and build records
 
-Use the matching complete corresponding-source bundle supplied with the private
-checkpoint. It contains the pinned adopted runtime, frozen generated sources,
-dependency sources, licenses/notices and the already-qualified `Source/Build.cmd`.
-Generated guest AOT, game/firmware images, profiles, recordings and builds are
-not committed to Git. The private XMB asset is `PSP.XMB.-.PSPLLR.zip`; MMX's
-matching asset belongs to its thin game repository. Retrieve with authenticated
-GitHub CLI, then extract into a fresh ignored local directory:
+Use the recursive clone and `build.ps1` commands above with the original ISO or
+NAND. A release archive is never a build input. The Allegrex compiler's two GPL
+Python files are committed with their licence and pinned provenance under
+`tools/pspref/third_party/allegrex-compiler`; the build does not fetch that repo.
+The PPSSPP export reports its pinned commit even without a Git working tree.
 
-```powershell
-gh release download standup-source56 --repo mstan/pspllr --pattern "PSP.XMB.-.PSPLLR.zip" --dir local-checkpoints/source56
-Expand-Archive -LiteralPath 'local-checkpoints/source56/PSP.XMB.-.PSPLLR.zip' -DestinationPath 'local-checkpoints/source56/xmb'
-& './local-checkpoints/source56/xmb/Source/Build.cmd'
-```
-
-The existing Windows build requires Visual Studio 2022 Community C++ tools,
-MSVC 14.41.34120 and Windows SDK 10.0.22621.0. It uses bounded `/MP2` and `/m:1`.
-Its output is `Source/runtime/Windows/x64/Release/PPSSPPHeadless.exe`, using the
-owned GUI host despite the inherited target name. Rebuilt evidence PEs differ
-from the tested delivery PEs; compilation is not bit-identical binary or fresh
-runtime acceptance. Preserve exact build identities when validating a change.
-The packaged `Play.cmd` uses external owned firmware/game inputs and keeps new
-native saves/settings under `UserData`; preserve players' explicit choices.
+Each command writes `build.json` and `build-timings.json` beside the launcher.
+The latter records wall time for checkout, input extraction/generation, host
+preparation, FFmpeg, configure, compilation and staging. Supersampling support
+is derived from the same catalog that offers the mod; fresh activation stays
+off. Generated guest C++, images, profiles, recordings and build outputs remain
+outside Git. Preserve the player's native saves and explicit settings.
 
 The producers under `tools/pspref/` also retain the original generation/adoption
 workflow. Full clean-clone regeneration from only an ISO is not yet established:

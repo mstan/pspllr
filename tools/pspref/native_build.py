@@ -9,6 +9,7 @@ corresponding-source archives are outputs, never build inputs.
 from __future__ import annotations
 import argparse
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import hashlib
 import inspect
 import json
@@ -24,6 +25,18 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
+PHASE_TIMINGS = []
+
+
+def phase(name, function, *args, **kwargs):
+    started=time.perf_counter();success=False
+    try:
+        result=function(*args, **kwargs);success=True
+        return result
+    finally:
+        seconds=time.perf_counter()-started
+        PHASE_TIMINGS.append(dict(phase=name,seconds=seconds,success=success))
+        print(f'Build phase {name}: {seconds:.3f}s',flush=True)
 def run(argv, *, cwd=None, env=None):
     print('+', ' '.join(map(str, argv)), flush=True)
     log=os.environ.get('PSPLLR_BUILD_LOG')
@@ -154,7 +167,15 @@ def main():
     os.environ.setdefault('CCACHE_DIR',str(cache/'objects'))
     (cache/'logs').mkdir(exist_ok=True)
     os.environ['PSPLLR_BUILD_LOG']=str(cache/'logs'/'build.log')
-    with cache_lock(cache):build(args,cache)
+    started=time.perf_counter();started_utc=datetime.now(timezone.utc).isoformat();success=False
+    try:
+        with cache_lock(cache):build(args,cache)
+        success=True
+    finally:
+        output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
+        receipt=dict(schema='pspllr.build-timings.v1',started_utc=started_utc,
+            seconds=time.perf_counter()-started,success=success,phases=PHASE_TIMINGS)
+        (output/'build-timings.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
 
 
 def build(args,cache):
@@ -178,20 +199,23 @@ def build(args,cache):
     from upstream_source import checkout, RUNTIME_REVISION
     from native_source import materialize, copy_changed
     from guest_generate import generate
+    from pspllr_mods import catalog
     descriptor=load(args.title) if args.title else load(target='xmb')
+    supersampling_supported=any(feature['id']=='psp.rendering.supersampling'
+        for feature in catalog(descriptor['target'],descriptor)['features'])
     metadata=tomllib.loads(args.title.read_text(encoding='utf-8')) if args.title else {}
     if args.title:
         if not args.image:raise ValueError('Supply the original ISO with --image (PowerShell: -Image)')
-        admit_image(args.image,descriptor)
+        phase('input admission',admit_image,args.image,descriptor)
         relative=metadata['build']['coverage']
         source_file(args.title.parent,relative,4*1024*1024)
         coverage=args.title.parent/relative
     else:
         if not args.nand:raise ValueError('Supply the player NAND directory with --nand (PowerShell: -Nand)')
-        admit_image(args.nand/'flash0/vsh/module/vshmain.prx',descriptor)
+        phase('input admission',admit_image,args.nand/'flash0/vsh/module/vshmain.prx',descriptor)
         coverage=HERE/'coverage/psp-menu.json'
-    upstream=checkout(cache/'upstream/ppsspp')
-    generated,headers,generation=generate(ENGINE,upstream,cache,args.toolchain,args.jobs,coverage,
+    upstream=phase('upstream checkout',checkout,cache/'upstream/ppsspp')
+    generated,headers,generation=phase('input extraction and guest generation',generate,ENGINE,upstream,cache,args.toolchain,args.jobs,coverage,
         title=args.title,image=args.image,nand=args.nand)
     # Identity contains source contents and commits, never build-machine paths.
     fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+sha(generated)).encode())
@@ -206,7 +230,7 @@ def build(args,cache):
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/args.build
-    runtime=materialize(ENGINE,upstream,cache,work,game=bool(args.title))
+    runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title))
     copy_changed(generated,runtime/'Core/MIPS/NativeXmbAot.inl')
     header_marker=work/'title-headers.json'
     previous=json.loads(header_marker.read_text()) if header_marker.is_file() else []
@@ -220,13 +244,13 @@ def build(args,cache):
         if not target.is_file() or target.read_bytes()!=data:
             target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
     header_marker.write_text(json.dumps(sorted(headers))+'\n')
-    ffmpeg=quick_ffmpeg(work/'Source',cache,args.toolchain,args.jobs)
+    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs)
     build=work/'build';cmake=tool('cmake',args.toolchain)
     flags='-Og -g0 -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
     flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
-    run([cmake,'-S',runtime,'-B',build,'-G','Ninja',
+    phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
         '-DCMAKE_BUILD_TYPE=Debug','-DCMAKE_C_FLAGS_DEBUG='+flags,'-DCMAKE_CXX_FLAGS_DEBUG='+flags,
         '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--no-insert-timestamp',
         '-DCMAKE_C_COMPILER='+str(tool('gcc',args.toolchain)),
@@ -236,23 +260,25 @@ def build(args,cache):
         '-DHEADLESS=ON','-DHEADLESS_CROSS=ON','-DUNITTEST=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
         '-DFFMPEG_DIR='+str(ffmpeg),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
         '-DPSPLLR_ENGINE_ROOT='+str(ENGINE),'-DPSPLLR_BUILD_ID='+key,
+        '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
         '-DPSPLLR_STOP_ON_MISS='+('1' if args.build=='qa-stop-on-miss' else '0'),
         '-DPSPLLR_HAS_TITLE_HOOKS='+('1' if headers else '0'),
-        '-DTARGET='+descriptor['target'],'-DSSAA=false',
+        '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
         '-DWIDESCREEN='+('true' if descriptor['widescreen_feature'] else 'false'),
         '-DDIAGNOSTICS='+('true' if descriptor['diagnostic_recording'] else 'false')],env=env)
-    run([cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
+    phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
         profile='quick',toolchain='mingw',upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
-        guest_source_sha256=sha(generated),cache_key=key,generation=json.loads(generation.read_text()))
+        guest_source_sha256=sha(generated),cache_key=key,generation=json.loads(generation.read_text()),
+        supersampling_supported=supersampling_supported)
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
-    launcher=stage(ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
+    launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
                    metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime)
     if args.source_archive:
-        corresponding_source(args.source_archive,runtime,ENGINE,args.title,record,
-            compiler_source=cache/'upstream/allegrex-compiler')
+        phase('corresponding source output',corresponding_source,args.source_archive,runtime,ENGINE,args.title,record,
+            compiler_source=HERE/'third_party/allegrex-compiler')
     print('Shared launcher built:',launcher,flush=True)
 
 if __name__=='__main__':main()

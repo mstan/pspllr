@@ -152,14 +152,27 @@ static void Swr(MIPSState *m,u32 a,u32 v) {
 '''
 
 
-def donor(root):
+def compiler_files(root):
     from xmb_build import GIT,git
-    if git(root,'rev-parse','HEAD') != DONOR_REVISION: raise ValueError('Wrong compiler donor revision')
+    root=Path(root)
+    bundled=Path(__file__).resolve().parent/'third_party/allegrex-compiler'
+    if root.resolve()==bundled.resolve():
+        provenance=json.loads((root/'upstream.json').read_text())
+        if provenance['revision']!=DONOR_REVISION:raise ValueError('Wrong bundled compiler revision')
+        expected=provenance['files']
+    else:
+        if git(root,'rev-parse','HEAD') != DONOR_REVISION: raise ValueError('Wrong compiler donor revision')
+        expected={name:hashlib.sha256(subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name],
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))).hexdigest()
+            for name in ('recomp/allegrex.py','recomp/emitc.py','LICENSE')}
     files=[]
     for name in ['recomp/allegrex.py','recomp/emitc.py','LICENSE']:
-        data=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+name],
-            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        checked(root/name,hashlib.sha256(data).hexdigest());files.append(pin(root/name))
+        checked(root/name,expected[name]);files.append(pin(root/name))
+    return files
+
+
+def donor(root):
+    files=compiler_files(root)
     for name in ['allegrex','emitc']:
         spec=importlib.util.spec_from_file_location(name,root/('recomp/'+name+'.py'))
         module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)

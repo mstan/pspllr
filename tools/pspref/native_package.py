@@ -136,7 +136,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
         if path.is_file() and (path.name.upper().startswith(('LICENSE','COPYING','NOTICE')) or path.name=='copyright'):
             copy_file(path,notices/'runtime'/path.relative_to(runtime_source))
     copy_file(engine/'tools/pspref/runtime/README.md',notices/'PSPLLR-SOURCE-PROVENANCE.md')
-    copy_file(cache/'upstream/allegrex-compiler/LICENSE',notices/'allegrex-compiler/LICENSE')
+    copy_file(engine/'tools/pspref/third_party/allegrex-compiler/LICENSE',notices/'allegrex-compiler/LICENSE')
     for core in ('recomp-persistence-core','recomp-diagnostics-core'):
         copy_file(engine/'external'/core/'LICENSE',output/'third_party'/core/'LICENSE')
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
