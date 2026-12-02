@@ -225,7 +225,6 @@ void DestroyHiddenWindow(void *,WindowDesc) { PspllrWindow::Shutdown(); }
 
 
 def replace(text, old, new):
-    if new in text:return text
     if text.count(old) != 1:
         raise ValueError('Linux owned-host boundary changed: ' + old[:90])
     return text.replace(old, new, 1)
@@ -237,6 +236,16 @@ def apply(files, root):
     root = Path(root)
     def source(name):
         return files[name].decode() if name in files else (root / name).read_text(encoding='utf-8')
+    name = 'Core/PspllrMods.h'
+    text = replace(source(name), 'enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDL };',
+        'enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDLController\n'
+        '#if !defined(SDL)\n'
+        '    , SDL = SDLController  // Existing non-SDL-host source spelling.\n'
+        '#endif\n'
+        '};')
+    if text.count('InputSource::SDL') != 4:
+        raise ValueError('Changed SDL input selection boundaries')
+    files[name] = text.replace('InputSource::SDL', 'InputSource::SDLController').encode()
     name = 'Core/HW/PspllrMovie.inl'
     if name in files or (root / name).is_file():
         text = replace(source(name), '  u64 video=0,audio=0;', '  std::uint64_t video=0,audio=0;')
@@ -285,10 +294,9 @@ def apply(files, root):
     files['headless/PspllrLinuxHost.cpp'] = WINDOW.encode()
     name = 'headless/SDLHeadlessGLGraphicsContext.cpp'
     text = source(name)
-    if 'const bool WINDOW_VISIBLE = false;' in text:
-        start = text.index('const bool WINDOW_VISIBLE = false;')
-        end = text.index('void SDLHeadlessGLGraphicsContext::ShutdownSurface()', start)
-        text = text[:start] + text[end:]
+    start = text.index('const bool WINDOW_VISIBLE = false;')
+    end = text.index('void SDLHeadlessGLGraphicsContext::ShutdownSurface()', start)
+    text = text[:start] + text[end:]
     files[name] = text.encode()
     name = 'headless/SDLHeadlessGLGraphicsContext.h'
     text = replace(source(name), '#include "ppsspp_config.h"',
