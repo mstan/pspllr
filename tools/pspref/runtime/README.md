@@ -10,7 +10,8 @@ foundation used by the supported consumers. Its working tree stays clean.
 disc-consumer service and diagnostic adapters. Both patches contain licensed
 host code, with the upstream copyright notices retained. Title-specific hook
 bodies and generated guest code are excluded. Shared persistence and diagnostics
-sources come from the engine's pinned submodules. Engine-owned headers are in
+sources come from the engine's pinned submodules. Runtime plan transactions
+use the pinned recomp-mod-core API, exported unchanged. Engine-owned headers are in
 this directory. CMake configures the owned build/mod templates, without rewriting
 upstream source text. Changed source gets a fresh timestamp when consumers
 switch; unchanged source and object cache entries are reused.
@@ -33,7 +34,10 @@ Coverage guides contain only symbol addresses and compilation extents, with no
 instructions, ROM data or captured RAM. Original ISO/NAND bytes are read-only
 inputs; extracted modules, relocated images and generated C++ stay in the cache.
 Guest instruction guards and transactional mod checks remain active; modified
-instructions use the counted interpreter fallback rather than refusing mods.
+instructions use the cached portable IR tier, with a counted interpreter fallback.
+`0004-runtime-mod-plans.patch` connects plan activation and overlays to the
+CPU/filesystem boundaries; the adapter is `Core/PspllrModPlan.cpp`.
+See `docs/MOD-PLANS.md` for packages, guards and report fields.
 
 `-SourceArchive` produces corresponding source from the prepared runtime and
 committed engine/title recipe. Do not include the input-generation cache in a

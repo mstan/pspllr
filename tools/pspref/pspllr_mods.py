@@ -15,11 +15,13 @@ ASPECTS = ('adaptive', '16:9', '21:9', '32:9')
 RETIRED_RESIZABLE = 'psp.presentation.resizable'
 
 
-def catalog(target, descriptor=None):
+def catalog(target, descriptor=None, extra_features=()):
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
     if descriptor['target']!=target:raise ValueError('Mod descriptor target mismatch')
     value = json.loads((ROOT/'mods/catalog.json').read_text(encoding='utf-8'))
     value['features'].extend(descriptor['mod_features'])
+    value['features'].extend(copy.deepcopy(list(extra_features)))
+    if len({f['id'] for f in value['features']})!=len(value['features']):raise ValueError('Duplicate mod feature identity')
     value['target'] = target
     value['features'] = [x for x in value['features']
                          if (x['id']!='psp.diagnostics.recording' or descriptor['diagnostic_recording'])]
@@ -40,10 +42,10 @@ def migrate_selection(state):
     return value
 
 
-def resolve_selection(target, state=None, *, input=None, descriptor=None):
+def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_features=()):
     """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
     title=load_title(target=target) if descriptor is None else validate_title(descriptor)
-    available = {x['id']: x for x in catalog(target,title)['features']}
+    available = {x['id']: x for x in catalog(target,title,extra_features)['features']}
     if state is None:
         state = {}
     state = migrate_selection(state)

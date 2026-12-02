@@ -11,9 +11,5 @@ namespace PspllrTitleHooks {
 bool AdmitImage(const std::string &, std::string &);
 void Decoded(const VertexDecoder *, const u8 *, int, u8 *, int);
 void Report(json::JsonWriter &);
-#else
-inline bool AdmitImage(const std::string &, std::string &) { return true; }
-inline void Decoded(const VertexDecoder *, const u8 *, int, u8 *, int) {}
-inline void Report(json::JsonWriter &) {}
 #endif
 }

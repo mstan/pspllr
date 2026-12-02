@@ -116,7 +116,7 @@ def build_launcher(engine, cache, toolchain):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
@@ -137,15 +137,16 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
             copy_file(path,notices/'runtime'/path.relative_to(runtime_source))
     copy_file(engine/'tools/pspref/runtime/README.md',notices/'PSPLLR-SOURCE-PROVENANCE.md')
     copy_file(engine/'tools/pspref/third_party/allegrex-compiler/LICENSE',notices/'allegrex-compiler/LICENSE')
-    for core in ('recomp-persistence-core','recomp-diagnostics-core'):
+    for core in ('recomp-persistence-core','recomp-diagnostics-core','recomp-mod-core'):
         copy_file(engine/'external'/core/'LICENSE',output/'third_party'/core/'LICENSE')
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
         if (build/name).is_file():copy_file(build/name,output/name)
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
     stage_imports([output/launcher_name,native/'PSPLLR.exe'],toolchain)
     host=output/'tools/pspref'
-    for relative in ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','mods/catalog.json'):
+    for relative in ('pspllr_launcher.py','pspllr_title.py','pspllr_mods.py','pspllr_plans.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
+    if plan_directory:shutil.copytree(plan_directory,output/'mods/plans',dirs_exist_ok=True,copy_function=copy_file)
     if title and descriptor.get('cover'):
         copy_file(Path(title).parent/descriptor['cover']['path'],output/'assets/img/boxart.jpg')
         copy_file(Path(title).parent/descriptor['cover']['notice_path'],output/'assets/img/BOXART-NOTICE.md')

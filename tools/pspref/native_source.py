@@ -91,7 +91,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
-    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch')
+    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     for name in names: identity.update((patches / name).read_bytes())
     key = identity.hexdigest()
@@ -108,15 +108,20 @@ def materialize(engine, upstream, cache, work, *, game=False):
             original, destination = pristine / relative, runtime / relative
             if original.is_file(): copy_changed(original, destination)
             elif destination.is_file(): destination.unlink()
-        selected = (names[0],) + ((names[1],) if game else ()) + (names[2],)
+        selected = (names[0],) + ((names[1],) if game else ()) + names[2:]
         for name in selected:
             run(['git', 'apply', '--whitespace=nowarn', patches / name], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
-    for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h'):
+    for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp'):
         copy_changed(owned / relative, runtime / relative)
     from pspllr_shared_services import CORE_FILES
     from pspllr_shared_diagnostics import FILES
     for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES)):
         for name in files: copy_changed(engine / 'external' / core / name, runtime / 'ext' / core / name)
+    mod_files=('CMakeLists.txt','LICENSE','LICENSE-SCOPE.md','PROVENANCE.json','LICENSES/vbrecomp-MIT.txt',
+        'cmake/RecompModHash.cmake','include/recomp_mod.h','include/recomp_mod/archive.hpp','include/recomp_mod/sha256.h',
+        'src/runtime.cpp','src/legacy_runtime.h','src/mod_identity.inc','src/rmod_crc32.c','src/rmod_crc32.h','src/rmod_sha256.c','src/rmod_sha256.h')
+    for name in mod_files:copy_changed(engine/'external/recomp-mod-core'/name,runtime/'ext/recomp-mod-core'/name)
+    copy_changed(engine/'runtime/src/runtime/path_report.h',runtime/'Core/PspllrPathReport.h')
     return runtime

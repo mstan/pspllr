@@ -12,7 +12,10 @@ if(PSPLLR_BUILD_CACHE)
 endif()
 set(PSPLLR_BUILD native CACHE STRING "native, lle, or qa-stop-on-miss")
 set_property(CACHE PSPLLR_BUILD PROPERTY STRINGS native lle qa-stop-on-miss)
-add_custom_target(pspllr-title ALL
+include("${PSPLLR_ENGINE_ROOT}/cmake/psprecomp_target_roles.cmake")
+include("${PSPLLR_ENGINE_ROOT}/cmake/psprecomp_policy_gates.cmake")
+psprecomp_add_policy_gates(ROOT "${PSPLLR_ENGINE_ROOT}")
+psprecomp_add_generated_target(pspllr-title SHIPPING ALL
   COMMAND "${Python3_EXECUTABLE}" "${PSPLLR_ENGINE_ROOT}/tools/pspref/native_build.py"
     --title "${CMAKE_SOURCE_DIR}/game.toml"
     ${_pspllr_cache_arguments} --output "${CMAKE_BINARY_DIR}/app" --build "${PSPLLR_BUILD}"
