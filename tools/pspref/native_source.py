@@ -93,7 +93,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     patches = engine / 'tools/pspref/runtime/patches'
     names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
-    if os.name!='nt':identity.update(b'lf-export-v1')
+    identity.update(b'lf-export-v2')
     for name in names: identity.update((patches / name).read_bytes())
     key = identity.hexdigest()
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
@@ -109,21 +109,18 @@ def materialize(engine, upstream, cache, work, *, game=False):
             original, destination = pristine / relative, runtime / relative
             if original.is_file(): copy_changed(original, destination)
             elif destination.is_file(): destination.unlink()
-            if os.name!='nt' and destination.is_file():
+            if destination.is_file():
                 data=destination.read_bytes()
                 normalized=data.replace(b'\r\n',b'\n')
                 if data!=normalized:destination.write_bytes(normalized)
         selected = (names[0],) + ((names[1],) if game else ()) + names[2:]
         for name in selected:
-            patch=patches/name
-            if os.name!='nt':
-                # Git's Windows export follows CRLF attributes. Linux exports
-                # LF, so normalize the patch transport rather than weaken its
-                # context matching or change the upstream checkout.
-                normalized=work/'patches-lf'/name
-                normalized.parent.mkdir(parents=True,exist_ok=True)
-                normalized.write_bytes(patch.read_bytes().replace(b'\r\n',b'\n'))
-                patch=normalized
+            # Git archive follows platform attributes, while committed patch
+            # hunks may retain CRLF. Use LF for both sides on every host so
+            # context matches exactly without changing the upstream checkout.
+            patch=work/'patches-lf'/name
+            patch.parent.mkdir(parents=True,exist_ok=True)
+            patch.write_bytes((patches/name).read_bytes().replace(b'\r\n',b'\n'))
             run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
