@@ -110,7 +110,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
             elif destination.is_file(): destination.unlink()
         selected = (names[0],) + ((names[1],) if game else ()) + names[2:]
         for name in selected:
-            run(['git', 'apply', '--whitespace=nowarn', patches / name], cwd=runtime)
+            run(['git', 'apply', '--whitespace=nowarn', *(['--unidiff-zero'] if name=='0004-runtime-mod-plans.patch' else []), patches / name], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
     for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp'):

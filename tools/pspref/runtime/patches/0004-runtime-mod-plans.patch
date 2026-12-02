@@ -67,12 +67,10 @@
  		}
 --- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
 +++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
-@@ -272,3 +272,5 @@
-         j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);
+@@ -273,1 +273,3 @@
 +#if PSPLLR_HAS_TITLE_HOOKS
          PspllrTitleHooks::Report(j);
 +#endif
-         j.writeBool("scalarJobsUsed",NativeXmbAot::scalarJobsUsed);
 --- a/Core/Debugger/WebSocket/GameSubscriber.cpp
 +++ b/Core/Debugger/WebSocket/GameSubscriber.cpp
 @@ -1 +1,2 @@
@@ -113,12 +111,10 @@
  	while (coreState == CORE_RUNNING_CPU || coreState == CORE_STEPPING_CPU || rebootIfRequested()) {
 +		if (!PspllrPathReport::frameRecord.start) PspllrPathReport::frameRecord.Begin();
  		// Savestate loads/saves are queued and applied here, same as EmuScreen::render does in the
-@@ -771,3 +777,5 @@
- 		PspllrPlaytest::Start();
+@@ -772,1 +778,3 @@
 +		PspllrPathReport::frameRecord.Stage(1);
  		PSP_RunLoopFor(blockTicks);
 +		PspllrPathReport::frameRecord.Stage(0);
- 		if (loopStart) { contentReport.loopNs+=NativeXmbContent::Ns()-loopStart; ++contentReport.loopCalls; }
 @@ -776,2 +784,4 @@
  		if (coreState == CORE_NEXTFRAME) {
 +			PspllrModPlan::Frame();
