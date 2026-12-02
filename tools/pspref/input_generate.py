@@ -19,7 +19,7 @@ def build_loader(engine, upstream, cache, toolchain, jobs):
     from native_source import copy_changed
     source = cache / 'input-loader-source'
     for relative in ('tools/pspref/input_loader/CMakeLists.txt','tools/pspref/input_loader/input_loader.cpp',
-                     'tools/baremetal/prx_loader.cpp','tools/baremetal/prx_loader.h'):
+                     'tools/baremetal/prx_loader.cpp','tools/baremetal/prx_loader.hpp'):
         copy_changed(engine/relative,source/relative)
     # CMake source paths remain stable when another recursive clone shares cache.
     build = cache / 'input-loader-v2'
