@@ -91,7 +91,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
-    names = ('0001-owned-host.patch', '0002-game-services.patch')
+    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     for name in names: identity.update((patches / name).read_bytes())
     key = identity.hexdigest()
@@ -108,7 +108,8 @@ def materialize(engine, upstream, cache, work, *, game=False):
             original, destination = pristine / relative, runtime / relative
             if original.is_file(): copy_changed(original, destination)
             elif destination.is_file(): destination.unlink()
-        for name in names[:2 if game else 1]:
+        selected = (names[0],) + ((names[1],) if game else ()) + (names[2],)
+        for name in selected:
             run(['git', 'apply', '--whitespace=nowarn', patches / name], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'

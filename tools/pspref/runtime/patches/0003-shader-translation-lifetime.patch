@@ -1,0 +1,19 @@
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -46,3 +46,4 @@
+ #include "GPU/Debugger/Playback.h"
+ #include "Common/GPU/GraphicsContext.h"
++#include "Common/GPU/ShaderTranslation.h"
+ #include "Common/Net/Resolve.h"
+@@ -1037,6 +1038,11 @@
+ #else
+ static int PspllrAdoptedHostMain(int argc, const char* argv[]) {
+ #endif
++	// Post-processing shaders use the same translator as the standard host.
++	ShaderTranslationInit();
++	struct ShaderTranslationLifetime {
++		~ShaderTranslationLifetime() { ShaderTranslationShutdown(); }
++	} shaderTranslationLifetime;
+ 	PROFILE_INIT();
+ 	TimeInit();
+ #if PPSSPP_PLATFORM(WINDOWS)

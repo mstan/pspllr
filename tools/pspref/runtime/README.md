@@ -16,6 +16,8 @@ upstream source text. Changed source gets a fresh timestamp when consumers
 switch; unchanged source and object cache entries are reused.
 Title callbacks use the engine's small typed interface and compile from a
 title-owned translation unit, keeping platform headers inside that unit.
+`0003-shader-translation-lifetime.patch` gives both consumers the standard
+shader-translator initialization/shutdown lifetime, including SSAA shaders.
 
 The instruction decoder/emitter is vendored under
 `tools/pspref/third_party/allegrex-compiler`, with its GPL licence and hashes
