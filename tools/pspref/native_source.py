@@ -207,7 +207,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
 
 
 def install_owned_sources(engine, runtime, *, game):
-    """One authoritative movie source set for native and legacy build paths."""
+    """Install the shared movie sources and current CPU report."""
     files={}
     if game:
         from pspllr_movie import FILES,audio_selection_source
@@ -224,3 +224,11 @@ def install_owned_sources(engine, runtime, *, game):
         target=runtime/name
         target.parent.mkdir(parents=True,exist_ok=True)
         if not target.is_file() or target.read_bytes()!=data:target.write_bytes(data)
+    # The normal build starts from committed patches, rather than the legacy
+    # apply_headless_report exporter. Refresh its report without reapplying
+    # unrelated patches or touching the expensive, unchanged AOT source.
+    from game_runtime_policy import with_cpu_shares
+    target=runtime/'headless/Headless.cpp'
+    text=target.read_text(encoding='utf-8')
+    updated=with_cpu_shares(text)
+    if updated!=text:target.write_text(updated,encoding='utf-8')

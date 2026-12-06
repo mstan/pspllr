@@ -15,25 +15,15 @@ namespace PspllrCpuPolicy { extern const char *const name; extern u64 interprete
 extern u32 rejectedPC; extern bool rejected, backendRejected; }
 static bool PspllrWriteCpuReport(const char *phase = "exit") {
     char report[1536];
-    const double instructions = double(NativeXmbAot::totalNativeInstructions) +
-                                double(PspllrCpuPolicy::interpreterDispatches);
-    // Millionths of one percent: keep JSON decimals independent of the locale.
-    // Both counters count executed guest instructions, not blocks or host time.
-    const u32 nativeShare = instructions ? u32(
-        100000000.0 * double(NativeXmbAot::totalNativeInstructions) / instructions + 0.5) : 0;
-    const u32 interpretedShare = instructions ? 100000000U - nativeShare : 0;
     const int size = std::snprintf(report, sizeof(report),
         "{\"schema\":\"pspllr.cpu-terminal.v2\",\"owner\":\"PSPLLR\","
         "\"phase\":\"%s\",\"cpuPolicy\":\"%s\",\"fallbackLinked\":true,"
         "\"nativeInstructions\":%llu,\"interpreterDispatches\":%llu,"
-        "\"nativePercent\":%u.%06u,\"interpretedPercent\":%u.%06u,"
         "\"fallbacks\":%llu,\"codeMisses\":%llu,\"unsupportedData\":%llu,"
         "\"aotCoverageRejected\":%s,\"cpuBackendRejected\":%s,\"aotRejectedPC\":%u}\n",
         phase, PspllrCpuPolicy::name,
         (unsigned long long)NativeXmbAot::totalNativeInstructions,
         (unsigned long long)PspllrCpuPolicy::interpreterDispatches,
-        nativeShare / 1000000U, nativeShare % 1000000U,
-        interpretedShare / 1000000U, interpretedShare % 1000000U,
         (unsigned long long)PspllrCpuPolicy::interpreterDispatches,
         (unsigned long long)NativeXmbAot::codeMisses,
         (unsigned long long)NativeXmbAot::unsupportedData,
@@ -52,6 +42,43 @@ static bool PspllrWriteCpuReport(const char *phase = "exit") {
     return written && closed && !PspllrCpuPolicy::rejected && !PspllrCpuPolicy::backendRejected;
 }
 '''
+
+
+def with_cpu_shares(text):
+    """Refresh only the CPU report, preserving normal-build report extensions."""
+    start = text.index('static bool PspllrWriteCpuReport(')
+    end = text.index('\n}\n', start) + 2
+    report = text[start:end]
+    present = [field in report for field in
+               (r'\"nativePercent\":', r'\"interpretedPercent\":')]
+    if any(present):
+        if all(present):
+            return text
+        raise ValueError('Incomplete CPU instruction shares in the exit report')
+    report = replace_once(report, '    char report[1536];\n', r'''    char report[1536];
+    const double instructions = double(NativeXmbAot::totalNativeInstructions) +
+                                double(PspllrCpuPolicy::interpreterDispatches);
+    // Millionths of one percent: keep JSON decimals independent of the locale.
+    // Both counters count executed guest instructions, not blocks or host time.
+    const u32 nativeShare = instructions ? u32(
+        100000000.0 * double(NativeXmbAot::totalNativeInstructions) / instructions + 0.5) : 0;
+    const u32 interpretedShare = instructions ? 100000000U - nativeShare : 0;
+''')
+    fields = r'''        "\"nativeInstructions\":%llu,\"interpreterDispatches\":%llu,"
+'''
+    report = replace_once(report, fields, fields + r'''        "\"nativePercent\":%u.%06u,\"interpretedPercent\":%u.%06u,"
+''')
+    arguments = '''        (unsigned long long)NativeXmbAot::totalNativeInstructions,
+        (unsigned long long)PspllrCpuPolicy::interpreterDispatches,
+'''
+    report = replace_once(report, arguments, arguments + '''        nativeShare / 1000000U, nativeShare % 1000000U,
+        interpretedShare / 1000000U, interpretedShare % 1000000U,
+''')
+    return text[:start] + report + text[end:]
+
+
+# The legacy exporter and the normal materializer use the same update.
+PATH_REPORT = with_cpu_shares(PATH_REPORT)
 
 
 def apply_cpu_policy(files, policy):
