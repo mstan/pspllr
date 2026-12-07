@@ -13,7 +13,7 @@ host runtime adapted from [PPSSPP](https://github.com/hrydgard/ppsspp).
 > validation.
 
 <p align="center">
-  <img src="docs/images/xmb-game.png" width="720" alt="The original PSP XMB running natively">
+  <img src="https://github.com/mstan/psp-xmb-recomp/raw/main/docs/images/xmb-game.png" width="720" alt="The original PSP XMB running natively">
 </p>
 
 ## Games and system software
@@ -28,8 +28,8 @@ Players should start there; this repository is the shared engine.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/xmb-settings.png" width="100%" alt="XMB Settings column"></td>
-    <td width="50%"><img src="docs/images/xmb-saved-data.png" width="100%" alt="XMB Saved Data Utility"></td>
+    <td width="50%"><img src="https://github.com/mstan/psp-xmb-recomp/raw/main/docs/images/xmb-settings.png" width="100%" alt="XMB Settings column"></td>
+    <td width="50%"><img src="https://github.com/mstan/psp-xmb-recomp/raw/main/docs/images/xmb-saved-data.png" width="100%" alt="XMB Saved Data Utility"></td>
   </tr>
 </table>
 
@@ -65,3 +65,13 @@ The host runtime is derived from PPSSPP and is GPL-licensed; adopted
 components keep their own per-file licenses and notices. Releases include the
 matching source. This project does not distribute game or firmware images and
 is not affiliated with Sony.
+
+---
+
+<p align="center">
+  <sub><b>R.A.I.D. — Retro AI Development</b> · a Discord for AI-assisted retro reverse-engineering, decomp &amp; recomp</sub>
+</p>
+
+<p align="center">
+  <a href="https://discord.gg/Ad9BwSzctP"><img src="https://raw.githubusercontent.com/mstan/nesrecomp/master/.github/raid-discord.png" alt="Join the Retro AI Development (R.A.I.D.) Discord" width="200"></a>
+</p>
