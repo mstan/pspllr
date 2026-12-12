@@ -61,8 +61,9 @@ Developer documentation is in [docs/](docs/), starting with
 
 ## Licensing
 
-The host runtime is derived from PPSSPP and is GPL-licensed; adopted
-components keep their own per-file licenses and notices. Releases include the
+PSPLLR is licensed under the [GNU GPL version 3](LICENSE); see
+[LICENSING.md](LICENSING.md). The host runtime is derived from PPSSPP, and
+adopted components keep their own per-file licenses and notices. Releases include the
 matching source. This project does not distribute game or firmware images and
 is not affiliated with Sony.
 
