@@ -6487,7 +6487,7 @@
 +}
 --- /dev/null
 +++ b/Core/MIPS/NativeXmbAotUnit.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,45 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Context of one generated native-code shard (see tools/pspref/aot_units.py):
 +// what the single generated unit saw inside MIPSTables.cpp, by declaration.
@@ -6512,6 +6512,11 @@
 +#include "Core/Debugger/Breakpoints.h"
 +#include "Core/MIPS/MIPSIRBlock.h"
 +#include "Core/MIPS/NativeXmbProfile.h"
++
++// MIPSTables.cpp owns the instruction table; generated code only passes the
++// looked-up entry through to the breakpoint checks.
++struct MIPSInstruction;
++const MIPSInstruction *MIPSGetInstruction(MIPSOpcode op);
 +
 +namespace NativeXmbAotHost {
 +bool CheckExecBreakpoints(const MIPSState *mips, u32 pc);
