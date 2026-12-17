@@ -1,8 +1,6 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1840,5 +1840,10 @@
-   "${CMAKE_CURRENT_SOURCE_DIR}/Windows/win-version.h" @ONLY)
- 
+@@ -1849,3 +1849,8 @@ configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/runtime/Windows/win-version.h
  if(PSPLLR_HAS_TITLE_HOOKS AND TARGET PPSSPPHeadless)
    target_sources(PPSSPPHeadless PRIVATE Core/PspllrConsumerHooks.cpp)
  endif()
@@ -62,16 +60,12 @@
  		ir.Clear();
 --- a/Core/MIPS/MIPSTables.cpp
 +++ b/Core/MIPS/MIPSTables.cpp
-@@ -1,5 +1,6 @@
+@@ -1,3 +1,4 @@
 +#include "Core/PspllrModPlan.h"
  #include "Core/PspllrBuildConfig.h"
  // Copyright (c) 2012- PPSSPP Project.
  
- // This program is free software: you can redistribute it and/or modify
- // it under the terms of the GNU General Public License as published by
-@@ -1282,10 +1283,11 @@
- static void RunUntilDowncountZeroFast(MIPSState *mips) {
- 	while (mips->downcount >= 0 && coreState == CORE_RUNNING_CPU) {
+@@ -1135,6 +1136,7 @@ static void RunUntilDowncountZeroFast(MIPSState *mips) {
  		// Run to the end of what the IR cores would run as one block.
  		IRBlockState block;
  		while (true) {
@@ -79,11 +73,7 @@
  			const auto native=NativeXmbAot::Run(mips,block,false);
  			if (native.stopped) return;
  			if (native.executed) { if (native.ended) break; continue; }
- 
- 			const u32 pc = mips->pc;
-@@ -1295,10 +1297,11 @@
- 			}
- 			const MIPSOpcode op = ReadExecutedOp(*mips->space, pc);
+@@ -1148,6 +1150,7 @@ static void RunUntilDowncountZeroFast(MIPSState *mips) {
  
  			if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
  			const bool wasInDelaySlot = mips->inDelaySlot;
@@ -91,11 +81,7 @@
  			NativeXmbProfile::Instruction(mips, pc, op.encoding);
  			const int cycles = ExecInstruction(mips, op);
  			if (cycles >= 0) ++PspllrCpuPolicy::interpreterDispatches;
- 			if (cycles < 0) {
- 				// Not a recognized instruction (invalid encoding, or an unimplemented kernel-mode only instruction
-@@ -1383,10 +1386,11 @@
- 
- static inline void InterpretInstruction(MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) {
+@@ -1243,6 +1246,7 @@ static inline void InterpretInstruction(MIPSState *mips, const MIPSInstruction *
  	if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
  	if (instr && instr->interpret) {
  		++PspllrCpuPolicy::interpreterDispatches;
@@ -103,11 +89,7 @@
  		instr->interpret(mips, op);
  	} else {
  		Core_ExecException(mips->pc, mips->pc, ExecExceptionType::ILLEGAL);
- 	}
- }
-@@ -1432,10 +1436,11 @@
- 	while (mips->downcount >= 0 && coreState == CORE_RUNNING_CPU) {
- 		// Run to the end of what the IR cores would run as one block. Don't stop in a delay slot!
+@@ -1292,6 +1296,7 @@ static void RunUntilDowncountZeroWithChecks(MIPSState *mips, u64 globalTicks) {
  		// Well, unless we hit a memcheck in one, of course.
  		IRBlockState block;
  		while (true) {
@@ -115,11 +97,7 @@
  			const auto native=NativeXmbAot::Run(mips,block,true);
  			if (native.stopped) return;
  			if (native.executed) { if (native.ended) break; continue; }
- 
- 			const u32 pc = mips->pc;
-@@ -1468,10 +1473,11 @@
- 				return;
- 			}
+@@ -1328,6 +1333,7 @@ static void RunUntilDowncountZeroWithChecks(MIPSState *mips, u64 globalTicks) {
  
  			if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
  			const bool wasInDelaySlot = mips->inDelaySlot;
@@ -127,8 +105,6 @@
  			NativeXmbProfile::Instruction(mips, pc, op.encoding);
  			InterpretInstruction(mips, instr, op);
  			mips->downcount -= GetInstructionCycleEstimate(instr);
- 
- 			// The reason we have to check this is the delay slot hack in Int_Syscall.
 --- a/GPU/Common/DrawEngineCommon.cpp
 +++ b/GPU/Common/DrawEngineCommon.cpp
 @@ -1043,11 +1043,13 @@

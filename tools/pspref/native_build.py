@@ -214,7 +214,7 @@ def build(args,cache):
         return
     from pspllr_title import load, admit_image, source_file
     from upstream_source import checkout, RUNTIME_REVISION
-    from native_source import materialize, copy_changed
+    from native_source import materialize
     from guest_generate import generate
     from pspllr_mods import catalog
     descriptor=load(args.title) if args.title else load(target='xmb')
@@ -257,7 +257,9 @@ def build(args,cache):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
     runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title))
-    copy_changed(generated,runtime/'Core/MIPS/NativeXmbAot.inl')
+    # Bounded translation units: no compiler process holds the whole program.
+    import aot_units
+    phase('native unit split',aot_units.install,generated.read_bytes(),runtime)
     header_marker=work/'title-headers.json'
     previous=json.loads(header_marker.read_text()) if header_marker.is_file() else []
     for relative in set(previous)-set(headers):

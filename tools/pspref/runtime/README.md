@@ -33,6 +33,12 @@ code and this engine's PRX parser/relocator. It never executes guest code.
 Coverage guides contain only symbol addresses and compilation extents, with no
 instructions, ROM data or captured RAM. Original ISO/NAND bytes are read-only
 inputs; extracted modules, relocated images and generated C++ stay in the cache.
+`aot_units.py` splits the generated C++ into bounded translation units before
+the build: `NativeXmbAotShardNNN.cpp` hold the compiled groups (about 2 MiB of
+source each, in generated order), `NativeXmbAotShared.h` declares them with the
+shared state and inlined helpers, and `NativeXmbAot.inl` keeps the dispatch,
+tables and single state definitions inside `MIPSTables.cpp`. No compiler process
+needs the whole program, so each stays within the build's per-process limit.
 Guest instruction guards and transactional mod checks remain active; modified
 instructions use the cached portable IR tier, with a counted interpreter fallback.
 `0004-runtime-mod-plans.patch` connects plan activation and overlays to the

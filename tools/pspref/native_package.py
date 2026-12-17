@@ -273,11 +273,12 @@ def corresponding_source(output, runtime, engine, title, record, *, compiler_sou
     is deliberately outside this archive. Players supply the original inputs.
     """
     import zipfile
+    import aot_units
     output=Path(output).resolve();output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as archive:
         for name in sorted(Path(runtime).rglob('*')):
             relative=name.relative_to(runtime).as_posix()
-            if name.is_file() and relative!='Core/MIPS/NativeXmbAot.inl':archive.write(name,'Source/runtime/'+relative)
+            if name.is_file() and not aot_units.generated(relative):archive.write(name,'Source/runtime/'+relative)
         for repository,prefix in ((engine,'Source/engine'),*(([(Path(title).parent,'Source/title')] if title else []))):
             paths=subprocess.check_output(['git','-C',str(repository),'ls-files','-z'],text=True).split('\0')
             for relative in paths:
