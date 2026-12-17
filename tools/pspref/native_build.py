@@ -216,8 +216,12 @@ def build(args,cache):
     from upstream_source import checkout, RUNTIME_REVISION
     from native_source import materialize
     from guest_generate import generate
-    from pspllr_mods import catalog
+    from pspllr_mods import catalog, title_toggles
     descriptor=load(args.title) if args.title else load(target='xmb')
+    # IDs are restricted to tokens by pspllr_title. Compile the allowlist and
+    # defaults so direct launches and older selections use the same settings.
+    toggles=title_toggles(descriptor)
+    toggle_entries=','.join('{' + json.dumps(k) + ',' + json.dumps(v) + '}' for k,v in toggles.items())
     supersampling_supported=any(feature['id']=='psp.rendering.supersampling'
         for feature in catalog(descriptor['target'],descriptor)['features'])
     metadata=tomllib.loads(args.title.read_text(encoding='utf-8')) if args.title else {}
@@ -247,6 +251,7 @@ def build(args,cache):
     fingerprint.update(Path(json.loads(generation.read_text())['input_record']).read_bytes())
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
+    fingerprint.update(toggle_entries.encode())
     from native_source import SHARED_CORE_FILES
     for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core',ENGINE/'external/recomp-mod-core',
                    *(ENGINE/'external'/core for core in sorted(SHARED_CORE_FILES))):
@@ -302,6 +307,7 @@ def build(args,cache):
         '-DPSPLLR_HAS_TITLE_HOOKS='+('1' if headers else '0'),
         '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
         '-DWIDESCREEN='+('true' if descriptor['widescreen_feature'] else 'false'),
+        '-DTITLE_TOGGLES:STRING='+toggle_entries,
         '-DDIAGNOSTICS='+('true' if descriptor['diagnostic_recording'] else 'false')],env=env)
     phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)

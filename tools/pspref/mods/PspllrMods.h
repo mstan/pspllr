@@ -8,6 +8,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -29,6 +30,7 @@ struct PresentationSelection {
     Aspect aspect = Aspect::Adaptive;
 };
 struct Selection : PresentationSelection {
+    std::map<std::string, bool, std::less<>> titleToggles = {@TITLE_TOGGLES@};
     bool diagnosticRecording = false;
     InputSource inputSource = InputSource::Auto;
     int gamepadIndex = 0;
@@ -69,6 +71,11 @@ inline void SetSceneAspectSink(SceneAspectSink sink) {
     sceneAspectSink = sink;
 }
 inline const Selection &Get() { return selection; } // Immutable after pre-core admission.
+inline bool TitleEnabled(const char *id) {
+    const auto &toggles = Get().titleToggles;
+    auto it = toggles.find(id);
+    return it != toggles.end() && it->second;
+}
 inline const std::string &GetConfigPath() { return configPath; }
 inline void SetDrawableSize(int width, int height) {
     std::lock_guard<std::mutex> lock(drawableMutex);
@@ -221,6 +228,15 @@ inline std::string GetConfigJSON() {
         out << ",\"controller_guid\":" << JSONString(s.controllerGuid)
             << ",\"controller_path\":" << JSONString(s.controllerPath);
     out << "}";
+    if (!s.titleToggles.empty()) {
+        out << ",\"title_toggles\":{";
+        const char *separator = "";
+        for (const auto &toggle : s.titleToggles) {
+            out << separator << JSONString(toggle.first) << ":" << (toggle.second ? "true" : "false");
+            separator = ",";
+        }
+        out << "}";
+    }
     // Preserve the canonical legacy/default-on bytes used by existing tapes.
     if (DiagnosticRecordingSupported && !s.diagnosticRecording) out << ",\"diagnostic_recording\":false";
     if (!runtimePlanIdentity.empty()) out << ",\"runtime_plan\":" << JSONString(runtimePlanIdentity);
@@ -229,7 +245,7 @@ inline std::string GetConfigJSON() {
 }
 inline std::string Identity() {
     const auto &s = Get();
-    if (s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
+    if (s.titleToggles.empty() && s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
         s.inputSource == InputSource::Auto && s.gamepadIndex == 0 &&
         (!DiagnosticRecordingSupported || s.diagnosticRecording) && runtimePlanIdentity.empty()) return "pspllr.mods.native.v1";
     return GetConfigJSON();
@@ -274,6 +290,14 @@ inline bool Parse(std::string input, Selection &out) {
                 else return false;
             }
         } else if (key=="runtime_plan") { if (v.getTag()!=JSON_STRING || runtimePlanIdentity.empty() || v.toString()!=runtimePlanIdentity) return false;
+        } else if (key=="title_toggles") {
+            if (v.getTag()!=JSON_OBJECT || candidate.titleToggles.empty()) return false;
+            std::set<std::string> names;
+            for (auto item:v) {
+                auto it=candidate.titleToggles.find(item->key);
+                if (it==candidate.titleToggles.end() || !names.insert(item->key).second ||
+                    !boolean(item->value,it->second)) return false;
+            }
         } else if (key=="resizable") { if (!boolean(v,candidate.resizable)) return false;
         } else if (key=="widescreen") { if (!boolean(v,candidate.widescreen)) return false;
         } else if (key=="diagnostic_recording") { if (!boolean(v,candidate.diagnosticRecording) ||

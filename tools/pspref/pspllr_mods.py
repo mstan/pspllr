@@ -42,6 +42,12 @@ def migrate_selection(state):
     return value
 
 
+def title_toggles(title):
+    """Only optionless built-ins can drive boolean native title hooks."""
+    return {f['id']: f['enabled_by_default'] for f in title['mod_features']
+            if not f['options'] and f['id'] != title['widescreen_feature']}
+
+
 def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_features=()):
     """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
     title=load_title(target=target) if descriptor is None else validate_title(descriptor)
@@ -97,6 +103,9 @@ def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_
                 input=native_input)
     if 'psp.diagnostics.recording' in active:
         result['diagnostic_recording'] = active['psp.diagnostics.recording'][0]
+    toggles = title_toggles(title)
+    if toggles:
+        result['title_toggles'] = {name: active[name][0] for name in toggles}
     return result
 
 
@@ -113,7 +122,8 @@ def apply(files, root, target='xmb', *, supersampling_supported=False, widescree
     files['Core/PspllrMods.h'] = template.replace('@TARGET@', target).replace(
         '@SSAA@', 'true' if supersampling_supported else 'false').replace(
         '@WIDESCREEN@', 'true' if widescreen_supported else 'false').replace(
-        '@DIAGNOSTICS@', 'true' if diagnostic_recording_supported else 'false').encode('utf-8')
+        '@DIAGNOSTICS@', 'true' if diagnostic_recording_supported else 'false').replace(
+        '@TITLE_TOGGLES@', '').encode('utf-8')
     return files
 
 
