@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+import zlib
 
 from game_input import Iso, SECTOR, inspect, sfo
 
@@ -47,6 +48,24 @@ def fixture():
     return data
 
 
+def ciso(data, block=SECTOR):
+    """CISO v1: raw-deflate blocks, plain when deflate does not help."""
+    blocks = [data[n:n + block] for n in range(0, len(data), block)]
+    header = struct.pack('<4sIQIBB2x', b'CISO', 0x18, len(data), block, 1, 0)
+    offset = len(header) + 4 * (len(blocks) + 1)
+    index, payload = [], b''
+    for raw in blocks:
+        packer = zlib.compressobj(9, zlib.DEFLATED, -15)
+        packed = packer.compress(raw) + packer.flush()
+        plain = len(packed) >= len(raw)
+        index.append(offset | (0x80000000 if plain else 0))
+        chunk = raw if plain else packed
+        payload += chunk
+        offset += len(chunk)
+    index.append(offset)
+    return header + struct.pack('<%dI' % len(index), *index) + payload
+
+
 class InputTests(unittest.TestCase):
     def test_inspection_pins_owned_input_and_bounded_boot_files(self):
         with tempfile.TemporaryDirectory() as name:
@@ -64,7 +83,7 @@ class InputTests(unittest.TestCase):
 
     def test_rejects_descriptor_and_volume_bounds(self):
         for mutation in ('magic', 'volume', 'endian'):
-            with self.subTest(mutation=mutation), tempfile.TemporaryFile() as stream:
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as name:
                 data = fixture()
                 if mutation == 'magic':
                     data[16 * SECTOR + 1] = 0
@@ -72,20 +91,36 @@ class InputTests(unittest.TestCase):
                     struct.pack_into('<I', data, 16 * SECTOR + 80, 999)
                     if mutation == 'volume':
                         struct.pack_into('>I', data, 16 * SECTOR + 84, 999)
-                stream.write(data)
+                image = Path(name) / 'input.iso'
+                image.write_bytes(data)
                 with self.assertRaises(ValueError):
-                    Iso(stream)
+                    Iso(image)
 
     def test_rejects_missing_oversized_and_out_of_bounds_boot_extent(self):
-        with tempfile.TemporaryFile() as stream:
-            stream.write(fixture())
-            iso = Iso(stream)
-            with self.assertRaises(ValueError):
-                iso.file('PSP_GAME/ABSENT', 1024)
-            with self.assertRaises(ValueError):
-                iso.file('PSP_GAME/SYSDIR/EBOOT.BIN', 4)
-            with self.assertRaises(ValueError):
-                iso.record(entry('bad', 999, 8))
+        with tempfile.TemporaryDirectory() as name:
+            image = Path(name) / 'input.iso'
+            image.write_bytes(fixture())
+            with Iso(image) as iso:
+                with self.assertRaises(ValueError):
+                    iso.file('PSP_GAME/ABSENT', 1024)
+                with self.assertRaises(ValueError):
+                    iso.file('PSP_GAME/SYSDIR/EBOOT.BIN', 4)
+                with self.assertRaises(ValueError):
+                    iso.record(entry('bad', 999, 8))
+
+    def test_compressed_image_reads_through_the_image_core(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            plain, compressed = root / 'input.iso', root / 'input.cso'
+            data = bytes(fixture())
+            plain.write_bytes(data)
+            compressed.write_bytes(ciso(data))
+            expected = inspect(plain, root / 'plain')
+            result = inspect(compressed, root / 'compressed')
+            self.assertEqual(result['metadata'], expected['metadata'])
+            self.assertEqual(result['image']['sha256'], expected['image']['sha256'])
+            self.assertEqual(result['image']['bytes'], len(data))
+            self.assertEqual((root / 'compressed/EBOOT.BIN').read_bytes(), b'~PSPtest')
 
     def test_sfo_rejects_bad_string_and_value_bounds(self):
         self.assertEqual(sfo(param()), {'DISC_ID': 'ULUS00000'})

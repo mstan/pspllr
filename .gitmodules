@@ -12,3 +12,15 @@
 [submodule "external/recomp-mod-core"]
 	path = external/recomp-mod-core
 	url = https://github.com/mstan/recomp-mod-core.git
+[submodule "external/recomp-image-core"]
+	path = external/recomp-image-core
+	url = https://github.com/RetroPortingToolKit/recomp-image-core.git
+[submodule "external/recomp-input-core"]
+	path = external/recomp-input-core
+	url = https://github.com/RetroPortingToolKit/recomp-input-core.git
+[submodule "external/recomp-presentation-core"]
+	path = external/recomp-presentation-core
+	url = https://github.com/RetroPortingToolKit/recomp-presentation-core.git
+[submodule "external/recomp-audio-core"]
+	path = external/recomp-audio-core
+	url = https://github.com/RetroPortingToolKit/recomp-audio-core.git

@@ -25,9 +25,16 @@ HASH_ROOT = REPO / 'external/recomp-mod-core'
 HASH_REVISION = '7bf874d692243bba04edba9c277bb6b28153a5d8'
 HASH_FILES = ('LICENSE', 'cmake/RecompModHash.cmake',
               'include/recomp_mod/sha256.h', 'src/rmod_sha256.c')
+# UMD identity reads only the MIT plain/compressed ISO profile of the image core.
+IMAGE_ROOT = REPO / 'external/recomp-image-core'
+IMAGE_REVISION = '3990cc4e4025e9341b56c41787d45e918596992f'
+IMAGE_FILES = ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt',
+               'include/recomp_image/byte_source.hpp', 'include/recomp_image/compressed_iso.hpp',
+               'src/compressed_iso.cpp', 'python/recomp_image/__init__.py',
+               'python/recomp_image/compressed_iso.py')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -45,11 +52,19 @@ def hash_provider_identity(git='git'):
     return dict(revision=HASH_REVISION, files={name: digest(HASH_ROOT/name) for name in HASH_FILES})
 
 
+def image_provider_identity(git='git'):
+    if subprocess.check_output([git, '-C', str(IMAGE_ROOT), 'rev-parse', 'HEAD'], text=True).strip() != IMAGE_REVISION:
+        raise ValueError('Unreviewed image core revision')
+    subprocess.run([git, '-C', str(IMAGE_ROOT), 'diff', '--quiet', 'HEAD', '--', *IMAGE_FILES], check=True)
+    return dict(revision=IMAGE_REVISION, files={name: digest(IMAGE_ROOT/name) for name in IMAGE_FILES})
+
+
 def prepare(source, output, git='git', cover_asset=None, descriptor=None):
     source, output = Path(source).resolve(), Path(output).resolve()
     if output.exists() or output.is_relative_to(source) or source.is_relative_to(output) or output.is_relative_to(REPO):
         raise ValueError('Use a fresh private dependency folder outside both repositories')
     hash_provider = hash_provider_identity(git)
+    image_provider = image_provider_identity(git)
     if subprocess.check_output([git,'-C',str(source),'rev-parse','HEAD'],text=True).strip() != REVISION:
         raise ValueError('Unreviewed shared recomp-ui revision')
     subprocess.run([git,'-C',str(source),'diff','--quiet','HEAD','--'],check=True)
@@ -89,7 +104,7 @@ def prepare(source, output, git='git', cover_asset=None, descriptor=None):
     result = dict(schema='pspllr.shared-ui.v1',revision=REVISION,adapter='pspllr-psp-v1',
                   source_archive_sha256=hashlib.sha256(archive).hexdigest(),
                   host_files={name:digest(HERE/name) for name in HOST_INPUTS},
-                  hash_provider=hash_provider,
+                  hash_provider=hash_provider, image_provider=image_provider,
                   files={n:hashlib.sha256(b).hexdigest() for n,b in sorted(files.items())})
     (output/'pspllr-ui.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     return result
@@ -105,6 +120,12 @@ def verify(output):
     for name, sha in provider['files'].items():
         if digest(HASH_ROOT/name) != sha:
             raise ValueError('Changed portable hash source: ' + name)
+    provider = result.get('image_provider', {})
+    if provider.get('revision') != IMAGE_REVISION or set(provider.get('files', {})) != set(IMAGE_FILES):
+        raise ValueError('Incomplete image core source identity')
+    for name, sha in provider['files'].items():
+        if digest(IMAGE_ROOT/name) != sha:
+            raise ValueError('Changed image core source: ' + name)
     for name, sha in result['files'].items():
         path=output/name
         if not path.resolve().is_relative_to(output) or path.is_symlink() or digest(path)!=sha:
@@ -182,6 +203,12 @@ def stage(build, prepared_source, package, target, descriptor=None):
         copy(HASH_ROOT/name, host/'external/recomp-mod-core'/name)
         if digest(host/'external/recomp-mod-core'/name) != sha:
             raise ValueError('Copied portable hash source identity mismatch')
+    for name, sha in manifest['image_provider']['files'].items():
+        if digest(IMAGE_ROOT/name) != sha:
+            raise ValueError('Image core source changed during staging')
+        copy(IMAGE_ROOT/name, host/'external/recomp-image-core'/name)
+        if digest(host/'external/recomp-image-core'/name) != sha:
+            raise ValueError('Copied image core source identity mismatch')
     if verify(prepared_source)!=manifest:raise ValueError('Prepared source identity changed during staging')
     verify(shared)  # Uses this exact original host; relocated verify uses its copy.
     descriptor_file=host/'title.json'

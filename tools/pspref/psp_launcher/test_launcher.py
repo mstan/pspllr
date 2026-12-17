@@ -391,6 +391,8 @@ class HostControls(unittest.TestCase):
                             files={name:launcher.digest(prepared/name) for name in names},
                             hash_provider=dict(revision=launcher.HASH_REVISION,
                                 files={name:launcher.digest(launcher.HASH_ROOT/name) for name in launcher.HASH_FILES}),
+                            image_provider=dict(revision=launcher.IMAGE_REVISION,
+                                files={name:launcher.digest(launcher.IMAGE_ROOT/name) for name in launcher.IMAGE_FILES}),
                             host_files={name:launcher.digest(launcher.HERE/name) for name in launcher.HOST_INPUTS})
                 manifest=prepared/'pspllr-ui.json';manifest.write_text(json.dumps(record))
                 for name in ('pspllr_launcher.exe','SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md','assets/owned.txt',
@@ -414,6 +416,8 @@ class HostControls(unittest.TestCase):
                 for name,sha in record['host_files'].items():self.assertEqual(launcher.digest(package/'Source/launcher/tools/pspref'/name),sha)
                 for name,sha in record['hash_provider']['files'].items():
                     self.assertEqual(launcher.digest(package/'Source/launcher/external/recomp-mod-core'/name),sha)
+                for name,sha in record['image_provider']['files'].items():
+                    self.assertEqual(launcher.digest(package/'Source/launcher/external/recomp-image-core'/name),sha)
                 self.assertEqual(launcher.digest(package/'Source/Build.cmd'),
                                  '9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9')
                 with self.assertRaisesRegex(ValueError,'already has a launcher'):launcher.stage(build,prepared,package,target,fixture_title(target=target))
@@ -427,6 +431,8 @@ class HostControls(unittest.TestCase):
             record=dict(schema='pspllr.shared-ui.v1',revision=launcher.REVISION,
                         adapter='pspllr-psp-v1',files={})
             manifest=prepared/'pspllr-ui.json';manifest.write_text(json.dumps(record))
+            record['image_provider']=dict(revision=launcher.IMAGE_REVISION,
+                files={name:launcher.digest(launcher.IMAGE_ROOT/name) for name in launcher.IMAGE_FILES})
             with mock.patch.object(launcher,'HASH_ROOT',provider):
                 with self.assertRaisesRegex(ValueError,'Incomplete portable hash'):launcher.verify(prepared)
                 record['hash_provider']=dict(revision=launcher.HASH_REVISION,
@@ -435,6 +441,25 @@ class HostControls(unittest.TestCase):
                 self.assertEqual(launcher.verify(prepared),record)
                 (provider/'include/recomp_mod/sha256.h').write_bytes(b'changed dependency')
                 with self.assertRaisesRegex(ValueError,'Changed portable hash source'):launcher.verify(prepared)
+
+    def test_image_source_identity_rejects_incomplete_or_changed_dependency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);prepared=root/'prepared';provider=root/'image';prepared.mkdir()
+            for name in launcher.IMAGE_FILES:
+                path=provider/name;path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_bytes(('explicit source double: '+name).encode())
+            record=dict(schema='pspllr.shared-ui.v1',revision=launcher.REVISION,adapter='pspllr-psp-v1',files={},
+                        hash_provider=dict(revision=launcher.HASH_REVISION,
+                            files={name:launcher.digest(launcher.HASH_ROOT/name) for name in launcher.HASH_FILES}))
+            manifest=prepared/'pspllr-ui.json';manifest.write_text(json.dumps(record))
+            with mock.patch.object(launcher,'IMAGE_ROOT',provider):
+                with self.assertRaisesRegex(ValueError,'Incomplete image core'):launcher.verify(prepared)
+                record['image_provider']=dict(revision=launcher.IMAGE_REVISION,
+                    files={name:launcher.digest(provider/name) for name in launcher.IMAGE_FILES})
+                manifest.write_text(json.dumps(record))
+                self.assertEqual(launcher.verify(prepared),record)
+                (provider/'src/compressed_iso.cpp').write_bytes(b'changed dependency')
+                with self.assertRaisesRegex(ValueError,'Changed image core source'):launcher.verify(prepared)
 
 
 if __name__=='__main__':unittest.main()

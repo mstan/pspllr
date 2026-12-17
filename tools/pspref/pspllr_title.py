@@ -108,10 +108,19 @@ def admit_image(path,descriptor):
         info=part.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:raise ValueError('Linked game image')
     expected=value['input']
-    with path.open('rb') as stream:
-        before=os.fstat(stream.fileno())
-        if not stat.S_ISREG(before.st_mode) or before.st_size!=expected['byte_size']:raise ValueError('Game image size mismatch')
-        digest=hashlib.file_digest(stream,'sha256').hexdigest();after=os.fstat(stream.fileno())
+    if expected['format']=='iso':
+        # UMD identity is the logical ISO, read through the shared image core:
+        # a plain ISO and its CISO/ZISO container admit the same disc.
+        from image_source import open_image
+        with open_image(path) as source:
+            before=os.fstat(source.file.fileno())
+            if source.size!=expected['byte_size']:raise ValueError('Game image size mismatch')
+            digest=source.sha256();after=os.fstat(source.file.fileno())
+    else:
+        with path.open('rb') as stream:
+            before=os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_size!=expected['byte_size']:raise ValueError('Game image size mismatch')
+            digest=hashlib.file_digest(stream,'sha256').hexdigest();after=os.fstat(stream.fileno())
     now=path.stat()
     if (before.st_dev,before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns) or (after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns)!=(now.st_dev,now.st_ino,now.st_size,now.st_mtime_ns) or digest!=expected['sha256']:raise ValueError('Game image changed or digest mismatch')
     return path.resolve(strict=True)

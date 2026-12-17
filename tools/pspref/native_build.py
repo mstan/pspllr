@@ -247,7 +247,9 @@ def build(args,cache):
     fingerprint.update(Path(json.loads(generation.read_text())['input_record']).read_bytes())
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
-    for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core',ENGINE/'external/recomp-mod-core'):
+    from native_source import SHARED_CORE_FILES
+    for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core',ENGINE/'external/recomp-mod-core',
+                   *(ENGINE/'external'/core for core in sorted(SHARED_CORE_FILES))):
         for name in sorted(folder.rglob('*')):
             if name.is_file() and '__pycache__' not in name.parts and name.name!='.git':
                 fingerprint.update(name.relative_to(folder).as_posix().encode());fingerprint.update(name.read_bytes())

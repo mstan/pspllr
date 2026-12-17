@@ -149,6 +149,19 @@ def menu_mod_patch(data):
     return ('\n'.join(output) + '\n').encode('utf-8')
 
 
+# Shared cores compiled into the runtime (patch 0001 CMake target
+# pspllr_shared_cores). The image core's PSX reader is not MIT and is never used.
+SHARED_CORE_FILES = {
+    'recomp-image-core': ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt', 'PROVENANCE.md',
+        'include/recomp_image/byte_source.hpp', 'include/recomp_image/compressed_iso.hpp', 'src/compressed_iso.cpp'),
+    'recomp-input-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_input.h', 'src/recomp_input.c'),
+    'recomp-audio-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_audio.h', 'include/recomp_audio_drc.h',
+        'src/recomp_audio.c'),
+    'recomp-presentation-core': ('LICENSE', 'PROVENANCE.json', 'include/retro_presentation/layout.hpp',
+        'include/retro_presentation/png.h'),
+}
+
+
 def materialize(engine, upstream, cache, work, *, game=False):
     from native_build import run
     from upstream_source import RUNTIME_REVISION
@@ -202,6 +215,9 @@ def materialize(engine, upstream, cache, work, *, game=False):
         'cmake/RecompModHash.cmake','include/recomp_mod.h','include/recomp_mod/archive.hpp','include/recomp_mod/sha256.h',
         'src/runtime.cpp','src/legacy_runtime.h','src/mod_identity.inc','src/rmod_crc32.c','src/rmod_crc32.h','src/rmod_sha256.c','src/rmod_sha256.h')
     for name in mod_files:copy_changed(engine/'external/recomp-mod-core'/name,runtime/'ext/recomp-mod-core'/name)
+    # Host image/input/audio/presentation services: only MIT sources, exported unchanged.
+    for core,files in SHARED_CORE_FILES.items():
+        for name in files:copy_changed(engine/'external'/core/name,runtime/'ext'/core/name)
     copy_changed(engine/'runtime/src/runtime/path_report.h',runtime/'Core/PspllrPathReport.h')
     return runtime
 

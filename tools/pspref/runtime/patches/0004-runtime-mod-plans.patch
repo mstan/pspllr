@@ -1,6 +1,6 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1849,3 +1849,8 @@ configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/runtime/Windows/win-version.h
+@@ -1864,3 +1864,8 @@ configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/runtime/Windows/win-version.h
  if(PSPLLR_HAS_TITLE_HOOKS AND TARGET PPSSPPHeadless)
    target_sources(PPSSPPHeadless PRIVATE Core/PspllrConsumerHooks.cpp)
  endif()
