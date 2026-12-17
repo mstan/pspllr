@@ -1,6 +1,6 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1297,7 +1297,6 @@
+@@ -1297,7 +1297,6 @@ set(BigFontAssets
  set(NativeAssets
  	assets/asciifont_atlas.zim
  	assets/asciifont_atlas.meta
@@ -8,7 +8,7 @@
  	assets/upload
  	assets/lang
  	assets/shaders
-@@ -1813,3 +1812,33 @@
+@@ -1813,3 +1812,40 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
  		DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/mime/packages"
  	)
  endif()
@@ -26,6 +26,13 @@
 +    target_link_libraries(aemu_postoffice_client PRIVATE winmm)
 +  endif()
 +  set_target_properties(PPSSPPHeadless PROPERTIES OUTPUT_NAME PSPLLR)
++endif()
++
++# Generated native code: MIPSTables.cpp includes the dispatch unit; the
++# compiled groups are bounded shards listed by tools/pspref/aot_units.py.
++if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Core/MIPS/NativeXmbAotUnits.cmake")
++  include("${CMAKE_CURRENT_SOURCE_DIR}/Core/MIPS/NativeXmbAotUnits.cmake")
++  target_sources(Core PRIVATE ${PSPLLR_AOT_UNITS})
 +endif()
 +
 +# Shared owned configuration; upstream working trees remain pristine.
@@ -3265,10 +3272,56 @@
  
  enum MipsEncoding {
  	Imme,
-@@ -1257,6 +1259,23 @@
- 	return false;
+@@ -1106,156 +1108,24 @@ void MIPSDisAsm(MIPSOpcode op, u32 pc, char *out, size_t outSize, bool tabsToSpa
+ 	}
  }
  
+-enum class IRBlockEnd {
+-	NONE,
+-	AFTER_DELAY_SLOT,
+-	NOW,
+-};
++#include "Core/MIPS/MIPSIRBlock.h"
+ 
+-// Where the IR frontend ends a block. The IR cores only look at downcount between blocks, so the
+-// interpreter stops at the same places to run guest code with exactly the same timing.
+-static inline IRBlockEnd GetIRBlockEnd(MIPSOpcode op) {
+-	const u32 enc = op.encoding;
+-	switch (enc >> 26) {
+-	case 0x00:
+-		switch (enc & 0x3F) {
+-		case 0x08:  // jr
+-		case 0x09:  // jalr
+-			return IRBlockEnd::AFTER_DELAY_SLOT;
+-		case 0x0C:  // syscall
+-		case 0x0D:  // break
+-			return IRBlockEnd::NOW;
+-		default:
+-			return IRBlockEnd::NONE;
+-		}
+-	case 0x01:  // bltz, bgez, bltzal, bgezal and their likely forms.
+-		return ((enc >> 16) & 0xC) == 0 ? IRBlockEnd::AFTER_DELAY_SLOT : IRBlockEnd::NONE;
+-	case 0x02: case 0x03:  // j, jal
+-	case 0x04: case 0x05: case 0x06: case 0x07:  // beq, bne, blez, bgtz
+-	case 0x14: case 0x15: case 0x16: case 0x17:  // their likely forms
+-		return IRBlockEnd::AFTER_DELAY_SLOT;
+-	case 0x11:  // bc1f, bc1t
+-	case 0x12:  // bvf, bvt
+-		return ((enc >> 21) & 0x1F) == 8 ? IRBlockEnd::AFTER_DELAY_SLOT : IRBlockEnd::NONE;
+-	case 0x10:  // eret (ENDS_BLOCK)
+-		return enc == 0x42000018 ? IRBlockEnd::NOW : IRBlockEnd::NONE;
+-	case 0x1C:  // halt (ENDS_BLOCK)
+-		return (enc & 0x3F) == 0 ? IRBlockEnd::NOW : IRBlockEnd::NONE;
+-	default:
+-		if ((enc & 0xFF000000) == MIPS_CALL_REPLACEMENT_OP) {
+-			// A hook runs the original instruction and goes on, like a disabled replacement.
+-			const ReplacementTableEntry *entry = GetReplacementFunc(enc & MIPS_REPLACEMENT_INDEX_MASK);
+-			if (entry && entry->replaceFunc && (entry->flags & (REPFLAG_DISABLED | REPFLAG_HOOKENTER | REPFLAG_HOOKEXIT)) == 0) {
+-				return IRBlockEnd::NOW;
+-			}
+-		}
+-		return IRBlockEnd::NONE;
+-	}
 +#include "Core/MIPS/NativeXmbAot.inl"
 +namespace PspllrCpuPolicy {
 +extern const char *const name = PSPLLR_STOP_ON_MISS ? "aot-only" : "aot-with-residual";
@@ -3276,20 +3329,120 @@
 +u32 rejectedPC = 0; bool rejected = false, backendRejected = false;
 +void RejectBackend(MIPSState *mips) {
 +    backendRejected=true; coreState=CORE_RUNTIME_ERROR;
-+}
+ }
+-
+-// A branch IRFrontend may compile on past when it isn't taken (BranchRSRTComp and BranchRSZeroComp):
+-// not likely, and not decided by its operands.
+-static inline bool IsContinuableBranch(MIPSOpcode op) {
+-	const u32 enc = op.encoding;
+-	const int rs = (enc >> 21) & 0x1F;
+-	const int rt = (enc >> 16) & 0x1F;
+-	switch (enc >> 26) {
+-	case 0x04: case 0x05:  // beq, bne
+-		return rs != rt;
+-	case 0x06: case 0x07:  // blez, bgtz
+-		return rs != MIPS_REG_ZERO;
+-	case 0x01:  // bltz, bgez, bltzal, bgezal
+-		return (rt == 0 || rt == 1 || rt == 16 || rt == 17) && rs != MIPS_REG_ZERO;
+-	default:
+-		return false;
+-	}
 +bool PermitInterpretation(MIPSState *mips) {
 +    if (!PSPLLR_STOP_ON_MISS) return true;
 +    rejectedPC=mips->pc; rejected=true;
 +    ERROR_LOG(Log::CPU,"PSPLLR: AOT coverage required at %08x; interpretation disabled",mips->pc);
 +    coreState=CORE_RUNTIME_ERROR; return false;
-+}
-+}
-+
-+
+ }
+-
+-// The prefixes a block compiled from here would know of. Blocks start with the default ones.
+-static inline bool MayHavePrefix(const MIPSState *mips) {
+-	return mips->vfpuCtrl[VFPU_CTRL_SPREFIX] != 0xE4 || mips->vfpuCtrl[VFPU_CTRL_TPREFIX] != 0xE4 || mips->vfpuCtrl[VFPU_CTRL_DPREFIX] != 0;
+ }
+ 
+-// Follows a block as IRFrontend would compile it from where the interpreter last checked downcount.
+-struct IRBlockState {
+-	// Counted like IRFrontend's js.numInstructions: a continued branch's delay slot isn't.
+-	int numInstructions = 0;
+-	int continuedBranches = 0;
+-	// The next instruction is the delay slot of a branch that ends the block.
+-	bool endAfterNext = false;
+-	// The next instruction is the delay slot of a branch that wasn't taken, and may not end it.
+-	bool continueAfterNext = false;
+-	// The next instruction was already counted.
+-	bool skipNext = false;
+-};
+-
+-// The instruction after the branch at pc, as this CPU sees it. The Media Engine's code can be where
+-// the main CPU has no memory.
+-static MIPSOpcode ReadDelaySlot(const MIPSState *mips, u32 pc) {
+-	if (!mips->IsMediaEngine()) {
+-		return Memory::Read_Instruction(pc + 4);
+-	}
+-	if (!mips->space->IsValid4AlignedAddress(pc + 4)) {
+-		return MIPSOpcode(0);
+-	}
+-	return MIPSOpcode(mips->space->ReadUnchecked_U32(pc + 4));
+-}
+-
+-// After running op from pc, whether the block is over. In a delay slot, the caller runs on anyway.
+-static inline bool StepIRBlock(IRBlockState &b, const MIPSState *mips, MIPSOpcode op, u32 pc) {
+-	if (b.endAfterNext) {
+-		return true;
+-	}
+-	if (b.skipNext) {
+-		b.skipNext = false;
+-		return false;
+-	}
+-	if (b.continueAfterNext) {
+-		// Decided, as in CanContinuePastBranch, once the delay slot is compiled. The branch is counted.
+-		b.continueAfterNext = false;
+-		if (GetIRBlockEnd(op) != IRBlockEnd::NONE || b.numInstructions - 1 >= IR_MAX_CONTINUED_INSTRUCTIONS ||
+-			b.continuedBranches >= IR_MAX_CONTINUED_BRANCHES || MayHavePrefix(mips)) {
+-			return true;
+-		}
+-		b.continuedBranches++;
+-		return false;
+-	}
+-
+-	b.numInstructions++;
+-	switch (GetIRBlockEnd(op)) {
+-	case IRBlockEnd::NONE:
+-		return false;
+-	case IRBlockEnd::NOW:
+-		return true;
+-	case IRBlockEnd::AFTER_DELAY_SLOT:
+-		break;
+-	}
+-
+-	const u32 enc = op.encoding;
+-	if (((enc >> 26) == 0x14 || (enc >> 26) == 0x15) && (enc & 0xFFFF) == 1 && (ReadDelaySlot(mips, pc).encoding & 0xFC00003F) == 0x0D) {
+-		// beql/bnel over a break: BranchRSRTComp drops both and goes on.
+-		b.numInstructions++;
+-		b.skipNext = mips->inDelaySlot;
+-		return false;
+-	}
+-	if (mips->inDelaySlot) {
+-		// Taken, or a jump.
+-		b.endAfterNext = true;
+-		return false;
+-	}
+-	if (mips->pc != pc + 4) {
+-		// A likely branch that wasn't taken skipped its delay slot.
+-		return true;
+-	}
+-	// Not taken: the delay slot runs next, as an ordinary instruction.
+-	const MIPSInfo delaySlotInfo = MIPSGetInfo(ReadDelaySlot(mips, pc));
+-	if (IR_CONTINUE_BRANCHES && IsContinuableBranch(op) && (delaySlotInfo & (IS_JUMP | IS_CONDBRANCH)) == 0) {
+-		b.continueAfterNext = true;
+-	} else {
+-		b.endAfterNext = true;
+-	}
+-	return false;
+-}
+ 
  // This is the fast runloop for the interpreter.
  // When making changes, always make sure it's in sync with the fallback loop, RunUntilDowncountZeroWithChecks, which is
- // far less efficient but supports breakpoints of all kinds etc.
-@@ -1265,6 +1284,10 @@
+@@ -1265,6 +1135,10 @@ static void RunUntilDowncountZeroFast(MIPSState *mips) {
  		// Run to the end of what the IR cores would run as one block.
  		IRBlockState block;
  		while (true) {
@@ -3300,7 +3453,7 @@
  			const u32 pc = mips->pc;
  			if (!mips->space->IsValid4AlignedAddress(pc)) {
  				Core_ExecException(pc, pc, ExecExceptionType::JUMP);
-@@ -1272,8 +1295,11 @@
+@@ -1272,8 +1146,11 @@ static void RunUntilDowncountZeroFast(MIPSState *mips) {
  			}
  			const MIPSOpcode op = ReadExecutedOp(*mips->space, pc);
  
@@ -3312,9 +3465,17 @@
  			if (cycles < 0) {
  				// Not a recognized instruction (invalid encoding, or an unimplemented kernel-mode only instruction
  				// with no interpreter implementation, e.g. tge/tlt/teq/).
-@@ -1356,7 +1382,9 @@
+@@ -1355,8 +1232,17 @@ static bool CheckRegBreakpoints(const MIPSState *mips, const MIPSInstruction *in
+ 	return false;
  }
  
++// PSPLLR: linkage points for generated native-code shards (NativeXmbAotUnit.h).
++namespace NativeXmbAotHost {
++bool CheckExecBreakpoints(const MIPSState *mips, u32 pc) { return ::CheckExecBreakpoints(mips, pc); }
++bool CheckMemBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) { return ::CheckMemBreakpoints(mips, instr, op); }
++bool CheckRegBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op, u32 mask) { return ::CheckRegBreakpoints(mips, instr, op, mask); }
++}
++
  static inline void InterpretInstruction(MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) {
 +	if (!PspllrCpuPolicy::PermitInterpretation(mips)) return;
  	if (instr && instr->interpret) {
@@ -3322,7 +3483,7 @@
  		instr->interpret(mips, op);
  	} else {
  		Core_ExecException(mips->pc, mips->pc, ExecExceptionType::ILLEGAL);
-@@ -1368,6 +1396,7 @@
+@@ -1368,6 +1254,7 @@ inline int GetInstructionCycleEstimate(const MIPSInstruction *instr) {
  }
  
  void MIPSInterpret(MIPSState *mips, MIPSOpcode op) {
@@ -3330,7 +3491,7 @@
  	const MIPSInstruction *instr = MIPSGetInstruction(op);
  
  	// Check/trigger breakpoints. NOTE: We set coreState to CORE_STEPPING_CPU if a breakpoint was hit (this function
-@@ -1405,6 +1434,10 @@
+@@ -1405,6 +1292,10 @@ static void RunUntilDowncountZeroWithChecks(MIPSState *mips, u64 globalTicks) {
  		// Well, unless we hit a memcheck in one, of course.
  		IRBlockState block;
  		while (true) {
@@ -3341,7 +3502,7 @@
  			const u32 pc = mips->pc;
  			if (!mips->space->IsValid4AlignedAddress(mips->pc)) {
  				Core_ExecException(mips->pc, mips->pc, ExecExceptionType::JUMP);
-@@ -1435,7 +1468,9 @@
+@@ -1435,7 +1326,9 @@ static void RunUntilDowncountZeroWithChecks(MIPSState *mips, u64 globalTicks) {
  				return;
  			}
  
@@ -3351,7 +3512,7 @@
  			InterpretInstruction(mips, instr, op);
  			mips->downcount -= GetInstructionCycleEstimate(instr);
  
-@@ -1457,6 +1492,7 @@
+@@ -1457,6 +1350,7 @@ static void RunUntilDowncountZeroWithChecks(MIPSState *mips, u64 globalTicks) {
  #undef _RS
  
  int MIPSInterpret_RunUntil(MIPSState *mips, u64 globalTicks) {
@@ -6146,3 +6307,229 @@
 +    return window;
 +}
 +void DestroyHiddenWindow(void *, WindowDesc) { PspllrWindow::Shutdown(); }
+--- /dev/null
++++ b/Core/MIPS/MIPSIRBlock.h
+@@ -0,0 +1,175 @@
++// Copyright (c) 2012- PPSSPP Project.
++
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, version 2.0 or later versions.
++
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License 2.0 for more details.
++
++// A copy of the GPL 2.0 should have been included with the program.
++// If not, see http://www.gnu.org/licenses/
++
++// Official git repository and contact information can be found at
++// https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
++
++// PSPLLR: the interpreter's IR block follower, moved unchanged out of
++// MIPSTables.cpp so the generated native units share one definition.
++#pragma once
++#include "Core/MemMap.h"
++#include "Core/MIPS/MIPS.h"
++#include "Core/MIPS/MIPSTables.h"
++#include "Core/MIPS/IR/IRInst.h"
++
++enum class IRBlockEnd {
++	NONE,
++	AFTER_DELAY_SLOT,
++	NOW,
++};
++
++// Where the IR frontend ends a block. The IR cores only look at downcount between blocks, so the
++// interpreter stops at the same places to run guest code with exactly the same timing.
++static inline IRBlockEnd GetIRBlockEnd(MIPSOpcode op) {
++	const u32 enc = op.encoding;
++	switch (enc >> 26) {
++	case 0x00:
++		switch (enc & 0x3F) {
++		case 0x08:  // jr
++		case 0x09:  // jalr
++			return IRBlockEnd::AFTER_DELAY_SLOT;
++		case 0x0C:  // syscall
++		case 0x0D:  // break
++			return IRBlockEnd::NOW;
++		default:
++			return IRBlockEnd::NONE;
++		}
++	case 0x01:  // bltz, bgez, bltzal, bgezal and their likely forms.
++		return ((enc >> 16) & 0xC) == 0 ? IRBlockEnd::AFTER_DELAY_SLOT : IRBlockEnd::NONE;
++	case 0x02: case 0x03:  // j, jal
++	case 0x04: case 0x05: case 0x06: case 0x07:  // beq, bne, blez, bgtz
++	case 0x14: case 0x15: case 0x16: case 0x17:  // their likely forms
++		return IRBlockEnd::AFTER_DELAY_SLOT;
++	case 0x11:  // bc1f, bc1t
++	case 0x12:  // bvf, bvt
++		return ((enc >> 21) & 0x1F) == 8 ? IRBlockEnd::AFTER_DELAY_SLOT : IRBlockEnd::NONE;
++	case 0x10:  // eret (ENDS_BLOCK)
++		return enc == 0x42000018 ? IRBlockEnd::NOW : IRBlockEnd::NONE;
++	case 0x1C:  // halt (ENDS_BLOCK)
++		return (enc & 0x3F) == 0 ? IRBlockEnd::NOW : IRBlockEnd::NONE;
++	default:
++		if ((enc & 0xFF000000) == MIPS_CALL_REPLACEMENT_OP) {
++			// A hook runs the original instruction and goes on, like a disabled replacement.
++			const ReplacementTableEntry *entry = GetReplacementFunc(enc & MIPS_REPLACEMENT_INDEX_MASK);
++			if (entry && entry->replaceFunc && (entry->flags & (REPFLAG_DISABLED | REPFLAG_HOOKENTER | REPFLAG_HOOKEXIT)) == 0) {
++				return IRBlockEnd::NOW;
++			}
++		}
++		return IRBlockEnd::NONE;
++	}
++}
++
++// A branch IRFrontend may compile on past when it isn't taken (BranchRSRTComp and BranchRSZeroComp):
++// not likely, and not decided by its operands.
++static inline bool IsContinuableBranch(MIPSOpcode op) {
++	const u32 enc = op.encoding;
++	const int rs = (enc >> 21) & 0x1F;
++	const int rt = (enc >> 16) & 0x1F;
++	switch (enc >> 26) {
++	case 0x04: case 0x05:  // beq, bne
++		return rs != rt;
++	case 0x06: case 0x07:  // blez, bgtz
++		return rs != MIPS_REG_ZERO;
++	case 0x01:  // bltz, bgez, bltzal, bgezal
++		return (rt == 0 || rt == 1 || rt == 16 || rt == 17) && rs != MIPS_REG_ZERO;
++	default:
++		return false;
++	}
++}
++
++// The prefixes a block compiled from here would know of. Blocks start with the default ones.
++static inline bool MayHavePrefix(const MIPSState *mips) {
++	return mips->vfpuCtrl[VFPU_CTRL_SPREFIX] != 0xE4 || mips->vfpuCtrl[VFPU_CTRL_TPREFIX] != 0xE4 || mips->vfpuCtrl[VFPU_CTRL_DPREFIX] != 0;
++}
++
++// Follows a block as IRFrontend would compile it from where the interpreter last checked downcount.
++struct IRBlockState {
++	// Counted like IRFrontend's js.numInstructions: a continued branch's delay slot isn't.
++	int numInstructions = 0;
++	int continuedBranches = 0;
++	// The next instruction is the delay slot of a branch that ends the block.
++	bool endAfterNext = false;
++	// The next instruction is the delay slot of a branch that wasn't taken, and may not end it.
++	bool continueAfterNext = false;
++	// The next instruction was already counted.
++	bool skipNext = false;
++};
++
++// The instruction after the branch at pc, as this CPU sees it. The Media Engine's code can be where
++// the main CPU has no memory.
++static MIPSOpcode ReadDelaySlot(const MIPSState *mips, u32 pc) {
++	if (!mips->IsMediaEngine()) {
++		return Memory::Read_Instruction(pc + 4);
++	}
++	if (!mips->space->IsValid4AlignedAddress(pc + 4)) {
++		return MIPSOpcode(0);
++	}
++	return MIPSOpcode(mips->space->ReadUnchecked_U32(pc + 4));
++}
++
++// After running op from pc, whether the block is over. In a delay slot, the caller runs on anyway.
++static inline bool StepIRBlock(IRBlockState &b, const MIPSState *mips, MIPSOpcode op, u32 pc) {
++	if (b.endAfterNext) {
++		return true;
++	}
++	if (b.skipNext) {
++		b.skipNext = false;
++		return false;
++	}
++	if (b.continueAfterNext) {
++		// Decided, as in CanContinuePastBranch, once the delay slot is compiled. The branch is counted.
++		b.continueAfterNext = false;
++		if (GetIRBlockEnd(op) != IRBlockEnd::NONE || b.numInstructions - 1 >= IR_MAX_CONTINUED_INSTRUCTIONS ||
++			b.continuedBranches >= IR_MAX_CONTINUED_BRANCHES || MayHavePrefix(mips)) {
++			return true;
++		}
++		b.continuedBranches++;
++		return false;
++	}
++
++	b.numInstructions++;
++	switch (GetIRBlockEnd(op)) {
++	case IRBlockEnd::NONE:
++		return false;
++	case IRBlockEnd::NOW:
++		return true;
++	case IRBlockEnd::AFTER_DELAY_SLOT:
++		break;
++	}
++
++	const u32 enc = op.encoding;
++	if (((enc >> 26) == 0x14 || (enc >> 26) == 0x15) && (enc & 0xFFFF) == 1 && (ReadDelaySlot(mips, pc).encoding & 0xFC00003F) == 0x0D) {
++		// beql/bnel over a break: BranchRSRTComp drops both and goes on.
++		b.numInstructions++;
++		b.skipNext = mips->inDelaySlot;
++		return false;
++	}
++	if (mips->inDelaySlot) {
++		// Taken, or a jump.
++		b.endAfterNext = true;
++		return false;
++	}
++	if (mips->pc != pc + 4) {
++		// A likely branch that wasn't taken skipped its delay slot.
++		return true;
++	}
++	// Not taken: the delay slot runs next, as an ordinary instruction.
++	const MIPSInfo delaySlotInfo = MIPSGetInfo(ReadDelaySlot(mips, pc));
++	if (IR_CONTINUE_BRANCHES && IsContinuableBranch(op) && (delaySlotInfo & (IS_JUMP | IS_CONDBRANCH)) == 0) {
++		b.continueAfterNext = true;
++	} else {
++		b.endAfterNext = true;
++	}
++	return false;
++}
+--- /dev/null
++++ b/Core/MIPS/NativeXmbAotUnit.h
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// Context of one generated native-code shard (see tools/pspref/aot_units.py):
++// what the single generated unit saw inside MIPSTables.cpp, by declaration.
++// The interpreter's breakpoint checks stay file-local to MIPSTables.cpp and are
++// reached through NativeXmbAotHost; the IR block follower is shared directly.
++#pragma once
++#include "Core/PspllrBuildConfig.h"
++#include <algorithm>
++#include <string_view>
++#include <vector>
++#include "Common/StringUtils.h"
++#include "Core/Core.h"
++#include "Core/MemMap.h"
++#include "Core/HLE/ReplaceTables.h"
++#include "Core/MIPS/MIPS.h"
++#include "Core/MIPS/Interpreter.h"
++#include "Core/MIPS/InterpreterVFPU.h"
++#include "Core/MIPS/MIPSCodeUtils.h"
++#include "Core/MIPS/MIPSTables.h"
++#include "Core/MIPS/IR/IRInst.h"
++#include "Core/CoreTiming.h"
++#include "Core/Debugger/Breakpoints.h"
++#include "Core/MIPS/MIPSIRBlock.h"
++#include "Core/MIPS/NativeXmbProfile.h"
++
++// MIPSTables.cpp owns the instruction table; generated code only passes the
++// looked-up entry through to the breakpoint checks.
++struct MIPSInstruction;
++const MIPSInstruction *MIPSGetInstruction(MIPSOpcode op);
++
++namespace NativeXmbAotHost {
++bool CheckExecBreakpoints(const MIPSState *mips, u32 pc);
++bool CheckMemBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op);
++bool CheckRegBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op, u32 mask);
++}
++// Only reached with debugger checks enabled; the fast path never calls them.
++static inline bool CheckExecBreakpoints(const MIPSState *mips, u32 pc) {
++	return NativeXmbAotHost::CheckExecBreakpoints(mips, pc);
++}
++static inline bool CheckMemBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op) {
++	return NativeXmbAotHost::CheckMemBreakpoints(mips, instr, op);
++}
++static inline bool CheckRegBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op, u32 mask) {
++	return NativeXmbAotHost::CheckRegBreakpoints(mips, instr, op, mask);
++}
