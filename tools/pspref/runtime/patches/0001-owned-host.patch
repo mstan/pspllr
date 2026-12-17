@@ -8,7 +8,7 @@
  	assets/upload
  	assets/lang
  	assets/shaders
-@@ -1813,3 +1812,40 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
+@@ -1813,3 +1812,55 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
  		DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/mime/packages"
  	)
  endif()
@@ -34,6 +34,21 @@
 +  include("${CMAKE_CURRENT_SOURCE_DIR}/Core/MIPS/NativeXmbAotUnits.cmake")
 +  target_sources(Core PRIVATE ${PSPLLR_AOT_UNITS})
 +endif()
++# Shared recomp cores (MIT), exported unchanged from the engine's pinned
++# submodules: UMD image/CSO reads, controller policy, host audio delivery and
++# presentation geometry/PNG. Only their MIT targets' sources are compiled.
++add_library(pspllr_shared_cores STATIC
++  ext/recomp-image-core/src/compressed_iso.cpp
++  ext/recomp-input-core/src/recomp_input.c
++  ext/recomp-audio-core/src/recomp_audio.c)
++target_include_directories(pspllr_shared_cores PUBLIC
++  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-image-core/include"
++  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-input-core/include"
++  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-audio-core/include"
++  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-presentation-core/include")
++target_compile_features(pspllr_shared_cores PUBLIC cxx_std_17)
++target_link_libraries(Core pspllr_shared_cores)
++target_include_directories(GPU PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-presentation-core/include")
 +
 +# Shared owned configuration; upstream working trees remain pristine.
 +configure_file("${PSPLLR_ENGINE_ROOT}/tools/pspref/mods/PspllrMods.h"
@@ -3682,7 +3697,7 @@
 +}
 --- /dev/null
 +++ b/Core/MIPS/NativeXmbLive.h
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,170 @@
 +// PSPRecomp host diagnostics, combined experiment GPL-3.0-only.
 +// Core rendering/CPU interfaces retain their upstream component terms.
 +#pragma once
@@ -3703,6 +3718,7 @@
 +#include "Core/Screenshot.h"
 +#include "GPU/GPUCommon.h"
 +#include "GPU/Common/FramebufferManagerCommon.h"
++#include "retro_presentation/png.h"
 +
 +namespace NativeXmbLive {
 +using Clock=std::chrono::steady_clock;
@@ -3759,7 +3775,12 @@
 +            else {
 +                std::vector<u8> cropped(480*272*4),png;
 +                for (u32 y=0;y<272;++y) std::memcpy(cropped.data()+y*480*4,pixels+y*w*4,480*4);
-+                if (!Save8888RGBAScreenshot(png,cropped.data(),480,272) || png.size()>2*1024*1024)
++                // Shared presentation-core RGBA PNG encoder (deterministic, alpha kept).
++                const auto sink=[](void *user,const void *data,size_t size)->int{
++                    auto &out=*static_cast<std::vector<u8>*>(user);
++                    if (out.size()+size>2*1024*1024) return 0;
++                    out.insert(out.end(),(const u8*)data,(const u8*)data+size);return 1;};
++                if (rp_png_write_rgba_sink(sink,&png,cropped.data(),480,272,480*4)!=0)
 +                    error="Bounded PNG encode failed";
 +                else uri="data:image/png;base64,"+Base64Encode(png.data(),png.size());
 +            }
@@ -4598,15 +4619,41 @@
  
 --- a/GPU/Common/PresentationCommon.cpp
 +++ b/GPU/Common/PresentationCommon.cpp
-@@ -32,6 +32,7 @@
+@@ -32,6 +32,8 @@
  #include "Common/Log.h"
  #include "Common/TimeUtil.h"
  #include "Core/Config.h"
 +#include "Core/PspllrRenderQuality.h"
++#include "retro_presentation/layout.hpp"
  #include "Core/ConfigValues.h"
  #include "Core/System.h"
  #include "Core/HW/Display.h"
-@@ -1169,6 +1170,17 @@
+@@ -144,6 +146,24 @@ void CalculateDisplayOutputRect(const DisplayLayoutConfig &config, FRect *rc, fl
+ 	}
+ 	float aspectRatioAdjust = config.fDisplayAspectRatio;
+ 
++	// PSPLLR: the owned window contains the selected image aspect with the
++	// shared presentation core, rounded to physical pixels and centered. The
++	// upstream 1080p crop below keeps its own path.
++	const bool crop16x9 = g_Config.bDisplayCropTo16x9 && aspectRatioAdjust == 1.0f &&
++		frame.h > 0.0f && fabsf(frame.w / frame.h - 16.0f / 9.0f) < 0.0001f;
++	if (!rotated && !stretch && !config.bDisplayIntegerScale && !inOverlayHole && !IsVREnabled() && !crop16x9 &&
++	    scale == 1.0f && offsetX == 0.5f && offsetY == 0.5f && frame.w >= 1.0f && frame.h >= 1.0f) {
++		const int logicalHeight = 272 * 16;
++		const int logicalWidth = std::max(1, (int)std::lround(logicalHeight * (double)origW / origH * aspectRatioAdjust));
++		const auto layout = retro::presentation::compute_adaptive_presentation_layout(
++			(int)frame.w, (int)frame.h, logicalWidth, logicalHeight);
++		rc->x = floorf(frame.x) + (float)layout.x;
++		rc->y = floorf(frame.y) + (float)layout.y;
++		rc->w = (float)layout.width;
++		rc->h = (float)layout.height;
++		return;
++	}
++
+ 	float origRatio = !rotated ? origW / origH : origH / origW;
+ 	float frameRatio = frame.w / frame.h;
+ 
+@@ -1169,6 +1189,17 @@ void PresentationCommon::CalculateRenderResolution(const DisplayLayoutConfig &co
  	}
  	if (zoom <= 1 || firstIsUpscalingFilter)
  		zoom = 1;
@@ -4624,7 +4671,7 @@
  
  	if (upscaling) {
  		*upscaling = firstIsUpscalingFilter;
-@@ -1189,9 +1201,10 @@
+@@ -1189,9 +1220,10 @@ void PresentationCommon::CalculateRenderResolution(const DisplayLayoutConfig &co
  	} else {
  		// Note: We previously checked g_Config.IsPortrait (internal rotation) here but that was wrong -
  		// we still render at 480x272 * zoom.
@@ -5746,98 +5793,21 @@
 +#endif
 +}
 --- /dev/null
-+++ b/headless/PspllrWindowInput.h
-@@ -0,0 +1,78 @@
-+
-+// SPDX-License-Identifier: GPL-3.0-only
-+#pragma once
-+#include <windows.h>
-+#include <Xinput.h>
-+#include "Core/HLE/sceCtrl.h"
-+namespace PspllrWindow {
-+struct Input {
-+    bool focused = false;
-+    bool keys[256]{};
-+    void Focus(bool value) {
-+        focused = value;
-+        if (!value) for (auto &key : keys) key = false;
-+    }
-+    void Key(unsigned key, bool down, unsigned scan) {
-+        if (key == VK_SHIFT) key = scan == 0x36 ? VK_RSHIFT : VK_LSHIFT;
-+        if (focused && key < 256) keys[key] = down;
-+    }
-+    static u32 PadButtons(WORD value) {
-+        u32 out = 0;
-+        const WORD masks[] = {XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN,
-+            XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT,
-+            XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
-+            XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER,
-+            XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_BACK};
-+        const u32 bits[] = {CTRL_UP, CTRL_DOWN, CTRL_LEFT, CTRL_RIGHT,
-+            CTRL_CROSS, CTRL_CIRCLE, CTRL_SQUARE, CTRL_TRIANGLE,
-+            CTRL_LTRIGGER, CTRL_RTRIGGER, CTRL_START, CTRL_SELECT};
-+        for (unsigned i = 0; i < 12; ++i) if (value & masks[i]) out |= bits[i];
-+        return out;
-+    }
-+    static float Axis(SHORT value) {
-+        const int dead = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
-+        const int v = value;
-+        if (v >= -dead && v <= dead) return 0;
-+        const float scaled = v > 0 ? float(v - dead) / (32767 - dead)
-+                                   : float(v + dead) / (32768 - dead);
-+        return scaled;
-+    }
-+    struct Sample { u32 buttons; float x, y; };
-+    static Sample GameController(const unsigned char *buttons, SHORT x, SHORT y) {
-+        Sample out{};
-+        // SDL2's standardized GameController buttons, including DualSense's
-+        // mapped Cross/Circle/Square/Triangle and Options/Create. No HID or
-+        // XInput emulation is involved in this path.
-+        const unsigned indices[] = {11,12,13,14,0,1,2,3,9,10,6,4};
-+        const u32 bits[] = {CTRL_UP,CTRL_DOWN,CTRL_LEFT,CTRL_RIGHT,
-+            CTRL_CROSS,CTRL_CIRCLE,CTRL_SQUARE,CTRL_TRIANGLE,
-+            CTRL_LTRIGGER,CTRL_RTRIGGER,CTRL_START,CTRL_SELECT};
-+        for (unsigned i=0;i<12;++i) if (buttons[indices[i]]) out.buttons |= bits[i];
-+        out.x=Axis(x); out.y=Axis(y); // SDL positive Y is down, like PSP.
-+        return out;
-+    }
-+    Sample ReadMapped(const Sample *pad, bool keyboard = true) const {
-+        Sample out{};
-+        if (!focused) return out;
-+        const unsigned codes[] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT,
-+            'X', 'A', 'Z', 'S', 'Q', 'W', VK_RETURN, VK_RSHIFT};
-+        const u32 bits[] = {CTRL_UP, CTRL_DOWN, CTRL_LEFT, CTRL_RIGHT,
-+            CTRL_CROSS, CTRL_CIRCLE, CTRL_SQUARE, CTRL_TRIANGLE,
-+            CTRL_LTRIGGER, CTRL_RTRIGGER, CTRL_START, CTRL_SELECT};
-+        for (unsigned i = 0; i < 12; ++i) if (keyboard && keys[codes[i]]) out.buttons |= bits[i];
-+        if (pad) {
-+            out.buttons |= pad->buttons;
-+            out.x = pad->x;
-+            out.y = pad->y;
-+        }
-+        if (keyboard && (keys['J'] || keys['L'])) out.x = float(keys['L']) - float(keys['J']);
-+        if (keyboard && (keys['I'] || keys['K'])) out.y = float(keys['K']) - float(keys['I']);
-+        return out;
-+    }
-+    Sample Read(const XINPUT_STATE *pad, bool keyboard = true) const {
-+        Sample mapped{};
-+        if (pad) mapped={PadButtons(pad->Gamepad.wButtons),Axis(pad->Gamepad.sThumbLX),-Axis(pad->Gamepad.sThumbLY)};
-+        return ReadMapped(pad ? &mapped : nullptr,keyboard);
-+    }
-+};
-+}
---- /dev/null
 +++ b/headless/PspllrWindowSDL.h
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,108 @@
 +
 +// SPDX-License-Identifier: GPL-3.0-only
 +// SDL2.32 GameController C ABI, loaded from the private bundled DLL. Opaque
 +// handles never cross this API. This header has no Windows/SDL SDK dependency.
++// The backend only owns handles and produces standard snapshots; the shared
++// recomp-input-core chooses the controller (see PspllrInput.h).
 +#pragma once
-+#include <array>
 +#include <cstdint>
 +#include <cstring>
++#include <map>
 +#include <string>
++#include <vector>
++#include "recomp_input.h"
 +#if defined(_WIN32)
 +#define PSPLLR_SDL_CALL __cdecl
 +#else
@@ -5855,9 +5825,11 @@
 +    void (PSPLLR_SDL_CALL *update)()=nullptr;
 +    int (PSPLLR_SDL_CALL *count)()=nullptr;
 +    int (PSPLLR_SDL_CALL *isController)(int)=nullptr;
++    std::int32_t (PSPLLR_SDL_CALL *instance)(int)=nullptr;
 +    SDLGuid (PSPLLR_SDL_CALL *guid)(int)=nullptr;
 +    void (PSPLLR_SDL_CALL *guidText)(SDLGuid,char *,int)=nullptr;
 +    const char *(PSPLLR_SDL_CALL *path)(int)=nullptr;
++    const char *(PSPLLR_SDL_CALL *name)(int)=nullptr;
 +    void *(PSPLLR_SDL_CALL *open)(int)=nullptr;
 +    int (PSPLLR_SDL_CALL *attached)(void *)=nullptr;
 +    void (PSPLLR_SDL_CALL *close)(void *)=nullptr;
@@ -5865,19 +5837,14 @@
 +    std::int16_t (PSPLLR_SDL_CALL *axis)(void *,int)=nullptr;
 +    bool Complete() const {
 +        return init&&quit&&hint&&controllerEvents&&joystickEvents&&pump&&update&&count&&isController&&
-+            guid&&guidText&&path&&open&&attached&&close&&button&&axis;
++            instance&&guid&&guidText&&path&&name&&open&&attached&&close&&button&&axis;
 +    }
 +};
-+struct SDLState {
-+    std::array<unsigned char,15> buttons{};
-+    std::int16_t x=0,y=0;
-+    bool connected=false;
-+};
-+class SDLController {
++class SDLControllers {
++    struct Open { void *handle=nullptr; std::string guid,path,name; };
 +    SDLApi api{};
-+    void *controller=nullptr;
++    std::map<std::int32_t,Open> open;
 +    bool owned=false;
-+    std::string boundGuid,boundPath;
 +public:
 +    bool Init(const SDLApi &candidate) {
 +        Shutdown();
@@ -5891,102 +5858,79 @@
 +        api.controllerEvents(0);api.joystickEvents(0);
 +        return true;
 +    }
-+    SDLState Read(const std::string &expectedGuid,const std::string &expectedPath) {
-+        SDLState state{};
-+        if (!owned || expectedGuid.size()!=32 || expectedPath.empty() || expectedPath.size()>1024) return state;
-+        for (char c:expectedGuid) if (!((c>='0'&&c<='9')||(c>='a'&&c<='f'))) return state;
++    // Snapshot every attached standard controller. Handles open on first sight
++    // and close on detach; the instance id stays stable for a physical device.
++    std::vector<ri_device> Snapshot() {
++        std::vector<ri_device> devices;
++        if (!owned) return devices;
 +        api.pump();api.update();
-+        if (controller && (!api.attached(controller) || boundGuid!=expectedGuid || boundPath!=expectedPath)) {
-+            api.close(controller);controller=nullptr;boundGuid.clear();boundPath.clear();
++        for (auto it=open.begin();it!=open.end();) {
++            if (!api.attached(it->second.handle)) { api.close(it->second.handle);it=open.erase(it); }
++            else ++it;
 +        }
-+        if (!controller) {
-+            const int count=api.count();
-+            if (count<0 || count>64) return state;
-+            for (int i=0;i<count;++i) {
-+                if (!api.isController(i)) continue;
-+                char guid[33]{};api.guidText(api.guid(i),guid,sizeof(guid));
-+                const char *path=api.path(i);
-+                if (expectedGuid==guid && path && expectedPath==path) {
-+                    controller=api.open(i);
-+                    if (controller) { boundGuid=expectedGuid;boundPath=expectedPath; }
-+                    break;
-+                }
-+            }
++        const int count=api.count();
++        for (int i=0;count>=0 && count<=64 && i<count;++i) {
++            if (!api.isController(i)) continue;
++            const std::int32_t id=api.instance(i);
++            if (id<0 || open.count(id)) continue;
++            Open entry;entry.handle=api.open(i);
++            if (!entry.handle) continue;
++            char guid[33]{};api.guidText(api.guid(i),guid,sizeof(guid));entry.guid=guid;
++            const char *path=api.path(i);entry.path=path?path:"";
++            const char *name=api.name(i);entry.name=name?name:"";
++            open.emplace(id,entry);
 +        }
-+        if (!controller || !api.attached(controller)) return state;
-+        for (int i=0;i<15;++i) state.buttons[i]=api.button(controller,i);
-+        state.x=api.axis(controller,0);state.y=api.axis(controller,1);state.connected=true;
-+        return state;
++        for (const auto &[id,entry]:open) {
++            if (devices.size()==RI_MAX_DEVICES) break;
++            ri_device d{};
++            d.id=std::uint32_t(id);
++            for (int b=0;b<15;++b) if (api.button(entry.handle,b)) d.buttons|=1u<<b;
++            for (int a=0;a<RI_MAX_AXES;++a) d.axes[a]=api.axis(entry.handle,a);
++            std::strncpy(d.guid,entry.guid.c_str(),sizeof(d.guid)-1);
++            const std::string identity=entry.guid+"|"+entry.path;
++            std::strncpy(d.physical_key,identity.c_str(),sizeof(d.physical_key)-1);
++            std::strncpy(d.name,entry.name.c_str(),sizeof(d.name)-1);
++            devices.push_back(d);
++        }
++        return devices;
 +    }
 +    void Shutdown() {
-+        if (controller) { api.close(controller);controller=nullptr; }
++        for (auto &[id,entry]:open) api.close(entry.handle);
++        open.clear();
 +        if (owned) { api.quit(0x00002000u);owned=false; }
-+        api={};boundGuid.clear();boundPath.clear();
++        api={};
 +    }
 +};
 +}
 +#undef PSPLLR_SDL_CALL
 --- a/headless/WindowsHeadlessHost.cpp
 +++ b/headless/WindowsHeadlessHost.cpp
-@@ -15,47 +15,337 @@
+@@ -15,47 +15,441 @@
  // Official git repository and contact information can be found at
  // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
  
 +
 +// SPDX-License-Identifier: GPL-3.0-only
-+// PSPLLR owns this host. PPSSPP/Dolphin StereoResampler and PPSSPP WASAPIContext
-+// are adopted with retained notices; WASAPI has an explicit startup-failure guard.
++// PSPLLR owns this host. PPSSPP WASAPIContext is adopted with its retained
++// notice; WASAPI has an explicit startup-failure guard. Host audio delivery
++// (resampling, ring, clock bridge) and controller policy use the shared
++// recomp-audio-core and recomp-input-core.
  #include "ppsspp_config.h"
  #include "headless/WindowsHeadlessHost.h"
 -
 -#include "Common/CommonWindows.h"
 +#include "headless/PspllrWindow.h"
-+#include "headless/PspllrWindowInput.h"
++#include "headless/PspllrInput.h"
 +#include "headless/PspllrWindowSDL.h"
 +#include "Core/PspllrMods.h"
 +#include "Core/Config.h"
  #include "Common/GPU/GraphicsContext.h"
--
--const bool WINDOW_VISIBLE = false;
--
--void *CreateHiddenWindow(int w, int h, GPUBackend backend, WindowDesc *desc) {
--	static WNDCLASSEX wndClass = {
--		sizeof(WNDCLASSEX),
--		CS_HREDRAW | CS_VREDRAW | CS_OWNDC,
--		DefWindowProc,
--		0,
--		0,
--		NULL,
--		NULL,
--		LoadCursor(NULL, IDC_ARROW),
--		(HBRUSH) GetStockObject(BLACK_BRUSH),
--		NULL,
--		L"PPSSPPHeadless",
--		NULL,
--	};
--	RegisterClassEx(&wndClass);
--
--	DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_POPUP;
--	HWND wnd = CreateWindowEx(0, L"PPSSPPHeadless", L"PPSSPPHeadless", style, CW_USEDEFAULT, CW_USEDEFAULT, w, h, NULL, NULL, NULL, NULL);
--
--	if (WINDOW_VISIBLE) {
--		ShowWindow(wnd, TRUE);
--		SetFocus(wnd);
--	}
--	desc->data1 = GetModuleHandle(NULL);  // easy way to get the HINSTANCE.
--	desc->data2 = wnd;
--	desc->winsys = WindowSystem::WINDOWSYSTEM_WIN32;
--	return static_cast<void *>(wnd);
--}
--
--void DestroyHiddenWindow(void *window, WindowDesc desc) {
--	if (window) {
--		DestroyWindow(static_cast<HWND>(window));
--		UnregisterClass(L"PPSSPPHeadless", static_cast<HINSTANCE>(desc.data1));
--	}
--}
-+#include "Core/HW/StereoResampler.h"
 +#include "Windows/WASAPIContext.h"
++#include <windows.h>
++#include <Xinput.h>
++#include "recomp_audio.h"
++#include <algorithm>
++#include <array>
 +#include <cstdio>
 +#include <cstdlib>
 +#include <memory>
@@ -6005,16 +5949,30 @@
 +    return value && value[0] == '1' && value[1] == '\0';
 +}();
 +bool Unattended() { return unattended; }
-+static Input input;
++// Window-message keyboard state, indexed by virtual-key code (backend state).
++static bool focused = false;
++static std::array<uint8_t, 256> keys{};
++static void Focus(bool value) {
++    focused = value;
++    if (!value) keys.fill(0);
++}
++static void Key(unsigned key, bool down, unsigned scan) {
++    if (key == VK_SHIFT) key = scan == 0x36 ? VK_RSHIFT : VK_LSHIFT;
++    if (focused && key < keys.size()) keys[key] = down ? 1 : 0;
++}
++// PSP keyboard profile in virtual-key codes, in PspllrInput::Action order.
++static constexpr uint16_t kKeys[PspllrInput::ActionCount] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT,
++    'X', 'A', 'Z', 'S', 'Q', 'W', VK_RETURN, VK_RSHIFT, 'J', 'L', 'I', 'K'};
++static PspllrInput::Profile profile;
 +static u32 previous = 0;
 +static HMODULE xinput = nullptr;
 +using GetPad = DWORD (WINAPI *)(DWORD, XINPUT_STATE *);
 +static GetPad getPad = nullptr;
 +static HMODULE sdlModule = nullptr;
-+static SDLController sdlController;
++static SDLControllers sdlControllers;
 +static int sdlConnected = -1;
 +static bool InitSDLController() {
-+    if (unattended || PspllrMods::Get().inputSource != PspllrMods::InputSource::SDL) return true;
++    if (PspllrMods::Get().inputSource != PspllrMods::InputSource::SDL) return true;
 +    // Only the already bundled private UI SDL2 or an explicitly staged
 +    // standalone adjacent DLL. Never search the working directory or PATH.
 +    wchar_t executable[32768];
@@ -6037,9 +5995,11 @@
 +        PSPLLR_SDL_BIND(update,"SDL_GameControllerUpdate");
 +        PSPLLR_SDL_BIND(count,"SDL_NumJoysticks");
 +        PSPLLR_SDL_BIND(isController,"SDL_IsGameController");
++        PSPLLR_SDL_BIND(instance,"SDL_JoystickGetDeviceInstanceID");
 +        PSPLLR_SDL_BIND(guid,"SDL_JoystickGetDeviceGUID");
 +        PSPLLR_SDL_BIND(guidText,"SDL_JoystickGetGUIDString");
 +        PSPLLR_SDL_BIND(path,"SDL_GameControllerPathForIndex");
++        PSPLLR_SDL_BIND(name,"SDL_GameControllerNameForIndex");
 +        PSPLLR_SDL_BIND(open,"SDL_GameControllerOpen");
 +        PSPLLR_SDL_BIND(attached,"SDL_GameControllerGetAttached");
 +        PSPLLR_SDL_BIND(close,"SDL_GameControllerClose");
@@ -6047,7 +6007,7 @@
 +        PSPLLR_SDL_BIND(axis,"SDL_GameControllerGetAxis");
 +#undef PSPLLR_SDL_BIND
 +    }
-+    if (!sdlModule || !sdlController.Init(api)) {
++    if (!sdlModule || !sdlControllers.Init(api)) {
 +        std::fprintf(stderr,"PSPLLR: selected SDL controller requires the bundled SDL2 runtime\n");
 +        if (sdlModule) { FreeLibrary(sdlModule);sdlModule=nullptr; }
 +        return false;
@@ -6055,9 +6015,69 @@
 +    sdlConnected=-1;
 +    return true;
 +}
++// Unattended QA reads no physical device; script/replay owns guest input.
++static bool InitInput() {
++    const auto &selection = PspllrMods::Get();
++    if (unattended) return true;
++    std::string physical;
++    // The selected SDL controller is its GUID and device path, as before.
++    if (selection.inputSource == PspllrMods::InputSource::SDL) physical = selection.controllerGuid + "|" + selection.controllerPath;
++    else physical = "xinput:" + std::to_string(selection.gamepadIndex);
++    if (!profile.Init(kKeys, PspllrInput::KeyboardSource(selection.inputSource),
++                      PspllrInput::GamepadSource(selection.inputSource),
++                      selection.inputSource == PspllrMods::InputSource::SDL ? selection.controllerGuid : "xinput",
++                      physical)) {
++        std::fprintf(stderr, "PSPLLR: controller profile rejected\n");
++        return false;
++    }
++    return InitSDLController();
++}
++// XInput slot as a standard snapshot: SDL button indices, SDL axis order and
++// SDL's positive-down Y convention.
++static bool XInputDevice(int slot, ri_device &out) {
++    XINPUT_STATE state{};
++    if (!getPad || getPad(DWORD(slot), &state) != ERROR_SUCCESS) return false;
++    out = {};
++    out.id = 0x58490000u + unsigned(slot);
++    const WORD masks[] = {XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
++        XINPUT_GAMEPAD_BACK, 0, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB,
++        XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_DPAD_UP,
++        XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT};
++    for (unsigned i = 0; i < 15; ++i) if (masks[i] && (state.Gamepad.wButtons & masks[i])) out.buttons |= 1u << i;
++    const auto flip = [](SHORT v) { return int16_t(v == -32768 ? 32767 : -v); };
++    out.axes[0] = state.Gamepad.sThumbLX; out.axes[1] = flip(state.Gamepad.sThumbLY);
++    out.axes[2] = state.Gamepad.sThumbRX; out.axes[3] = flip(state.Gamepad.sThumbRY);
++    out.axes[4] = int16_t(state.Gamepad.bLeftTrigger * 32767 / 255);
++    out.axes[5] = int16_t(state.Gamepad.bRightTrigger * 32767 / 255);
++    std::snprintf(out.guid, sizeof(out.guid), "xinput");
++    std::snprintf(out.physical_key, sizeof(out.physical_key), "xinput:%d", slot);
++    std::snprintf(out.name, sizeof(out.name), "XInput controller %d", slot + 1);
++    return true;
++}
 +static std::unique_ptr<WASAPIContext> audio;
-+static std::unique_ptr<StereoResampler> resampler;
++// Native 44.1 kHz stereo PCM feeds the shared clock bridge; the device
++// callback pulls exact device-rate frames. Recreated when the device rate changes.
++static recomp_audio *bridge = nullptr;
++static int bridgeRate = 0;
++static std::vector<int16_t> pushed;
 +static std::mutex audioMutex;
++static rab_stats statsBase{};  // counters at the last statistics reset
++static bool CreateBridge(int rate) {
++    if (bridge) { recomp_audio_destroy(bridge); bridge = nullptr; }
++    bridgeRate = 0;
++    statsBase = {};
++    if (rate <= 0) return false;
++    rab_config config;
++    rab_config_defaults(&config);
++    config.delivery_profile = RECOMP_AUDIO_GENESIS;
++    config.channels = 2;
++    config.source_rate = 44100.0;
++    config.host_rate = double(rate);
++    bridge = recomp_audio_create(&config);
++    if (!bridge) return false;
++    bridgeRate = rate;
++    return true;
++}
 +// Messages only queue positive physical drawable sizes. GPU and game view
 +// changes are consumed together by the host at a frame boundary.
 +static bool resizePending = false, fullscreen = false;
@@ -6146,17 +6166,17 @@
 +                SWP_NOACTIVATE | SWP_NOZORDER);
 +        }
 +        return 0;
-+    case WM_CLOSE: closing = true; input.Focus(false); return 0;
-+    case WM_SETFOCUS: input.Focus(true); return 0;
-+    case WM_KILLFOCUS: input.Focus(false); return 0;
++    case WM_CLOSE: closing = true; Focus(false); return 0;
++    case WM_SETFOCUS: Focus(true); return 0;
++    case WM_KILLFOCUS: Focus(false); return 0;
 +    case WM_KEYDOWN: case WM_KEYUP:
 +        if (wparam == VK_F11 && message == WM_KEYDOWN && !(lparam & (1LL << 30))) {
 +            ToggleFullscreen(); return 0;
 +        }
-+        input.Key((unsigned)wparam, message == WM_KEYDOWN, (unsigned(lparam) >> 16) & 255);
++        Key((unsigned)wparam, message == WM_KEYDOWN, (unsigned(lparam) >> 16) & 255);
 +        return 0;
 +    case WM_SYSKEYUP:
-+        input.Key((unsigned)wparam, false, (unsigned(lparam) >> 16) & 255);
++        Key((unsigned)wparam, false, (unsigned(lparam) >> 16) & 255);
 +        break;  // Preserve the normal Alt+F4 system path.
 +    case WM_SYSKEYDOWN:
 +        if (wparam == VK_RETURN && (lparam & (1LL << 29))) {
@@ -6171,25 +6191,41 @@
 +static void Mix(float *dest, int frames, int rate, void *) {
 +    // This buffer belongs to the backend's single callback thread. No guest
 +    // kernel/memory state is touched by the presentation callback.
-+    static std::vector<s16> samples;
-+    samples.resize(size_t(frames) * 2);
-+    std::lock_guard<std::mutex> lock(audioMutex);
-+    resampler->Mix(samples.data(), frames, false, rate);
++    static std::vector<int16_t> samples;
++    samples.assign(size_t(frames) * 2, 0);
++    {
++        std::lock_guard<std::mutex> lock(audioMutex);
++        if (rate != bridgeRate && !CreateBridge(rate)) std::fprintf(stderr, "PSPLLR: audio bridge unavailable at %d Hz\n", rate);
++        recomp_audio_pull(bridge, samples.data(), frames);
++    }
 +    for (size_t i = 0; i < samples.size(); ++i) dest[i] = unattended ? 0.0f : samples[i] * (1.0f / 32768.0f);
 +}
 +void AudioSamples(const int32_t *samples, int frames, float volume) {
 +    std::lock_guard<std::mutex> lock(audioMutex);
-+    if (!resampler) return;
-+    if (samples) resampler->PushSamples(samples, frames, volume);
-+    else resampler->Clear();
++    if (!bridge) return;
++    if (!samples) { recomp_audio_reset(bridge); return; }
++    if (frames <= 0) return;
++    // The emulator mixes in 32-bit; apply its volume and clamp to native S16.
++    pushed.resize(size_t(frames) * 2);
++    for (size_t i = 0; i < pushed.size(); ++i)
++        pushed[i] = int16_t(std::clamp(int(samples[i] * volume), -32768, 32767));
++    recomp_audio_push(bridge, pushed.data(), frames);
 +}
 +void ClearAudio() { AudioSamples(nullptr, 0, 0); }
 +void AudioStats(char *buffer, size_t size) {
 +    std::lock_guard<std::mutex> lock(audioMutex);
-+    if (buffer && size) {
-+        if (resampler) resampler->GetAudioDebugStats(buffer, size);
-+        else buffer[0] = 0;
-+    } else if (resampler) resampler->ResetStatCounters();
++    rab_stats stats{};
++    recomp_audio_stats(bridge, &stats);
++    if (!buffer || !size) { statsBase = stats; return; }  // Reset: report from here on.
++    stats.pushed_frames -= statsBase.pushed_frames; stats.pulled_frames -= statsBase.pulled_frames;
++    stats.underrun_events -= statsBase.underrun_events; stats.overflow_drops -= statsBase.overflow_drops;
++    stats.stretch_frames -= statsBase.stretch_frames; stats.stretch_events -= statsBase.stretch_events;
++    std::snprintf(buffer, size, "Audio bridge %d Hz: fill %.1f ms, correction %+.4f%%\n"
++        "pushed %llu, pulled %llu, underruns %llu, overflow drops %llu, concealed %llu frames (%llu events)",
++        bridgeRate, recomp_audio_fill_ms(bridge), stats.last_correction * 100.0,
++        (unsigned long long)stats.pushed_frames, (unsigned long long)stats.pulled_frames,
++        (unsigned long long)stats.underrun_events, (unsigned long long)stats.overflow_drops,
++        (unsigned long long)stats.stretch_frames, (unsigned long long)stats.stretch_events);
 +}
 +int AudioRate() { return audio ? audio->SampleRate() : -1; }
 +int AudioPeriod() { return audio ? audio->PeriodFrames() : -1; }
@@ -6206,30 +6242,25 @@
 +bool Poll() {
 +    if (!Events()) return false;
 +    if (unattended) {
-+        input.Focus(false);
++        Focus(false);
 +        if (audio) audio->FrameUpdate(true);
 +        return true; // Script/replay owns guest input; never poll physical devices.
 +    }
-+    input.Focus(GetForegroundWindow() == window && !IsIconic(window));
-+    XINPUT_STATE state{};
++    Focus(GetForegroundWindow() == window && !IsIconic(window));
 +    const auto &selection = PspllrMods::Get();
-+    const bool keyboard = selection.inputSource == PspllrMods::InputSource::Auto ||
-+                          selection.inputSource == PspllrMods::InputSource::Keyboard;
-+    const bool gamepad = selection.inputSource == PspllrMods::InputSource::Auto ||
-+                         selection.inputSource == PspllrMods::InputSource::Gamepad;
-+    const bool connected = gamepad && input.focused && getPad &&
-+        getPad(DWORD(selection.gamepadIndex), &state) == ERROR_SUCCESS;
-+    Input::Sample value{};
++    std::vector<ri_device> devices;
 +    if (selection.inputSource == PspllrMods::InputSource::SDL) {
-+        const auto sampled=sdlController.Read(selection.controllerGuid,selection.controllerPath);
-+        if (sdlConnected!=int(sampled.connected)) {
-+            std::fprintf(stderr,"PSPLLR: selected SDL controller %s (GUID %s)\n",
-+                sampled.connected ? "connected" : "unavailable/disconnected",selection.controllerGuid.c_str());
-+            sdlConnected=int(sampled.connected);
-+        }
-+        const auto mapped=Input::GameController(sampled.buttons.data(),sampled.x,sampled.y);
-+        value=input.ReadMapped(sampled.connected ? &mapped : nullptr,false);
-+    } else value=input.Read(connected ? &state : nullptr,keyboard);
++        devices = sdlControllers.Snapshot();
++    } else if (focused && PspllrInput::GamepadSource(selection.inputSource)) {
++        ri_device pad{};
++        if (XInputDevice(selection.gamepadIndex, pad)) devices.push_back(pad);
++    }
++    const auto value = profile.Read(devices.data(), devices.size(), keys.data(), keys.size(), focused);
++    if (selection.inputSource == PspllrMods::InputSource::SDL && sdlConnected != int(profile.Connected())) {
++        std::fprintf(stderr,"PSPLLR: selected SDL controller %s (GUID %s)\n",
++            profile.Connected() ? "connected" : "unavailable/disconnected",selection.controllerGuid.c_str());
++        sdlConnected = int(profile.Connected());
++    }
 +    __CtrlUpdateButtons(value.buttons, previous & ~value.buttons);
 +    __CtrlSetAnalogXY(CTRL_STICK_LEFT, value.x, value.y);
 +    previous = value.buttons;
@@ -6238,12 +6269,17 @@
 +}
 +void Show() { if (window && !unattended) ShowWindow(window, SW_SHOWNORMAL); }
 +void Shutdown() {
-+    // Backend destruction joins the callback thread before resampler release.
++    // Backend destruction joins the callback thread before the bridge is released.
 +    audio.reset();
-+    resampler.reset();
++    {
++        std::lock_guard<std::mutex> lock(audioMutex);
++        if (bridge) { recomp_audio_destroy(bridge); bridge = nullptr; }
++        bridgeRate = 0;
++    }
 +    getPad = nullptr;
 +    if (xinput) { FreeLibrary(xinput); xinput = nullptr; }
-+    sdlController.Shutdown();
++    sdlControllers.Shutdown();
++    profile.Shutdown();
 +    if (sdlModule) { FreeLibrary(sdlModule);sdlModule=nullptr; }
 +    sdlConnected=-1;
 +    if (window) { DestroyWindow(window); window = nullptr; }
@@ -6251,7 +6287,44 @@
 +    if (comOwned) { CoUninitialize(); comOwned = false; }
 +}
 +}
-+
+ 
+-const bool WINDOW_VISIBLE = false;
+-
+-void *CreateHiddenWindow(int w, int h, GPUBackend backend, WindowDesc *desc) {
+-	static WNDCLASSEX wndClass = {
+-		sizeof(WNDCLASSEX),
+-		CS_HREDRAW | CS_VREDRAW | CS_OWNDC,
+-		DefWindowProc,
+-		0,
+-		0,
+-		NULL,
+-		NULL,
+-		LoadCursor(NULL, IDC_ARROW),
+-		(HBRUSH) GetStockObject(BLACK_BRUSH),
+-		NULL,
+-		L"PPSSPPHeadless",
+-		NULL,
+-	};
+-	RegisterClassEx(&wndClass);
+-
+-	DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_POPUP;
+-	HWND wnd = CreateWindowEx(0, L"PPSSPPHeadless", L"PPSSPPHeadless", style, CW_USEDEFAULT, CW_USEDEFAULT, w, h, NULL, NULL, NULL, NULL);
+-
+-	if (WINDOW_VISIBLE) {
+-		ShowWindow(wnd, TRUE);
+-		SetFocus(wnd);
+-	}
+-	desc->data1 = GetModuleHandle(NULL);  // easy way to get the HINSTANCE.
+-	desc->data2 = wnd;
+-	desc->winsys = WindowSystem::WINDOWSYSTEM_WIN32;
+-	return static_cast<void *>(wnd);
+-}
+-
+-void DestroyHiddenWindow(void *window, WindowDesc desc) {
+-	if (window) {
+-		DestroyWindow(static_cast<HWND>(window));
+-		UnregisterClass(L"PPSSPPHeadless", static_cast<HINSTANCE>(desc.data1));
+-	}
 +void *CreateHiddenWindow(int, int, GPUBackend, WindowDesc *desc) {
 +    using namespace PspllrWindow;
 +    WNDCLASSEXW cls{};
@@ -6285,11 +6358,10 @@
 +    }
 +    closing = false;
 +    previous = 0;
-+    input.Focus(false);
++    Focus(false);
 +    const HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 +    if (FAILED(result) && result != RPC_E_CHANGED_MODE) return nullptr;
 +    comOwned = SUCCEEDED(result);
-+    resampler = std::make_unique<StereoResampler>();
 +    audio = std::make_unique<WASAPIContext>();
 +    audio->SetRenderCallback(&Mix, nullptr);
 +    bool reverted = false;
@@ -6297,15 +6369,22 @@
 +        std::fprintf(stderr, "PSPLLR: normal audio output unavailable: %s\n", audio->GetErrorString().c_str());
 +        return nullptr;
 +    }
++    {
++        std::lock_guard<std::mutex> lock(audioMutex);
++        if (!CreateBridge(audio->SampleRate())) {
++            std::fprintf(stderr, "PSPLLR: audio bridge unavailable at %d Hz\n", audio->SampleRate());
++            return nullptr;
++        }
++    }
 +    // Load only from System32; optional XInput absence leaves keyboard usable.
 +    xinput = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 +    if (xinput) getPad = reinterpret_cast<GetPad>(GetProcAddress(xinput, "XInputGetState"));
-+    if (!InitSDLController()) return nullptr;
++    if (!InitInput()) return nullptr;
 +    desc->data1 = cls.hInstance;
 +    desc->data2 = window;
 +    desc->winsys = WindowSystem::WINDOWSYSTEM_WIN32;
 +    return window;
-+}
+ }
 +void DestroyHiddenWindow(void *, WindowDesc) { PspllrWindow::Shutdown(); }
 --- /dev/null
 +++ b/Core/MIPS/MIPSIRBlock.h
@@ -6532,4 +6611,227 @@
 +}
 +static inline bool CheckRegBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op, u32 mask) {
 +	return NativeXmbAotHost::CheckRegBreakpoints(mips, instr, op, mask);
++}
+--- a/Core/FileSystems/BlockDevices.cpp
++++ b/Core/FileSystems/BlockDevices.cpp
+@@ -31,6 +31,7 @@
+ #include "Common/StringUtils.h"
+ #include "Core/Loaders.h"
+ #include "Core/FileSystems/BlockDevices.h"
++#include "Core/FileSystems/PspllrImageBlockDevice.h"
+ #include "Core/FileSystems/ISOFileSystem.h"
+ #include "Core/Util/PathUtil.h"
+ #include "libchdr/chd.h"
+@@ -243,8 +244,10 @@ BlockDevice *ConstructBlockDevice(FileLoader *fileLoader, std::string *errorStri
+ 
+ 	BlockDevice *device = nullptr;
+ 
+-	// Check for CISO
+-	if (!memcmp(buffer, "CISO", 4)) {
++	// PSPLLR: compressed UMD images read through the shared image core.
++	if ((!memcmp(buffer, "CISO", 4) || !memcmp(buffer, "ZISO", 4)) && PspllrImageBlockDevice::Supports(fileLoader)) {
++		device = new PspllrImageBlockDevice(fileLoader);
++	} else if (!memcmp(buffer, "CISO", 4)) {
+ 		device = new CISOFileBlockDevice(fileLoader);
+ 	} else if (!memcmp(buffer, "\x00PBP", 4)) {
+ 		uint32_t psarOffset = 0;
+@@ -274,7 +277,8 @@ BlockDevice *ConstructBlockDevice(FileLoader *fileLoader, std::string *errorStri
+ 
+ 	// No check above passed, should be just a regular ISO file. Let's open it as a plain block device and let the other systems take over.
+ 	if (!device) {
+-		device = new FileBlockDevice(fileLoader);
++		if (PspllrImageBlockDevice::Supports(fileLoader)) device = new PspllrImageBlockDevice(fileLoader);
++		else device = new FileBlockDevice(fileLoader);
+ 	}
+ 
+ 	if (!device->IsOK()) {
+--- /dev/null
++++ b/Core/FileSystems/PspllrImageBlockDevice.h
+@@ -0,0 +1,72 @@
++
++// SPDX-License-Identifier: GPL-3.0-only
++// UMD sector reads through the shared recomp-image-core: plain ISO and the
++// CISO v1/v2 and ZISO compressed containers, chosen by content. The PSP
++// ISO9660/UMD filesystem stays in ISOFileSystem above this block device.
++#pragma once
++#include <cstring>
++#include <exception>
++#include <filesystem>
++#include <memory>
++#include <mutex>
++#include "Common/File/Path.h"
++#include "Core/FileSystems/BlockDevices.h"
++#include "Core/Loaders.h"
++#include "recomp_image/compressed_iso.hpp"
++
++class PspllrImageBlockDevice : public BlockDevice {
++public:
++	explicit PspllrImageBlockDevice(FileLoader *fileLoader) : BlockDevice(fileLoader) {
++		try {
++			image_ = std::make_unique<recomp_image::IsoImage>(std::filesystem::u8path(fileLoader->GetPath().ToString()));
++			blocks_ = image_->sector_count();
++			if (!blocks_) errorString_ = "Disc image has no complete 2048-byte sector";
++		} catch (const std::exception &error) {
++			errorString_ = error.what();
++		}
++	}
++	// Only local files: content URIs and archive-backed loaders keep upstream devices.
++	static bool Supports(FileLoader *fileLoader) {
++		return fileLoader->GetPath().Type() == PathType::NATIVE;
++	}
++	bool ReadBlock(int blockNumber, u8 *outPtr, bool uncached = false) override {
++		if (!image_ || blockNumber < 0)
++			return false;
++		const u64 offset = (u64)blockNumber * 2048;
++		if ((u32)blockNumber < blocks_)
++			return Read(offset, outPtr, 2048);
++		// As FileBlockDevice: an image may stop inside its last sector. Its
++		// present bytes are real; zero the rest of that sector.
++		if (offset >= image_->size())
++			return false;
++		const u64 present = image_->size() - offset;
++		if (!Read(offset, outPtr, present))
++			return false;
++		memset(outPtr + present, 0, 2048 - (size_t)present);
++		return true;
++	}
++	bool ReadBlocks(u32 minBlock, int count, u8 *outPtr) override {
++		if (!image_ || count < 0 || (u64)minBlock + (u64)count > blocks_)
++			return false;
++		return Read((u64)minBlock * 2048, outPtr, (u64)count * 2048);
++	}
++	u32 GetNumBlocks() const override { return blocks_; }
++	u64 GetUncompressedSize() const override { return image_ ? image_->size() : 0; }
++	bool IsDisc() const override { return true; }
++
++private:
++	bool Read(u64 offset, u8 *outPtr, u64 bytes) {
++		std::lock_guard<std::mutex> guard(mutex_);
++		try {
++			image_->read_into(offset, outPtr, bytes);
++			return true;
++		} catch (const std::exception &) {
++			NotifyReadError();
++			return false;
++		}
++	}
++	// ISOFileSystem and identification may read from different threads.
++	std::mutex mutex_;
++	std::unique_ptr<recomp_image::IsoImage> image_;
++	u32 blocks_ = 0;
++};
+--- /dev/null
++++ b/headless/PspllrInput.h
+@@ -0,0 +1,112 @@
++
++// SPDX-License-Identifier: GPL-3.0-only
++// PSP controller profile on the shared recomp-input-core. The platform hosts
++// own device handles, event pumps and focus; selection, bindings, keyboard/pad
++// sources and gameplay blocking come from the core. Only the sceCtrl button
++// bits and analog scaling are PSP-specific.
++#pragma once
++#include <cstdint>
++#include <cstring>
++#include <string>
++#include "recomp_input.h"
++#include "Core/HLE/sceCtrl.h"
++#include "Core/PspllrMods.h"
++namespace PspllrInput {
++enum Action : unsigned {
++    Up, Down, Left, Right, Cross, Circle, Square, Triangle, LTrigger, RTrigger, Start, Select,
++    StickLeft, StickRight, StickUp, StickDown, ActionCount
++};
++// SDL standard game-controller indices, shared by SDL2/SDL3 and the XInput adapter.
++enum Pad : unsigned {
++    PadA = 0, PadB = 1, PadX = 2, PadY = 3, PadBack = 4, PadGuide = 5, PadStart = 6,
++    PadLeftStick = 7, PadRightStick = 8, PadLeftShoulder = 9, PadRightShoulder = 10,
++    PadUp = 11, PadDown = 12, PadLeft = 13, PadRight = 14
++};
++inline constexpr u32 kButtons[12] = {CTRL_UP, CTRL_DOWN, CTRL_LEFT, CTRL_RIGHT, CTRL_CROSS, CTRL_CIRCLE,
++    CTRL_SQUARE, CTRL_TRIANGLE, CTRL_LTRIGGER, CTRL_RTRIGGER, CTRL_START, CTRL_SELECT};
++inline constexpr unsigned kPad[12] = {PadUp, PadDown, PadLeft, PadRight, PadA, PadB, PadX, PadY,
++    PadLeftShoulder, PadRightShoulder, PadStart, PadBack};
++// XInput's left-thumb deadzone, used by both hosts for the proportional stick.
++inline constexpr int kStickDeadzone = 7849;
++
++inline float Axis(int16_t value) {
++    const int v = value;
++    if (v >= -kStickDeadzone && v <= kStickDeadzone) return 0.0f;
++    return v > 0 ? float(v - kStickDeadzone) / float(32767 - kStickDeadzone)
++                 : float(v + kStickDeadzone) / float(32768 - kStickDeadzone);
++}
++inline void Text(char *out, size_t capacity, const std::string &value) {
++    const size_t n = value.size() < capacity ? value.size() : capacity - 1;
++    std::memcpy(out, value.data(), n);
++    out[n] = 0;
++}
++
++struct Sample { u32 buttons = 0; float x = 0.0f, y = 0.0f; };
++
++class Profile {
++    ri_context *context_ = nullptr;
++public:
++    Profile() = default;
++    Profile(const Profile &) = delete;
++    Profile &operator=(const Profile &) = delete;
++    ~Profile() { Shutdown(); }
++    // `keys` holds the host's key code for every action (0 = unbound). The
++    // physical key selects the device: an SDL path, or a host-defined slot key.
++    bool Init(const uint16_t (&keys)[ActionCount], bool keyboard, bool gamepad,
++              const std::string &guid, const std::string &physical) {
++        Shutdown();
++        context_ = ri_create(1, ActionCount, nullptr, nullptr);
++        if (!context_) return false;
++        ri_player player{};
++        player.sources = (keyboard ? RI_SOURCE_KEYBOARD : 0u) | (gamepad ? RI_SOURCE_GAMEPAD : 0u);
++        player.deadzone_raw = kStickDeadzone;
++        for (unsigned i = 0; i < ActionCount; ++i) player.key_binding[i] = keys[i];
++        for (unsigned i = 0; i < 12; ++i) player.pad_binding[i] = RI_BUTTON(kPad[i]);
++        Text(player.guid, sizeof(player.guid), guid);
++        Text(player.physical_key, sizeof(player.physical_key), physical);
++        if (!ri_restore(context_, &player, 1)) { Shutdown(); return false; }
++        return true;
++    }
++    void Shutdown() { if (context_) { ri_destroy(context_); context_ = nullptr; } }
++    bool Active() const { return context_ != nullptr; }
++    // Publish one snapshot and sample the PSP pad. Unfocused input is blocked
++    // without forgetting held controls, so they resume normally on refocus.
++    Sample Read(const ri_device *devices, size_t count, const uint8_t *keys, size_t keyCount, bool focused) {
++        Sample out;
++        if (!context_) return out;
++        ri_gameplay_blocked(context_, !focused);
++        ri_update(context_, devices, count, keys, keyCount);
++        const uint32_t actions = ri_sample(context_, 0);
++        for (unsigned i = 0; i < 12; ++i) if (actions & (1u << i)) out.buttons |= kButtons[i];
++        if (!focused) return out;
++        uint32_t id = 0;
++        if (ri_player_device_id(context_, 0, &id)) {
++            for (size_t i = 0; i < count; ++i) {
++                if (devices[i].id != id) continue;
++                out.x = Axis(devices[i].axes[0]);  // SDL convention: positive Y is down, like PSP.
++                out.y = Axis(devices[i].axes[1]);
++                break;
++            }
++        }
++        // Held keyboard stick keys take precedence over the pad stick.
++        const bool left = actions & (1u << StickLeft), right = actions & (1u << StickRight);
++        const bool up = actions & (1u << StickUp), down = actions & (1u << StickDown);
++        if (left || right) out.x = float(right) - float(left);
++        if (up || down) out.y = float(down) - float(up);
++        return out;
++    }
++    bool Connected() const {
++        uint32_t id = 0;
++        return context_ && ri_player_device_id(context_, 0, &id);
++    }
++};
++
++// Launcher selection to core sources. SDL selection uses only the chosen pad.
++inline bool KeyboardSource(PspllrMods::InputSource s) {
++    return s == PspllrMods::InputSource::Auto || s == PspllrMods::InputSource::Keyboard;
++}
++inline bool GamepadSource(PspllrMods::InputSource s) {
++    return s == PspllrMods::InputSource::Auto || s == PspllrMods::InputSource::Gamepad ||
++           s == PspllrMods::InputSource::SDLController;
++}
 +}

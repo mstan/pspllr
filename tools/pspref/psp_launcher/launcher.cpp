@@ -73,7 +73,9 @@ static int package_enable(void* p,const char* package,int on){return enable(p,pa
 static int option_set(void* p,const char* package,const char*,const char* id,const char* value){auto* o=find(find(*(Catalog*)p,package),id);if(!o||!value||std::none_of(o->choices.begin(),o->choices.end(),[&](auto& c){return c.value==value;}))return 0;o->value=value;return 1;}
 static int verify(const char* image,RecompLauncherCDiscVerify* out){
     if(!out||!active)return 0;*out={};out->verdict=3;
-    try{if(!image||std::filesystem::file_size(std::filesystem::u8path(image))!=active->image_bytes||psp_file_sha256(std::filesystem::u8path(image))!=active->identity)return 1;out->iso_ok=1;out->verdict=1;put(out->serial,active->serial);put(out->region,active->region);}catch(const std::exception&){}return 1;
+    try{if(!image)return 1;const auto path=std::filesystem::u8path(image);std::uint64_t bytes=0;
+        const auto digest=active->host.xmb?(bytes=std::filesystem::file_size(path),psp_file_sha256(path)):psp_image_sha256(path,bytes);
+        if(bytes!=active->image_bytes||digest!=active->identity)return 1;out->iso_ok=1;out->verdict=1;put(out->serial,active->serial);put(out->region,active->region);}catch(const std::exception&){}return 1;
 }
 static int commit(void* p,const char* image){auto& c=*(Catalog*)p;c.error.clear();RecompLauncherCDiscVerify checked{};
     for(const auto& f:c.features)if(f.enabled)for(const auto& id:f.conflicts){auto* other=find(c,id.c_str());if(other&&other->enabled){c.error=f.title+" conflicts with "+other->title+". Turn one off.";return 0;}}

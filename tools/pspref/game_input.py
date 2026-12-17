@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Inspect an owned ISO in place; retain only bounded boot metadata privately."""
+"""Inspect an owned UMD image in place; retain only bounded boot metadata privately.
+
+Sector reads go through the shared recomp-image-core reader (plain ISO, CISO,
+ZISO); this module keeps only the PSP ISO9660/PARAM.SFO semantics.
+"""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +13,8 @@ import json
 import os
 from pathlib import Path
 import struct
+
+from image_source import open_image
 
 SECTOR = 2048
 
@@ -21,9 +27,29 @@ def identity(path):
 
 
 class Iso:
-    def __init__(self, stream):
-        self.stream = stream
-        self.size = os.fstat(stream.fileno()).st_size
+    """PSP ISO9660 view over an open recomp-image-core image (or a path to one)."""
+
+    def __init__(self, image):
+        self.owned = not (hasattr(image, 'read') and hasattr(image, 'size'))
+        self.image = open_image(image) if self.owned else image
+        try:
+            self._validate()
+        except BaseException:
+            self.close()
+            raise
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def close(self):
+        if self.owned:
+            self.image.close()
+
+    def _validate(self):
+        self.size = self.image.size
         if self.size % SECTOR:
             raise ValueError('ISO size is not sector aligned')
         for sector in range(16, 32):
@@ -53,8 +79,7 @@ class Iso:
     def read(self, offset, length):
         if offset < 0 or length < 0 or offset + length > self.size:
             raise ValueError('ISO extent out of bounds')
-        self.stream.seek(offset)
-        data = self.stream.read(length)
+        data = self.image.read(offset, length)
         if len(data) != length:
             raise ValueError('Short ISO read')
         return data
@@ -129,22 +154,21 @@ def inspect(image, output):
     output = output.resolve()
     if output.exists() or image == output or output in image.parents:
         raise ValueError('Use a fresh separate private output')
-    with image.open('rb') as stream:
-        before = os.fstat(stream.fileno())
-        iso = Iso(stream)
+    with open_image(image) as source:
+        before = os.fstat(source.file.fileno())
+        iso = Iso(source)
         param = iso.file('PSP_GAME/PARAM.SFO', 65536)
         boot = iso.file('PSP_GAME/SYSDIR/EBOOT.BIN', 64 * 1024 * 1024)
         metadata = sfo(param)
-        stream.seek(0)
-        sha = hashlib.file_digest(stream, 'sha256').hexdigest()
-        after = os.fstat(stream.fileno())
+        sha, size = source.sha256(), source.size
+        after = os.fstat(source.file.fileno())
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
             raise ValueError('Owned ISO changed during inspection')
     output.mkdir(parents=True)
     (output / 'PARAM.SFO').write_bytes(param)
     (output / 'EBOOT.BIN').write_bytes(boot)
     receipt = dict(schema='psprecomp.game-input.v1', status='inspected',
-                   image=dict(path=str(image), bytes=before.st_size, sha256=sha),
+                   image=dict(path=str(image), bytes=size, sha256=sha),
                    metadata=metadata, boot_magic=boot[:4].hex(),
                    param=identity(output / 'PARAM.SFO'), boot=identity(output / 'EBOOT.BIN'),
                    inspector=identity(__file__), executable_started=False)

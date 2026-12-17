@@ -20,7 +20,10 @@ set(RECOMP_UI_SDL3 OFF CACHE BOOL "Pinned shared SDL2 launcher" FORCE)
 # than retain recomp-ui's cached path to a previous prepared source tree.
 set(RECOMP_UI_ROOT "${PSPLLR_UI_SOURCE}" CACHE PATH "Verified PSP recomp-ui export" FORCE)
 include("${PSPLLR_UI_SOURCE}/recomp_ui.cmake")
-add_executable(pspllr_launcher launcher.cpp)
+# UMD reads use only the MIT compressed/plain ISO reader of the pinned image core.
+set(PSPLLR_IMAGE_CORE "${PSPLLR_ENGINE_ROOT}/external/recomp-image-core")
+add_executable(pspllr_launcher launcher.cpp "${PSPLLR_IMAGE_CORE}/src/compressed_iso.cpp")
+target_include_directories(pspllr_launcher PRIVATE "${PSPLLR_IMAGE_CORE}/include")
 if(WIN32)
   # recomp-ui defines SDL_MAIN_HANDLED. Keep that real main entry while using
   # the GUI subsystem so opening the menu does not create a console window.
@@ -36,7 +39,10 @@ target_link_libraries(pspllr_launcher PRIVATE SDL2::SDL2 recomp-mod-core::hash)
 add_custom_command(TARGET pspllr_launcher POST_BUILD
   COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-mod-core"
   COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PSPLLR_MOD_HASH_ROOT}/LICENSE"
-    "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-mod-core/LICENSE")
+    "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-mod-core/LICENSE"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-image-core"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PSPLLR_IMAGE_CORE}/LICENSES/MATTHEW-STANLEY-MIT.txt"
+    "${PSPLLR_IMAGE_CORE}/LICENSE-SCOPE.md" "$<TARGET_FILE_DIR:pspllr_launcher>/third_party/recomp-image-core")
 if(MINGW)
   target_link_options(pspllr_launcher PRIVATE -static-libgcc -static-libstdc++)
 endif()

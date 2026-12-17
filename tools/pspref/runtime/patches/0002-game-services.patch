@@ -2369,7 +2369,7 @@
  	// Not saved: whether the code at an address is a wait loop (see IsWaitLoop), and where it ends.
 --- a/Core/MIPS/NativeXmbLive.h
 +++ b/Core/MIPS/NativeXmbLive.h
-@@ -35,7 +35,7 @@
+@@ -36,7 +36,7 @@ struct Capture {
  inline std::mutex lock;
  inline std::array<Frame,4096> frames;
  inline u64 sequence=0;
@@ -4149,7 +4149,7 @@
  // Copyright (c) 2012- PPSSPP Project.
  
  // This program is free software: you can redistribute it and/or modify
-@@ -246,6 +247,13 @@
+@@ -344,6 +345,13 @@ bool Events() {
      return !closing;
  }
  bool Poll() {
@@ -4162,4 +4162,4 @@
 +
      if (!Events()) return false;
      if (unattended) {
-         input.Focus(false);
+         Focus(false);

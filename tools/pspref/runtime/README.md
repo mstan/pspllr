@@ -20,6 +20,18 @@ title-owned translation unit, keeping platform headers inside that unit.
 `0003-shader-translation-lifetime.patch` gives both consumers the standard
 shader-translator initialization/shutdown lifetime, including SSAA shaders.
 
+Host services come from the engine's pinned shared cores, exported unchanged
+into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
+`recomp-image-core` reads UMD sectors from plain ISO and CISO v1/v2/ZISO images
+(`Core/FileSystems/PspllrImageBlockDevice.h`; PSP ISO9660 stays in
+`ISOFileSystem`), `recomp-input-core` owns controller selection, bindings and
+focus blocking (`headless/PspllrInput.h` holds the PSP button profile),
+`recomp-audio-core` delivers 44.1 kHz PSP mixer output to WASAPI or SDL3, and
+`recomp-presentation-core` sizes the output rectangle and encodes diagnostic
+PNGs. PSP audio synthesis/mixing and the GPU renderer stay in the runtime.
+The launcher and Python tools admit images through the same reader, so a
+compressed image and its plain ISO are the same disc.
+
 The instruction decoder/emitter is vendored under
 `tools/pspref/third_party/allegrex-compiler`, with its GPL licence and hashes
 verified against `DrummingBird1/gow-psp-recomp` commit

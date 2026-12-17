@@ -119,10 +119,10 @@ def make_index(image):
     return index
 
 
-def iso_extents(stream):
+def iso_extents(image):
     sys.path.insert(0, str(Path(__file__).resolve().parent / 'pspref'))
     from game_input import Iso, SECTOR
-    iso, result = Iso(stream), []
+    iso, result = Iso(image), []
 
     def visit(directory, prefix=''):
         data, position = iso.read(directory['offset'], directory['bytes']), 0
@@ -200,7 +200,7 @@ def main():
                       generated_source=source, files=[])
         print('Indexing the admitted original image (RAM only)', flush=True)
         with args.image.open('rb') as original, mmap.mmap(original.fileno(), 0, access=mmap.ACCESS_READ) as image:
-            extents = iso_extents(original)
+            extents = iso_extents(args.image)
             index = make_index(image)
             result['image_index_keys'] = len(index)
             seen = {}

@@ -120,8 +120,9 @@ def link_variables(modules):
 
 def generate_inputs(engine, upstream, cache, toolchain, jobs, coverage, *, image=None, nand=None):
     from game_input import Iso
+    from image_source import open_image
     from input_hle_abi import read_abi, native_imports
-    from native_build import run, sha
+    from native_build import run
     from pspllr_title import source_file
     plan = json.loads(Path(coverage).read_text(encoding='utf-8'))
     if plan.get('schema') != 'pspllr.recompile-coverage.v1' or not 0 < len(plan['groups']) <= 32768:
@@ -132,12 +133,13 @@ def generate_inputs(engine, upstream, cache, toolchain, jobs, coverage, *, image
         identity.update((HERE / relative).read_bytes())
     originals = []
     if image:
-        identity.update(sha(image).encode())
-        with Path(image).open('rb') as stream:
-            before = os.fstat(stream.fileno()); iso = Iso(stream)
+        with open_image(image) as source:
+            image_sha = source.sha256()
+            identity.update(image_sha.encode())
+            before = os.fstat(source.file.fileno()); iso = Iso(source)
             for module in plan['modules']:
                 originals.append(iso.file(module['input'], 64 * 1024 * 1024))
-            after = os.fstat(stream.fileno())
+            after = os.fstat(source.file.fileno())
             if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
                 raise ValueError('Original ISO changed during generation')
     elif nand:
@@ -166,7 +168,7 @@ def generate_inputs(engine, upstream, cache, toolchain, jobs, coverage, *, image
         for index, spec in enumerate(plan['modules']):
             (output / ('module-' + str(index)) / 'module-linked.bin').write_bytes(modules[spec['name']][1])
         marker.write_text(json.dumps(dict(schema='pspllr.original-inputs.v1',
-            input_sha256=sha(image) if image else None, compilation_key=identity.hexdigest(),
+            input_sha256=image_sha if image else None, compilation_key=identity.hexdigest(),
             bindings=bindings, modules=plan['modules']), indent=2) + '\n')
     modules = {}
     for index, spec in enumerate(plan['modules']):
