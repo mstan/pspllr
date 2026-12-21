@@ -25,6 +25,9 @@ set(PSPLLR_IMAGE_CORE "${PSPLLR_ENGINE_ROOT}/external/recomp-image-core")
 add_executable(pspllr_launcher launcher.cpp "${PSPLLR_IMAGE_CORE}/src/compressed_iso.cpp")
 target_include_directories(pspllr_launcher PRIVATE "${PSPLLR_IMAGE_CORE}/include")
 if(WIN32)
+  if(PSPLLR_ICON_RC)
+    target_sources(pspllr_launcher PRIVATE "${PSPLLR_ICON_RC}")
+  endif()
   # recomp-ui defines SDL_MAIN_HANDLED. Keep that real main entry while using
   # the GUI subsystem so opening the menu does not create a console window.
   set_target_properties(pspllr_launcher PROPERTIES WIN32_EXECUTABLE TRUE)

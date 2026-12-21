@@ -58,7 +58,7 @@ def stage_imports(binaries,toolchain):
             if source.is_dir():shutil.copytree(source,root/'third_party/mingw'/name,dirs_exist_ok=True,copy_function=copy_file)
 
 
-def build_launcher(engine, cache, toolchain, profile='quick'):
+def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     from native_build import run,tool,profile_settings
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
@@ -85,7 +85,11 @@ def build_launcher(engine, cache, toolchain, profile='quick'):
     host=ui_root/'host'
     for name in (engine/'tools/pspref/psp_launcher').iterdir():
         if name.is_file():copy_file(name,host/name.name)
-    build=ui_root/('build-host' if profile=='quick' else 'build-host-'+profile);stamp=build/'pspllr-build-input.txt';key=identity.hexdigest()
+    build=ui_root/('build-host' if profile=='quick' else 'build-host-'+profile);stamp=build/'pspllr-build-input.txt'
+    # The UI source export stays shared across titles. Only the link input varies.
+    launcher_identity=identity.copy()
+    if icon_rc:launcher_identity.update(Path(icon_rc).name.encode())
+    key=launcher_identity.hexdigest()
     suffix='.exe' if os.name=='nt' else ''
     if (build/('pspllr_launcher'+suffix)).is_file() and stamp.is_file() and stamp.read_text().strip()==key:
         print('Reusing the shared PSP launcher build',flush=True)
@@ -110,6 +114,7 @@ def build_launcher(engine, cache, toolchain, profile='quick'):
     flags+=' -ffile-prefix-map='+toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'])
     run([cmake,'-S',host,'-B',build,'-G','Ninja',
+         '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
          '-DPSPLLR_ENGINE_ROOT='+str(engine),
          '-DPSPLLR_UI_SOURCE='+str(prepared),'-DCMAKE_BUILD_TYPE='+configuration,
          '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
@@ -125,11 +130,11 @@ def build_launcher(engine, cache, toolchain, profile='quick'):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,profile='quick'):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,profile='quick',icon_rc=''):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
-    build=build_launcher(engine,cache,toolchain,profile)
+    build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc)
     output.mkdir(parents=True,exist_ok=True)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. -]{0,79}',executable):
         raise ValueError('Invalid declared executable name')

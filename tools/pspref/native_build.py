@@ -189,6 +189,20 @@ def main():
         (output/'build-timings.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
 
 
+def windows_icon_resource(cache,icon):
+    """Use a distinct resource per icon so incremental links follow title changes."""
+    if icon is None:return ''
+    folder=cache/'icons'
+    folder.mkdir(exist_ok=True)
+    image=folder/(hashlib.sha256(icon).hexdigest()+'.ico')
+    if not image.is_file() or image.read_bytes()!=icon:image.write_bytes(icon)
+    resource=image.with_suffix('.rc')
+    text=f'1 ICON "{image.as_posix()}"\n'
+    if not resource.is_file() or resource.read_text(encoding='utf-8')!=text:
+        resource.write_text(text,encoding='utf-8')
+    return resource.as_posix()
+
+
 def build(args,cache):
     configuration,optimization=profile_settings(args.profile)
     profile_suffix='' if args.profile=='quick' else '-'+args.profile
@@ -225,7 +239,10 @@ def build(args,cache):
     supersampling_supported=any(feature['id']=='psp.rendering.supersampling'
         for feature in catalog(descriptor['target'],descriptor)['features'])
     metadata=tomllib.loads(args.title.read_text(encoding='utf-8')) if args.title else {}
+    icon=None
     if args.title:
+        if os.name=='nt' and 'windows_icon' in metadata['build']:
+            icon=source_file(args.title.parent,metadata['build']['windows_icon'],4*1024*1024)
         if not args.image:raise ValueError('Supply the original ISO with --image (PowerShell: -Image)')
         phase('input admission',admit_image,args.image,descriptor)
         relative=metadata['build']['coverage']
@@ -252,6 +269,7 @@ def build(args,cache):
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
     fingerprint.update(toggle_entries.encode())
+    if icon is not None:fingerprint.update(icon)
     from native_source import SHARED_CORE_FILES
     for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core',ENGINE/'external/recomp-mod-core',
                    *(ENGINE/'external'/core for core in sorted(SHARED_CORE_FILES))):
@@ -288,6 +306,7 @@ def build(args,cache):
     flags+=' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
+    icon_rc=windows_icon_resource(cache,icon)
     phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
         '-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
         '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
@@ -299,6 +318,7 @@ def build(args,cache):
         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
         *(['-DFFMPEG_DIR='+str(ffmpeg)] if ffmpeg else []),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
+        '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
         '-DPSPLLR_ENGINE_ROOT='+str(ENGINE),'-DPSPLLR_BUILD_ID='+key,
         '-DPSPLLR_BUILD_PROFILE='+args.profile,'-DPSPLLR_OPTIMIZATION='+('-O2' if args.profile=='release' else '-Og'),
         '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
@@ -319,7 +339,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,profile=args.profile)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,profile=args.profile,icon_rc=icon_rc)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}

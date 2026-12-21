@@ -8,7 +8,7 @@
  	assets/upload
  	assets/lang
  	assets/shaders
-@@ -1813,3 +1812,55 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
+@@ -1813,3 +1812,58 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
  		DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/mime/packages"
  	)
  endif()
@@ -20,6 +20,9 @@
 +  target_compile_definitions(xxhash PRIVATE XXH_NO_INLINE_HINTS=1)
 +endif()
 +if(WIN32 AND TARGET PPSSPPHeadless)
++  if(PSPLLR_ICON_RC)
++    target_sources(PPSSPPHeadless PRIVATE "${PSPLLR_ICON_RC}")
++  endif()
 +  target_sources(PPSSPPHeadless PRIVATE Windows/WASAPIContext.cpp)
 +  target_link_libraries(PPSSPPHeadless avrt ole32 uuid mfuuid comctl32 ksguid)
 +  if(TARGET aemu_postoffice_client)
