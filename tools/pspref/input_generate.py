@@ -41,7 +41,10 @@ def link_modules(modules, abi, native_imports=()):
     """Match ImportFuncSymbol: selected HLE first, then original exports.
 
     The J/NOP and JR-RA/syscall encodings are HLE.cpp's WriteFuncStub and
-    WriteHLESyscall. Unavailable imports retain an explicit invalid syscall.
+    WriteHLESyscall. An import that prefers an original library, but whose
+    program carries no such library, can only bind to the runtime's HLE service.
+    Unavailable imports retain an explicit invalid syscall. The live word guard
+    still rejects any stub the runtime binds differently.
     """
     exports = {}
     for metadata, _ in modules.values():
@@ -63,6 +66,9 @@ def link_modules(modules, abi, native_imports=()):
                 elif exported is not None:
                     words = (0x08000000 | ((exported >> 2) & 0x03ffffff), 0)
                     counts['exports'] += 1
+                elif functions.get(nid):
+                    words = (0x03e00008, functions[nid])
+                    counts['hle'] += 1
                 else:
                     words = (0x03e00008, 0x03ffffcc)
                     counts['unresolved'] += 1
