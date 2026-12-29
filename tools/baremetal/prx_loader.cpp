@@ -757,6 +757,13 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes,
             "SHT_PSPREL size is not a whole number of entries");
     require(section.info < image.sections_.size(),
             "SHT_PSPREL target section index is out of range");
+    // LoadCore consults sh_info only to skip relocation sections whose target is
+    // not allocated (debug data). The relocations themselves are bound by their
+    // r_info segment indices, never by the target section's extent: retail
+    // linkers emit sh_info values that name a neighbouring allocated section.
+    if ((image.sections_[section.info].flags & kShfAlloc) == 0U) {
+      continue;
+    }
     for (std::size_t offset = 0; offset < section.size; offset += kRelocationSize) {
       const std::size_t at = section.file_offset + offset;
       Relocation relocation;
@@ -777,14 +784,6 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes,
       require(relocation.offset <= image.segments_[offset_load_segment].memory_size &&
                   image.segments_[offset_load_segment].memory_size - relocation.offset >= 4U,
               "SHT_PSPREL destination exceeds segment");
-      const std::uint64_t destination_address =
-          static_cast<std::uint64_t>(image.segments_[offset_load_segment].virtual_address) +
-          relocation.offset;
-      const auto& target = image.sections_[section.info];
-      require(destination_address >= target.virtual_address &&
-                  destination_address + 4U <=
-                      static_cast<std::uint64_t>(target.virtual_address) + target.size,
-              "SHT_PSPREL destination lies outside its target section");
       image.relocations_.push_back(relocation);
     }
   }
