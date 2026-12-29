@@ -21,6 +21,9 @@ available under MIT.
 - [docs/licenses/](docs/licenses/README.md) keeps the notices for adapted
   components, including psp-web-recomp (MIT), PSPRecomp (MIT), FFmpeg
   (LGPL-2.1-or-later) and the GPL texts.
+- The on-screen keyboard, save-data and message dialogs ship two SIL OFL 1.1 fonts and a GPL-2.0-or-later kana-kanji
+  dictionary, fetched at build time; versions, sources, digests and licence texts are in
+  [docs/licenses/](docs/licenses/README.md). Its artwork is drawn by the engine's own code.
 
 ## Distribution
 

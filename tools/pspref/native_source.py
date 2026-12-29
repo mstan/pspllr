@@ -171,7 +171,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
     names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch',
-             '0008-silent-debugger-server.patch')
+             '0008-silent-debugger-server.patch', '0009-owned-osk.patch', '0010-owned-save-dialog.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     identity.update(b'lf-export-v2')
     prepared={name:(patches/name).read_bytes().replace(b'\r\n',b'\n') for name in names}
@@ -206,8 +206,11 @@ def materialize(engine, upstream, cache, work, *, game=False):
             run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
         marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
-    for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp'):
+    for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
+                     *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets') for path in sorted((owned / folder).rglob('*')) if path.is_file())):
         copy_changed(owned / relative, runtime / relative)
+    import osk_assets
+    for name, path in osk_assets.prepare(cache).items(): copy_changed(path, runtime / 'assets/osk' / name)
     from pspllr_shared_services import CORE_FILES
     from pspllr_shared_diagnostics import FILES
     for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES)):

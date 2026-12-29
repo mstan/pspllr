@@ -24,6 +24,27 @@ relicense the rest of the repository or qualify a release package.
   sampler equations are GPL-2.0-or-later; the separate native HLSL adaptation
   and GPU caller are GPL-3.0-only. Original notices and [GPL 2](GPL-2.0.txt)
   remain available. This qualifies a bounded byte operation, not a renderer.
+- On-screen keyboard assets, unmodified unless noted. The save-data and message dialogs use the
+  same fonts. `tools/pspref/osk_assets.py` fetches them
+  by digest at build time; licence texts are in `tools/pspref/runtime/assets/osk/`. Every
+  player package carries both (`native/assets/osk`, `notices/`, `licenses/`):
+  - BIZ UDPGothic Bold 1.051, copyright 2022 The BIZ UDGothic Project Authors, SIL Open
+    Font License 1.1 (`LICENSE-BIZUDPGothic.txt`),
+    <https://github.com/googlefonts/morisawa-biz-ud-gothic> revision
+    `18934af56b9c003ca58c54bffbf226848cb11032`; `BIZUDPGothic-Bold.ttf` SHA-256
+    `30eba52fc837e8b62c97d4b82e6706583149fb7294e3712dd71a655eaea80a90`.
+  - NanumGothic Bold 3.020, copyright 2010 NHN Corporation, SIL Open Font License 1.1
+    with reserved font names (`LICENSE-NanumGothic.txt`),
+    <https://github.com/googlefonts/nanumgothic> revision
+    `1893597aed63d9fecf2e84a70804f60ae490162d`; `NanumGothic-Bold.ttf` SHA-256
+    `f96298f9fb18e364d2370f4c3ce948ac67a2b61af992d7234bc15c42b033c674`.
+  - Kana-kanji dictionary `skk-ja.dic`, converted by `tools/pspref/osk_assets.py` from
+    SKK-JISYO.L and SKK-JISYO.jinmei, <https://github.com/skk-dev/dict> revision
+    `0a164e6b990c5eb5b59eb7d8789f08865dc2f644`, GPL-2.0-or-later (`LICENSE-skk-ja.txt`,
+    authors and changes in `NOTICE-skk-ja.txt`); SHA-256
+    `d870bee4833e7ab263cd2b9448e62fb797fac09bc796230354ebb1941a7ebf56`.
+  - stb_truetype 1.26, from the runtime's Dear ImGui copy, MIT or public domain
+    (`LICENSE-stb_truetype.txt`).
 
 The donor's separate ATRAC dependency has its own LGPL notice and retained
 source; it is hashed in the donor receipt. No private game-generated source,

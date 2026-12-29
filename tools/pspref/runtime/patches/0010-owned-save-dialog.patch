@@ -1,0 +1,1107 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1871,5 +1871,6 @@ endif()
+ 
+ # Shared runtime plan transactions; pinned source exported without modification.
+ add_subdirectory(ext/recomp-mod-core)
+-target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp)
++target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp
++	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
+ target_link_libraries(Core recomp-mod-core::core)
+--- a/Core/Dialog/PSPMsgDialog.cpp
++++ b/Core/Dialog/PSPMsgDialog.cpp
+@@ -29,10 +29,8 @@
+ #include "Core/Reporting.h"
+ #include "Core/Compatibility.h"
+ #include "Core/System.h"
+-#include "Common/Data/Text/I18n.h"
+-#include "Common/Data/Encoding/Utf8.h"
+-
+-static const float FONT_SCALE = 0.65f;
++#include "Core/Dialog/PspllrDialogGe.h"
++#include "Core/Dialog/PspllrMessage.h"
+ 
+ // These are rough, it seems to take a long time to init, and probably depends on threads.
+ // TODO: This takes like 700ms on a PSP but that's annoyingly long.
+@@ -160,114 +158,45 @@ int PSPMsgDialog::Init(unsigned int paramAddr) {
+ 
+ 
+ void PSPMsgDialog::FormatErrorCode(uint32_t code) {
+-	auto err = GetI18NCategory(I18NCat::DIALOG);
+-
+-	switch (code) {
+-	case SCE_UTILITY_SAVEDATA_ERROR_LOAD_DATA_BROKEN:
+-		snprintf(msgText, 512, "%s (%08x)", err->T_cstr("MsgErrorSavedataDataBroken", "Save data was corrupt."), code);
+-		break;
+-
+-	case SCE_UTILITY_SAVEDATA_ERROR_LOAD_NO_MS:
+-	case SCE_UTILITY_SAVEDATA_ERROR_RW_NO_MEMSTICK:
+-	case SCE_UTILITY_SAVEDATA_ERROR_SAVE_NO_MS:
+-	case SCE_UTILITY_SAVEDATA_ERROR_DELETE_NO_MS:
+-	case SCE_UTILITY_SAVEDATA_ERROR_SIZES_NO_MS:
+-		snprintf(msgText, 512, "%s (%08x)", err->T_cstr("MsgErrorSavedataNoMS", "Memory stick not inserted."), code);
+-		break;
+-
+-	case SCE_UTILITY_SAVEDATA_ERROR_LOAD_NO_DATA:
+-	case SCE_UTILITY_SAVEDATA_ERROR_RW_NO_DATA:
+-	case SCE_UTILITY_SAVEDATA_ERROR_DELETE_NO_DATA:
+-	case SCE_UTILITY_SAVEDATA_ERROR_SIZES_NO_DATA:
+-		snprintf(msgText, 512, "%s (%08x)", err->T_cstr("MsgErrorSavedataNoData", "Warning: no save data was found."), code);
+-		break;
+-
+-	case SCE_UTILITY_SAVEDATA_ERROR_RW_MEMSTICK_FULL:
+-	case SCE_UTILITY_SAVEDATA_ERROR_SAVE_MS_NOSPACE:
+-		snprintf(msgText, 512, "%s (%08x)", err->T_cstr("MsgErrorSavedataMSFull", "Memory stick full.  Check your storage space."), code);
+-		break;
+-
+-	default:
+-		snprintf(msgText, 512, "%s %08x", err->T_cstr("MsgErrorCode", "Error code:"), code);
+-	}
++	truncate_cpy(msgText, PspllrDialog::Utf8(PspllrMessage::ErrorText(code, messageDialog.common.language)));
+ }
+ 
+-void PSPMsgDialog::DisplayMessage(const std::string &text, bool hasYesNo, bool hasOK) {
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-
+-	PPGeStyle buttonStyle = FadedStyle(PPGeAlign::BOX_CENTER, FONT_SCALE);
+-	PPGeStyle messageStyle = FadedStyle(PPGeAlign::BOX_HCENTER, FONT_SCALE);
+-
+-	// Without the scrollbar, we have 390 total pixels.
+-	float WRAP_WIDTH = 340.0f;
+-	if ((size_t)UTF8StringNonASCIICount(text) >= text.size() / 4) {
+-		WRAP_WIDTH = 376.0f;
+-		if (text.size() > 12) {
+-			messageStyle.scale = 0.6f;
+-		}
++void PSPMsgDialog::DrawMessage() {
++	const bool named = messageDialog.common.size == SCE_UTILITY_MSGDIALOG_SIZE_V3;
++	PspllrMessage::View view;
++	view.language = messageDialog.common.language;
++	view.crossConfirms = okButtonFlag == CTRL_CROSS;
++	view.fade = fadeValue;
++	view.shown = (flag & (DS_MSG | DS_ERRORMSG)) != 0;
++	view.text = PspllrDialog::FromTitle(msgText, sizeof(msgText));
++	view.yesNo = (flag & DS_YESNO) != 0;
++	view.ok = (flag & DS_OK) != 0;
++	view.yes = yesnoChoice;
++	view.enter = (flag & (DS_OK | DS_VALIDBUTTON)) != 0;
++	view.back = (flag & DS_CANCELBUTTON) != 0;
++	if (named) {
++		view.enterName = PspllrDialog::FromTitle(messageDialog.okayButton, sizeof(messageDialog.okayButton));
++		view.backName = PspllrDialog::FromTitle(messageDialog.cancelButton, sizeof(messageDialog.cancelButton));
+ 	}
++	view.first = (int)(scrollPos_ / PspllrDialog::kNoticePitch + 0.5f);
++	PspllrDialog::GeCanvas canvas;
++	PspllrMessage::Draw(canvas, PspllrDialog::DialogFonts(), view);
++}
+ 
+-	float totalHeight = 0.0f;
+-	PPGeMeasureText(nullptr, &totalHeight, text, FONT_SCALE, PPGE_LINE_WRAP_WORD, WRAP_WIDTH);
+-	// The PSP normally only shows about 8 lines at a time.
+-	// For improved UX, we intentionally show part of the next line.
+-	float visibleHeight = std::min(totalHeight, 175.0f);
+-	float h2 = visibleHeight / 2.0f;
+-
+-	float centerY = 135.0f;
+-	float sy = centerY - h2 - 15.0f;
+-	float ey = centerY + h2 + 20.0f;
+-	float buttonY = centerY + h2 + 5.0f;
+-
+-	auto drawSelectionBoxAndAdjust = [&](float x) {
+-		// Box has a fixed size.
+-		float w = 15.0f;
+-		float h = 8.0f;
+-		PPGeDrawRect(x - w, buttonY - h, x + w, buttonY + h, CalcFadedColor(0x6DCFCFCF));
+-
+-		centerY -= h + 5.0f;
+-		sy -= h + 5.0f;
+-		ey = buttonY + h * 2.0f + 5.0f;
+-	};
+-
+-	if (hasYesNo) {
+-		if (yesnoChoice == 1) {
+-			drawSelectionBoxAndAdjust(204.0f);
+-		} else {
+-			drawSelectionBoxAndAdjust(273.0f);
+-		}
+-
+-		PPGeDrawText(di->T("Yes"), 203.0f, buttonY - 1.0f, buttonStyle);
+-		PPGeDrawText(di->T("No"), 272.0f, buttonY - 1.0f, buttonStyle);
++void PSPMsgDialog::TakeDirections() {
++	if (!(flag & (DS_MSG | DS_ERRORMSG)))
++		return;
++	if (flag & DS_YESNO) {
+ 		if (IsButtonPressed(CTRL_LEFT) && yesnoChoice == 0) {
+ 			yesnoChoice = 1;
+ 		} else if (IsButtonPressed(CTRL_RIGHT) && yesnoChoice == 1) {
+ 			yesnoChoice = 0;
+ 		}
+-		buttonY += 8.0f + 5.0f;
+-	} 
+-	
+-	if (hasOK) {
+-		drawSelectionBoxAndAdjust(240.0f);
+-
+-		PPGeDrawText(di->T("OK"), 239.0f, buttonY - 1.0f, buttonStyle);
+-		buttonY += 8.0f + 5.0f;
+ 	}
+ 
+-	PPGeScissor(0, (int)(centerY - h2 - 2), 480, (int)(centerY + h2 + 2));
+-	PPGeDrawTextWrapped(text.c_str(), 240.0f, centerY - h2 - scrollPos_, WRAP_WIDTH, 0, messageStyle);
+-	PPGeScissorReset();
+-
+-	// Do we need a scrollbar?
+-	if (visibleHeight < totalHeight) {
++	const float scrollMax = PspllrDialog::kNoticePitch * PspllrMessage::LastFirst(PspllrDialog::DialogFonts(), PspllrDialog::FromTitle(msgText, sizeof(msgText)));
++	if (scrollMax > 0.0f) {
+ 		float scrollSpeed = 5.0f;
+-		float scrollMax = totalHeight - visibleHeight;
+-
+-		float bobHeight = (visibleHeight / totalHeight) * visibleHeight;
+-		float bobOffset = (scrollPos_ / scrollMax) * (visibleHeight - bobHeight);
+-		float bobY1 = centerY - h2 + bobOffset;
+-		PPGeDrawRect(435.0f, bobY1, 440.0f, bobY1 + bobHeight, CalcFadedColor(0xFFCCCCCC));
+-
+ 		auto buttonDown = [this](int btn, int &held) {
+ 			if (IsButtonPressed(btn)) {
+ 				held = 0;
+@@ -282,9 +211,6 @@ void PSPMsgDialog::DisplayMessage(const std::string &text, bool hasYesNo, bool h
+ 			scrollPos_ = std::max(0.0f, scrollPos_ - scrollSpeed);
+ 		}
+ 	}
+-
+-	PPGeDrawRect(40.0f, sy, 440.0f, sy + 1.0f, CalcFadedColor(0xFFFFFFFF));
+-	PPGeDrawRect(40.0f, ey, 440.0f, ey + 1.0f, CalcFadedColor(0xFFFFFFFF));
+ }
+ 
+ int PSPMsgDialog::Update(int animSpeed) {
+@@ -303,22 +229,10 @@ int PSPMsgDialog::Update(int animSpeed) {
+ 		UpdateCommon();
+ 		UpdateFade(animSpeed);
+ 
+-		StartDraw();
+-		// white -> RGB(168,173,189), black -> RGB(129,134,150)
+-		// (255 - a) + (x * a / 255) = 173,  x * a / 255 = 134
+-		// a = 255 - w + b = 158, x = b * 255 / a = ?
+-		// but is not drawn using x * a + y * (255 - a) here?
+-		//PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0x9EF2D8D0));
+-		PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0xC0C8B2AC));
+-
+-		if ((flag & DS_MSG) || (flag & DS_ERRORMSG))
+-			DisplayMessage(msgText, (flag & DS_YESNO) != 0, (flag & DS_OK) != 0);
+-
+-		if (flag & (DS_OK | DS_VALIDBUTTON)) 
+-			DisplayButtons(DS_BUTTON_OK, messageDialog.common.size == SCE_UTILITY_MSGDIALOG_SIZE_V3 ? StringViewFromFixedSizeField(messageDialog.okayButton) : "");
+-
+-		if (flag & DS_CANCELBUTTON)
+-			DisplayButtons(DS_BUTTON_CANCEL, messageDialog.common.size == SCE_UTILITY_MSGDIALOG_SIZE_V3 ? StringViewFromFixedSizeField(messageDialog.cancelButton) : "");
++		PPGeBegin();
++		DrawMessage();
++		PPGeEnd();
++		TakeDirections();
+ 
+ 		if (IsButtonPressed(cancelButtonFlag) && (flag & DS_CANCELBUTTON))
+ 		{
+@@ -342,9 +256,6 @@ int PSPMsgDialog::Update(int animSpeed) {
+ 			StartFade(false);
+ 		}
+ 
+-
+-		EndDraw();
+-
+ 		messageDialog.result = 0;
+ 	}
+ 
+--- a/Core/Dialog/PSPMsgDialog.h
++++ b/Core/Dialog/PSPMsgDialog.h
+@@ -71,7 +71,8 @@ protected:
+ 
+ private:
+ 	void FormatErrorCode(uint32_t code);
+-	void DisplayMessage(const std::string &text, bool hasYesNo = false, bool hasOK = false);
++	void DrawMessage();
++	void TakeDirections();
+ 
+ 	enum Flags {
+ 		DS_MSG          = 0x1,
+--- a/Core/Dialog/PSPSaveDialog.cpp
++++ b/Core/Dialog/PSPSaveDialog.cpp
+@@ -20,7 +20,6 @@
+ #include <thread>
+ 
+ #include "Common/Data/Encoding/Utf8.h"
+-#include "Common/Data/Text/I18n.h"
+ #include "Common/System/OSD.h"
+ #include "Common/File/FileUtil.h"
+ #include "Common/Serialize/Serializer.h"
+@@ -28,6 +27,7 @@
+ #include "Common/StringUtils.h"
+ #include "Common/Thread/ThreadUtil.h"
+ #include "Core/Dialog/PSPSaveDialog.h"
++#include "Core/Dialog/PspllrDialogGe.h"
+ #include "Core/FileSystems/MetaFileSystem.h"
+ #include "Core/Util/PathUtil.h"
+ #include "Core/Util/PPGeDraw.h"
+@@ -63,8 +63,6 @@ double SecondsSinceLastGameSave() {
+ 	}
+ }
+ 
+-const static float FONT_SCALE = 0.55f;
+-
+ // These are rough, it seems to take at least 100ms or so to init, and shutdown depends on threads.
+ // Some games seem to required slightly longer delays to work, so we try 200ms as a compromise.
+ const static int SAVEDATA_INIT_DELAY_US = 200000;
+@@ -377,290 +375,107 @@ std::string PSPSaveDialog::GetSelectedSaveDirName() const
+ 	}
+ }
+ 
+-void PSPSaveDialog::DisplayBanner(int which)
+-{
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-	PPGeDrawRect(0, 0, 480, 23, CalcFadedColor(0x65636358));
+-
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_VCENTER, 0.6f);
+-	textStyle.hasShadow = false;
+-
+-	std::string_view title;
+-	switch (which) {
+-	case DB_SAVE:
+-		title = di->T("Save");
+-		break;
+-	case DB_LOAD:
+-		title = di->T("Load");
+-		break;
+-	case DB_DELETE:
+-		title = di->T("Delete");
+-		break;
+-	default:
+-		title = "";
+-		break;
+-	}
+-	// TODO: Draw a hexagon icon
+-	PPGeDrawImage(10, 6, 12.0f, 12.0f, 1, 10, 1, 10, 10, 10, FadedImageStyle());
+-	PPGeDrawText(title, 30, 11, textStyle);
+-}
+-
+-void PSPSaveDialog::DisplaySaveList(bool canMove) {
+-	std::lock_guard<std::mutex> guard(paramLock);
++void PSPSaveDialog::MoveInList() {
+ 	static int upFramesHeld = 0;
+ 	static int downFramesHeld = 0;
+ 
+-	for (int displayCount = 0; displayCount < param.GetFilenameCount(); displayCount++) {
+-		PPGeImageStyle imageStyle = FadedImageStyle();
+-		auto fileInfo = param.GetFileInfo(displayCount);
+-
+-		if (fileInfo.size == 0 && fileInfo.texture && fileInfo.texture->IsValid())
+-			imageStyle.color = CalcFadedColor(0xFF777777);
+-
+-		// Calc save image position on screen
+-		float w, h, x;
+-		float y = 97;
+-		if (displayCount != currentSelectedSave) {
+-			w = 81;
+-			h = 45;
+-			x = 58.5f;
+-		} else {
+-			w = 144;
+-			h = 80;
+-			x = 27;
+-		}
+-		if (displayCount < currentSelectedSave)
+-			y -= 13 + 45 * (currentSelectedSave - displayCount);
+-		else if (displayCount > currentSelectedSave)
+-			y += 48 + 45 * (displayCount - currentSelectedSave);
+-
+-		// Skip if it's well outside the screen.
+-		if (y > 472.0f || y < -200.0f)
+-			continue;
+-
+-		int pad = 0;
+-		if (fileInfo.texture != nullptr && fileInfo.texture->IsValid()) {
+-			fileInfo.texture->SetTexture();
+-			int tw = fileInfo.texture->Width();
+-			int th = fileInfo.texture->Height();
+-			float scale = (float)h / (float)th;
+-			int scaledW = (int)(tw * scale);
+-			pad = (w - scaledW) / 2;
+-			w = scaledW;
+-
+-			// The PSP draws save icons over black, so their transparent parts come out black (#22280).
+-			PPGeDrawRect(x + pad, y, x + pad + w, y + h, CalcFadedColor(0xFF000000));
+-			PPGeDrawImage(x + pad, y, w, h, 0, 0, 1, 1, tw, th, imageStyle);
+-		} else {
+-			PPGeDrawRect(x, y, x + w, y + h, 0x88666666);
+-		}
+-		if (displayCount == currentSelectedSave) {
+-			float b = 1.2f;
+-			uint32_t bc = CalcFadedColor(0xD0FFFFFF);
+-			PPGeDrawRect(x + pad - b, y - b, x + pad + w + b, y, bc); // top border
+-			PPGeDrawRect(x + pad - b, y, x + pad, y + h, bc); // left border
+-			PPGeDrawRect(x + pad - b, y + h, x + pad + w + b, y + h + b, bc); //bottom border
+-			PPGeDrawRect(x + pad + w, y, x + pad + w + b, y + h, bc); //right border
+-		}
+-		PPGeSetDefaultTexture();
+-	}
+-
+-	if (canMove) {
+-		if ( (IsButtonPressed(CTRL_UP) || IsButtonHeld(CTRL_UP, upFramesHeld)) && currentSelectedSave > 0)
+-			currentSelectedSave--;
+-
+-		else if ( (IsButtonPressed(CTRL_DOWN) || IsButtonHeld(CTRL_DOWN, downFramesHeld)) && currentSelectedSave < (param.GetFilenameCount() - 1))
+-			currentSelectedSave++;
+-	}
++	if ((IsButtonPressed(CTRL_UP) || IsButtonHeld(CTRL_UP, upFramesHeld)) && currentSelectedSave > 0)
++		currentSelectedSave--;
++	else if ((IsButtonPressed(CTRL_DOWN) || IsButtonHeld(CTRL_DOWN, downFramesHeld)) && currentSelectedSave < (param.GetFilenameCount() - 1))
++		currentSelectedSave++;
+ }
+ 
+-void PSPSaveDialog::DisplaySaveIcon(bool checkExists) {
++void PSPSaveDialog::DrawScreen(PspllrSave::Screen screen) {
++	using PspllrSave::Screen;
+ 	std::lock_guard<std::mutex> guard(paramLock);
+-	PPGeImageStyle imageStyle = FadedImageStyle();
+-	auto curSave = param.GetFileInfo(currentSelectedSave);
+-
+-	if (curSave.size == 0 && checkExists)
+-		imageStyle.color = CalcFadedColor(0xFF777777);
+-
+-	// Calc save image position on screen
+-	float w = 144;
+-	float h = 80;
+-	float x = 27;
+-	float y = 97;
+-
+-	int tw = 256;
+-	int th = 256;
+-	if (curSave.texture != nullptr && curSave.texture->IsValid()) {
+-		curSave.texture->SetTexture();
+-		tw = curSave.texture->Width();
+-		th = curSave.texture->Height();
+-		float scale = (float)h / (float)th;
+-		int scaledW = (int)(tw * scale);
+-		x += (w - scaledW) / 2;
+-		w = scaledW;
+-		// Over black, as in DisplaySaveList.
+-		PPGeDrawRect(x, y, x + w, y + h, CalcFadedColor(0xFF000000));
+-	} else {
+-		PPGeDisableTexture();
+-	}
+-	PPGeDrawImage(x, y, w, h, 0, 0, 1, 1, tw, th, imageStyle);
+-	PPGeSetDefaultTexture();
+-}
+-
+-static void FormatSaveHourMin(char *hour_time, size_t sz, const tm &t) {
+-	const char *am_pm = "AM";
+-	int hour = t.tm_hour;
+-	switch (g_Config.iTimeFormat) {
+-	case 1:
+-		if (hour == 12) {
+-			am_pm = "PM";
+-		} else if (hour > 12) {
+-			am_pm = "PM";
+-			hour -= 12;
+-		} else if (hour == 0) {
+-			hour = 12;
++	const bool listed = screen == Screen::SaveList || screen == Screen::LoadList || screen == Screen::DeleteList;
++	static const SaveFileInfo nothing;
++	const bool known = currentSelectedSave >= 0 && currentSelectedSave < param.GetFileInfoCount();
++	const SaveFileInfo &chosen = known ? param.GetFileInfo(currentSelectedSave) : nothing;
++
++	PspllrSave::View view;
++	view.language = request.common.language;
++	view.crossConfirms = okButtonFlag == CTRL_CROSS;
++	view.fade = fadeValue;
++	view.frame = frame_;
++	view.dateOrder = g_Config.iDateFormat;
++	view.twelveHours = g_Config.iTimeFormat == 1;
++	const int slots = known ? std::max(param.GetFilenameCount(), currentSelectedSave + 1) : 0;
++	for (int i = 0; i < slots; ++i) {
++		const SaveFileInfo &info = param.GetFileInfo(i);
++		PspllrSave::Slot slot;
++		slot.empty = listed && info.size == 0;
++		slot.damaged = info.broken;
++		if (info.texture && info.texture->IsValid()) {
++			slot.picture = info.texture;
++			slot.w = info.texture->Width();
++			slot.h = info.texture->Height();
+ 		}
+-		snprintf(hour_time, sz, "%02d:%02d %s", hour, t.tm_min, am_pm);
+-		break;
+-	case 0:
+-	default:
+-		snprintf(hour_time, sz, "%02d:%02d", hour, t.tm_min);
+-		break;
+-	}
++		view.slots.push_back(slot);
++	}
++
++	// What is about to be written, rather than what is on the memory stick.
++	const bool writing = screen == Screen::SaveAsk || screen == Screen::Saving || screen == Screen::SaveFailed || (!listed && chosen.size == 0);
++	tm when = chosen.modif_time;
++	s64 bytes = chosen.size;
++	if (writing) {
++		time_t now;
++		time(&now);
++		localtime_r(&now, &when);
++		bytes = request.dataSize;
++	}
++	view.title = PspllrDialog::FromTitle(chosen.title, sizeof(chosen.title));
++	view.saveTitle = writing ? PspllrDialog::FromTitle(request.sfoParam.savedataTitle, sizeof(request.sfoParam.savedataTitle)) : PspllrDialog::FromTitle(chosen.saveTitle, sizeof(chosen.saveTitle));
++	view.detail = PspllrDialog::FromTitle(chosen.saveDetail, sizeof(chosen.saveDetail));
++	view.date = { when.tm_year + 1900, when.tm_mon + 1, when.tm_mday, when.tm_hour, when.tm_min };
++	view.kilobytes = bytes / 1024;
++	if (screen == Screen::SaveFailed)
++		view.reason = PspllrSave::ReasonFor(ioError_);
++	else if (screen == Screen::LoadFailed)
++		view.reason = PspllrSave::ReasonFor(request.common.result);
++
++	PspllrSave::State state;
++	state.screen = screen;
++	state.selected = currentSelectedSave;
++	state.yes = yesnoChoice;
++	PspllrDialog::GeCanvas canvas;
++	PspllrSave::Draw(canvas, PspllrDialog::DialogFonts(), state, view);
+ }
+ 
+-static void FormatSaveDate(char *date, size_t sz, const tm &t) {
+-	int year = t.tm_year + 1900;
+-	int month = t.tm_mon + 1;
+-	switch (g_Config.iDateFormat) {
+-	case 1:
+-		snprintf(date, sz, "%02d/%02d/%04d", month, t.tm_mday, year);
+-		break;
+-	case 2:
+-		snprintf(date, sz, "%02d/%02d/%04d", t.tm_mday, month, year);
+-		break;
+-	case 0:
+-	default:
+-		snprintf(date, sz, "%04d/%02d/%02d", year, month, t.tm_mday);
+-		break;
+-	}
+-}
+-
+-void PSPSaveDialog::DisplaySaveDataInfo1() {
+-	std::lock_guard<std::mutex> guard(paramLock);
+-	const SaveFileInfo &saveInfo = param.GetFileInfo(currentSelectedSave);
+-	PPGeStyle saveTitleStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.55f);
+-
+-	if (saveInfo.broken) {
+-		auto di = GetI18NCategory(I18NCat::DIALOG);
+-		PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_VCENTER, 0.6f);
+-		PPGeDrawText(di->T("Corrupted Data"), 180, 136, textStyle);
+-		PPGeDrawText(saveInfo.title, 175, 159, saveTitleStyle);
+-	} else if (saveInfo.size == 0) {
+-		auto di = GetI18NCategory(I18NCat::DIALOG);
+-		PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_VCENTER, 0.6f);
+-		PPGeDrawText(di->T("NEW DATA"), 180, 136, textStyle);
+-	} else {
+-		char hour_time[32];
+-		FormatSaveHourMin(hour_time, sizeof(hour_time), saveInfo.modif_time);
+-
+-		char date_year[32];
+-		FormatSaveDate(date_year, sizeof(date_year), saveInfo.modif_time);
+-
+-		s64 sizeK = saveInfo.size / 1024;
+-
+-		PPGeDrawRect(180, 136, 480, 137, CalcFadedColor(0xFFFFFFFF));
+-		std::string titleTxt = saveInfo.title;
+-		std::string timeTxt = StringFromFormat("%s   %s  %lld KB", date_year, hour_time, sizeK);
+-		std::string saveTitleTxt = saveInfo.saveTitle;
+-		std::string saveDetailTxt = saveInfo.saveDetail;
+-
+-		PPGeStyle titleStyle = FadedStyle(PPGeAlign::BOX_BOTTOM, 0.6f);
+-		titleStyle.color = CalcFadedColor(0xFFC0C0C0);
+-		PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.5f);
+-
+-		PPGeDrawText(titleTxt, 180, 136, titleStyle);
+-		PPGeDrawText(timeTxt, 180, 137, textStyle);
+-		PPGeDrawText(saveTitleTxt, 175, 159, saveTitleStyle);
+-		PPGeDrawTextWrapped(saveDetailTxt, 175, 181, 480 - 175, 250 - 181, textStyle);
+-	}
+-}
+-
+-void PSPSaveDialog::DisplaySaveDataInfo2(bool showNewData) {
+-	std::lock_guard<std::mutex> guard(paramLock);
+-
+-	tm modif_time;
+-	const char *save_title;
+-	u32 data_size;
+-
+-	if (showNewData || param.GetFileInfo(currentSelectedSave).size == 0) {
+-		time_t t;
+-		time(&t);
+-		localtime_r(&t, &modif_time);
+-		save_title = param.GetPspParam()->sfoParam.savedataTitle;
+-		// TODO: Account for icon, etc., etc.
+-		data_size = param.GetPspParam()->dataSize;
+-	} else {
+-		modif_time = param.GetFileInfo(currentSelectedSave).modif_time;
+-		save_title = param.GetFileInfo(currentSelectedSave).saveTitle;
+-		data_size = param.GetFileInfo(currentSelectedSave).size;
+-	}
+-
+-	char hour_time[32];
+-	FormatSaveHourMin(hour_time, sizeof(hour_time), modif_time);
+-
+-	char date_year[32];
+-	FormatSaveDate(date_year, sizeof(date_year), modif_time);
+-
+-	s64 sizeK = data_size / 1024;
+-
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.5f);
+-	std::string title = SanitizeUTF8(std::string(save_title, strnlen(save_title, 128)));
+-	std::string saveinfoTxt = StringFromFormat("%s\n%s  %s\n%lld KB", title.c_str(), date_year, hour_time, sizeK);
+-	PPGeDrawText(saveinfoTxt.c_str(), 8, 200, textStyle);
+-}
+-
+-void PSPSaveDialog::DisplayMessage(std::string_view text, bool hasYesNo)
+-{
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_CENTER, FONT_SCALE);
+-
+-	const float WRAP_WIDTH = 254.0f;
+-	float y = 136.0f, h;
+-	PPGeMeasureText(nullptr, &h, text, FONT_SCALE, PPGE_LINE_WRAP_WORD, WRAP_WIDTH);
+-	float h2 = h / 2.0f;
+-	if (hasYesNo)
+-	{
+-		auto di = GetI18NCategory(I18NCat::DIALOG);
+-		std::string_view choiceText;
+-		float x, w;
+-		if (yesnoChoice == 1) {
+-			choiceText = di->T("Yes");
+-			x = 302.0f;
+-		}
+-		else {
+-			choiceText = di->T("No");
+-			x = 366.0f;
+-		}
+-		PPGeMeasureText(&w, &h, choiceText, FONT_SCALE);
+-		w = w / 2.0f + 5.5f;
+-		h /= 2.0f;
+-		float y2 = y + h2 + 4.0f;
+-		h2 += h + 4.0f;
+-		y = 132.0f - h;
+-		PPGeDrawRect(x - w, y2 - h, x + w, y2 + h, CalcFadedColor(0x40C0C0C0));
+-		PPGeDrawText(di->T("Yes"), 302.0f, y2, textStyle);
+-		PPGeDrawText(di->T("No"), 366.0f, y2, textStyle);
+-		if (IsButtonPressed(CTRL_LEFT) && yesnoChoice == 0) {
+-			yesnoChoice = 1;
+-		}
+-		else if (IsButtonPressed(CTRL_RIGHT) && yesnoChoice == 1) {
+-			yesnoChoice = 0;
+-		}
+-	}
+-	PPGeDrawTextWrapped(text, 334.0f, y, WRAP_WIDTH, 0, textStyle);
+-	float sy = 122.0f - h2, ey = 150.0f + h2;
+-	PPGeDrawRect(202.0f, sy, 466.0f, sy + 1.0f, CalcFadedColor(0xFFFFFFFF));
+-	PPGeDrawRect(202.0f, ey, 466.0f, ey + 1.0f, CalcFadedColor(0xFFFFFFFF));
++void PSPSaveDialog::TakeButtons() {
++	using PspllrSave::Screen;
++	static_assert((int)Screen::DeleteFailed == DS_DELETE_FAILED && (int)Screen::DeleteNothing == DS_DELETE_NODATA && (int)Screen::LoadNothing == DS_LOAD_NODATA);
++	if (display == DS_SAVE_LIST_CHOICE || display == DS_LOAD_LIST_CHOICE || display == DS_DELETE_LIST_CHOICE)
++		MoveInList();
++
++	PspllrSave::State state;
++	state.screen = (Screen)display;
++	state.selected = currentSelectedSave;
++	state.yes = yesnoChoice;
++	PspllrSave::Buttons pressed;
++	pressed.enter = IsButtonPressed(okButtonFlag);
++	pressed.back = IsButtonPressed(cancelButtonFlag);
++	pressed.left = IsButtonPressed(CTRL_LEFT);
++	pressed.right = IsButtonPressed(CTRL_RIGHT);
++	PspllrSave::Facts facts;
++	facts.mode = param.GetPspParam()->mode;
++	facts.count = param.GetFilenameCount();
++	const bool known = currentSelectedSave >= 0 && currentSelectedSave < param.GetFileInfoCount();
++	facts.exists = known && param.GetFileInfo(currentSelectedSave).size > 0;
++
++	const PspllrSave::Outcome outcome = PspllrSave::Step(state, pressed, facts);
++	display = (DisplayState)state.screen;
++	currentSelectedSave = state.selected;
++	yesnoChoice = state.yes;
++	if (outcome.start)
++		StartIOThread();
++	if (outcome.hasResult)
++		param.GetPspParam()->common.result = outcome.result;
++	// Set the save to use for autosave and autoload
++	if (outcome.keep && known)
++		param.SetSelectedSave(param.GetFileInfo(currentSelectedSave).idx);
++	if (outcome.finish)
++		StartFade(false);
+ }
+ 
+ int PSPSaveDialog::Update(int animSpeed) {
+@@ -696,381 +511,41 @@ int PSPSaveDialog::Update(int animSpeed) {
+ 
+ 	UpdateCommon();
+ 
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-
+ 	switch (display)
+ 	{
+-		case DS_SAVE_LIST_CHOICE:
+-			StartDraw();
+-
+-			DisplaySaveList();
+-			DisplaySaveDataInfo1();
+-
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_SAVE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-				StartFade(false);
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				// Save exist, ask user confirm
+-				if (param.GetFileInfo(currentSelectedSave).size > 0) {
+-					yesnoChoice = 0;
+-					display = DS_SAVE_CONFIRM_OVERWRITE;
+-				} else {
+-					display = DS_SAVE_SAVING;
+-					StartIOThread();
+-				}
+-			}
+-			EndDraw();
+-		break;
+-		case DS_SAVE_CONFIRM:
+-			StartDraw();
+-
+-			DisplaySaveIcon(false);
+-			DisplaySaveDataInfo2(true);
+-
+-			DisplayMessage(di->T("Confirm Save", "Do you want to save this data?"), true);
+-
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_SAVE);
+-
+-			if (IsButtonPressed(cancelButtonFlag) || (IsButtonPressed(okButtonFlag) && yesnoChoice == 0)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-				StartFade(false);
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				display = DS_SAVE_SAVING;
++		case DS_NONE: // For action which display nothing
++			if (ioThreadStatus == SAVEIO_NONE) {
+ 				StartIOThread();
++			} else if (FinishIO(g_Config.iIOTimingMethod != IOTIMING_HOST)) {
++				ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
+ 			}
+-
+-			EndDraw();
+ 		break;
+-		case DS_SAVE_CONFIRM_OVERWRITE:
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("Confirm Overwrite","Do you want to overwrite the data?"), true);
+ 
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_SAVE);
+-
+-			if (IsButtonPressed(cancelButtonFlag) || (IsButtonPressed(okButtonFlag) && yesnoChoice == 0)) {
+-				if (param.GetPspParam()->mode != SCE_UTILITY_SAVEDATA_TYPE_SAVE)
+-					display = DS_SAVE_LIST_CHOICE;
+-				else {
+-					param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-					StartFade(false);
+-				}
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				display = DS_SAVE_SAVING;
+-				StartIOThread();
+-			}
+-
+-			EndDraw();
+-		break;
+ 		case DS_SAVE_SAVING:
+-			// The dialog keeps drawing while the IO runs, and takes the results once it's done.
+-			FinishIO(false);
+-
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2(true);
+-
+-			DisplayMessage(di->T("Saving","Saving\nPlease Wait..."));
+-
+-			DisplayBanner(DB_SAVE);
+-
+-			EndDraw();
+-		break;
+-		case DS_SAVE_FAILED:
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2(true);
+-
+-			DisplayMessage(di->T("SavingFailed", "Unable to save data."));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_SAVE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				// Go back to the list so they can try again.
+-				if (param.GetPspParam()->mode != SCE_UTILITY_SAVEDATA_TYPE_SAVE) {
+-					display = DS_SAVE_LIST_CHOICE;
+-				} else {
+-					param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-					StartFade(false);
+-				}
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_SAVE_DONE:
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("Save completed"));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_SAVE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_SUCCESS;
+-				// Set the save to use for autosave and autoload
+-				param.SetSelectedSave(param.GetFileInfo(currentSelectedSave).idx);
+-				StartFade(false);
+-			}
+-
+-			EndDraw();
+-		break;
+-
+-		case DS_LOAD_LIST_CHOICE:
+-			StartDraw();
+-			
+-			DisplaySaveList();
+-			DisplaySaveDataInfo1();
+-
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_LOAD);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-				StartFade(false);
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				display = DS_LOAD_LOADING;
+-				StartIOThread();
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_LOAD_CONFIRM:
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("ConfirmLoad", "Load this data?"), true);
+-
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_LOAD);
+-
+-			if (IsButtonPressed(cancelButtonFlag) || (IsButtonPressed(okButtonFlag) && yesnoChoice == 0)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-				StartFade(false);
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				display = DS_LOAD_LOADING;
+-				StartIOThread();
+-			}
+-
+-			EndDraw();
+-		break;
+ 		case DS_LOAD_LOADING:
+-			// The dialog keeps drawing while the IO runs, and takes the results once it's done.
+-			FinishIO(false);
+-
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("Loading","Loading\nPlease Wait..."));
+-
+-			DisplayBanner(DB_LOAD);
+-
+-			EndDraw();
+-		break;
+-		case DS_LOAD_FAILED:
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("LoadingFailed", "Load failed\nThe data is corrupted."));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_LOAD);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				// Go back to the list so they can try again.
+-				if (param.GetPspParam()->mode != SCE_UTILITY_SAVEDATA_TYPE_LOAD) {
+-					display = DS_LOAD_LIST_CHOICE;
+-				} else {
+-					StartFade(false);
+-				}
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_LOAD_DONE:
+-			StartDraw();
+-			
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("Load completed"));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_LOAD);
+-
+-			// Allow OK to be pressed as well to confirm the save.
+-			// The PSP only allows cancel, but that's generally not great UX.
+-			// Allowing this here makes it quicker for most users to get into the actual game.
+-			if (IsButtonPressed(cancelButtonFlag) || IsButtonPressed(okButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_SUCCESS;
+-				// Set the save to use for autosave and autoload
+-				param.SetSelectedSave(param.GetFileInfo(currentSelectedSave).idx);
+-				StartFade(false);
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_LOAD_NODATA:
+-			StartDraw();
+-
+-			DisplayMessage(di->T("There is no data"));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_LOAD);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_SAVEDATA_ERROR_LOAD_NO_DATA;
+-				StartFade(false);
+-			}
+-
+-			EndDraw();
+-		break;
+-
+-		case DS_DELETE_LIST_CHOICE:
+-			StartDraw();
+-			
+-			DisplaySaveList();
+-			DisplaySaveDataInfo1();
+-
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_DELETE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-				StartFade(false);
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				yesnoChoice = 0;
+-				display = DS_DELETE_CONFIRM;
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_DELETE_CONFIRM:
+-			StartDraw();
+-
+-			DisplaySaveIcon(true);
+-			DisplaySaveDataInfo2();
+-
+-			DisplayMessage(di->T("DeleteConfirm", 
+-						"This save data will be deleted.\nAre you sure you want to continue?"), 
+-						true);
+-
+-			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_DELETE);
+-
+-			if (IsButtonPressed(cancelButtonFlag) || (IsButtonPressed(okButtonFlag) && yesnoChoice == 0)) {
+-				if (param.GetPspParam()->mode == SCE_UTILITY_SAVEDATA_TYPE_LISTDELETE || param.GetPspParam()->mode == SCE_UTILITY_SAVEDATA_TYPE_LISTALLDELETE)
+-					display = DS_DELETE_LIST_CHOICE;
+-				else {
+-					param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_CANCEL;
+-					StartFade(false);
+-				}
+-			} else if (IsButtonPressed(okButtonFlag)) {
+-				display = DS_DELETE_DELETING;
+-				StartIOThread();
+-			}
+-
+-			EndDraw();
+-		break;
+ 		case DS_DELETE_DELETING:
++		{
+ 			// The dialog keeps drawing while the IO runs, and takes the results once it's done.
++			const auto screen = (PspllrSave::Screen)display;
+ 			FinishIO(false);
+-
+-			StartDraw();
+-
+-			DisplayMessage(di->T("Deleting","Deleting\nPlease Wait..."));
+-
+-			DisplayBanner(DB_DELETE);
+-
+-			EndDraw();
+-		break;
+-		case DS_DELETE_FAILED:
+-			StartDraw();
+-
+-			DisplayMessage(di->T("DeleteFailed", "Unable to delete data."));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_DELETE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				if (param.GetPspParam()->mode == SCE_UTILITY_SAVEDATA_TYPE_LISTDELETE || param.GetPspParam()->mode == SCE_UTILITY_SAVEDATA_TYPE_LISTALLDELETE)
+-					display = DS_DELETE_LIST_CHOICE;
+-				else
+-					StartFade(false);
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_DELETE_DONE:
+-			StartDraw();
+-			
+-			DisplayMessage(di->T("Delete completed"));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_DELETE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				if (param.GetFilenameCount() == 0)
+-					display = DS_DELETE_NODATA;
+-				else if (param.GetPspParam()->mode == SCE_UTILITY_SAVEDATA_TYPE_LISTDELETE || param.GetPspParam()->mode == SCE_UTILITY_SAVEDATA_TYPE_LISTALLDELETE) {
+-					if (currentSelectedSave > param.GetFilenameCount() - 1)
+-						currentSelectedSave = param.GetFilenameCount() - 1;
+-					display = DS_DELETE_LIST_CHOICE;
+-				} else {
+-					param.GetPspParam()->common.result = SCE_UTILITY_DIALOG_RESULT_SUCCESS;
+-					StartFade(false);
+-				}
+-			}
+-
+-			EndDraw();
+-		break;
+-		case DS_DELETE_NODATA:
+-			StartDraw();
+-			
+-			DisplayMessage(di->T("There is no data"));
+-
+-			DisplayButtons(DS_BUTTON_CANCEL);
+-			DisplayBanner(DB_DELETE);
+-
+-			if (IsButtonPressed(cancelButtonFlag)) {
+-				param.GetPspParam()->common.result = SCE_UTILITY_SAVEDATA_ERROR_DELETE_NO_DATA;
+-				StartFade(false);
+-			}
+-
+-			EndDraw();
++			PPGeBegin();
++			DrawScreen(screen);
++			PPGeEnd();
++		}
+ 		break;
+ 
+-		case DS_NONE: // For action which display nothing
+-			if (ioThreadStatus == SAVEIO_NONE) {
+-				StartIOThread();
+-			} else if (FinishIO(g_Config.iIOTimingMethod != IOTIMING_HOST)) {
++		default:
++			if (display < DS_NONE || display > DS_DELETE_FAILED) {
+ 				ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
++				break;
+ 			}
+-		break;
+-
+-		default:
+-			ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
++			PPGeBegin();
++			DrawScreen((PspllrSave::Screen)display);
++			PPGeEnd();
++			TakeButtons();
+ 		break;
+ 	}
++	frame_ += std::max(animSpeed, 1);
+ 
+ 	if (ReadStatus() == SCE_UTILITY_STATUS_FINISHED || pendingStatus == SCE_UTILITY_STATUS_FINISHED)
+ 		Memory::Memcpy(requestAddr, &request, request.common.size, "SaveDialogParam");
+@@ -1090,7 +565,8 @@ void PSPSaveDialog::ExecuteIOAction() {
+ 		ioDisplay_ = result == 0 ? DS_LOAD_DONE : DS_LOAD_FAILED;
+ 		break;
+ 	case DS_SAVE_SAVING:
+-		ioDisplay_ = ioParam_.Save(&ioRequest_, ioSaveDirName_) == 0 ? DS_SAVE_DONE : DS_SAVE_FAILED;
++		ioError_ = ioParam_.Save(&ioRequest_, ioSaveDirName_);
++		ioDisplay_ = ioError_ == 0 ? DS_SAVE_DONE : DS_SAVE_FAILED;
+ 		break;
+ 	case DS_DELETE_DELETING:
+ 		if (ioParam_.Delete(&ioRequest_, ioDeleteDir_)) {
+--- a/Core/Dialog/PSPSaveDialog.h
++++ b/Core/Dialog/PSPSaveDialog.h
+@@ -23,6 +23,7 @@
+ #include <mutex>
+ 
+ #include "Core/Dialog/PSPDialog.h"
++#include "Core/Dialog/PspllrSave.h"
+ #include "Core/Dialog/SavedataParam.h"
+ 
+ class PSPSaveDialog : public PSPDialog {
+@@ -44,12 +45,9 @@ protected:
+ 	}
+ 
+ private:
+-	void DisplayBanner(int which);
+-	void DisplaySaveList(bool canMove = true);
+-	void DisplaySaveIcon(bool checkExists);
+-	void DisplaySaveDataInfo1();
+-	void DisplaySaveDataInfo2(bool showNewData = false);
+-	void DisplayMessage(std::string_view text, bool hasYesNo = false);
++	void MoveInList();
++	void DrawScreen(PspllrSave::Screen screen);
++	void TakeButtons();
+ 	std::string GetSelectedSaveDirName() const;
+ 
+ 	void StartIOThread();
+@@ -83,13 +81,6 @@ private:
+ 		DS_DELETE_FAILED,
+ 	};
+ 
+-	enum DialogBanner {
+-		DB_NONE,
+-		DB_SAVE,
+-		DB_LOAD,
+-		DB_DELETE
+-	};
+-
+ 	DisplayState display = DS_NONE;
+ 
+ 	SavedataParam param;
+@@ -125,6 +116,9 @@ private:
+ 	std::string ioSaveDirName_;
+ 	std::string ioListSaveDirName_;
+ 	std::string ioDeleteDir_;
++	// Why the last save failed: the request keeps no code for it. Only shown.
++	u32 ioError_ = 0;
++	u32 frame_ = 0;
+ };
+ 
+ void ResetSecondsSinceLastGameSave();
+--- a/Core/Dialog/SavedataParam.h
++++ b/Core/Dialog/SavedataParam.h
+@@ -339,6 +339,8 @@ public:
+ 
+ 	int GetFilenameCount();
+ 	const SaveFileInfo& GetFileInfo(int idx);
++	// How many GetFileInfo has: a mode for a single save has one even while GetFilenameCount is 0.
++	int GetFileInfoCount() const { return saveDataList ? saveDataListCount : 0; }
+ 	std::string GetFilename(int idx) const;
+ 	std::string GetSaveDir(int idx) const;
+ 

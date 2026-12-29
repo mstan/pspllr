@@ -1,0 +1,1273 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1299,6 +1299,7 @@ set(NativeAssets
+ 	assets/asciifont_atlas.meta
+ 	assets/upload
+ 	assets/lang
++	assets/osk
+ 	assets/shaders
+ 	assets/themes
+ 	assets/Roboto_Condensed-Regular.ttf
+@@ -1870,5 +1871,5 @@ endif()
+ 
+ # Shared runtime plan transactions; pinned source exported without modification.
+ add_subdirectory(ext/recomp-mod-core)
+-target_sources(Core PRIVATE Core/PspllrModPlan.cpp)
++target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp)
+ target_link_libraries(Core recomp-mod-core::core)
+--- a/Core/Dialog/PSPOskDialog.cpp
++++ b/Core/Dialog/PSPOskDialog.cpp
+@@ -24,11 +24,14 @@
+ #include "Common/Data/Text/I18n.h"
+ #include "Common/Math/math_util.h"
+ #include "Common/Data/Encoding/Utf8.h"
++#include "Common/File/VFS/VFS.h"
+ #include "Common/Serialize/SerializeFuncs.h"
+ #include "Common/System/Request.h"
+ #include "Common/Serialize/Serializer.h"
+ 
+ #include "Core/Dialog/PSPOskDialog.h"
++#include "Core/Dialog/PspllrDialogGe.h"
++#include "Core/Dialog/PspllrOskDraw.h"
+ #include "Core/Util/PPGeDraw.h"
+ #include "Core/HLE/sceCtrl.h"
+ #include "Core/HLE/ErrorCodes.h"
+@@ -42,50 +45,17 @@
+ const static int OSK_INIT_DELAY_US = 300000;
+ const static int OSK_SHUTDOWN_DELAY_US = 40000;
+ 
+-static const uint8_t numKeyCols[OSK_KEYBOARD_COUNT] = {12, 12, 13, 13, 12, 12, 12, 12, 12};
+-static const uint8_t numKeyRows[OSK_KEYBOARD_COUNT] = {5, 5, 6, 6, 5, 4, 4, 4, 4};
+-
+-// Korean (Hangul) vowel Combination key
+-static const uint8_t kor_vowelCom[21] = { 0,8,9,1,8,10,20,8,11,4,13,14,5,13,15,20,13,16,20,18,19 };
+-
+-// Korean (Hangul) last consonant Combination key
+-static const uint8_t kor_lconsCom[33] = { 18,0,2,21,3,4,26,3,5,0,7,8,15,7,9,16,7,10,18,7,11,24,7,12,25,7,13,26,7,14,18,16,17 };
+-
+-// Korean (Hangul) last consonant Separation key
+-static const uint8_t kor_lconsSpr[33] = { 2,1,9,4,4,12,5,4,18,8,8,0,9,8,6,10,8,7,11,8,9,12,8,16,13,8,17,14,8,18,17,17,9 };
+-
+-static const std::string_view OskKeyboardNames[] =
+-{
+-	"en_US",
+-	"ja_JP",
+-	"ko_KR",
+-	"ru_RU",
+-	"English Full-width",
+-};
+-
+-// This isn't a complete representation of these flags, it just helps ensure we show the right keyboards.
+-static const int allowedInputFlagsMap[OSK_KEYBOARD_COUNT] = {
+-	PSP_UTILITY_OSK_INPUTTYPE_LATIN_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_LATIN_UPPERCASE | PSP_UTILITY_OSK_INPUTTYPE_LATIN_SYMBOL | PSP_UTILITY_OSK_INPUTTYPE_LATIN_DIGIT,
+-	PSP_UTILITY_OSK_INPUTTYPE_LATIN_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_LATIN_UPPERCASE | PSP_UTILITY_OSK_INPUTTYPE_LATIN_SYMBOL,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_HIRAGANA,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_KATAKANA | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_HALF_KATAKANA,
+-	PSP_UTILITY_OSK_INPUTTYPE_KOREAN,
+-	PSP_UTILITY_OSK_INPUTTYPE_RUSSIAN_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_RUSSIAN_UPPERCASE,
+-	PSP_UTILITY_OSK_INPUTTYPE_RUSSIAN_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_RUSSIAN_UPPERCASE,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_UPPERCASE | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_SYMBOL | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_DIGIT,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_UPPERCASE | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_SYMBOL,
+-};
+-static const int defaultInputFlagsMap[OSK_KEYBOARD_COUNT] = {
+-	PSP_UTILITY_OSK_INPUTTYPE_LATIN_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_LATIN_SYMBOL | PSP_UTILITY_OSK_INPUTTYPE_LATIN_DIGIT,
+-	PSP_UTILITY_OSK_INPUTTYPE_LATIN_UPPERCASE | PSP_UTILITY_OSK_INPUTTYPE_LATIN_SYMBOL,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_HIRAGANA,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_KATAKANA | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_HALF_KATAKANA,
+-	PSP_UTILITY_OSK_INPUTTYPE_KOREAN,
+-	PSP_UTILITY_OSK_INPUTTYPE_RUSSIAN_LOWERCASE,
+-	PSP_UTILITY_OSK_INPUTTYPE_RUSSIAN_UPPERCASE,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_LOWERCASE | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_SYMBOL | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_DIGIT,
+-	PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_UPPERCASE | PSP_UTILITY_OSK_INPUTTYPE_JAPANESE_SYMBOL,
+-};
++namespace {
++const PspllrOsk::Dictionary &KeyboardDictionary() {
++	static PspllrOsk::Dictionary dictionary;
++	if (dictionary.Empty()) {
++		std::vector<uint8_t> data;
++		if (!g_VFS.ReadFileInto("osk/skk-ja.dic", &data) || !dictionary.Load(std::string(data.begin(), data.end())))
++			ERROR_LOG_REPORT_ONCE(oskDictionary, Log::sceUtility, "The on-screen keyboard's dictionary is missing from assets/osk");
++	}
++	return dictionary;
++}
++}  // namespace
+ 
+ PSPOskDialog::PSPOskDialog(UtilityDialogType type) : PSPDialog(type) {
+ 	// This can break all kinds of stuff, changing the decimal point in sprintf for example.
+@@ -141,67 +111,6 @@ void GetWideStringFromPSPPointer(std::u16string& _string, const PSPPointer<u16_l
+ 	}
+ }
+ 
+-void PSPOskDialog::ConvertUCS2ToUTF8(std::string& _string, const char16_t *input)
+-{
+-	_string.clear();
+-	int c;
+-	while ((c = *input++) != 0)
+-	{
+-		if (c < 0x80) {
+-			_string.push_back((char)c);
+-		} else if (c < 0x800) {
+-			_string.push_back((char)(0xC0 | (c >> 6)));
+-			_string.push_back((char)(0x80 | (c & 0x3F)));
+-		} else {
+-			_string.push_back((char)(0xE0 | (c >> 12)));
+-			_string.push_back((char)(0x80 | ((c >> 6) & 0x3F)));
+-			_string.push_back((char)(0x80 | (c & 0x3F)));
+-		}
+-	}
+-}
+-
+-static void FindValidKeyboard(s32 inputType, int direction, OskKeyboardLanguage &lang, OskKeyboardDisplay &disp) {
+-	OskKeyboardLanguage origLang = lang;
+-	OskKeyboardDisplay origDisp = disp;
+-
+-	if (inputType == 0) {
+-		return;
+-	}
+-	// We use direction = 0 for default, but we actually move "forward".
+-	const int *matchMap = allowedInputFlagsMap;
+-	if (direction == 0) {
+-		direction = 1;
+-		matchMap = defaultInputFlagsMap;
+-	}
+-
+-	// TODO: Limit by allowed keyboards properly... this is just an approximation.
+-	int tries = OSK_LANGUAGE_COUNT * 2;
+-	while (!(inputType & matchMap[disp]) && tries > 0) {
+-		if ((--tries % 2) == 0) {
+-			lang = (OskKeyboardLanguage)((OSK_LANGUAGE_COUNT + lang + direction) % OSK_LANGUAGE_COUNT);
+-			disp = OskKeyboardCases[lang][LOWERCASE];
+-		} else {
+-			disp = OskKeyboardCases[lang][UPPERCASE];
+-		}
+-	}
+-
+-	if (tries == 0) {
+-		// In case of error, let's just fall back to allowing all.
+-		lang = origLang;
+-		disp = origDisp;
+-	}
+-}
+-
+-static bool IsKeyboardShiftValid(s32 inputType, OskKeyboardLanguage lang, OskKeyboardDisplay disp) {
+-	// Swap disp and check if it's valid.
+-	if (disp == OskKeyboardCases[lang][UPPERCASE])
+-		disp = OskKeyboardCases[lang][LOWERCASE];
+-	else
+-		disp = OskKeyboardCases[lang][UPPERCASE];
+-
+-	return inputType == 0 || (inputType & allowedInputFlagsMap[disp]) != 0;
+-}
+-
+ int PSPOskDialog::Init(u32 oskPtr) {
+ 	// Ignore if already running
+ 	if (GetStatus() != SCE_UTILITY_STATUS_NONE) {
+@@ -228,18 +137,10 @@ int PSPOskDialog::Init(u32 oskPtr) {
+ 		WARN_LOG_REPORT(Log::sceUtility, "sceUtilityOskInitStart: unsupported field count %d", oskParams->fieldCount);
+ 
+ 	ChangeStatusInit(OSK_INIT_DELAY_US);
+-	selectedChar = 0;
+-	currentKeyboardLanguage = OSK_LANGUAGE_ENGLISH;
+-	currentKeyboard = OSK_KEYBOARD_LATIN_LOWERCASE;
+-	FindValidKeyboard(oskParams->fields[0].inputtype, 0, currentKeyboardLanguage, currentKeyboard);
+-
+ 	ConvertUCS2ToUTF8(oskDesc, oskParams->fields[0].desc);
+-	ConvertUCS2ToUTF8(oskIntext, oskParams->fields[0].intext);
+-	ConvertUCS2ToUTF8(oskOuttext, oskParams->fields[0].outtext);
+-
+-	i_level = 0;
+-
+-	GetWideStringFromPSPPointer(inputChars, oskParams->fields[0].intext);
++	std::u16string initial;
++	GetWideStringFromPSPPointer(initial, oskParams->fields[0].intext);
++	BeginKeyboard(initial);
+ 
+ 	// Eat any keys pressed before the dialog inited.
+ 	UpdateButtons();
+@@ -252,408 +153,21 @@ int PSPOskDialog::Init(u32 oskPtr) {
+ 	return 0;
+ }
+ 
+-std::u16string PSPOskDialog::CombinationKorean(bool isInput)
+-{
+-	std::u16string string;
+-
+-	isCombinated = true;
+-
+-	int selectedRow = selectedChar / numKeyCols[currentKeyboard];
+-	int selectedCol = selectedChar % numKeyCols[currentKeyboard];
+-
+-	if (inputChars.size() == 0) {
+-		wchar_t sw = OskKeyAt(currentKeyboard, selectedRow, selectedCol);
+-
+-		if (inputChars.size() < FieldMaxLength()) {
+-			string += sw;
+-
+-			i_value[0] = GetIndex(KorCons(), sw);
+-
+-			if(i_value[0] != -1 && isInput == true)
+-				i_level = 1;
+-		} else {
+-			isCombinated = false;
+-		}
+-	} else {
+-		for(u32 i = 0; i < inputChars.size(); i++) {
+-			if(i + 1 == inputChars.size()) {
+-				wchar_t sw = OskKeyAt(currentKeyboard, selectedRow, selectedCol);
+-
+-				if(i_level == 0) {
+-					string += inputChars[i];
+-					if (inputChars.size() < FieldMaxLength()) {
+-						string += sw;
+-
+-						i_value[0] = GetIndex(KorCons(), sw);
+-
+-						if(i_value[0] != -1 && isInput == true)
+-							i_level = 1;
+-					} else {
+-						isCombinated = false;
+-					}
+-				} else if(i_level == 1) {
+-					i_value[1] = GetIndex(KorVowel(), sw);
+-
+-					if(i_value[1] == -1) {
+-						string += inputChars[i];
+-						if (inputChars.size() < FieldMaxLength()) {
+-							string += sw;
+-
+-							if(isInput == true) {
+-								i_value[0] = GetIndex(KorCons(), sw);
+-
+-								if(i_value[0] != -1)
+-									i_level = 1;
+-								else
+-									i_level = 0;
+-							}
+-						} else {
+-							isCombinated = false;
+-						}
+-					} else {
+-						u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C;
+-						string += code;
+-
+-						if(isInput == true) {
+-							i_level = 2;
+-						}
+-					}
+-				} else if(i_level == 2) {
+-					int tmp = GetIndex(KorVowel(), sw);
+-					if(tmp != -1) {
+-						int tmp2 = -1;
+-						for(size_t j = 0; j < sizeof(kor_vowelCom) / 4; j+=3) {
+-							if(kor_vowelCom[j] == tmp && kor_vowelCom[j + 1] == i_value[1]) {
+-								tmp2 = kor_vowelCom[j + 2];
+-								break;
+-							}
+-						}
+-						if(tmp2 != -1) {
+-							if(isInput == true) {
+-								i_value[1] = tmp2;
+-							}
+-
+-							u16 code = 0xAC00 + i_value[0] * 0x24C + tmp2 * 0x1C;
+-
+-							string += code;
+-						} else {
+-							string += inputChars[i];
+-							if (inputChars.size() < FieldMaxLength()) {
+-								string += sw;
+-
+-								if(isInput == true) {
+-									i_level = 0;
+-								}
+-							} else {
+-								isCombinated = false;
+-							}
+-						}
+-					} else {
+-						int tmp2 = GetIndex(KorLCons(), sw);
+-
+-						if (tmp2 == -1) {
+-							string += inputChars[i];
+-							if (inputChars.size() < FieldMaxLength()) {
+-								string += sw;
+-
+-								if (isInput == true) {
+-									i_value[0] = GetIndex(KorCons(), sw);
+-
+-									if(i_value[0] != -1)
+-										i_level = 1;
+-									else
+-										i_level = 0;
+-								}
+-							} else {
+-								isCombinated = false;
+-							}
+-						} else {
+-							u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C + tmp2 + 1;
+-
+-							string += code;
+-
+-							if (isInput == true) {
+-								i_level = 3;
+-								i_value[2] = tmp2;
+-							}
+-						}
+-					}
+-				} else if(i_level == 3) {
+-					int tmp = GetIndex(KorLCons(), sw);
+-					if(tmp != -1) {
+-						int tmp2 = -1;
+-						for(size_t j = 0; j < sizeof(kor_lconsCom) / 4; j+=3) {
+-							if(kor_lconsCom[j] == tmp && kor_lconsCom[j + 1] == i_value[2]) {
+-								tmp2 = kor_lconsCom[j + 2];
+-								break;
+-							}
+-						}
+-						if(tmp2 != -1) {
+-							if(isInput == true) {
+-								i_value[2] = tmp2;
+-							}
+-
+-							u16 code = 0xAC00 + i_value[0] * 0x24C + tmp2 * 0x1C + i_value[2] + 1;
+-
+-							string += code;
+-						} else {
+-							string += inputChars[i];
+-							if (inputChars.size() < FieldMaxLength()) {
+-								string += sw;
+-
+-								if(isInput == true) {
+-									i_value[0] = GetIndex(KorCons(), sw);
+-
+-									if(i_value[0] != -1)
+-										i_level = 1;
+-									else
+-										i_level = 0;
+-								}
+-							} else {
+-								isCombinated = false;
+-							}
+-						}
+-					} else {
+-						int tmp3 = GetIndex(KorVowel(), sw);
+-						if (tmp3 == -1) {
+-							string += inputChars[i];
+-							if (inputChars.size() < FieldMaxLength()) {
+-								string += sw;
+-
+-								if(isInput == true) {
+-									i_value[0] = GetIndex(KorCons(), sw);
+-
+-									if(i_value[0] != -1)
+-										i_level = 1;
+-									else
+-										i_level = 0;
+-								}
+-							} else {
+-								isCombinated = false;
+-							}
+-						} else {
+-							if (inputChars.size() < FieldMaxLength()) {
+-								int tmp2 = -1;
+-								for(size_t j = 0; j < sizeof(kor_lconsSpr) / 4; j+=3) {
+-									if(kor_lconsSpr[j] == i_value[2]) {
+-										tmp2 = (int)j;
+-										break;
+-									}
+-								}
+-								if(tmp2 != -1) {
+-									u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C + kor_lconsSpr[tmp2 + 1];
+-									string += code;
+-
+-									code = 0xAC00 + kor_lconsSpr[tmp2 + 2] * 0x24C + tmp3 * 0x1C;
+-									string += code;
+-
+-									if(isInput == true) {
+-										i_value[0] = kor_lconsSpr[tmp2 + 2];
+-										i_value[1] = tmp3;
+-										i_level = 2;
+-									}
+-								} else {
+-									int tmp4 = GetIndex(KorCons(), KorLCons()[i_value[2]]);
+-
+-									if (tmp4 != -1) {
+-										u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C;
+-
+-										string += code;
+-
+-										code = 0xAC00 + tmp4 * 0x24C + tmp3 * 0x1C;
+-
+-										string += code;
+-
+-										if(isInput == true) {
+-											i_value[0] = tmp4;
+-											i_value[1] = tmp3;
+-											i_level = 2;
+-										}
+-									} else {
+-										string += inputChars[i];
+-										string += sw;
+-
+-										if(isInput == true) {
+-											i_level = 0;
+-										}
+-									}
+-								}
+-							} else {
+-								string += inputChars[i];
+-								isCombinated = false;
+-							}
+-						}
+-					}
+-				}
+-			} else {
+-				string += inputChars[i];
+-			}
+-		}
+-	}
+-
+-	return string;
++void PSPOskDialog::PrepareKeyboard() {
++	const PspllrOsk::Fonts &fonts = PspllrDialog::DialogFonts();
++	if (fonts.Ready())
++		keyboard_.advance = [&fonts](char16_t c) { return fonts.Advance(c, PspllrOsk::kFieldSize); };
++	// Only read for a field that can be converted to kanji.
++	if (keyboard_.system == PspllrOsk::JAPANESE && (keyboard_.mask == 0 || (keyboard_.mask & PspllrOsk::KANJI)))
++		keyboard_.dictionary = &KeyboardDictionary();
+ }
+ 
+-std::u16string PSPOskDialog::CombinationString(bool isInput)
+-{
+-	std::u16string string;
+-
+-	isCombinated = false;
+-
+-	int selectedRow = selectedChar / numKeyCols[currentKeyboard];
+-	int selectedCol = selectedChar % numKeyCols[currentKeyboard];
+-
+-	if(currentKeyboard == OSK_KEYBOARD_KOREAN)
+-	{
+-		string = CombinationKorean(isInput);
+-	}
+-	else
+-	{
+-		if(isInput == true)
+-		{
+-			i_level = 0;
+-		}
+-
+-		if(OskKeyAt(currentKeyboard, selectedRow, selectedCol) == L'゛')
+-		{
+-			for(u32 i = 0; i < inputChars.size(); i++)
+-			{
+-				if(i + 1 == inputChars.size())
+-				{
+-					for(u32 j = 0; j < wcslen(JapDiacritics(0)); j+=2)
+-					{
+-						if(inputChars[i] == JapDiacritics(0)[j])
+-						{
+-							string += JapDiacritics(0)[j + 1];
+-							isCombinated = true;
+-							break;
+-						}
+-					}
+-
+-					if(isCombinated == false)
+-					{
+-						string += inputChars[i];
+-					}
+-				}
+-				else
+-				{
+-					string += inputChars[i];
+-				}
+-			}
+-		}
+-		else if(OskKeyAt(currentKeyboard, selectedRow, selectedCol) == L'゜')
+-		{
+-			for(u32 i = 0; i < inputChars.size(); i++)
+-			{
+-				if(i + 1 == inputChars.size())
+-				{
+-					for(u32 j = 0; j < wcslen(JapDiacritics(1)); j+=2)
+-					{
+-						if(inputChars[i] == JapDiacritics(1)[j])
+-						{
+-							string += JapDiacritics(1)[j + 1];
+-							isCombinated = true;
+-							break;
+-						}
+-					}
+-
+-					if(isCombinated == false)
+-					{
+-						string += inputChars[i];
+-					}
+-				}
+-				else
+-				{
+-					string += inputChars[i];
+-				}
+-			}
+-		}
+-		else
+-		{
+-			for(u32 i = 0; i < inputChars.size(); i++)
+-			{
+-				string += inputChars[i];
+-			}
+-
+-			if (string.size() < FieldMaxLength())
+-			{
+-				string += OskKeyAt(currentKeyboard, selectedRow, selectedCol);
+-			}
+-			isCombinated = true;
+-		}
+-	}
+-
+-	return string;
+-}
+-
+-void PSPOskDialog::RemoveKorean()
+-{
+-	if(i_level == 1)
+-	{
+-		i_level = 0;
+-	}
+-	else if(i_level == 2)
+-	{
+-		int tmp = -1;
+-		for(size_t i = 2; i < sizeof(kor_vowelCom) / 4; i+=3)
+-		{
+-			if(kor_vowelCom[i] == i_value[1])
+-			{
+-				tmp = kor_vowelCom[i - 1];
+-				break;
+-			}
+-		}
+-
+-		if(tmp != -1)
+-		{
+-			i_value[1] = tmp;
+-			u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C;
+-			inputChars += code;
+-		}
+-		else
+-		{
+-			i_level = 1;
+-			inputChars += KorCons()[i_value[0]];
+-		}
+-	}
+-	else if(i_level == 3)
+-	{
+-		int tmp = -1;
+-		for(size_t i = 2; i < sizeof(kor_lconsCom) / 4; i+=3)
+-		{
+-			if(kor_lconsCom[i] == i_value[2])
+-			{
+-				tmp = kor_lconsCom[i - 1];
+-				break;
+-			}
+-		}
+-
+-		if(tmp != -1)
+-		{
+-			i_value[2] = tmp;
+-			u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C + i_value[2] + 1;
+-			inputChars += code;
+-		}
+-		else
+-		{
+-			i_level = 2;
+-			u16 code = 0xAC00 + i_value[0] * 0x24C + i_value[1] * 0x1C;
+-			inputChars += code;
+-		}
+-	}
+-}
+-
+-int PSPOskDialog::GetIndex(const wchar_t* src, wchar_t ch)
+-{
+-	for(int i = 0, end = (int)wcslen(src); i < end; i++)
+-	{
+-		if(src[i] == ch)
+-		{
+-			return i;
+-		}
+-	}
+-
+-	return -1;
++void PSPOskDialog::BeginKeyboard(const std::u16string &text) {
++	const SceUtilityOskData &field = oskParams->fields[0];
++	keyboard_.Begin(oskParams->base.language, (int)field.language, field.inputtype, field.lines, (int)FieldMaxLength(), text);
++	PrepareKeyboard();
++	memset(held_, 0, sizeof(held_));
++	frame_ = 0;
+ }
+ 
+ u32 PSPOskDialog::FieldMaxLength()
+@@ -667,126 +181,21 @@ u32 PSPOskDialog::FieldMaxLength()
+ 	return limit;
+ }
+ 
+-// Only writes the text and its terminator, not the rest of the buffer.
+-void PSPOskDialog::WriteOutput(SceUtilityOskResult fieldResult) {
++// Written once, when the player finishes, as the 6.61 module does: an accepted field gets its
++// text and CHANGED, even if it is the same text; a cancelled one an empty string and CANCELLED.
++void PSPOskDialog::WriteOutput() {
+ 	const u32 addr = oskParams->fields[0].outtext.ptr;
+-	size_t end = oskParams->fields[0].outtextlength;
+-	if (end > inputChars.size())
+-		end = inputChars.size() + 1;
+-	if (end != 0 && !Memory::IsValidRange(addr, (u32)(end * sizeof(u16_le)))) {
+-		ERROR_LOG_REPORT_ONCE(oskBadOutput, Log::sceUtility, "OSK output %08x (%d chars) isn't in memory", addr, (int)end);
+-	} else if (end != 0) {
++	const std::u16string text = PspllrOsk::Output(keyboard_, oskParams->fields[0].outtextlength);
++	if (addr != 0 && !Memory::IsValidRange(addr, (u32)(text.size() * sizeof(u16_le)))) {
++		ERROR_LOG_REPORT_ONCE(oskBadOutput, Log::sceUtility, "OSK output %08x (%d chars) isn't in memory", addr, (int)text.size());
++	} else if (addr != 0) {
+ 		u16_le *outText = (u16_le *)Memory::GetPointerWriteUnchecked(addr);
+-		for (size_t i = 0; i < end; ++i) {
+-			u16 value = 0;
+-			if (i < FieldMaxLength() && i < inputChars.size())
+-				value = inputChars[i];
+-			outText[i] = value;
+-		}
++		for (size_t i = 0; i < text.size(); ++i)
++			outText[i] = text[i];
+ 	}
+ 
+ 	oskParams->base.result = 0;
+-	oskParams->fields[0].result = fieldResult;
+-}
+-
+-void PSPOskDialog::RenderKeyboard()
+-{
+-	// Sanity check that a valid keyboard is selected.
+-	if ((int)currentKeyboard < 0 || (int)currentKeyboard >= OSK_KEYBOARD_COUNT) {
+-		return;
+-	}
+-
+-	int selectedRow = selectedChar / numKeyCols[currentKeyboard];
+-	int selectedCol = selectedChar % numKeyCols[currentKeyboard];
+-
+-	char16_t temp[2];
+-	temp[1] = '\0';
+-
+-	std::string buffer;
+-
+-	static const u32 FIELDDRAWMAX = 16;
+-	u32 limit = FieldMaxLength();
+-	u32 drawLimit = std::min(FIELDDRAWMAX, limit);   // Field drew length limit.
+-
+-	const float keyboardLeftSide = (480.0f - (24.0f * numKeyCols[currentKeyboard])) / 2.0f;
+-	const float characterWidth = 12.0f;
+-	float previewLeftSide = (480.0f - (12.0f * drawLimit)) / 2.0f;
+-	float title = (480.0f - (0.5f * drawLimit)) / 2.0f;
+-
+-	PPGeStyle descStyle = FadedStyle(PPGeAlign::BOX_CENTER, 0.5f);
+-	PPGeDrawText(oskDesc, title, 20, descStyle);
+-
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_HCENTER, 0.5f);
+-
+-	PPGeStyle keyStyle = FadedStyle(PPGeAlign::BOX_HCENTER, 0.6f);
+-	PPGeStyle selectedKeyStyle = FadedStyle(PPGeAlign::BOX_HCENTER, 0.6f);
+-	selectedKeyStyle.color = CalcFadedColor(0xFF3060FF);
+-
+-	std::u16string result;
+-
+-	result = CombinationString(false);
+-
+-	u32 drawIndex = (u32)(result.size() > drawLimit ? result.size() - drawLimit : 0);
+-	if (result.size() == (size_t)limit + 1 && drawIndex > 0)
+-		drawIndex--;  // When the length reached limit, the last character don't fade in and out.
+-	for (u32 i = 0; i < drawLimit; ++i, ++drawIndex)
+-	{
+-		if (drawIndex + 1 < result.size())
+-		{
+-			temp[0] = result[drawIndex];
+-			ConvertUCS2ToUTF8(buffer, temp);
+-			PPGeDrawText(buffer, previewLeftSide + (i * characterWidth), 40.0f, textStyle);
+-		}
+-		else
+-		{
+-			if (drawIndex + 1 == result.size())
+-			{
+-				temp[0] = result[drawIndex];
+-
+-				if(isCombinated == true)
+-				{
+-					float animStep = (float)(__DisplayGetNumVblanks() % 40) / 20.0f;
+-					// Fade in and out the next character so they know it's not part of the string yet.
+-					u32 alpha = (0.5f - (cosf(animStep * M_PI) / 2.0f)) * 128 + 127;
+-					PPGeStyle animStyle = textStyle;
+-					animStyle.color = CalcFadedColor((alpha << 24) | 0x00FFFFFF);
+-
+-					ConvertUCS2ToUTF8(buffer, temp);
+-
+-					PPGeDrawText(buffer, previewLeftSide + (i * characterWidth), 40.0f, animStyle);
+-
+-					// Also draw the underline for the same reason.
+-					PPGeDrawText("_", previewLeftSide + (i * characterWidth), 40.0f, textStyle);
+-				}
+-				else
+-				{
+-					ConvertUCS2ToUTF8(buffer, temp);
+-					PPGeDrawText(buffer, previewLeftSide + (i * characterWidth), 40.0f, textStyle);
+-				}
+-			}
+-			else
+-			{
+-				PPGeDrawText("_", previewLeftSide + (i * characterWidth), 40.0f, textStyle);
+-			}
+-		}
+-	}
+-
+-	for (int row = 0; row < numKeyRows[currentKeyboard]; ++row)
+-	{
+-		for (int col = 0; col < numKeyCols[currentKeyboard]; ++col)
+-		{
+-			temp[0] = OskKeyAt(currentKeyboard, row, col);
+-
+-			ConvertUCS2ToUTF8(buffer, temp);
+-
+-			if (selectedRow == row && col == selectedCol) {
+-				PPGeDrawText(buffer, keyboardLeftSide + (25.0f * col) + characterWidth / 2.0, 70.0f + (25.0f * row), selectedKeyStyle);
+-				PPGeDrawText("_", keyboardLeftSide + (25.0f * col) + characterWidth / 2.0, 70.0f + (25.0f * row), keyStyle);
+-			} else {
+-				PPGeDrawText(buffer, keyboardLeftSide + (25.0f * col) + characterWidth / 2.0, 70.0f + (25.0f * row), keyStyle);
+-			}
+-		}
+-	}
++	oskParams->fields[0].result = (SceUtilityOskResult)keyboard_.result;
+ }
+ 
+ // TODO: Why does this have a 2 button press lag/delay when
+@@ -839,20 +248,22 @@ int PSPOskDialog::NativeKeyboard() {
+ 			}
+ 		);
+ 	} else if (status == PSPOskNativeStatus::SUCCESS) {
+-		inputChars = ConvertUTF8ToUCS2(value);
++		std::u16string text = ConvertUTF8ToUCS2(value);
+ 
+ 		u32 maxLength = FieldMaxLength();
+-		if (inputChars.length() > maxLength) {
++		if (text.length() > maxLength) {
+ 			ERROR_LOG(Log::sceUtility, "NativeKeyboard: input text too long(%d characters/glyphs max), truncating to game-requested length.", maxLength);
+-			inputChars.erase(maxLength, std::string::npos);
++			text.erase(maxLength, std::string::npos);
+ 		}
++		keyboard_.text = text;
++		keyboard_.result = PspllrOsk::Result::Changed;
++		WriteOutput();
+ 		ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
+ 	} else if (status == PSPOskNativeStatus::FAILURE) {
++		keyboard_.result = PspllrOsk::Result::Cancelled;
++		WriteOutput();
+ 		ChangeStatus(SCE_UTILITY_STATUS_FINISHED, 0);
+ 	}
+-
+-	// TODO: A cancelled input box leaves the input text, but should it report CANCELLED? Untested.
+-	WriteOutput(PSP_UTILITY_OSK_RESULT_CHANGED);
+ 	return 0;
+ }
+ 
+@@ -861,22 +272,8 @@ int PSPOskDialog::Update(int animSpeed) {
+ 		return SCE_ERROR_UTILITY_INVALID_STATUS;
+ 	}
+ 
+-	int cancelButton = GetCancelButton();
+-	int confirmButton = GetConfirmButton();
+-
+-	static int cancelBtnFramesHeld = 0;
+-	static int confirmBtnFramesHeld = 0;
+-	static int leftBtnFramesHeld = 0;
+-	static int upBtnFramesHeld = 0;
+-	static int downBtnFramesHeld = 0;
+-	static int rightBtnFramesHeld = 0;
+-	const int framesHeldThreshold = 10;
+-	const int framesHeldRepeatRate = 5;
+-
+ 	UpdateButtons();
+ 	UpdateCommon();
+-	int selectedRow = selectedChar / numKeyCols[currentKeyboard];
+-	int selectedExtra = selectedChar % numKeyCols[currentKeyboard];
+ 
+ #if (PPSSPP_PLATFORM(WINDOWS) && !PPSSPP_PLATFORM(UWP)) || PPSSPP_PLATFORM(ANDROID) || PPSSPP_PLATFORM(SWITCH)
+ 	// Windows: Fall back to the OSK/continue normally if we're in fullscreen.
+@@ -890,161 +287,39 @@ int PSPOskDialog::Update(int animSpeed) {
+ 	UpdateFade(animSpeed);
+ 
+ 	StartDraw();
+-	PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0x63636363));
+-	RenderKeyboard();
+-
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-
+-	PPGeStyle actionStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.5f);
+-	PPGeStyle guideStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.6f);
+-
+-	PPGeDrawImage(ImageID("I_SQUARE"), 365, 222, 16, 16, guideStyle);
+-	PPGeDrawText(di->T("Space"), 390, 222, actionStyle);
+-
+-	if (GetConfirmButton() != CTRL_CIRCLE) {
+-		PPGeDrawImage(ImageID("I_CROSS"), 45, 222, 16, 16, guideStyle);
+-		PPGeDrawImage(ImageID("I_CIRCLE"), 45, 247, 16, 16, guideStyle);
+-	} else {
+-		PPGeDrawImage(ImageID("I_CIRCLE"), 45, 222, 16, 16, guideStyle);
+-		PPGeDrawImage(ImageID("I_CROSS"), 45, 247, 16, 16, guideStyle);
++	{
++		PspllrOsk::View view;
++		view.title = ConvertUTF8ToUCS2(oskDesc);
++		view.crossConfirms = okButtonFlag == CTRL_CROSS;
++		view.fade = fadeValue;
++		view.frame = frame_;
++		PspllrDialog::GeCanvas canvas;
++		PspllrOsk::Draw(canvas, PspllrDialog::DialogFonts(), keyboard_, view);
+ 	}
+-
+-	PPGeDrawText(di->T("Select"), 75, 222, actionStyle);
+-	PPGeDrawText(di->T("Delete"), 75, 247, actionStyle);
+-
+-	PPGeDrawText("Start", 135, 220, guideStyle);
+-	PPGeDrawText(di->T("Finish"), 185, 222, actionStyle);
+-
+-	auto lookupLangName = [&](int direction) {
+-		// First, find the valid one...
+-		OskKeyboardLanguage lang = (OskKeyboardLanguage)((OSK_LANGUAGE_COUNT + currentKeyboardLanguage + direction) % OSK_LANGUAGE_COUNT);
+-		OskKeyboardDisplay disp = OskKeyboardCases[lang][LOWERCASE];
+-		FindValidKeyboard(oskParams->fields[0].inputtype, direction, lang, disp);
+-
+-		if (lang == currentKeyboardLanguage) {
+-			return (const char *)nullptr;
+-		}
+-
+-		// Now, let's grab the friendly name from the langvaluesmapping.
+-		const std::string countryCode(OskKeyboardNames[lang]);
+-
+-		const auto &languageMapping = GetLangValuesMapping();
+-		const auto iter = languageMapping.find(countryCode);
+-		const char *language = iter == languageMapping.end() ? "" : iter->second.first.c_str();
+-
+-		// It seems like this is a "fake" country code for extra keyboard purposes.
+-		if (countryCode == "English Full-width")
+-			language = "English Full-width";
+-
+-		return language;
++	EndDraw();
++	frame_ += std::max(animSpeed, 1);
++
++	using PspllrOsk::Press;
++	const struct {
++		int button;
++		Press press;
++		bool repeats;
++	} inputs[] = {
++		{ CTRL_UP, Press::Up, true }, { CTRL_DOWN, Press::Down, true }, { CTRL_LEFT, Press::Left, true }, { CTRL_RIGHT, Press::Right, true },
++		{ CTRL_SQUARE, Press::Erase, true }, { CTRL_LTRIGGER, Press::CursorLeft, true }, { CTRL_RTRIGGER, Press::CursorRight, true },
++		{ okButtonFlag, Press::Push, false }, { cancelButtonFlag, Press::Cancel, false },
++		{ CTRL_TRIANGLE, Press::Space, false }, { CTRL_START, Press::Enter, false }, { CTRL_SELECT, Press::Mode, false },
+ 	};
+-
+-	if (OskKeyboardNames[currentKeyboardLanguage] != "ko_KR" && IsKeyboardShiftValid(oskParams->fields[0].inputtype, currentKeyboardLanguage, currentKeyboard)) {
+-		PPGeDrawText("Select", 135, 245, guideStyle);
+-		PPGeDrawText(di->T("Shift"), 185, 247, actionStyle);
+-	}
+-
+-	const char *prevLang = lookupLangName(-1);
+-	if (prevLang) {
+-		PPGeDrawText("L", 235, 220, guideStyle);
+-		PPGeDrawText(prevLang, 255, 222, actionStyle);
+-	}
+-
+-	const char *nextLang = lookupLangName(1);
+-	if (nextLang) {
+-		PPGeDrawText("R", 235, 245, guideStyle);
+-		PPGeDrawText(nextLang, 255, 247, actionStyle);
+-	}
+-
+-	if (IsButtonPressed(CTRL_UP) || IsButtonHeld(CTRL_UP, upBtnFramesHeld, framesHeldThreshold, framesHeldRepeatRate)) {
+-		selectedChar -= numKeyCols[currentKeyboard];
+-	} else if (IsButtonPressed(CTRL_DOWN) || IsButtonHeld(CTRL_DOWN, downBtnFramesHeld, framesHeldThreshold, framesHeldRepeatRate)) {
+-		selectedChar += numKeyCols[currentKeyboard];
+-	} else if (IsButtonPressed(CTRL_LEFT) || IsButtonHeld(CTRL_LEFT, leftBtnFramesHeld, framesHeldThreshold, framesHeldRepeatRate)) {
+-		selectedChar--;
+-		if (((selectedChar + numKeyCols[currentKeyboard]) % numKeyCols[currentKeyboard]) == numKeyCols[currentKeyboard] - 1)
+-			selectedChar += numKeyCols[currentKeyboard];
+-	} else if (IsButtonPressed(CTRL_RIGHT) || IsButtonHeld(CTRL_RIGHT, rightBtnFramesHeld, framesHeldThreshold, framesHeldRepeatRate)) {
+-		selectedChar++;
+-		if ((selectedChar % numKeyCols[currentKeyboard]) == 0)
+-			selectedChar -= numKeyCols[currentKeyboard];
+-	}
+-
+-	selectedChar = (selectedChar + (numKeyCols[currentKeyboard] * numKeyRows[currentKeyboard])) % (numKeyCols[currentKeyboard] * numKeyRows[currentKeyboard]);
+-
+-	if (IsButtonPressed(confirmButton) || IsButtonHeld(confirmButton, confirmBtnFramesHeld, framesHeldThreshold, framesHeldRepeatRate)) {
+-		inputChars = CombinationString(true);
+-	} else if (IsButtonPressed(CTRL_SELECT)) {
+-		// Select now swaps case.
+-		if (IsKeyboardShiftValid(oskParams->fields[0].inputtype, currentKeyboardLanguage, currentKeyboard)) {
+-			if (currentKeyboard == OskKeyboardCases[currentKeyboardLanguage][UPPERCASE])
+-				currentKeyboard = OskKeyboardCases[currentKeyboardLanguage][LOWERCASE];
+-			else
+-				currentKeyboard = OskKeyboardCases[currentKeyboardLanguage][UPPERCASE];
+-		}
+-
+-		if (selectedRow >= numKeyRows[currentKeyboard]) {
+-			selectedRow = numKeyRows[currentKeyboard] - 1;
+-		}
+-
+-		if (selectedExtra >= numKeyCols[currentKeyboard]) {
+-			selectedExtra = numKeyCols[currentKeyboard] - 1;
+-		}
+-
+-		selectedChar = selectedRow * numKeyCols[currentKeyboard] + selectedExtra;
+-	} else if (IsButtonPressed(CTRL_RTRIGGER)) {
+-		// RTRIGGER now cycles languages forward.
+-		currentKeyboardLanguage = (OskKeyboardLanguage)((currentKeyboardLanguage + 1) % OSK_LANGUAGE_COUNT);
+-		currentKeyboard = OskKeyboardCases[currentKeyboardLanguage][LOWERCASE];
+-		FindValidKeyboard(oskParams->fields[0].inputtype, 1, currentKeyboardLanguage, currentKeyboard);
+-
+-		if (selectedRow >= numKeyRows[currentKeyboard]) {
+-			selectedRow = numKeyRows[currentKeyboard] - 1;
+-		}
+-
+-		if (selectedExtra >= numKeyCols[currentKeyboard]) {
+-			selectedExtra = numKeyCols[currentKeyboard] - 1;
+-		}
+-
+-		selectedChar = selectedRow * numKeyCols[currentKeyboard] + selectedExtra;
+-	} else if (IsButtonPressed(CTRL_LTRIGGER)) {
+-		// LTRIGGER now cycles languages backward.
+-		if (currentKeyboardLanguage - 1 >= 0)
+-			currentKeyboardLanguage = (OskKeyboardLanguage)((currentKeyboardLanguage - 1) % OSK_LANGUAGE_COUNT);
+-		else
+-			currentKeyboardLanguage = (OskKeyboardLanguage)(OSK_LANGUAGE_COUNT - 1);
+-		currentKeyboard = OskKeyboardCases[currentKeyboardLanguage][LOWERCASE];
+-		FindValidKeyboard(oskParams->fields[0].inputtype, -1, currentKeyboardLanguage, currentKeyboard);
+-
+-		if (selectedRow >= numKeyRows[currentKeyboard]) {
+-			selectedRow = numKeyRows[currentKeyboard] - 1;
++	for (size_t i = 0; i < ARRAY_SIZE(inputs) && !keyboard_.done; ++i) {
++		if (!IsButtonPressed(inputs[i].button) && !(inputs[i].repeats && IsButtonHeld(inputs[i].button, held_[i], 20, 5)))
++			continue;
++		keyboard_.Handle(inputs[i].press);
++		if (keyboard_.done) {
++			WriteOutput();
++			StartFade(false);
+ 		}
+-
+-		if (selectedExtra >= numKeyCols[currentKeyboard]) {
+-			selectedExtra = numKeyCols[currentKeyboard] - 1;
+-		}
+-
+-		selectedChar = selectedRow * numKeyCols[currentKeyboard] + selectedExtra;
+-	} else if (IsButtonPressed(cancelButton) || IsButtonHeld(cancelButton, cancelBtnFramesHeld, framesHeldThreshold, framesHeldRepeatRate)) {
+-		if (inputChars.size() > 0) {
+-			inputChars.resize(inputChars.size() - 1);
+-			if (i_level != 0) {
+-				RemoveKorean();
+-			}
+-		}
+-	} else if (IsButtonPressed(CTRL_START)) {
+-		StartFade(false);
+-	} else if (IsButtonPressed(CTRL_SQUARE) && inputChars.size() < FieldMaxLength()) {
+-		// Use a regular space if the current keyboard isn't Japanese nor full-width English
+-		if (currentKeyboardLanguage != OSK_LANGUAGE_JAPANESE && currentKeyboardLanguage != OSK_LANGUAGE_ENGLISH_FW)
+-			inputChars += u" ";
+-		else
+-			inputChars += u"　";
++		break;
+ 	}
+-
+-	EndDraw();
+-
+-	WriteOutput(PSP_UTILITY_OSK_RESULT_CHANGED);
+ 	return 0;
+ }
+ 
+@@ -1065,50 +340,64 @@ void PSPOskDialog::DoState(PointerWrap &p)
+ {
+ 	PSPDialog::DoState(p);
+ 
+-	auto s = p.Section("PSPOskDialog", 1, 3);
++	auto s = p.Section("PSPOskDialog", 1, 4);
+ 	if (!s)
+ 		return;
+ 
+ 	Do(p, oskParams);
+ 	Do(p, oskDesc);
+-	Do(p, oskIntext);
+-	Do(p, oskOuttext);
+-	Do(p, selectedChar);
+-	if (s >= 2) {
+-		Do(p, inputChars);
+-	} else {
+-		// Discard the wstring. Its characters are as wide as the saving platform's wchar_t (2 bytes
+-		// on Windows), so skip it as bytes.
+-		std::string wstrBytes;
+-		Do(p, wstrBytes);
+-	}
+-	if (s >= 3) {
+-		Do(p, currentKeyboard);
+-		Do(p, currentKeyboardLanguage);
+-		Do(p, i_level);
+-		DoArray(p, i_value, ARRAY_SIZE(i_value));
++	if (s >= 4) {
++		PspllrOsk::Keyboard &k = keyboard_;
++		std::u16string reading;
++		std::vector<int> phrases = k.Pack(reading);
++		Do(p, k.text);
++		Do(p, k.cursor);
++		Do(p, k.start);
++		Do(p, k.mode);
++		Do(p, k.selected);
++		Do(p, k.shift);
++		Do(p, k.caps);
++		Do(p, k.pending);
++		Do(p, k.pendingKey);
++		Do(p, k.pendingStep);
++		Do(p, k.pendingSize);
++		Do(p, k.composing);
++		Do(p, k.help);
++		Do(p, k.asking);
++		Do(p, k.done);
++		Do(p, k.result);
++		Do(p, k.mask);
++		Do(p, k.limit);
++		Do(p, k.lines);
++		Do(p, k.language);
++		Do(p, k.system);
++		Do(p, k.listing);
++		Do(p, reading);
++		Do(p, phrases);
++		DoArray(p, held_, ARRAY_SIZE(held_));
++		Do(p, frame_);
+ 		if (p.mode == p.MODE_READ) {
+-			// All index tables. A broken state gets the default keyboard and no composition.
+-			if (currentKeyboard < 0 || currentKeyboard >= OSK_KEYBOARD_COUNT || currentKeyboardLanguage < 0 || currentKeyboardLanguage >= OSK_LANGUAGE_COUNT) {
+-				currentKeyboardLanguage = OSK_LANGUAGE_ENGLISH;
+-				currentKeyboard = OSK_KEYBOARD_LATIN_LOWERCASE;
+-			}
+-			selectedChar = std::clamp(selectedChar, 0, numKeyCols[currentKeyboard] * numKeyRows[currentKeyboard] - 1);
+-			// Consonants, vowels and final consonants, -1 for none.
+-			if (i_level < 0 || i_level > 3 || i_value[0] < -1 || i_value[0] >= 19 || i_value[1] < -1 || i_value[1] >= 21 || i_value[2] < -1 || i_value[2] >= 27) {
+-				i_level = 0;
+-				i_value[0] = i_value[1] = i_value[2] = 0;
+-			}
++			// A state made with no keyboard open needs none of its data.
++			if (ReadStatus() != SCE_UTILITY_STATUS_NONE)
++				PrepareKeyboard();
++			k.Restore(reading, phrases);
+ 		}
+ 	} else if (p.mode == p.MODE_READ) {
+-		// Pick a keyboard the field allows, as Init does, and keep the selection on it.
+-		currentKeyboardLanguage = OSK_LANGUAGE_ENGLISH;
+-		currentKeyboard = OSK_KEYBOARD_LATIN_LOWERCASE;
+-		if (oskParams.IsValid() && Memory::IsValidRange(oskParams->fields.ptr, sizeof(SceUtilityOskData))) {
+-			FindValidKeyboard(oskParams->fields[0].inputtype, 0, currentKeyboardLanguage, currentKeyboard);
+-		}
+-		selectedChar = std::clamp(selectedChar, 0, numKeyCols[currentKeyboard] * numKeyRows[currentKeyboard] - 1);
+-		i_level = 0;
++		// The previous keyboard's state. Its text carries over; the rest starts again.
++		std::string bytes;
++		std::u16string text;
++		int number;
++		Do(p, bytes);
++		Do(p, bytes);
++		Do(p, number);
++		if (s >= 2)
++			Do(p, text);
++		else
++			Do(p, bytes);
++		for (int i = 0; s >= 3 && i < 6; ++i)
++			Do(p, number);
++		if (ReadStatus() != SCE_UTILITY_STATUS_NONE && oskParams.IsValid() && Memory::IsValidRange(oskParams->fields.ptr, sizeof(SceUtilityOskData)))
++			BeginKeyboard(text);
+ 	}
+ 	if (p.mode == p.MODE_READ) {
+ 		// A box still open can answer into the loaded state (the next Update would only open
+--- a/Core/Dialog/PSPOskDialog.h
++++ b/Core/Dialog/PSPOskDialog.h
+@@ -24,7 +24,7 @@
+ #include "Core/Dialog/PSPDialog.h"
+ #include "Core/MemMap.h"
+ #include "Common/CommonTypes.h"
+-#include "Core/Dialog/PSPOskConstants.h"
++#include "Core/Dialog/PspllrOsk.h"
+ 
+ /**
+ * Enumeration for input language
+@@ -151,33 +151,6 @@ struct SceUtilityOskParams
+ 	s32_le unk_60;
+ };
+ 
+-// Internal enum, not from PSP.
+-enum OskKeyboardLanguage
+-{
+-	OSK_LANGUAGE_ENGLISH, //English half-width
+-	OSK_LANGUAGE_JAPANESE,
+-	OSK_LANGUAGE_KOREAN,
+-	OSK_LANGUAGE_RUSSIAN,
+-	OSK_LANGUAGE_ENGLISH_FW, //English full-width (mostly used in Japanese games)
+-	OSK_LANGUAGE_COUNT
+-};
+-
+-// Internal enum, not from PSP.
+-enum
+-{
+-	LOWERCASE,
+-	UPPERCASE
+-};
+-
+-const OskKeyboardDisplay OskKeyboardCases[OSK_LANGUAGE_COUNT][2] =
+-{
+-	{ OSK_KEYBOARD_LATIN_LOWERCASE, OSK_KEYBOARD_LATIN_UPPERCASE },
+-	{ OSK_KEYBOARD_HIRAGANA, OSK_KEYBOARD_KATAKANA },
+-	{ OSK_KEYBOARD_KOREAN, OSK_KEYBOARD_KOREAN }, // Korean only has one case, so just repeat it.
+-	{ OSK_KEYBOARD_RUSSIAN_LOWERCASE, OSK_KEYBOARD_RUSSIAN_UPPERCASE },
+-	{ OSK_KEYBOARD_LATIN_FW_LOWERCASE, OSK_KEYBOARD_LATIN_FW_UPPERCASE }
+-};
+-
+ enum class PSPOskNativeStatus {
+ 	IDLE,
+ 	DONE,
+@@ -204,28 +177,19 @@ protected:
+ 
+ private:
+ 	static void ConvertUCS2ToUTF8(std::string& _string, const PSPPointer<u16_le>& em_address);
+-	static void ConvertUCS2ToUTF8(std::string& _string, const char16_t *input);
+-	void RenderKeyboard();
+ 	int NativeKeyboard();
+ 
+-	std::u16string CombinationString(bool isInput); // for Japanese, Korean
+-	std::u16string CombinationKorean(bool isInput); // for Korea
+-	void RemoveKorean(); // for Korean character removal
+-
+ 	u32 FieldMaxLength();
+-	void WriteOutput(SceUtilityOskResult fieldResult);
+-	int GetIndex(const wchar_t* src, wchar_t ch);
++	void PrepareKeyboard();
++	void BeginKeyboard(const std::u16string &text);
++	void WriteOutput();
+ 
+ 	PSPPointer<SceUtilityOskParams> oskParams{};
+ 	std::string oskDesc;
+-	std::string oskIntext;
+-	std::string oskOuttext;
+-
+-	int selectedChar = 0;
+-	std::u16string inputChars;
+-	OskKeyboardDisplay currentKeyboard = OSK_KEYBOARD_LATIN_LOWERCASE;
+-	OskKeyboardLanguage currentKeyboardLanguage = OSK_LANGUAGE_ENGLISH;
+-	bool isCombinated = false;
++	PspllrOsk::Keyboard keyboard_;
++	// Frames each repeating button has been down.
++	int held_[7]{};
++	u32 frame_ = 0;
+ 
+ 	// Shared with the native input box's callbacks, which can come after the dialog is gone.
+ 	struct NativeInput {
+@@ -234,7 +198,4 @@ private:
+ 		std::string value;
+ 	};
+ 	std::shared_ptr<NativeInput> native_ = std::make_shared<NativeInput>();
+-
+-	int i_level = 0; // for Korean Keyboard support
+-	int i_value[3]{}; // for Korean Keyboard support
+ };
+--- a/Core/Util/PPGeDraw.cpp
++++ b/Core/Util/PPGeDraw.cpp
+@@ -1052,6 +1052,62 @@ static void PPGeDrawTextImage(const PPGeTextDrawerImage &im, float x, float y, c
+ 	PPGeSetDefaultTexture();
+ }
+ 
++void PPGeDrawMask(const std::string &name, const std::function<PPGeMask()> &make, float x, float y, float w, float h, const u32 (&colors)[3]) {
++	if (!dlPtr)
++		return;
++
++	// No text image uses this alignment.
++	const PPGeTextDrawerCacheKey key{ name, -2, 0.0f };
++	auto found = textDrawerImages.find(key);
++	if (found == textDrawerImages.end()) {
++		const PPGeMask mask = make();
++		const u32 size = (u32)mask.data.size();
++		PPGeTextDrawerImage im{};
++		if (size != 0)
++			im.ptr = __PPGeDoAlloc(size, true, "PPGeMask");
++		if (!im.ptr)
++			return;
++		memcpy(Memory::GetPointerWriteRangeOrException(im.ptr, size), mask.data.data(), size);
++		// The texels of a row in memory, and the part to show.
++		im.entry.width = mask.stride * 2;
++		im.entry.bmWidth = mask.w;
++		im.entry.height = im.entry.bmHeight = mask.h;
++		found = textDrawerImages.emplace(key, im).first;
++	}
++	PPGeTextDrawerImage &im = found->second;
++	im.entry.lastUsedFrame = gpuStats.totals.numFlips;
++
++	const bool blend = colors[0] != colors[1] || colors[1] != colors[2];
++	const int bufw = im.entry.width;
++	const int hp2 = GetPow2(im.entry.bmHeight), th = 1 << hp2;
++	const float v = (float)im.entry.bmHeight / th;
++	WriteCmd(GE_CMD_TEXTUREMAPENABLE, 1);
++	if (blend)
++		WriteCmd(GE_CMD_SHADEMODE, 1);
++	// A texture is at most 512 wide, which is 256 bytes here.
++	for (int left = 0; left < im.entry.bmWidth; left += 512) {
++		const int width = std::min(512, im.entry.bmWidth - left);
++		const int wp2 = GetPow2(width), tw = 1 << wp2;
++		const float x1 = x + w * left / im.entry.bmWidth, x2 = x + w * (left + width) / im.entry.bmWidth, u = (float)width / tw;
++		WriteCmd(GE_CMD_TEXADDR0, (im.ptr & 0xFFFFF0) + left / 2);
++		WriteCmd(GE_CMD_TEXBUFWIDTH0, bufw | ((im.ptr & 0xFF000000) >> 8));
++		WriteCmd(GE_CMD_TEXSIZE0, wp2 | (hp2 << 8));
++		WriteCmd(GE_CMD_TEXFLUSH, 0);
++		BeginVertexData();
++		if (blend) {
++			for (int i = 0; i < 3; ++i) {
++				Vertex(x1, y + h * i / 2, 0, v * i / 2, tw, th, colors[i]);
++				Vertex(x2, y + h * i / 2, u, v * i / 2, tw, th, colors[i]);
++			}
++			EndVertexDataAndDraw(GE_PRIM_TRIANGLE_STRIP);
++		} else {
++			Vertex(x1, y, 0, 0, tw, th, colors[0]);
++			Vertex(x2, y + h, u, v, tw, th, colors[0]);
++			EndVertexDataAndDraw(GE_PRIM_RECTANGLES);
++		}
++	}
++}
++
+ static void PPGeDecimateTextImages(int age) {
+ 	// Do this always, in case the platform has no TextDrawer but save state did.
+ 	for (auto it = textDrawerImages.begin(); it != textDrawerImages.end(); ) {
+--- a/Core/Util/PPGeDraw.h
++++ b/Core/Util/PPGeDraw.h
+@@ -17,6 +17,7 @@
+ 
+ #pragma once
+ 
++#include <functional>
+ #include <vector>
+ #include <string>
+ #include <string_view>
+@@ -164,6 +165,19 @@ private:
+ 
+ void PPGeDrawRect(float x1, float y1, float x2, float y2, u32 color);
+ 
++// A 4-bit coverage texture, its rows `stride` bytes apart (a multiple of 16). It is filtered, so
++// `data` holds one column and one row more than `w` and `h`.
++struct PPGeMask {
++	int w = 0;
++	int h = 0;
++	int stride = 0;
++	std::vector<u8> data;
++};
++// Stretches a mask over a rectangle in colours blended from its top through its middle to its
++// bottom. `make` is called when no mask of that name is in kernel memory; masks age out like
++// text images. Leaves its texture set: call PPGeSetDefaultTexture() before drawing other images.
++void PPGeDrawMask(const std::string &name, const std::function<PPGeMask()> &make, float x, float y, float w, float h, const u32 (&colors)[3]);
++
+ void PPGeSetDefaultTexture();
+ void PPGeDisableTexture();
+ 

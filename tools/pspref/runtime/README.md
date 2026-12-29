@@ -26,6 +26,88 @@ sessions without one keep logging off.
 donor's web server sent the machine's local address and port to `report.ppsspp.org` at start
 and every nine minutes, a helper for its remote disc sharing.
 
+## System dialogs
+
+The keyboard, the save-data dialog and the message dialog are the engine's own, for every title.
+They share `Core/Dialog/PspllrDialog.*`: fonts, shapes, text, and the parts that lie over a title's
+screen (dimming, heading, button prompts, notices with answers). It draws through a three-call
+canvas with no emulator types; `PspllrDialogGe.*` is that canvas over the GE and loads the packaged
+fonts. The rendering tests use a software canvas instead (`tools/pspref/dialog_canvas.h`).
+A title influences the dialogs only through its sceUtility request. Nothing is taken from the
+console's firmware: shapes are computed, wording is our own, text is drawn from the packaged fonts.
+
+### Save-data and message dialogs
+
+`0010-owned-save-dialog.patch` replaces what the donor draws and asks in `PSPSaveDialog` and
+`PSPMsgDialog`. `Core/Dialog/PspllrSave.*` holds what each button does on each screen, the wording and
+the picture; `Core/Dialog/PspllrMessage.*` the message's wording and picture. Opening, reading and
+writing the memory stick, result codes, delays, fades and saved states stay the donor's code.
+`tools/pspref/dialog_test.py` plays the donor's button handling and ours side by side and requires
+the same results, and checks that the rest of the save dialog is unchanged.
+
+Covered: load, save, delete, the three lists, their waiting, finished, failed and no-data screens.
+Modes without a dialog (AUTOLOAD, AUTOSAVE, AUTODELETE, SIZES, LIST, FILES, GETSIZE and the raw data
+modes) show nothing, as before. The 6.61 module for the automatic modes does not import the
+console's drawing toolkit, which supports that.
+
+Positions, sizes and levels were measured on two captures of the console's own dialog published in
+PPSSPP's tracker (issues 11711, list in English, and 9632, question in Japanese). The waiting,
+finished, failed, no-data and empty-entry screens follow the same rules without a capture. No
+capture of the message dialog was found: its background uses the levels the donor's authors noted,
+and the rest follows the save dialog. `dialog_test.py` holds our text to the captures' positions.
+Where the captures are silent the donor's layout stands (neighbours in the list, the grey box of an
+entry without an icon, the message dialog's rules and background) or the choice is ours: the plus and
+warning signs, the turning mark, scroll bar, wrapping widths, and hours without a leading zero, as the
+captures write months and days. The 6.61 resource files were decoded for comparison only: no number,
+image or string of ours comes from them.
+
+Known differences from the console: the title's background picture (PIC1) and sounds are not played
+back, wording differs, a failed save names its reason, and circle and cross both close a finished
+load (kept from the donor). Japanese and English wording exists besides French, Spanish, German,
+Italian, Dutch, Portuguese, Russian and Korean, which no native speaker has reviewed. Both Chinese
+languages show English, because the fonts lack simplified Chinese.
+
+### On-screen keyboard
+
+`0009-owned-osk.patch` replaces the donor's utility keyboard for every title. The engine owns
+`Core/Dialog/PspllrOsk.h` (pages, editing, conversion, result; no emulator types),
+`Core/Dialog/PspllrOskDraw.*` (the picture) and `assets/osk`
+(licence texts; `osk_assets.py` fetches the fonts and dictionary by digest into the build
+cache). The patch connects them to `PSPOskDialog` and gives `PPGeDraw` one primitive, a cached
+coverage mask. A title influences the keyboard only through its
+sceUtility request: language, field language, input types, lines, length, limit, description,
+initial text and the button swap. `tools/pspref/osk_test.py` runs all of it without a title.
+
+The 12-key page is measured in the two printed captures in Sony's public manuals (PSP-3000
+Japanese, page 26, in colour; PSP-E1000 English, page 20, in grey): key centres and sizes, the
+text field, rule and mode box, where the marks stand and how large they are, the keys' colours,
+shading and shadows, and the focused key. The marks themselves are drawn here as plain shapes.
+Those manuals are also the source for Enter and Cancel acting on unsettled text first, R settling,
+and Triangle converting. `osk_test.py` pins the positions.
+
+What the manuals do not show is this keyboard's own design and deliberately unlike the console's:
+the full page (a computer's ANSI, KS X 5002 or Russian key order in twelve columns that go on from
+the small keys', with lamps on Shift and Caps Lock), the buttons page, the question before
+cancelling, the list of written forms, the labels of the accented and web pages, and the order of
+the marks on the first and last pads. Letters sit as on a telephone. All wording is ours; only
+single common words coincide with the console's.
+
+The console's typeface is FTT-NewRodin (Fontworks), which may not be redistributed; the packaged
+fonts were the closest of the freely licensed candidates measured against it.
+
+The result rules were read from the 6.61 `osk_plugin` module. Accepting copies the text into
+the title's buffer, always terminated, with field result CHANGED even for unchanged text.
+Cancelling writes an empty string and CANCELLED. The buffer is written once, at the end.
+
+Known differences from the console: no word prediction and no input history key, no Japanese
+full page with romaji input, no Chinese page or wording (the fonts lack simplified
+Chinese; English is shown), and the clock and battery are not drawn. The focused
+key's glow is steady, while it varies between the published pictures. The first
+focused key and the extra web shortcuts are ours; SELECT steps through the pages in the order of
+the English manual's table (page 21).
+
+## Shared cores
+
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
 `recomp-image-core` reads UMD sectors from plain ISO and CISO v1/v2/ZISO images
