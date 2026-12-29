@@ -170,7 +170,8 @@ def materialize(engine, upstream, cache, work, *, game=False):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
-    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch')
+    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch',
+        '0006-frame-wait-accounting.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     identity.update(b'lf-export-v2')
     prepared={name:(patches/name).read_bytes().replace(b'\r\n',b'\n') for name in names}

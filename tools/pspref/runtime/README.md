@@ -22,6 +22,9 @@ shader-translator initialization/shutdown lifetime, including SSAA shaders.
 `0005-debugger-log-broadcast.patch` sends runtime warnings and errors to the existing
 debugger log broadcast from process start when a session has a debugger port;
 sessions without one keep logging off.
+`0006-frame-wait-accounting.patch` separates the paced sleep and the present call from
+busy time in the always-on frame record, and serves its 16,384-frame ring through the
+debugger event `pspllr.frame.times`. Busy time is wall minus control and paced sleep.
 
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
