@@ -28,6 +28,9 @@ debugger event `pspllr.frame.times`. Busy time is wall minus control and paced s
 `0007-vsgn-swizzle-lanes.patch` fills all four compare lanes in the donor's `vsgn`. It left
 the lanes past the vector size uninitialised, so an S prefix that names one gave a result
 that depended on the host stack.
+`0008-silent-debugger-server.patch` stops debugger sessions from announcing themselves. The
+donor's web server sent the machine's local address and port to `report.ppsspp.org` at start
+and every nine minutes, a helper for its remote disc sharing.
 
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
