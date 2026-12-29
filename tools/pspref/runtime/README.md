@@ -25,6 +25,9 @@ sessions without one keep logging off.
 `0006-frame-wait-accounting.patch` separates the paced sleep and the present call from
 busy time in the always-on frame record, and serves its 16,384-frame ring through the
 debugger event `pspllr.frame.times`. Busy time is wall minus control and paced sleep.
+`0007-vsgn-swizzle-lanes.patch` fills all four compare lanes in the donor's `vsgn`. It left
+the lanes past the vector size uninitialised, so an S prefix that names one gave a result
+that depended on the host stack.
 
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
