@@ -582,7 +582,7 @@
 +    Core_RunOnCPUThread([&] {
 +        using namespace NativeXmbProfile;
 +        if (enabled) return req.Fail("Profile already started; use a fresh process");
-+        enabled = false; pcCounts.fill(0); opCounts.fill(0); edges.clear(); services.clear();
++        if (!Allocate()) return req.Fail("Profile storage (32 MiB) could not be allocated"); opCounts.fill(0); edges.clear(); services.clear();
 +        total = outside = saturated = interpreterNs = droppedEdges = droppedServices = 0;
 +        enabled = true;
 +        req.Respond().writeBool("enabled",true);
@@ -609,10 +609,10 @@
 +        j.pushArray("opcodes"); for (u64 count : opCounts) j.writeFloat((double)count); j.pop();
 +        j.pushArray("pcs");
 +        u32 visited = 0, exported = 0;
-+        for (u32 i=0; i<pcCounts.size(); ++i) if (pcCounts[i]) {
++        for (u32 i=0; pcCounts && i<pcCounts->size(); ++i) if ((*pcCounts)[i]) {
 +            ++visited;
 +            if (exported < 262144) {
-+                j.pushArray(); j.writeUint(0x08000000u + (i<<2)); j.writeUint(pcCounts[i]); j.pop(); ++exported;
++                j.pushArray(); j.writeUint(0x08000000u + (i<<2)); j.writeUint((*pcCounts)[i]); j.pop(); ++exported;
 +            }
 +        }
 +        j.pop(); j.writeUint("visitedPcs",visited); j.writeUint("exportedPcs",exported);
