@@ -105,11 +105,12 @@ class GameRouteTests(unittest.TestCase):
 
     def test_long_routes_are_bounded_and_invalid_deadlines_reject(self):
         self.assertEqual(route_limits('2,70,370', 600), [2, 70, 370])
-        for checkpoints in ('0,70', '2,2', '70,2', '2,661', 'nan', 'inf', '-inf', '',
+        self.assertEqual(route_limits('2,3600', 7200), [2, 3600])
+        for checkpoints in ('0,70', '2,2', '70,2', '2,86401', 'nan', 'inf', '-inf', '',
                             '0.0000001', '2,2.0000001'):
             with self.subTest(checkpoints=checkpoints), self.assertRaises(ValueError):
                 route_limits(checkpoints, 600)
-        for wall in (0, 29, 1801):
+        for wall in (0, 29, 86401):
             with self.subTest(wall=wall), self.assertRaises(ValueError):
                 route_limits('2,70,370', wall)
 

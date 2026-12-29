@@ -5437,8 +5437,8 @@
 +    if (s.bootTarget != "image" && s.bootTarget != "vsh") return false;
 +    double port = 0;
 +    if (!Number(root, "debugger_port", port) || port < 0 || port > 65535 || std::floor(port) != port ||
-+        !Number(root, "wall_seconds", s.wall) || s.wall < 0 || s.wall > 900 ||
-+        !Number(root, "guest_seconds", s.guest) || s.guest < 0 || s.guest > 661) return false;
++        !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
++        !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
 +    s.port = (int)port;
 +    if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
 +    // Positional content must never be interpreted as a donor CLI option.
