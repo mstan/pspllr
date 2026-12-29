@@ -181,6 +181,46 @@ def prepared_patches(folder, *, game):
     return prepared
 
 
+def patch_files(data):
+    return {line[6:] for line in data.decode('utf-8').splitlines() if line.startswith(('--- a/', '+++ b/'))}
+
+
+def check_patch_order(source, patches, scratch):
+    """Apply (name, bytes) patches in order to LF copies of the files they name; the first failure raises.
+
+    Git skips every hunk without an error when it takes the folder for part of
+    an outer repository, so each patch must also change its files."""
+    scratch = Path(scratch)
+    tree = scratch / 'tree'
+    shutil.rmtree(scratch, ignore_errors=True)
+    tree.mkdir(parents=True)
+    for relative in set().union(*(patch_files(data) for _, data in patches)):
+        if (Path(source) / relative).is_file():
+            (tree / relative).parent.mkdir(parents=True, exist_ok=True)
+            (tree / relative).write_bytes((Path(source) / relative).read_bytes().replace(b'\r\n', b'\n'))
+    def state(data):
+        return {relative: (tree / relative).read_bytes() if (tree / relative).is_file() else None
+                for relative in patch_files(data)}
+    for name, data in patches:
+        (scratch / name).write_bytes(data)
+        before = state(data)
+        done = subprocess.run(['git', 'apply', '--whitespace=nowarn', str((scratch / name).resolve())],
+                              cwd=tree, capture_output=True, text=True)
+        if done.returncode: raise ValueError(f'{name} does not apply:\n{done.stderr.strip()}')
+        if state(data) == before: raise ValueError(f'{name} changed nothing')
+    shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_patch_orders(source, folder, scratch):
+    """Every patch must apply for games and for the menu, whichever of the two is being built."""
+    for game, order in ((True, 'game'), (False, 'menu')):
+        prepared = prepared_patches(folder, game=game)
+        try:
+            check_patch_order(source, [(name, prepared[name]) for name in selected_patches(game=game)], Path(scratch) / order)
+        except ValueError as error:
+            raise ValueError(f'Runtime patches in {order} order: {error}') from error
+
+
 def restore_patched(pristine, runtime, paths, previous):
     """Undo the previous patch set, including files the new set no longer touches."""
     if previous and 'patched' not in previous:
@@ -210,10 +250,8 @@ def materialize(engine, upstream, cache, work, *, game=False):
         base_marker.write_text(RUNTIME_REVISION+'\n')
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
     if previous.get('patch_key') != key:
-        paths = set()
-        for name in PATCHES:
-            for line in (patches / name).read_text().splitlines():
-                if line.startswith(('--- a/', '+++ b/')): paths.add(line[6:])
+        check_patch_orders(pristine, patches, work / 'patch-orders')
+        paths = set().union(*(patch_files((patches / name).read_bytes()) for name in PATCHES))
         restore_patched(pristine, runtime, paths, previous)
         for relative in sorted(paths):
             destination = runtime / relative

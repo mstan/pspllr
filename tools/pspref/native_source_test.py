@@ -2,16 +2,17 @@
 """A cached host source tree must equal a fresh one after the patch set changes,
 and the patch series must apply for games and for the menu.
 
-The apply check needs the exported donor source: set PSPLLR_RUNTIME_SOURCE to it, or
-PSPLLR_BUILD_CACHE to a build cache that holds it. The context check always runs."""
+Every source preparation applies both orders to the exported donor (materialize).
+To run that here too, set PSPLLR_RUNTIME_SOURCE to an export, or PSPLLR_BUILD_CACHE
+to a build cache that holds one. The context check always runs."""
 from pathlib import Path
 import os
-import shutil
-import subprocess
 import tempfile
 import unittest
 
-from native_source import GAME_ONLY, PATCHES, prepared_patches, restore_patched, selected_patches
+import native_source
+from native_source import (GAME_ONLY, PATCHES, check_patch_order, check_patch_orders, prepared_patches,
+                           restore_patched)
 from upstream_source import RUNTIME_REVISION
 
 PATCH_FOLDER = Path(__file__).parent / 'runtime/patches'
@@ -56,21 +57,26 @@ class PatchOrderTests(unittest.TestCase):
         source = os.environ.get('PSPLLR_RUNTIME_SOURCE') or (cache and Path(cache) / 'upstream-exports' / RUNTIME_REVISION)
         if not source: self.skipTest('Set PSPLLR_RUNTIME_SOURCE or PSPLLR_BUILD_CACHE')
         self.assertEqual({path.name for path in PATCH_FOLDER.glob('*.patch')}, set(PATCHES))
-        for game in (True, False):
-            prepared = prepared_patches(PATCH_FOLDER, game=game)
-            with tempfile.TemporaryDirectory() as folder:
-                tree = Path(folder) / 'tree'
-                tree.mkdir()
-                for path in {path for data in prepared.values() for path, _, _ in changes(data)}:
-                    if (Path(source) / path).is_file():
-                        (tree / path).parent.mkdir(parents=True, exist_ok=True)
-                        (tree / path).write_bytes((Path(source) / path).read_bytes().replace(b'\r\n', b'\n'))
-                for name in selected_patches(game=game):
-                    with self.subTest(order='game' if game else 'menu', patch=name):
-                        (Path(folder) / name).write_bytes(prepared[name])
-                        done = subprocess.run([shutil.which('git'), 'apply', '--whitespace=nowarn', str(Path(folder) / name)],
-                                              cwd=tree, capture_output=True, text=True)
-                        self.assertEqual(done.returncode, 0, done.stderr)
+        with tempfile.TemporaryDirectory() as folder:
+            check_patch_orders(source, PATCH_FOLDER, folder)
+
+    def test_a_patch_that_needs_a_missing_one_is_refused(self):
+        """The check every source preparation runs, on two small patches."""
+        first = b'--- a/x.txt\n+++ b/x.txt\n@@ -1,3 +1,4 @@\n a\n+b\n c\n d\n'
+        second = b'--- a/x.txt\n+++ b/x.txt\n@@ -1,4 +1,5 @@\n a\n b\n+e\n c\n d\n'
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'source').mkdir()
+            (Path(folder) / 'source/x.txt').write_bytes(b'a\r\nc\r\nd\r\n')
+            source, scratch = Path(folder) / 'source', Path(folder) / 'scratch'
+            check_patch_order(source, [('1', first), ('2', second)], scratch)
+            with self.assertRaisesRegex(ValueError, '2 does not apply'):
+                check_patch_order(source, [('2', second)], scratch)
+            self.assertEqual((source / 'x.txt').read_bytes(), b'a\r\nc\r\nd\r\n')
+
+    def test_source_preparation_runs_the_check(self):
+        text = Path(native_source.__file__).read_text(encoding='utf-8')
+        body = text[text.index('def materialize('):]
+        self.assertLess(body.index('check_patch_orders(pristine'), body.index("run(['git', 'apply'"))
 
 
 class RestoreTests(unittest.TestCase):
