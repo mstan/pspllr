@@ -18,7 +18,7 @@ RAM_PREDICATE = '''inline bool IsValid4AlignedAddress(const u32 address) {
 OLD = '    if (!mips->space->IsValid4AlignedAddress(pc) || mips->space->ReadUnchecked_U32(pc) != word) { ++codeMisses; return false; }'
 NEW = '''    // This is the original main-space validator's first RAM predicate.
     // Every other address/space keeps that validator; code is still read live.
-    const bool mainRam4 = mips->space->edramSize == 0 && (pc & 0x3E000003u) == 0x08000000u;
+    const bool mainRam4 = !mips->space->IsMediaEngine() && (pc & 0x3E000003u) == 0x08000000u;
     if ((!mainRam4 && !mips->space->IsValid4AlignedAddress(pc)) || mips->space->ReadUnchecked_U32(pc) != word) { ++codeMisses; return false; }'''
 
 
