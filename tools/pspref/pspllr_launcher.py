@@ -344,6 +344,14 @@ def ini_value(text,section,key,value):
     lines.insert(end,key+'='+value+'\n');return ''.join(lines)
 
 
+def system_defaults(text,system):
+    """Apply a title's declared console settings to a newly created profile."""
+    from pspllr_title import SYSTEM
+    for key,name in (('language','GameLanguage'),('confirm_button','ButtonPreference')):
+        if key in system:text=ini_value(text,'SystemParam',name,str(SYSTEM[key][system[key]]))
+    return text
+
+
 def preserve_audio_defaults(state, settings):
     """Import supported existing ordinary audio choices once, before UI edits."""
     if not settings.exists(): return
@@ -450,7 +458,7 @@ def run(args):
         image=nand/'flash0/vsh/module/vshmain.prx'
         if not image.is_file() or digest(image)!=expected or not all((nand/n).is_file() for n in ('flash1/registry/system.ireg','flash1/registry/system.dreg')):raise ValueError('Private NAND profile is incomplete; preserve it and choose a fresh profile')
     resolved=resolve_selection(args.target,state['mods'],input=state['input'],descriptor=descriptor,extra_features=plan_features);config=private_path(profile/'mod-selection.json');config.write_text(json.dumps(resolved,indent=2)+'\n',encoding='utf-8')
-    settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else '[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n'
+    settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else system_defaults('[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n',descriptor['system'])
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
     # The executable owns the build selection. Player settings cannot enable
