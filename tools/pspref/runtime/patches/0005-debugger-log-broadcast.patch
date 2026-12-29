@@ -1,0 +1,32 @@
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -1184,13 +1184,17 @@
+ 		testFilenames.end()
+ 	);
+ 
+-	g_Config.bEnableLogging = (fullLog || outputDebugStringLog);
++	// A diagnostic session reports runtime warnings and errors through the
++	// debugger's existing log broadcast from process start. Player sessions have
++	// no debugger port and keep logging off; nothing is printed or written.
++	const bool debuggerLog = testOptions.debugger;
++	g_Config.bEnableLogging = (fullLog || outputDebugStringLog || debuggerLog);
+ 	g_logManager.Init(&g_Config.bEnableLogging, outputDebugStringLog);
+ 
+ 	for (int i = 0; i < (int)Log::NUMBER_OF_LOGS; i++) {
+ 		Log type = (Log)i;
+-		g_logManager.SetEnabled(type, (fullLog || outputDebugStringLog));
+-		g_logManager.SetLogLevel(type, LogLevel::LDEBUG);  // TODO: Make the level configurable.
++		g_logManager.SetEnabled(type, (fullLog || outputDebugStringLog || debuggerLog));
++		g_logManager.SetLogLevel(type, (fullLog || outputDebugStringLog) ? LogLevel::LDEBUG : LogLevel::LWARNING);
+ 	}
+ 	if (fullLog) {
+ 		// Only with --log, add the printfLogger.
+@@ -1309,7 +1313,7 @@
+ 	g_Config.iButtonPreference = PSP_SYSTEMPARAM_BUTTON_CROSS;
+ 	g_Config.iLockParentalLevel = 9;
+ 	g_Config.iInternalResolution = PspllrMods::Get().internalResolution;
+-	g_Config.bEnableLogging = (fullLog || outputDebugStringLog);
++	g_Config.bEnableLogging = (fullLog || outputDebugStringLog || debuggerLog);
+ 	g_Config.bVertexDecoderJit = true;
+ 	// Headless never loads a config file, so anything not set here keeps the zero-initialized
+ 	// value rather than the ConfigSetting default. This one defaults to true in the app, and

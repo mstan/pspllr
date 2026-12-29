@@ -19,6 +19,9 @@ Title callbacks use the engine's small typed interface and compile from a
 title-owned translation unit, keeping platform headers inside that unit.
 `0003-shader-translation-lifetime.patch` gives both consumers the standard
 shader-translator initialization/shutdown lifetime, including SSAA shaders.
+`0005-debugger-log-broadcast.patch` sends runtime warnings and errors to the existing
+debugger log broadcast from process start when a session has a debugger port;
+sessions without one keep logging off.
 
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
