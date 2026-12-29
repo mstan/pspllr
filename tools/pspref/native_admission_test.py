@@ -11,7 +11,8 @@ import unittest
 from input_generate import link_modules
 from xmb_aot import RUNTIME
 
-# MaxSizeAtAddress/IsValidRange: PPSSPP Core/MemMap.h (GPL-2.0-or-later).
+# MaxSizeAtAddress/IsValidRange and IsMediaEngine: PPSSPP Core/MemMap.h and
+# Core/MIPS/MIPS.h (GPL-2.0-or-later).
 HOST = r'''
 #include <cstdint>
 #include <cstdio>
@@ -26,9 +27,9 @@ u32 MaxSizeAtAddress(u32 a) {
     return 0;
 }
 bool IsValidRange(u32 a,u32 size) { return size<=MaxSizeAtAddress(a); }
-struct AddressSpace { u32 edramSize=0; };
+struct AddressSpace { u32 edramSize=0; bool IsMediaEngine() const { return edramSize!=0; } };
 }
-struct MIPSState { Memory::AddressSpace *space; };
+struct MIPSState { Memory::AddressSpace *space; bool IsMediaEngine() const { return space && space->IsMediaEngine(); } };
 u64 unsupportedData=0;
 '''
 MAIN = r'''

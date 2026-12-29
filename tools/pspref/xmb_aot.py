@@ -116,7 +116,7 @@ static bool Data(MIPSState *mips,u32 addr,u32 size,u32 alignment) {
     // The main CPU's VRAM and scratchpad are plain memory behind the same
     // accessors the interpreter uses. The Media Engine has its own memory at
     // those addresses, so it keeps the interpreter there.
-    const bool local=mips->space->edramSize == 0 &&
+    const bool local=!mips->IsMediaEngine() &&
         ((addr&0xbf800000u) == 0x04000000u || (addr&0x3fffc000u) == 0x00010000u);
     if ((!mainRam && !local) || (addr & (alignment-1)) || !Memory::IsValidRange(addr,size)) {
         ++unsupportedData; return false;
