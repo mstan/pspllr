@@ -162,6 +162,17 @@ SHARED_CORE_FILES = {
 }
 
 
+def restore_patched(pristine, runtime, paths, previous):
+    """Undo the previous patch set, including files the new set no longer touches."""
+    if previous and 'patched' not in previous:
+        # An older marker does not say what was patched: compare every file.
+        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
+    for relative in sorted(set(paths) | set(previous.get('patched', ()))):
+        original, destination = pristine / relative, runtime / relative
+        if original.is_file(): copy_changed(original, destination)
+        elif destination.is_file(): destination.unlink()
+
+
 def materialize(engine, upstream, cache, work, *, game=False):
     from native_build import run
     from upstream_source import RUNTIME_REVISION
@@ -187,10 +198,9 @@ def materialize(engine, upstream, cache, work, *, game=False):
         for name in names:
             for line in (patches / name).read_text().splitlines():
                 if line.startswith(('--- a/', '+++ b/')): paths.add(line[6:])
+        restore_patched(pristine, runtime, paths, previous)
         for relative in sorted(paths):
-            original, destination = pristine / relative, runtime / relative
-            if original.is_file(): copy_changed(original, destination)
-            elif destination.is_file(): destination.unlink()
+            destination = runtime / relative
             if destination.is_file():
                 data=destination.read_bytes()
                 normalized=data.replace(b'\r\n',b'\n')
@@ -204,7 +214,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
             patch.parent.mkdir(parents=True,exist_ok=True)
             patch.write_bytes(prepared[name])
             run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
-        marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
+        marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION, patched=sorted(paths)), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
     for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp'):
         copy_changed(owned / relative, runtime / relative)
