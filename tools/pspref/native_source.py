@@ -162,6 +162,25 @@ SHARED_CORE_FILES = {
 }
 
 
+PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch',
+    '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
+    '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch')
+GAME_ONLY = '0002-game-services.patch'
+
+
+def selected_patches(*, game):
+    """Application order. The menu skips the game services, so no later patch may need their lines as context."""
+    return tuple(name for name in PATCHES if game or name != GAME_ONLY)
+
+
+def prepared_patches(folder, *, game):
+    """Every patch with LF endings; the shared mod patch gets the menu's own context there."""
+    prepared = {name: (Path(folder) / name).read_bytes().replace(b'\r\n', b'\n') for name in PATCHES}
+    if not game:
+        prepared['0004-runtime-mod-plans.patch'] = menu_mod_patch(prepared['0004-runtime-mod-plans.patch'])
+    return prepared
+
+
 def restore_patched(pristine, runtime, paths, previous):
     """Undo the previous patch set, including files the new set no longer touches."""
     if previous and 'patched' not in previous:
@@ -181,13 +200,10 @@ def materialize(engine, upstream, cache, work, *, game=False):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
-    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch',
-        '0006-frame-wait-accounting.patch', '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     identity.update(b'lf-export-v2')
-    prepared={name:(patches/name).read_bytes().replace(b'\r\n',b'\n') for name in names}
-    if not game:prepared[names[3]]=menu_mod_patch(prepared[names[3]])
-    for name in names:identity.update(prepared[name])
+    prepared = prepared_patches(patches, game=game)
+    for data in prepared.values(): identity.update(data)
     key = identity.hexdigest()
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
         shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
@@ -195,7 +211,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
     if previous.get('patch_key') != key:
         paths = set()
-        for name in names:
+        for name in PATCHES:
             for line in (patches / name).read_text().splitlines():
                 if line.startswith(('--- a/', '+++ b/')): paths.add(line[6:])
         restore_patched(pristine, runtime, paths, previous)
@@ -205,8 +221,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
                 data=destination.read_bytes()
                 normalized=data.replace(b'\r\n',b'\n')
                 if data!=normalized:destination.write_bytes(normalized)
-        selected = (names[0],) + ((names[1],) if game else ()) + names[2:]
-        for name in selected:
+        for name in selected_patches(game=game):
             # Git archive follows platform attributes, while committed patch
             # hunks may retain CRLF. Use LF for both sides on every host so
             # context matches exactly without changing the upstream checkout.

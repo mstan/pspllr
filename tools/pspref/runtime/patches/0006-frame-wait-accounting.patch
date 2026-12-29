@@ -60,14 +60,13 @@
  	sleep_precise(std::min(timestamp - now, g_MaxSleepTime), reason);
 --- a/Core/HLE/sceDisplay.cpp
 +++ b/Core/HLE/sceDisplay.cpp
-@@ -40,6 +40,7 @@
+@@ -40,5 +40,6 @@
  #include "Core/CoreTiming.h"
  #include "Core/CoreParameter.h"
  #include "Core/FrameTiming.h"
 +#include "Core/PspllrPathReport.h"
  #include "Core/Reporting.h"
  #include "Core/Core.h"
- #include "Core/PspllrPlaytest.h"
 @@ -547,6 +548,7 @@
  	// Give a little extra wiggle room in case the next vblank does more work.
  	const double goal = lastFrameTime + (numVBlanksSinceFlip - 1) * scaledVblank - 0.001;
