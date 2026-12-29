@@ -8,8 +8,9 @@ loadcore-dialect compressed `PT_PRX_RELOC2`. `SHT_PSPREL` segment indices retain
 their ELF meaning: they index the original program-header table, and referenced
 entries must be `PT_LOAD` even when non-load headers occur between loadable
 segments. A relocation section's `sh_info` only decides whether its target is
-allocated; records for unallocated targets are skipped, as loadcore does. It
-never bounds the destinations, because retail linkers emit `sh_info` values that
+allocated; records for unallocated targets are skipped, as firmware 6.61
+`loadcore.prx` does at text offsets 0x4D00-0x4D04 (`prx_loader.cpp` cites the
+binary and the two source references). It never bounds the destinations, because retail linkers emit `sh_info` values that
 name a different allocated section. Destinations are bounded by their segment.
 
 Supported relocation behavior is `R_MIPS_NONE`, `R_MIPS_16`, `R_MIPS_32`,
