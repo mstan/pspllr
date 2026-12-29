@@ -167,7 +167,7 @@ void MediaEngine::closeMedia() {
 
 
 void MediaEngine::DoState(PointerWrap &p) {
- auto section=p.Section("PspllrOwnedMovieMediaEngine",6,6);
+ auto section=p.Section("PspllrOwnedMovieMediaEngine",7,7);
  if(!section) return;
 #ifdef USE_FFMPEG
  if(p.mode!=p.MODE_READ && m_pspllrMovie && (m_pspllrMovie->failed || !m_pspllrMovie->stateReplayable)) {p.SetError(p.ERROR_FAILURE);return;}
@@ -439,6 +439,7 @@ bool MediaEngine::loadStream(const u8 *buffer, int readSize, int RingbufferSize)
 #ifdef USE_FFMPEG
  InitFFmpeg();
  m_pspllrMovie=std::make_unique<PspllrMovie>();
+ m_pspllrMovie->Declare((u32)*(s32_be*)(buffer + PSMF_STREAM_SIZE_OFFSET));
  if(mpegoffset>0 && mpegoffset<=readSize) m_pdata->pop_front(nullptr,mpegoffset);
  m_audioContext=CreateAudioDecoder((PSPAudioType)m_audioType,44100,2,744);
 #endif
@@ -775,7 +776,7 @@ int MediaEngine::preparePspllrAtracAu(u32 address,u32 es,s64 *pts,u32 *bytes) {
   m_pdata->pop_front(sector.data(),(int)sector.size());
   if(!movie.Append(sector)) return -1;
  }
- if(movie.audioParser.queued_units()==0) return 1; // Temporary drain, not EOF.
+ if(movie.audioParser.queued_units()==0) {movie.EndDeclaredSource();return 1;} // Producer drain or declared end.
  if(!movie.AcquireAudio(address,es)) return -1;
  auto &unit=movie.activeAudio;
  const size_t size=unit->header.size()+unit->coded.size();
@@ -817,7 +818,8 @@ int MediaEngine::preparePspllrAvcAu(u32 auAddress,u32 es,s64 *pts,s64 *dts,u32 *
   m_pdata->pop_front(sector.data(),(int)sector.size());
   if(!movie.Append(sector)) return -1;
  }
- if(movie.parser.empty()) return 1; // Temporary producer drain, never guessed EOS.
+ if(movie.parser.empty()) movie.EndDeclaredSource();
+ if(movie.parser.empty()) return 1; // Producer drain, or a declared end with nothing left.
  if(!movie.AcquireVideo(auAddress,es)) return -1;
  *pts=movie.active->pts_90khz;*dts=movie.active->dts_90khz;
  *size=(u32)movie.active->elementary_stream.size();return 0;

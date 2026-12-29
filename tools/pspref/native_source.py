@@ -162,6 +162,77 @@ SHARED_CORE_FILES = {
 }
 
 
+PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch',
+    '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
+    '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
+    '0010-owned-save-dialog.patch')
+GAME_ONLY = '0002-game-services.patch'
+
+
+def selected_patches(*, game):
+    """Application order. The menu skips the game services, so no later patch may need their lines as context."""
+    return tuple(name for name in PATCHES if game or name != GAME_ONLY)
+
+
+def prepared_patches(folder, *, game):
+    """Every patch with LF endings; the shared mod patch gets the menu's own context there."""
+    prepared = {name: (Path(folder) / name).read_bytes().replace(b'\r\n', b'\n') for name in PATCHES}
+    if not game:
+        prepared['0004-runtime-mod-plans.patch'] = menu_mod_patch(prepared['0004-runtime-mod-plans.patch'])
+    return prepared
+
+
+def patch_files(data):
+    return {line[6:] for line in data.decode('utf-8').splitlines() if line.startswith(('--- a/', '+++ b/'))}
+
+
+def check_patch_order(source, patches, scratch):
+    """Apply (name, bytes) patches in order to LF copies of the files they name; the first failure raises.
+
+    Git skips every hunk without an error when it takes the folder for part of
+    an outer repository, so each patch must also change its files."""
+    scratch = Path(scratch)
+    tree = scratch / 'tree'
+    shutil.rmtree(scratch, ignore_errors=True)
+    tree.mkdir(parents=True)
+    for relative in set().union(*(patch_files(data) for _, data in patches)):
+        if (Path(source) / relative).is_file():
+            (tree / relative).parent.mkdir(parents=True, exist_ok=True)
+            (tree / relative).write_bytes((Path(source) / relative).read_bytes().replace(b'\r\n', b'\n'))
+    def state(data):
+        return {relative: (tree / relative).read_bytes() if (tree / relative).is_file() else None
+                for relative in patch_files(data)}
+    for name, data in patches:
+        (scratch / name).write_bytes(data)
+        before = state(data)
+        done = subprocess.run(['git', 'apply', '--whitespace=nowarn', str((scratch / name).resolve())],
+                              cwd=tree, capture_output=True, text=True)
+        if done.returncode: raise ValueError(f'{name} does not apply:\n{done.stderr.strip()}')
+        if state(data) == before: raise ValueError(f'{name} changed nothing')
+    shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_patch_orders(source, folder, scratch):
+    """Every patch must apply for games and for the menu, whichever of the two is being built."""
+    for game, order in ((True, 'game'), (False, 'menu')):
+        prepared = prepared_patches(folder, game=game)
+        try:
+            check_patch_order(source, [(name, prepared[name]) for name in selected_patches(game=game)], Path(scratch) / order)
+        except ValueError as error:
+            raise ValueError(f'Runtime patches in {order} order: {error}') from error
+
+
+def restore_patched(pristine, runtime, paths, previous):
+    """Undo the previous patch set, including files the new set no longer touches."""
+    if previous and 'patched' not in previous:
+        # An older marker does not say what was patched: compare every file.
+        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
+    for relative in sorted(set(paths) | set(previous.get('patched', ()))):
+        original, destination = pristine / relative, runtime / relative
+        if original.is_file(): copy_changed(original, destination)
+        elif destination.is_file(): destination.unlink()
+
+
 def materialize(engine, upstream, cache, work, *, game=False):
     from native_build import run
     from upstream_source import RUNTIME_REVISION
@@ -170,33 +241,26 @@ def materialize(engine, upstream, cache, work, *, game=False):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
-    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch',
-             '0008-silent-debugger-server.patch', '0009-owned-osk.patch', '0010-owned-save-dialog.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     identity.update(b'lf-export-v2')
-    prepared={name:(patches/name).read_bytes().replace(b'\r\n',b'\n') for name in names}
-    if not game:prepared[names[3]]=menu_mod_patch(prepared[names[3]])
-    for name in names:identity.update(prepared[name])
+    prepared = prepared_patches(patches, game=game)
+    for data in prepared.values(): identity.update(data)
     key = identity.hexdigest()
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
         shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
         base_marker.write_text(RUNTIME_REVISION+'\n')
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
     if previous.get('patch_key') != key:
-        paths = set()
-        for name in names:
-            for line in (patches / name).read_text().splitlines():
-                if line.startswith(('--- a/', '+++ b/')): paths.add(line[6:])
+        check_patch_orders(pristine, patches, work / 'patch-orders')
+        paths = set().union(*(patch_files((patches / name).read_bytes()) for name in PATCHES))
+        restore_patched(pristine, runtime, paths, previous)
         for relative in sorted(paths):
-            original, destination = pristine / relative, runtime / relative
-            if original.is_file(): copy_changed(original, destination)
-            elif destination.is_file(): destination.unlink()
+            destination = runtime / relative
             if destination.is_file():
                 data=destination.read_bytes()
                 normalized=data.replace(b'\r\n',b'\n')
                 if data!=normalized:destination.write_bytes(normalized)
-        selected = (names[0],) + ((names[1],) if game else ()) + names[2:]
-        for name in selected:
+        for name in selected_patches(game=game):
             # Git archive follows platform attributes, while committed patch
             # hunks may retain CRLF. Use LF for both sides on every host so
             # context matches exactly without changing the upstream checkout.
@@ -204,7 +268,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
             patch.parent.mkdir(parents=True,exist_ok=True)
             patch.write_bytes(prepared[name])
             run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
-        marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION), indent=2)+'\n')
+        marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION, patched=sorted(paths)), indent=2)+'\n')
     owned = engine / 'tools/pspref/runtime'
     for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
                      *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets') for path in sorted((owned / folder).rglob('*')) if path.is_file())):

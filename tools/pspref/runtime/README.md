@@ -22,6 +22,12 @@ shader-translator initialization/shutdown lifetime, including SSAA shaders.
 `0005-debugger-log-broadcast.patch` sends runtime warnings and errors to the existing
 debugger log broadcast from process start when a session has a debugger port;
 sessions without one keep logging off.
+`0006-frame-wait-accounting.patch` separates the paced sleep and the present call from
+busy time in the always-on frame record, and serves its 16,384-frame ring through the
+debugger event `pspllr.frame.times`. Busy time is wall minus control and paced sleep.
+`0007-vsgn-swizzle-lanes.patch` fills all four compare lanes in the donor's `vsgn`. It left
+the lanes past the vector size uninitialised, so an S prefix that names one gave a result
+that depended on the host stack.
 `0008-silent-debugger-server.patch` stops debugger sessions from announcing themselves. The
 donor's web server sent the machine's local address and port to `report.ppsspp.org` at start
 and every nine minutes, a helper for its remote disc sharing.

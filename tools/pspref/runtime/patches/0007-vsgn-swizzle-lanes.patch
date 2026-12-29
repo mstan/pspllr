@@ -1,0 +1,12 @@
+--- a/Core/MIPS/InterpreterVFPU.cpp
++++ b/Core/MIPS/InterpreterVFPU.cpp
+@@ -784,7 +784,8 @@
+ 		// Not sure who would do this, but using abs/neg allows a compare against 3 or -3.
+ 		u32 tprefixRemove = VFPU_ANY_SWIZZLE();
+ 		u32 tprefixAdd = VFPU_MAKE_CONSTANTS(VFPUConst::ZERO, VFPUConst::ZERO, VFPUConst::ZERO, VFPUConst::ZERO);
+-		ApplyPrefixST(mips, t, VFPURewritePrefix(mips, VFPU_CTRL_TPREFIX, tprefixRemove, tprefixAdd), sz);
++		// All four lanes: an S swizzle past the vector size reads them below.
++		ApplyPrefixST(mips, t, VFPURewritePrefix(mips, VFPU_CTRL_TPREFIX, tprefixRemove, tprefixAdd), V_Quad);
+ 
+ 		int n = GetNumVectorElements(sz);
+ 		if (n < 4) {

@@ -13,10 +13,16 @@ namespace NativeXmbAot { extern bool observing; void Observe(MIPSState *,u32,u32
 namespace NativeXmbProfile {
 using Clock = std::chrono::steady_clock;
 inline bool enabled = false;
-// Allocated once for the process: an inline array here would put 32 MB of zeros
-// in every generated unit's object file and in the executable.
+// One counter per RAM instruction. An inline array here would put 32 MB of zeros
+// in every generated unit's object file and in the executable, so the profile
+// start allocates it. Constant initialisation: there is no start-up order to
+// depend on. enabled is set only after Allocate succeeds.
 using PcCounts = std::array<u32, 0x00800000>;
-inline PcCounts &pcCounts = *static_cast<PcCounts *>(std::calloc(1, sizeof(PcCounts)));
+inline PcCounts *pcCounts = nullptr;
+inline bool Allocate() {
+    if (!pcCounts) pcCounts = static_cast<PcCounts *>(std::calloc(1, sizeof(PcCounts)));
+    return pcCounts != nullptr;
+}
 inline std::array<u64, 64> opCounts{};
 inline u64 total = 0, outside = 0, saturated = 0, interpreterNs = 0;
 inline u64 droppedEdges = 0, droppedServices = 0;
@@ -31,7 +37,7 @@ inline void Instruction(MIPSState *mips, u32 pc, u32 op) {
     if (!enabled || mips->IsMediaEngine()) return;
     ++total; ++opCounts[op >> 26];
     if (pc >= 0x08000000u && pc < 0x0a000000u && !(pc & 3)) {
-        u32 &value = pcCounts[(pc-0x08000000u) >> 2];
+        u32 &value = (*pcCounts)[(pc-0x08000000u) >> 2];
         if (value == std::numeric_limits<u32>::max()) ++saturated;
         else ++value;
     } else ++outside;

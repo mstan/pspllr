@@ -11,7 +11,8 @@ import unittest
 from input_generate import link_modules
 from xmb_aot import RUNTIME
 
-# MaxSizeAtAddress/IsValidRange: PPSSPP Core/MemMap.h (GPL-2.0-or-later).
+# MaxSizeAtAddress/IsValidRange and IsMediaEngine: PPSSPP Core/MemMap.h and
+# Core/MIPS/MIPS.h (GPL-2.0-or-later).
 HOST = r'''
 #include <cstdint>
 #include <cstdio>
@@ -26,9 +27,9 @@ u32 MaxSizeAtAddress(u32 a) {
     return 0;
 }
 bool IsValidRange(u32 a,u32 size) { return size<=MaxSizeAtAddress(a); }
-struct AddressSpace { u32 edramSize=0; };
+struct AddressSpace { u32 edramSize=0; bool IsMediaEngine() const { return edramSize!=0; } };
 }
-struct MIPSState { Memory::AddressSpace *space; };
+struct MIPSState { Memory::AddressSpace *space; bool IsMediaEngine() const { return space && space->IsMediaEngine(); } };
 u64 unsupportedData=0;
 '''
 MAIN = r'''
@@ -51,6 +52,56 @@ int main() {
         if (a!=c.cpu || b!=c.me) { std::printf("%08x size %u: cpu %d me %d\\n",c.address,c.size,a,b); ++failed; }
     }
     if (unsupportedData!=rejected) { std::puts("rejection count"); ++failed; }
+    return failed;
+}
+'''
+
+# The real profile header and start handler around the smallest debugger stand-in.
+PROFILE_HOST = r'''
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <string>
+#include <unordered_map>
+using u8=std::uint8_t; using u32=std::uint32_t; using u64=std::uint64_t;
+static bool exhausted=true;
+static void *Calloc(std::size_t n,std::size_t size) { return exhausted ? nullptr : std::calloc(n,size); }
+struct MIPSState { u32 r[32]{}; bool IsMediaEngine() const { return false; } };
+struct HLEFunction { u32 ID; const char *name; };
+@@HEADER@@
+void NativeXmbAot::Observe(MIPSState *,u32,u32) {}
+bool NativeXmbAot::observing=false;
+enum class CPUCore { INTERPRETER };
+struct CoreParameter { CPUCore cpuCore=CPUCore::INTERPRETER; };
+static CoreParameter PSP_CoreParameter() { return {}; }
+static bool Core_IsStepping() { return true; }
+template<class F> static void Core_RunOnCPUThread(F f) { f(); }
+struct DebuggerRequest {
+    std::string failure; bool responded=false;
+    void Fail(const char *text) { failure=text; }
+    DebuggerRequest &Respond() { responded=true; return *this; }
+    void writeBool(const char *,bool) {}
+};
+@@HANDLER@@
+int main() {
+    MIPSState cpu; int failed=0;
+    auto check=[&](bool ok,const char *what) { if (!ok) { std::puts(what); ++failed; } };
+    NativeXmbProfile::Instruction(&cpu,0x08804000u,0); // before any start
+    DebuggerRequest refused; NativeXmbProfileStart(refused);
+    check(refused.failure.find("could not be allocated")!=std::string::npos && !refused.responded,"no structured failure");
+    check(!NativeXmbProfile::enabled && !NativeXmbProfile::pcCounts,"enabled without storage");
+    NativeXmbProfile::Instruction(&cpu,0x08804000u,0);
+    check(NativeXmbProfile::total==0,"counted without storage");
+    exhausted=false;
+    DebuggerRequest started; NativeXmbProfileStart(started);
+    check(started.responded && NativeXmbProfile::enabled,"start after memory returned");
+    NativeXmbProfile::Instruction(&cpu,0x08804000u,0);
+    NativeXmbProfile::Instruction(&cpu,0x09fffffcu,0);
+    check((*NativeXmbProfile::pcCounts)[0x4000>>2]==0 && (*NativeXmbProfile::pcCounts)[0x804000>>2]==1 &&
+          (*NativeXmbProfile::pcCounts)[0x007fffff]==1,"counts");
     return failed;
 }
 '''
@@ -94,6 +145,25 @@ class AdmissionTests(unittest.TestCase):
     def test_profile_storage_is_not_emitted_per_unit(self):
         header = (Path(__file__).parent / 'runtime/Core/MIPS/NativeXmbProfile.h').read_text(encoding='utf-8')
         self.assertNotRegex(header, r'inline (?:std::array<u32, 0x00800000>|PcCounts) pcCounts')
+        # Constant initialisation: nothing can use the array before it exists.
+        self.assertIn('inline PcCounts *pcCounts = nullptr;', header)
+
+    def test_failed_profile_allocation_is_reported_and_never_dereferenced(self):
+        compiler = os.environ.get('CXX') or shutil.which('g++')
+        if not compiler:
+            self.skipTest('no C++ compiler')
+        header = (Path(__file__).parent / 'runtime/Core/MIPS/NativeXmbProfile.h').read_text(encoding='utf-8')
+        header = '\n'.join(x for x in header.splitlines() if not x.startswith(('#include "', '#pragma')))
+        patch = (Path(__file__).parent / 'runtime/patches/0001-owned-host.patch').read_text(encoding='utf-8')
+        start = patch.index('+static void NativeXmbProfileStart(')
+        handler = '\n'.join(x[1:] for x in patch[start:patch.index('\n+}\n', start) + 3].splitlines())
+        source = PROFILE_HOST.replace('@@HEADER@@', header.replace('std::calloc', 'Calloc')).replace('@@HANDLER@@', handler)
+        with tempfile.TemporaryDirectory() as folder:
+            cpp, program = Path(folder) / 'profile.cpp', Path(folder) / 'profile.exe'
+            cpp.write_text(source, encoding='utf-8')
+            subprocess.run([compiler, '-std=c++17', '-O1', '-static', str(cpp), '-o', str(program)], check=True)
+            run = subprocess.run([str(program)], capture_output=True, text=True)
+            self.assertEqual((run.returncode, run.stdout), (0, ''))
 
 
 if __name__ == '__main__':

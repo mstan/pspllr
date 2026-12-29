@@ -30,6 +30,7 @@ u32 g_MemorySize=0;
 @@PREDICATES@@
 struct AddressSpace {
  u32 edramSize=0,word=0;mutable int validations=0,reads=0;
+ bool IsMediaEngine()const{return edramSize!=0;}
  bool IsValid4AlignedAddress(u32 address)const;
  u32 ReadUnchecked_U32(u32)const{++reads;return word;}
 };
