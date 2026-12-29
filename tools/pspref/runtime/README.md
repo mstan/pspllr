@@ -100,8 +100,8 @@ the title's buffer, always terminated, with field result CHANGED even for unchan
 Cancelling writes an empty string and CANCELLED. The buffer is written once, at the end.
 
 Known differences from the console: no word prediction and no input history key, no Japanese
-full page with romaji input, no Chinese page or wording (the fonts lack simplified
-Chinese; English is shown), and the clock and battery are not drawn. The focused
+full page with romaji input, no 12-key Korean page, no Chinese page or wording (the fonts lack
+simplified Chinese; English is shown), and the clock and battery are not drawn. The focused
 key's glow is steady, while it varies between the published pictures. The first
 focused key and the extra web shortcuts are ours; SELECT steps through the pages in the order of
 the English manual's table (page 21).
