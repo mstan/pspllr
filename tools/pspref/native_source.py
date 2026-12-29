@@ -188,6 +188,7 @@ def patch_files(data):
 
 def check_patch_order(source, patches, scratch):
     """Apply (name, bytes) patches in order to LF copies of the files they name; the first failure raises.
+    Returns the content of every named file afterwards, None for one that is gone.
 
     Git skips every hunk without an error when it takes the folder for part of
     an outer repository, so each patch must also change its files."""
@@ -209,110 +210,148 @@ def check_patch_order(source, patches, scratch):
                               cwd=tree, capture_output=True, text=True)
         if done.returncode: raise ValueError(f'{name} does not apply:\n{done.stderr.strip()}')
         if state(data) == before: raise ValueError(f'{name} changed nothing')
+    result = {}
+    for _, data in patches: result.update(state(data))
     shutil.rmtree(scratch, ignore_errors=True)
+    return result
 
 
 def check_patch_orders(source, folder, scratch):
-    """Every patch must apply for games and for the menu, whichever of the two is being built."""
+    """Every patch must apply for games and for the menu, whichever of the two is being built.
+    Returns both results of check_patch_order, by order name."""
+    results = {}
     for game, order in ((True, 'game'), (False, 'menu')):
         prepared = prepared_patches(folder, game=game)
         try:
-            check_patch_order(source, [(name, prepared[name]) for name in selected_patches(game=game)], Path(scratch) / order)
+            results[order] = check_patch_order(source, [(name, prepared[name]) for name in selected_patches(game=game)], Path(scratch) / order)
         except ValueError as error:
             raise ValueError(f'Runtime patches in {order} order: {error}') from error
+    return results
 
 
-def restore_patched(pristine, runtime, paths, previous):
-    """Undo the previous patch set, including files the new set no longer touches."""
-    if previous and 'patched' not in previous:
-        # An older marker does not say what was patched: compare every file.
-        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
-    for relative in sorted(set(paths) | set(previous.get('patched', ()))):
-        original, destination = pristine / relative, runtime / relative
-        if original.is_file(): copy_changed(original, destination)
-        elif destination.is_file(): destination.unlink()
+def patched_files(pristine, patches, work, *, game):
+    """The donor files the patch set changes, by name; None for a removed one.
 
-
-def materialize(engine, upstream, cache, work, *, game=False):
-    from native_build import run
+    The patches run in a scratch folder, never in the build's source tree, and
+    only when they, the donor revision or the kind of build changed."""
     from upstream_source import RUNTIME_REVISION
-    pristine = export(upstream, cache, RUNTIME_REVISION)
+    identity = hashlib.sha256((RUNTIME_REVISION + str(game) + 'patched-files-v1').encode())
+    for order in (True, False):
+        for name, data in prepared_patches(patches, game=order).items():
+            identity.update(name.encode()); identity.update(data)
+    folder, index = work / 'patched', work / 'patched.json'
+    if index.is_file():
+        known = json.loads(index.read_text())
+        if known['key'] == identity.hexdigest():
+            files = {name: (folder / name).read_bytes() if digest else None for name, digest in known['files'].items()}
+            if all(data is None or hashlib.sha256(data).hexdigest() == known['files'][name] for name, data in files.items()):
+                return files
+    files = check_patch_orders(pristine, patches, work / 'patch-orders')['game' if game else 'menu']
+    index.unlink(missing_ok=True)
+    shutil.rmtree(folder, ignore_errors=True)
+    for name, data in files.items():
+        if data is None: continue
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+    index.write_text(json.dumps(dict(key=identity.hexdigest(), files={name: data and hashlib.sha256(data).hexdigest()
+        for name, data in sorted(files.items())}), indent=2) + '\n')
+    return files
+
+
+def owned_files(engine, cache):
+    """Engine-owned and shared-core sources by runtime path."""
+    owned = engine / 'tools/pspref/runtime'
+    sources = {relative: owned / relative for relative in (
+        'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
+        *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
+    import osk_assets
+    for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path
+    from pspllr_shared_services import CORE_FILES
+    from pspllr_shared_diagnostics import FILES
+    mod_files = ('CMakeLists.txt', 'LICENSE', 'LICENSE-SCOPE.md', 'PROVENANCE.json', 'LICENSES/vbrecomp-MIT.txt',
+        'cmake/RecompModHash.cmake', 'include/recomp_mod.h', 'include/recomp_mod/archive.hpp', 'include/recomp_mod/sha256.h',
+        'src/runtime.cpp', 'src/legacy_runtime.h', 'src/mod_identity.inc', 'src/rmod_crc32.c', 'src/rmod_crc32.h', 'src/rmod_sha256.c', 'src/rmod_sha256.h')
+    # Host image/input/audio/presentation services: only MIT sources, exported unchanged.
+    for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES),
+                        ('recomp-mod-core', mod_files), *SHARED_CORE_FILES.items()):
+        for name in files: sources['ext/' + core + '/' + name] = engine / 'external' / core / name
+    sources['Core/PspllrPathReport.h'] = engine / 'runtime/src/runtime/path_report.h'
+    return {name: Path(path).read_bytes() for name, path in sources.items()}
+
+
+def host_files(engine, pristine, cache, work, *, game, headers=None):
+    """Final content of every file that differs from the donor export, None for a removed one."""
+    files = patched_files(pristine, engine / 'tools/pspref/runtime/patches', work, game=game)
+    files.update(owned_files(engine, cache))
+    def edit(name, change):
+        text = files[name] if name in files else (pristine / name).read_bytes()
+        files[name] = change(text.decode('utf-8').replace('\r\n', '\n')).encode('utf-8')
+    if game:
+        from pspllr_movie import FILES, audio_selection_source
+        files.update({name: (engine / 'tools/pspref/movie' / name).read_bytes() for name in FILES})
+        edit('Core/HLE/scePsmf.cpp', audio_selection_source)
+    if os.name != 'nt':
+        import pspllr_linux
+        template = 'Core/PspllrMods.h'  # CMake configures this one from the engine's copy
+        files = pspllr_linux.apply({**files, template: (engine / 'tools/pspref/mods/PspllrMods.h').read_bytes()}, pristine)
+        del files[template]
+    from game_runtime_policy import with_cpu_shares
+    edit('headless/Headless.cpp', with_cpu_shares)
+    files.update(headers or {})
+    return files
+
+
+def install_files(pristine, runtime, files, previous):
+    """Bring the source tree to the donor export plus files.
+
+    Only a file whose final content changes is written, so everything else keeps
+    its time and its object. Files of the last build that are no longer in the
+    set go back to the donor's, or away. Returns the names it wrote or removed."""
+    known = previous.get('files', previous.get('patched'))
+    if previous and known is None:
+        # The oldest marker does not say what was patched: compare every file.
+        changed = lambda source, target: str(target) if Path(source).relative_to(pristine).as_posix() in files else copy_changed(source, target)
+        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=changed)
+    written, root = [], runtime.resolve()
+    for relative in sorted(set(known or ()) | set(files)):
+        target, original = runtime / relative, pristine / relative
+        if Path(relative).is_absolute() or not target.resolve().is_relative_to(root):
+            raise ValueError('Unsafe host source path: ' + relative)
+        data = files[relative] if relative in files else original.read_bytes() if original.is_file() else None
+        current = target.read_bytes() if target.is_file() else None
+        if data == current: continue
+        written.append(relative)
+        if data is None: target.unlink(); continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return written
+
+
+def is_notice(name):
+    return name.upper().startswith(('LICENSE', 'COPYING', 'NOTICE')) or name == 'copyright'
+
+
+def materialize(engine, pristine, cache, work, *, game=False, headers=None):
+    """The donor export with this engine's patches, owned sources and title headers."""
+    from upstream_source import RUNTIME_REVISION
     runtime = work / 'Source/runtime'
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
-    patches = engine / 'tools/pspref/runtime/patches'
-    identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
-    identity.update(b'lf-export-v2')
-    prepared = prepared_patches(patches, game=game)
-    for data in prepared.values(): identity.update(data)
-    key = identity.hexdigest()
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
         shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
         base_marker.write_text(RUNTIME_REVISION+'\n')
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
-    if previous.get('patch_key') != key:
-        check_patch_orders(pristine, patches, work / 'patch-orders')
-        paths = set().union(*(patch_files((patches / name).read_bytes()) for name in PATCHES))
-        restore_patched(pristine, runtime, paths, previous)
-        for relative in sorted(paths):
-            destination = runtime / relative
-            if destination.is_file():
-                data=destination.read_bytes()
-                normalized=data.replace(b'\r\n',b'\n')
-                if data!=normalized:destination.write_bytes(normalized)
-        for name in selected_patches(game=game):
-            # Git archive follows platform attributes, while committed patch
-            # hunks may retain CRLF. Use LF for both sides on every host so
-            # context matches exactly without changing the upstream checkout.
-            patch=work/'patches-lf'/name
-            patch.parent.mkdir(parents=True,exist_ok=True)
-            patch.write_bytes(prepared[name])
-            run(['git', 'apply', '--whitespace=nowarn', patch], cwd=runtime)
-        marker.write_text(json.dumps(dict(patch_key=key, upstream_revision=RUNTIME_REVISION, patched=sorted(paths)), indent=2)+'\n')
-    owned = engine / 'tools/pspref/runtime'
-    for relative in ('Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
-                     *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets') for path in sorted((owned / folder).rglob('*')) if path.is_file())):
-        copy_changed(owned / relative, runtime / relative)
-    import osk_assets
-    for name, path in osk_assets.prepare(cache).items(): copy_changed(path, runtime / 'assets/osk' / name)
-    from pspllr_shared_services import CORE_FILES
-    from pspllr_shared_diagnostics import FILES
-    for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES)):
-        for name in files: copy_changed(engine / 'external' / core / name, runtime / 'ext' / core / name)
-    mod_files=('CMakeLists.txt','LICENSE','LICENSE-SCOPE.md','PROVENANCE.json','LICENSES/vbrecomp-MIT.txt',
-        'cmake/RecompModHash.cmake','include/recomp_mod.h','include/recomp_mod/archive.hpp','include/recomp_mod/sha256.h',
-        'src/runtime.cpp','src/legacy_runtime.h','src/mod_identity.inc','src/rmod_crc32.c','src/rmod_crc32.h','src/rmod_sha256.c','src/rmod_sha256.h')
-    for name in mod_files:copy_changed(engine/'external/recomp-mod-core'/name,runtime/'ext/recomp-mod-core'/name)
-    # Host image/input/audio/presentation services: only MIT sources, exported unchanged.
-    for core,files in SHARED_CORE_FILES.items():
-        for name in files:copy_changed(engine/'external'/core/name,runtime/'ext'/core/name)
-    copy_changed(engine/'runtime/src/runtime/path_report.h',runtime/'Core/PspllrPathReport.h')
+    files = host_files(engine, pristine, cache, work, game=game, headers=headers)
+    # Name old and new files before the first write: an interrupted build is still undone.
+    names = set(previous.get('files', previous.get('patched', ()))) | set(files)
+    if not previous or 'files' in previous or 'patched' in previous:
+        marker.write_text(json.dumps(dict(upstream_revision=RUNTIME_REVISION, files=sorted(names)), indent=2)+'\n')
+    written = install_files(pristine, runtime, files, previous)
+    marker.write_text(json.dumps(dict(upstream_revision=RUNTIME_REVISION, files=sorted(files)), indent=2)+'\n')
+    notices = work / 'notices.json'
+    if previous.get('files') != sorted(files) or not notices.is_file():
+        # Packaging needs these on every build; walk the donor tree only when it can have changed.
+        found = sorted(path.relative_to(runtime).as_posix() for path in runtime.rglob('*') if is_notice(path.name) and path.is_file())
+        notices.write_text(json.dumps(found, indent=1) + '\n')
+    print(f'Host source: {len(files)} owned or patched files, {len(written)} changed', flush=True)
     return runtime
-
-
-def install_owned_sources(engine, runtime, *, game):
-    """Install the shared movie sources and current CPU report."""
-    files={}
-    if game:
-        from pspllr_movie import FILES,audio_selection_source
-        files={name:(engine/'tools/pspref/movie'/name).read_bytes() for name in FILES}
-        target=runtime/'Core/HLE/scePsmf.cpp'
-        text=target.read_text(encoding='utf-8')
-        adapted=audio_selection_source(text)
-        if text!=adapted:target.write_text(adapted,encoding='utf-8')
-    if os.name!='nt':
-        import pspllr_linux
-        files['Core/PspllrMods.h']=(engine/'tools/pspref/mods/PspllrMods.h').read_bytes()
-        files=pspllr_linux.apply(files,runtime)
-    for name,data in files.items():
-        target=runtime/name
-        target.parent.mkdir(parents=True,exist_ok=True)
-        if not target.is_file() or target.read_bytes()!=data:target.write_bytes(data)
-    # The normal build starts from committed patches, rather than the legacy
-    # apply_headless_report exporter. Refresh its report without reapplying
-    # unrelated patches or touching the expensive, unchanged AOT source.
-    from game_runtime_policy import with_cpu_shares
-    target=runtime/'headless/Headless.cpp'
-    text=target.read_text(encoding='utf-8')
-    updated=with_cpu_shares(text)
-    if updated!=text:target.write_text(updated,encoding='utf-8')

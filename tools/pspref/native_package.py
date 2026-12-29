@@ -59,7 +59,7 @@ def stage_imports(binaries,toolchain):
 
 
 def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
-    from native_build import run,tool,profile_settings
+    from native_build import run,tool,profile_settings,compiler_cache
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
     git=shutil.which('git')
@@ -109,10 +109,11 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     selected.write_text(name+'\n')
     cmake=tool('cmake',toolchain)
     configuration,optimization=profile_settings(profile)
-    flags=optimization+' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
+    # ccache names sources relative to the build folder, so map that spelling too.
+    flags=optimization+' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache -ffile-prefix-map=../=pspllr-cache/ui/'
     flags+=' -ffile-prefix-map='+engine.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+toolchain.as_posix()+'=/mingw'
-    env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'])
+    env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(ui_root))
     run([cmake,'-S',host,'-B',build,'-G','Ninja',
          '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
          '-DPSPLLR_ENGINE_ROOT='+str(engine),
@@ -120,6 +121,8 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
          '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
          '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
+         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),
+         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),
          '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
@@ -147,9 +150,8 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     for directory in ('assets','third_party'):
         if (build/directory).is_dir():shutil.copytree(build/directory,output/directory,dirs_exist_ok=True,copy_function=copy_file)
     notices=output/'notices';notices.mkdir(exist_ok=True)
-    for path in Path(runtime_source).rglob('*'):
-        if path.is_file() and (path.name.upper().startswith(('LICENSE','COPYING','NOTICE')) or path.name=='copyright'):
-            copy_file(path,notices/'runtime'/path.relative_to(runtime_source))
+    for name in json.loads((Path(runtime_source).parents[1]/'notices.json').read_text()):
+        copy_file(Path(runtime_source)/name,notices/'runtime'/name)
     copy_file(engine/'tools/pspref/runtime/README.md',notices/'PSPLLR-SOURCE-PROVENANCE.md')
     copy_file(engine/'tools/pspref/third_party/allegrex-compiler/LICENSE',notices/'allegrex-compiler/LICENSE')
     for core in ('recomp-persistence-core','recomp-diagnostics-core','recomp-mod-core','recomp-input-core',
@@ -176,8 +178,10 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     (output/'title.json').write_text(json.dumps(descriptor,indent=2)+'\n',encoding='utf-8')
     (output/'launcher-target.txt').write_text(descriptor['target']+'\n',encoding='utf-8')
     if os.name=='nt':
-        archive=cache/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
+        from native_build import shared_root
+        archive=shared_root()/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
         if not archive.is_file():
+            archive.parent.mkdir(parents=True,exist_ok=True)
             urllib.request.urlretrieve(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',archive)
         if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
         if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')

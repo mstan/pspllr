@@ -8,12 +8,13 @@ import subprocess
 import tempfile
 import unittest
 
+from native_build import shared_root
 from native_source import copy_changed
 import osk_assets
 from upstream_source import RUNTIME_REVISION
 
 HERE = Path(__file__).resolve().parent
-CACHE = Path(os.environ.get('PSPLLR_BUILD_CACHE') or 'G:/Caches/pspllr')
+CACHE = shared_root()
 SOURCES = HERE / 'runtime/Core/Dialog'
 
 
@@ -21,7 +22,7 @@ def runtime_source():
     for choice in (os.environ.get('PSPLLR_RUNTIME_SOURCE'), CACHE / 'upstream-exports' / RUNTIME_REVISION):
         if choice and (Path(choice) / 'ext/imgui/imstb_truetype.h').is_file():
             return Path(choice)
-    raise unittest.SkipTest('No runtime source: set PSPLLR_RUNTIME_SOURCE or PSPLLR_BUILD_CACHE')
+    raise unittest.SkipTest('No runtime source: set PSPLLR_RUNTIME_SOURCE or PSPLLR_SHARED_CACHE')
 
 
 class DialogTest(unittest.TestCase):

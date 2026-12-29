@@ -56,6 +56,13 @@ Ninja, ccache, SDL2):
 ./build.ps1 -Title path/to/game.toml -Image D:/Games/original.iso -Output ./build/app
 ```
 
+Builds share what they have in common in one folder, `G:/Caches/pspllr` or
+`~/.cache/pspllr`: the pinned donor, FFmpeg, and every compiled object (ccache).
+Set `PSPLLR_SHARED_CACHE` for another one. Two builds can run at the same time
+when each has its own `-Cache` folder for its source tree and build tree; a new
+checkout then compiles only what no other build compiled before. Keep the
+`-Cache` folder between builds: only files whose content changes are written.
+
 Developer documentation is in [docs/](docs/), starting with
 [TOOLKIT.md](docs/TOOLKIT.md). The implementation queue is [PLAN.md](PLAN.md).
 

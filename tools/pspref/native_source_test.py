@@ -3,16 +3,17 @@
 and the patch series must apply for games and for the menu.
 
 Every source preparation applies both orders to the exported donor (materialize).
-To run that here too, set PSPLLR_RUNTIME_SOURCE to an export, or PSPLLR_BUILD_CACHE
-to a build cache that holds one. The context check always runs."""
+To run that here too, set PSPLLR_RUNTIME_SOURCE to an export, or PSPLLR_SHARED_CACHE
+to a folder that holds one. The context check always runs."""
 from pathlib import Path
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import native_source
-from native_source import (GAME_ONLY, PATCHES, check_patch_order, check_patch_orders, prepared_patches,
-                           restore_patched)
+from native_source import (GAME_ONLY, PATCHES, check_patch_order, check_patch_orders, install_files,
+                           patched_files, prepared_patches)
 from upstream_source import RUNTIME_REVISION
 
 PATCH_FOLDER = Path(__file__).parent / 'runtime/patches'
@@ -53,9 +54,9 @@ class PatchOrderTests(unittest.TestCase):
         self.assertEqual(game_only_context(prepared), [(name, 'Core/HLE/sceDisplay.cpp', '#include "Core/PspllrPlaytest.h"')])
 
     def test_every_patch_applies_in_both_orders(self):
-        cache = os.environ.get('PSPLLR_BUILD_CACHE')
+        cache = os.environ.get('PSPLLR_SHARED_CACHE')
         source = os.environ.get('PSPLLR_RUNTIME_SOURCE') or (cache and Path(cache) / 'upstream-exports' / RUNTIME_REVISION)
-        if not source: self.skipTest('Set PSPLLR_RUNTIME_SOURCE or PSPLLR_BUILD_CACHE')
+        if not source: self.skipTest('Set PSPLLR_RUNTIME_SOURCE or PSPLLR_SHARED_CACHE')
         self.assertEqual({path.name for path in PATCH_FOLDER.glob('*.patch')}, set(PATCHES))
         with tempfile.TemporaryDirectory() as folder:
             check_patch_orders(source, PATCH_FOLDER, folder)
@@ -68,45 +69,75 @@ class PatchOrderTests(unittest.TestCase):
             (Path(folder) / 'source').mkdir()
             (Path(folder) / 'source/x.txt').write_bytes(b'a\r\nc\r\nd\r\n')
             source, scratch = Path(folder) / 'source', Path(folder) / 'scratch'
-            check_patch_order(source, [('1', first), ('2', second)], scratch)
+            self.assertEqual(check_patch_order(source, [('1', first), ('2', second)], scratch), {'x.txt': b'a\nb\ne\nc\nd\n'})
             with self.assertRaisesRegex(ValueError, '2 does not apply'):
                 check_patch_order(source, [('2', second)], scratch)
             self.assertEqual((source / 'x.txt').read_bytes(), b'a\r\nc\r\nd\r\n')
 
     def test_source_preparation_runs_the_check(self):
-        text = Path(native_source.__file__).read_text(encoding='utf-8')
-        body = text[text.index('def materialize('):]
-        self.assertLess(body.index('check_patch_orders(pristine'), body.index("run(['git', 'apply'"))
+        """Once per patch set, for both orders, whichever one is built."""
+        orders = dict(game={'x.txt': b'game'}, menu={'x.txt': b'menu', 'gone.txt': None})
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            with mock.patch.object(native_source, 'check_patch_orders', return_value=orders) as check:
+                for _ in range(2):
+                    self.assertEqual(patched_files(work, PATCH_FOLDER, work, game=False), orders['menu'])
+                    self.assertEqual(check.call_count, 1)
+                (work / 'patched/x.txt').write_bytes(b'damaged')
+                self.assertEqual(patched_files(work, PATCH_FOLDER, work, game=False), orders['menu'])
+                self.assertEqual(patched_files(work, PATCH_FOLDER, work, game=True), orders['game'])
+                self.assertEqual(check.call_count, 3)
 
 
-class RestoreTests(unittest.TestCase):
+class InstallTests(unittest.TestCase):
+    """The source tree always equals donor plus files, and an unchanged file keeps its time."""
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.pristine, self.runtime = Path(folder.name) / 'pristine', Path(folder.name) / 'runtime'
         for root in (self.pristine, self.runtime):
-            for name in ('kept.cpp', 'sub/dropped.cpp', 'untouched.cpp'):
+            for name in ('kept.cpp', 'sub/dropped.cpp', 'untouched.cpp', 'removed.cpp'):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_text('original ' + name)
-        for name in ('kept.cpp', 'sub/dropped.cpp', 'created.cpp'):
-            (self.runtime / name).write_text('patched')
-        self.time = (self.runtime / 'untouched.cpp').stat().st_mtime_ns
+                (root / name).write_bytes(b'original ' + name.encode())
+        self.first = {'kept.cpp': b'patched', 'sub/dropped.cpp': b'patched', 'created.cpp': b'patched', 'removed.cpp': None}
+        self.assertEqual(self.install(self.first, {}), ['created.cpp', 'kept.cpp', 'removed.cpp', 'sub/dropped.cpp'])
+        for path in self.runtime.rglob('*.cpp'): os.utime(path, ns=(10**18, 10**18))
 
-    def check(self, created):
-        for name in ('kept.cpp', 'sub/dropped.cpp', 'untouched.cpp'):
-            self.assertEqual((self.runtime / name).read_text(), 'original ' + name)
-        self.assertEqual((self.runtime / 'created.cpp').exists(), created)
-        # Unchanged files keep their time, so incremental builds stay incremental.
-        self.assertEqual((self.runtime / 'untouched.cpp').stat().st_mtime_ns, self.time)
+    def install(self, files, previous):
+        return install_files(self.pristine, self.runtime, files, previous)
 
-    def test_files_of_a_dropped_patch_are_restored(self):
-        restore_patched(self.pristine, self.runtime, {'kept.cpp'},
-                        dict(patched=['created.cpp', 'kept.cpp', 'sub/dropped.cpp']))
-        self.check(created=False)
+    def check(self, files, changed):
+        expected = {path.relative_to(self.pristine).as_posix(): path.read_bytes() for path in self.pristine.rglob('*.cpp')}
+        expected.update(files)
+        self.assertEqual({path.relative_to(self.runtime).as_posix(): path.read_bytes() for path in self.runtime.rglob('*.cpp')},
+                         {name: data for name, data in expected.items() if data is not None})
+        self.assertEqual({path.relative_to(self.runtime).as_posix() for path in self.runtime.rglob('*.cpp')
+                          if path.stat().st_mtime_ns != 10**18}, changed)
+
+    def test_same_files_write_nothing(self):
+        self.assertEqual(self.install(self.first, dict(files=list(self.first))), [])
+        self.check(self.first, set())
+
+    def test_only_the_changed_patch_is_written(self):
+        files = {**self.first, 'kept.cpp': b'patched again'}
+        self.assertEqual(self.install(files, dict(files=list(self.first))), ['kept.cpp'])
+        self.check(files, {'kept.cpp'})
+
+    def test_files_of_a_dropped_patch_go_back_to_the_donor(self):
+        files = {'kept.cpp': b'patched'}
+        for key in ('files', 'patched'):  # the second is the list of an older build folder
+            self.install(files, {key: list(self.first)})
+            self.check(files, {'sub/dropped.cpp', 'removed.cpp'})
 
     def test_marker_without_a_file_list_compares_the_whole_tree(self):
-        restore_patched(self.pristine, self.runtime, {'kept.cpp', 'created.cpp'}, dict(patch_key='old'))
-        self.check(created=False)
+        files = {'kept.cpp': b'patched', 'created.cpp': b'patched'}
+        (self.runtime / 'untouched.cpp').write_bytes(b'changed')
+        self.install(files, dict(patch_key='old'))
+        self.check(files, {'sub/dropped.cpp', 'removed.cpp', 'untouched.cpp'})
+
+    def test_a_path_outside_the_tree_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'Unsafe'):
+            self.install({'../outside.cpp': b''}, {})
 
 
 if __name__ == '__main__':

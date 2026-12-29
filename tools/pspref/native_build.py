@@ -62,10 +62,39 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def shared_root():
+    """One folder for all build caches and worktrees of this machine: the pinned
+    donor, FFmpeg, other downloads and compiled objects, each stored by content."""
+    default='G:/Caches/pspllr' if os.name=='nt' and Path('G:/').is_dir() else Path.home()/'.cache/pspllr'
+    return Path(os.environ.get('PSPLLR_SHARED_CACHE',default)).resolve()
+
+
+def donor_source():
+    """The pristine donor export; its checkout is needed only to make it, once per revision."""
+    from native_source import export
+    from upstream_source import checkout, RUNTIME_REVISION
+    shared=shared_root();shared.mkdir(parents=True,exist_ok=True)
+    ready=shared/'upstream-exports'/RUNTIME_REVISION
+    if (ready/'pspllr-export.json').is_file():return ready
+    with cache_lock(shared,'shared.lock'):
+        return export(checkout(shared/'upstream/ppsspp'),shared,RUNTIME_REVISION)
+
+
+def compiler_cache(work):
+    """ccache settings with which any build folder reuses the objects of any other.
+
+    Paths below the build's own folder become relative, and the prefix maps stay
+    out of the key: they map every machine path to a constant, so they name the
+    folder but cannot change the object."""
+    return dict(CCACHE_BASEDIR=work.as_posix(),CCACHE_IGNOREOPTIONS='-ffile-prefix-map=*',
+        CCACHE_DIR=os.environ.get('CCACHE_DIR',str(shared_root()/'objects')),
+        CCACHE_MAXSIZE=os.environ.get('CCACHE_MAXSIZE','20G'))
+
+
 @contextmanager
-def cache_lock(cache):
+def cache_lock(cache,name='build.lock'):
     """Keep consumer source swaps and builds in one shared cache serial."""
-    with (cache/'build.lock').open('a+b') as stream:
+    with (cache/name).open('a+b') as stream:
         if os.name=='nt':
             import msvcrt
             stream.seek(0,2)
@@ -156,8 +185,8 @@ def main():
     p.add_argument('--title',type=Path,help='Game-owned game.toml; omit for PSP Menu')
     p.add_argument('--image',type=Path,help='Original external ISO, read-only')
     p.add_argument('--nand',type=Path,help='Original player NAND/firmware directory, read-only')
-    default_cache='G:/Caches/pspllr' if os.name=='nt' and Path('G:/').is_dir() else Path.home()/'.cache/pspllr'
-    p.add_argument('--cache',type=Path,default=Path(os.environ.get('PSPLLR_BUILD_CACHE',default_cache)))
+    p.add_argument('--cache',type=Path,default=Path(os.environ.get('PSPLLR_BUILD_CACHE',shared_root())),
+        help='Folder for this source tree and its build; what builds have in common lives in PSPLLR_SHARED_CACHE')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
@@ -175,7 +204,6 @@ def main():
     cache=args.cache.resolve();cache.mkdir(parents=True,exist_ok=True)
     temporary=cache/'tmp';temporary.mkdir(exist_ok=True)
     os.environ.update(TEMP=str(temporary),TMP=str(temporary))
-    os.environ.setdefault('CCACHE_DIR',str(cache/'objects'))
     (cache/'logs').mkdir(exist_ok=True)
     os.environ['PSPLLR_BUILD_LOG']=str(cache/'logs'/'build.log')
     started=time.perf_counter();started_utc=datetime.now(timezone.utc).isoformat();success=False
@@ -236,7 +264,7 @@ def build(args,cache):
         stage_imports([output/('psp-runtime-lle'+suffix)],args.toolchain)
         return
     from pspllr_title import load, admit_image, source_file
-    from upstream_source import checkout, RUNTIME_REVISION
+    from upstream_source import RUNTIME_REVISION
     from native_source import materialize
     from guest_generate import generate
     from pspllr_mods import catalog, title_toggles
@@ -261,7 +289,8 @@ def build(args,cache):
         if not args.nand:raise ValueError('Supply the player NAND directory with --nand (PowerShell: -Nand)')
         phase('input admission',admit_image,args.nand/'flash0/vsh/module/vshmain.prx',descriptor)
         coverage=HERE/'coverage/psp-menu.json'
-    upstream=phase('upstream checkout',checkout,cache/'upstream/ppsspp')
+    shared=shared_root()
+    upstream=phase('donor source',donor_source)
     generated,headers,generation=phase('input extraction and guest generation',generate,ENGINE,upstream,cache,args.toolchain,args.jobs,coverage,
         title=args.title,image=args.image,nand=args.nand)
     from pspllr_plans import emit_recipes
@@ -290,31 +319,21 @@ def build(args,cache):
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
-    runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title))
+    runtime=phase('host source',materialize,ENGINE,upstream,shared,work,game=bool(args.title),headers=headers)
     # Bounded translation units: no compiler process holds the whole program.
     import aot_units
-    phase('native unit split',aot_units.install,generated.read_bytes(),runtime)
-    header_marker=work/'title-headers.json'
-    previous=json.loads(header_marker.read_text()) if header_marker.is_file() else []
-    for relative in set(previous)-set(headers):
-        target=runtime/relative
-        if not target.resolve().is_relative_to(runtime.resolve()):raise ValueError('Unsafe old title header')
-        target.unlink(missing_ok=True)
-    for relative,data in headers.items():
-        target=runtime/relative
-        if target.is_absolute() and not target.resolve().is_relative_to(runtime.resolve()):raise ValueError('Unsafe title header')
-        if not target.is_file() or target.read_bytes()!=data:
-            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
-    header_marker.write_text(json.dumps(sorted(headers))+'\n')
-    from native_source import install_owned_sources
-    install_owned_sources(ENGINE,runtime,game=bool(args.title))
-    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs,args.profile) if os.name=='nt' else None
+    phase('native unit split',aot_units.install_file,generated,runtime,work/'native-units.json')
+    def dependencies():
+        with cache_lock(shared,'shared.lock'):return quick_ffmpeg(work/'Source',shared,args.toolchain,args.jobs,args.profile)
+    ffmpeg=phase('FFmpeg',dependencies) if os.name=='nt' else None
     build=work/'build';cmake=tool('cmake',args.toolchain)
-    flags=optimization+' -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
-    flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
+    # ccache names sources relative to the build folder, so map that spelling too. On Windows it
+    # writes backslashes; without a leading slash the donor still finds a file's own name in it.
+    flags=optimization+' -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source -ffile-prefix-map=../Source=pspllr-source'
+    flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache -ffile-prefix-map='+shared.as_posix()+'=/pspllr-cache'
     flags+=' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
-    env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
+    env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(work))
     icon_rc=windows_icon_resource(cache,icon)
     phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
         '-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
@@ -325,6 +344,8 @@ def build(args,cache):
         '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain)),
         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
+        # Two donor libraries would put a second ccache in front of this one.
+        '-DUSE_CCACHE=OFF','-DCCACHE_FOUND=OFF',
         '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
         *(['-DFFMPEG_DIR='+str(ffmpeg)] if ffmpeg else []),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
         '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,

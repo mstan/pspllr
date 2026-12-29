@@ -192,7 +192,7 @@ def main():
     from game_input import Iso
     from image_source import open_image
     from input_generate import build_loader
-    from upstream_source import checkout
+    from native_build import donor_source
     from xmb_aot import donor
     cache = args.cache.resolve()
     engine = Path(__file__).resolve().parents[2]
@@ -202,7 +202,7 @@ def main():
     os.environ.update(TEMP=str(temporary), TMP=str(temporary))
     os.environ.setdefault('PSPLLR_BUILD_LOG', str(cache / 'logs/discovery.log'))
     decoder = donor(Path(__file__).resolve().parent / 'third_party/allegrex-compiler')[0]
-    loader, env = build_loader(engine, checkout(cache / 'upstream/ppsspp'), cache, args.toolchain, args.jobs)
+    loader, env = build_loader(engine, donor_source(), cache, args.toolchain, args.jobs)
     modules, groups, reports = [], [], []
     with open_image(args.image) as source:
         image_sha, iso = source.sha256(), Iso(source)
