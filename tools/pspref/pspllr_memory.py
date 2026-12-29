@@ -4,6 +4,8 @@
 The predicate comes from PPSSPP Core/MemMap.h (GPL-2.0-or-later). Other
 addresses and Media Engine spaces retain the original general validator.
 """
+from pathlib import Path
+
 from xmb_native_leaf import replace_once
 
 POLICY = 'main-ram-code-guard-v1'
@@ -23,9 +25,8 @@ NEW = '''    // This is the original main-space validator's first RAM predicate.
 
 
 def apply(files, root):
-    from xmb_build import git
     files = dict(files)
-    header = files[HEADER].decode() if HEADER in files else git(root, 'show', 'HEAD:' + HEADER) + '\n'
+    header = files[HEADER].decode() if HEADER in files else (Path(root) / HEADER).read_text(encoding='utf-8')
     if header.count(MAIN_DELEGATE) != 1 or header.count(RAM_PREDICATE) != 1:
         raise ValueError('Code guard requires the original main-space and RAM validation predicates')
     files[AOT] = replace_once(files[AOT].decode(), OLD, NEW).encode()

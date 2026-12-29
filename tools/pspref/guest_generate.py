@@ -13,10 +13,14 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
     compiler = Path(__file__).resolve().parent / 'third_party/allegrex-compiler'
     xmb_aot.compiler_files(compiler)
     identity=hashlib.sha256(input_record.read_bytes())
-    import subprocess
-    identity.update(subprocess.check_output(['git','-C',str(engine),'rev-parse','HEAD']))
-    for name in sorted((engine/'tools/pspref').glob('*.py')):
-        identity.update(name.name.encode());identity.update(name.read_bytes())
+    # Everything of the engine that this reads, by content: a commit elsewhere
+    # leaves the program, and with it every compiled object, as it is.
+    from upstream_source import RUNTIME_REVISION
+    identity.update(RUNTIME_REVISION.encode())
+    tools=engine/'tools/pspref'
+    for name in (*sorted(x for x in tools.glob('*.py') if not x.name.endswith('_test.py')),*sorted(x for x in compiler.rglob('*') if x.is_file() and '__pycache__' not in x.parts),
+                 tools/'runtime/Core/MIPS/NativeXmbProfile.h'):
+        identity.update(name.relative_to(tools).as_posix().encode());identity.update(name.read_bytes())
     if title:
         identity.update(Path(title).read_bytes())
         for folder in (Path(title).parent/'tools',Path(title).parent/'src/mods'):
@@ -64,6 +68,9 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
             generated, files = files[xmb_aot.HEADER], {}
     else:
         files = {}
+    import pspllr_outline
+    generated = pspllr_outline.apply(generated)
+    dispatch['rare_paths'] = pspllr_outline.POLICY
     key = hashlib.sha256(generated).hexdigest()
     # Hook bodies may change while the generated instruction source stays
     # identical. Keep their files under the full input identity as well.
