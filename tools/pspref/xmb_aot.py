@@ -424,6 +424,9 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
             '    } else ended=StepIRBlock(block,mips,MIPSOpcode(word),pc);')
         # This marker is filled once the statically compiled instruction set is known.
         generated+='\n// NATIVE_METADATA_CACHE\n'
+    # Whole programs reach hundreds of megabytes: join pieces once instead of
+    # copying the accumulated source for every group or address.
+    bodies=[]
     for group,target in enumerate(targets):
         statements=[];scalar_items=[]
         for index,w in enumerate(target['words']):
@@ -493,7 +496,7 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
             function+=statement
             if j+1==len(statements) or statements[j+1][0]!=pc+4:function+='return result;\n'
         function+='return result;\n}\n'
-        if not pruned:generated+=function
+        if not pruned:bodies.append(function)
         groups.append((group,[pc for pc,_ in statements]))
     if fault_pc is not None and fault_pc not in addresses:raise ValueError('Fault PC is not compiled')
     if predecode and not pruned:
@@ -509,19 +512,19 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
             metadata+=f'scalarLinear[{number}]='+'&&'.join(f'linearCache[{x["slot"]}]' for x in part)+';\n'
         metadata+='metadataReady=true;\n}\n'
         generated=replace_once(generated,'// NATIVE_METADATA_CACHE',metadata)
+    generated+=''.join(bodies)
     generated+='static Result Run(MIPSState *mips,IRBlockState &block,bool checks) {\n'
     if reference:generated+='return {}; // Build-selected original interpreter counterpart.\n'
     if not pruned:
         generated+='if (mips->IsMediaEngine()) return {};\n'
         if predecode:generated+='if (!metadataReady) PrepareMetadata();\n'
         generated+='switch(mips->pc) {\n'
-        for group,pcs in groups:
-            for pc in pcs:generated+=f'case {pc}u:\n'
-            generated+=f'return Group{group}(mips,block,checks);\n'
+        generated+=''.join(''.join(f'case {pc}u:\n' for pc in pcs)+f'return Group{group}(mips,block,checks);\n'
+                           for group,pcs in groups)
         generated+='default:return {};\n}\n'
     generated+='}\n'
     generated+='void Observe(MIPSState *mips,u32 pc,u32 word) {\nif (!observing || mips->IsMediaEngine()) return;\nswitch(pc) {\n'
-    for pc in sorted(addresses):generated+=f'case {pc}u:\n'
+    generated+=''.join(f'case {pc}u:\n' for pc in sorted(addresses))
     generated+='break;\ndefault:return;\n}\n'
     generated+=r'''
     const u32 op=word>>26, rs=(word>>21)&31, rt=(word>>16)&31;
