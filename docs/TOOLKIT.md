@@ -29,6 +29,10 @@ Encrypted EBOOT/PBP inputs require their own supported preparation; `discover`
 does not decrypt or unwrap them. Missing or zero-sized symbols do not authorize
 guessed extents. Relocation pointers inside a function remain block evidence.
 
+A title manifest may omit `hook_producer`; its original code then compiles
+without title hooks. Its repository may have no commit yet; the build record then
+stores no title commit.
+
 `compile` verifies the exact ELF/profile and compiler source identity, freezes
 the inputs and invokes the pinned compiler through the corrected decoder.
 It requires file-backed PSP module information in addition to sized symbols;

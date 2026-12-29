@@ -51,13 +51,17 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         from game_overlay import title_module
         import tomllib
         metadata = tomllib.loads(Path(title).read_text(encoding='utf-8'))
-        producer = title_module(Path(title).parent / metadata['launcher']['hook_producer'])
+        hooks = metadata['launcher'].get('hook_producer')
         files = code_guard({xmb_aot.HEADER: generated}, upstream)
         files['Core/MIPS/NativeXmbProfile.h'] = (
             engine / 'tools/pspref/runtime/Core/MIPS/NativeXmbProfile.h').read_bytes()
         files = apply_instruction_calls(files, summary['compiled_instructions'])
-        files = producer.apply_guest(files[xmb_aot.HEADER])
-        generated = files.pop(xmb_aot.HEADER)
+        if hooks:
+            files = title_module(Path(title).parent / hooks).apply_guest(files[xmb_aot.HEADER])
+            generated = files.pop(xmb_aot.HEADER)
+        else:
+            # A title without declared hooks runs its original code unchanged.
+            generated, files = files[xmb_aot.HEADER], {}
     else:
         files = {}
     key = hashlib.sha256(generated).hexdigest()

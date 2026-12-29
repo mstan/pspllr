@@ -189,6 +189,15 @@ def main():
         (output/'build-timings.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
 
 
+def title_commit(title):
+    """The title's commit; None for the menu or a title repository without commits."""
+    if not title:return None
+    result=subprocess.run(['git','-C',str(title.parent),'rev-parse','--verify','--quiet','HEAD^{commit}'],
+        capture_output=True,text=True)
+    if result.returncode not in (0,1):raise ValueError('Cannot read the title repository: '+result.stderr.strip())
+    return result.stdout.strip() or None
+
+
 def windows_icon_resource(cache,icon):
     """Use a distinct resource per icon so incremental links follow title changes."""
     if icon is None:return ''
@@ -333,7 +342,7 @@ def build(args,cache):
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
         profile=args.profile,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
-        title_commit=(subprocess.check_output(['git','-C',str(args.title.parent),'rev-parse','HEAD'],text=True).strip() if args.title else None),
+        title_commit=title_commit(args.title),
         guest_source_sha256=sha(generated),cache_key=key,generation={k:v for k,v in json.loads(generation.read_text()).items() if k!='input_record'},
         supersampling_supported=supersampling_supported)
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')

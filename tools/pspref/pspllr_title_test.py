@@ -19,7 +19,8 @@ class TitleTests(unittest.TestCase):
         self.assertEqual(value['input'],{k:game['input'][k] for k in ('format','byte_size','sha256')})
         self.assertEqual(value['title'],game['game']['title'])
         self.assertEqual(value['save_namespace'],game['launcher']['save_namespace'])
-        self.assertEqual(value['hook_producer']['sha256'],hashlib.sha256((Path(path).parent/game['launcher']['hook_producer']).read_bytes()).hexdigest())
+        producer=game['launcher'].get('hook_producer')
+        self.assertEqual(value['hook_producer'],producer and dict(path=producer,sha256=hashlib.sha256((Path(path).parent/producer).read_bytes()).hexdigest()))
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'title.json';p.write_text(json.dumps(value),encoding='utf-8')
             self.assertEqual(load(p,value['target']),value)
