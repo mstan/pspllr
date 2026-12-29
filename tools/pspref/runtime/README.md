@@ -22,6 +22,9 @@ shader-translator initialization/shutdown lifetime, including SSAA shaders.
 `0005-debugger-log-broadcast.patch` sends runtime warnings and errors to the existing
 debugger log broadcast from process start when a session has a debugger port;
 sessions without one keep logging off.
+`0008-silent-debugger-server.patch` stops debugger sessions from announcing themselves. The
+donor's web server sent the machine's local address and port to `report.ppsspp.org` at start
+and every nine minutes, a helper for its remote disc sharing.
 
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
