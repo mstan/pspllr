@@ -140,11 +140,13 @@ Coverage guides contain only symbol addresses and compilation extents, with no
 instructions, ROM data or captured RAM. Original ISO/NAND bytes are read-only
 inputs; extracted modules, relocated images and generated C++ stay in the cache.
 `aot_units.py` splits the generated C++ into bounded translation units before
-the build: `NativeXmbAotShardNNN.cpp` hold the compiled groups (about 2 MiB of
-source each, in generated order), `NativeXmbAotShared.h` declares them with the
-shared state and inlined helpers, and `NativeXmbAot.inl` keeps the dispatch,
-tables and single state definitions inside `MIPSTables.cpp`. No compiler process
-needs the whole program, so each stays within the build's per-process limit.
+the build: `NativeXmbAotShardXXXXXXXX.cpp` hold the compiled groups of one guest address
+range (at most about 2 MiB of source), `NativeXmbAotShared.h` declares the shared
+state and inlined helpers, and `NativeXmbAot.inl` keeps the dispatch, tables and
+single state definitions inside `MIPSTables.cpp`. No compiler process needs the
+whole program, so each stays within the build's per-process limit. A shard names
+nothing that depends on the rest of the program, so a change of the guide
+compiles only the shards it touches.
 Compiled loads and stores admit main RAM and, on the main CPU, VRAM and scratchpad:
 the same plain memory and accessors the interpreter uses. Other addresses, unaligned
 accesses and the Media Engine's own memory there go to the counted interpreter.
