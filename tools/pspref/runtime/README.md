@@ -54,6 +54,9 @@ source each, in generated order), `NativeXmbAotShared.h` declares them with the
 shared state and inlined helpers, and `NativeXmbAot.inl` keeps the dispatch,
 tables and single state definitions inside `MIPSTables.cpp`. No compiler process
 needs the whole program, so each stays within the build's per-process limit.
+Compiled loads and stores admit main RAM and, on the main CPU, VRAM and scratchpad:
+the same plain memory and accessors the interpreter uses. Other addresses, unaligned
+accesses and the Media Engine's own memory there go to the counted interpreter.
 Guest instruction guards and transactional mod checks remain active; modified
 instructions use the cached portable IR tier, with a counted interpreter fallback.
 `0004-runtime-mod-plans.patch` connects plan activation and overlays to the
