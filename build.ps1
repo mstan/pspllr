@@ -8,6 +8,7 @@ param(
     [string]$SourceArchive = '',
     [string]$Package = '',
     [string]$Cache = $env:PSPLLR_BUILD_CACHE,
+    [string]$SharedCache = $env:PSPLLR_SHARED_CACHE,
     [string]$Output = 'build/app',
     [string]$Toolchain = 'C:/msys64/mingw64',
     [int]$Jobs = 2
@@ -20,5 +21,6 @@ if ($Nand) { $arguments += @('--nand', $Nand) }
 if ($SourceArchive) { $arguments += @('--source-archive', $SourceArchive) }
 if ($Package) { $arguments += @('--package', $Package) }
 if ($Cache) { $arguments += @('--cache', $Cache) }
+if ($SharedCache) { $arguments += @('--shared-cache', $SharedCache) }
 & python @arguments
 if ($LASTEXITCODE -ne 0) { throw "PSPLLR build failed ($LASTEXITCODE)" }

@@ -24,6 +24,35 @@ class SharedCacheTests(unittest.TestCase):
             os.environ['CCACHE_DIR'] = 'elsewhere'
             self.assertEqual(native_build.compiler_cache(root / 'work')['CCACHE_DIR'], 'elsewhere')
 
+    def test_without_a_setting_the_cache_is_the_users_own(self):
+        with mock.patch.dict(os.environ), tempfile.TemporaryDirectory() as home:
+            os.environ.pop('PSPLLR_SHARED_CACHE', None); os.environ.pop('CCACHE_DIR', None)
+            own = Path(home).resolve() / '.cache/pspllr'
+            # Every drive exists, and none of them is taken.
+            with mock.patch.object(Path, 'home', return_value=Path(home)), mock.patch.object(Path, 'is_dir', return_value=True):
+                self.assertEqual(native_build.shared_root(), own)
+                self.assertEqual(native_build.compiler_cache(own / 'work')['CCACHE_DIR'], str(own / 'objects'))
+                os.environ['PSPLLR_SHARED_CACHE'] = ''
+                self.assertEqual(native_build.shared_root(), own)
+
+    def test_the_argument_names_both_caches(self):
+        def started(*arguments, **settings):
+            seen = {}
+            def build(args, cache): seen.update(cache=cache, shared=native_build.shared_root())
+            with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+                for name in ('PSPLLR_SHARED_CACHE', 'PSPLLR_BUILD_CACHE'): os.environ.pop(name, None)
+                root = Path(folder).resolve(); os.environ.update({k: str(root / v) for k, v in settings.items()})
+                given = [a if a.startswith('-') else str(root / a) for a in arguments]
+                with mock.patch.object(native_build, 'build', build), mock.patch('sys.argv', ['native_build.py', '--output', str(root / 'out'), *given]), \
+                     mock.patch.object(Path, 'home', return_value=root / 'home'), mock.patch('builtins.print'):
+                    native_build.main()
+                return {k: v.relative_to(root).as_posix() for k, v in seen.items()}
+        own = 'home/.cache/pspllr'
+        self.assertEqual(started(), dict(cache=own, shared=own))
+        self.assertEqual(started('--shared-cache', 'a'), dict(cache='a', shared='a'))
+        self.assertEqual(started('--shared-cache', 'a', '--cache', 'b'), dict(cache='b', shared='a'))
+        self.assertEqual(started('--shared-cache', 'a', PSPLLR_SHARED_CACHE='c', PSPLLR_BUILD_CACHE='d'), dict(cache='d', shared='a'))
+
     def test_a_second_folder_reuses_the_objects_of_the_first(self):
         compiler, ccache = shutil.which('g++'), shutil.which('ccache')
         if not compiler or not ccache: self.skipTest('needs g++ and ccache on PATH')
