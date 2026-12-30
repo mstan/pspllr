@@ -28,6 +28,7 @@ FEATURE=LANGUAGE
 LIMIT=64<<20
 CODE=re.compile(r'%[-+0#]*\d*(?:\.\d+)?[a-zA-Z%]|%\d')
 SPACED=re.compile(r'% +\d*[a-zA-Z]')
+COMMAND=re.compile(rb'<[A-Za-z]+[^<>]*>')
 TAG=re.compile(r'<([A-Za-z]+)([^<>]*)>')
 
 
@@ -162,8 +163,31 @@ def text_edits(name,original,source,rows,language):
         old=original[offset:offset+size].decode(encoding[0] if encoding else 'utf-8');new=trim(rows[key],old)
         problems+=[(f'{name}|{key}',why) for why in check(new,old,source['tables'][key.rsplit('|',1)[0]],characters,key)]
         for letter,code in language.get('stand_ins',{}).items():new=new.replace(letter,code)
-        if new!=old:edits.append((offset,size,new.encode('utf-8')))
+        if new==old:continue
+        if key in source.get('parts',{}):
+            try:edits+=part_edits(original,offset,size,new,source['parts'][key])
+            except ValueError as error:problems.append((f'{name}|{key}',str(error)))
+        else:edits.append((offset,size,new.encode('utf-8')))
     return edits,problems
+
+
+def part_edits(original,offset,size,text,parts):
+    """A text the game shows in parts, each by its own byte length and place: [length offset, place offset, start, stop].
+
+    Every part starts with a command, so the same commands in the translation show where it is cut.
+    """
+    number=lambda at:struct.unpack_from('<I',original,at)[0];first=number(parts[0][1]);old=original[offset:offset+size]
+    if parts[0][2]!=offset or parts[-1][3]!=offset+size or any(a[3]!=b[2] for a,b in zip(parts,parts[1:])) or any(
+            number(length)!=stop-start or number(place)-first!=start-offset for length,place,start,stop in parts):raise ValueError('its parts are not where the game has them')
+    # The commands are looked for in bytes: a damaged original part may not be readable text.
+    marks=[m.start() for m in COMMAND.finditer(old)];data=text.encode('utf-8');found=[m for m in COMMAND.finditer(data)]
+    if [m[0] for m in found]!=[m[0] for m in COMMAND.finditer(old)] or any(start-offset not in marks for _,_,start,_ in parts):raise ValueError('other commands than the original, so its parts cannot be told apart')
+    cuts=[found[marks.index(start-offset)].start() for _,_,start,_ in parts]+[len(data)]
+    if cuts[0]:raise ValueError('text before its first part')
+    edits=[];place=first
+    for (length,at,start,stop),a,b in zip(parts,cuts,cuts[1:]):
+        new=data[a:b].rstrip(b' ');edits+=[(length,4,struct.pack('<I',len(new))),(at,4,struct.pack('<I',place)),(start,stop-start,new)];place+=len(new)
+    return edits
 
 
 def settle(original,edits,lengths):
@@ -228,6 +252,7 @@ def compile_language(root,language,image,workers=3):
     """The pack for one language as bytes, or Refused with every broken rule."""
     settings=catalog(root);fields=read(root,'fields.json')['files'];stack=layers(root,language);texts,assets=merge(stack)
     lost=[(name,'no fields for this file') for name in texts if name not in fields]
+    lost+=[(name,'fields this compiler does not know: '+', '.join(sorted(extra))) for name,row in fields.items() if (extra:=set(row)-{'sha256','lengths','tables','fields','parts'})]
     if lost:raise Refused(lost)
     path=settings['archive']['path'].removeprefix('disc0:/');names=sorted({n for n,rows in texts.items() if rows}|set(assets))
     jobs=[(str(image),path,name,fields.get(name),texts.get(name),assets.get(name),{k:v for k,v in stack[0][1].items() if k in ('characters','stand_ins')}) for name in names]

@@ -66,6 +66,30 @@ class CompilerTests(unittest.TestCase):
         for name,original,_ in game.members:
             if name!='a/text.bin':self.assertEqual(unpacked(view,name),original)
 
+    def parted(self,english,spoil=None):
+        """A table of records (name, length, place) before one text shown in three parts, a zero record between them."""
+        parts=['<color000000>一二三','<color000000>四\n五','<color0000FF>六'];sizes=[len(x.encode()) for x in parts];head=12+4*16;places=[head,head+sizes[0],0,head+sum(sizes[:2])];sizes.insert(2,0)
+        body=b'scene'.ljust(8,b'\0')+struct.pack('<I',4)+b''.join(f'PART{i}'.encode().ljust(8,b'\0')+struct.pack('<II',n,p) for i,(n,p) in enumerate(zip(sizes,places)))+''.join(parts).encode()+b'\0';body+=bytes(-len(body)%4)
+        data=struct.pack('<II',7,len(body)//4)+body+TAIL;rows=[[8+12+16*i+8,8+12+16*i+12,8+places[i],8+places[i]+sizes[i]] for i in (0,1,3)]
+        source=dict(tables={'T':dict(separator='\0',cells=40,balloons=True)},fields=[[8+head,sum(sizes),'T|0']],parts={'T|0':rows})
+        if spoil:spoil(rows)
+        edits,problems=localization.text_edits('x',data,source,{'T|0':english},{})
+        if problems:return problems[0][1]
+        made=archive.apply(data,localization.settle(data,edits,[[4,8,8+len(body)]]));count=struct.unpack_from('<I',made,16)[0];base=8
+        self.assertEqual(made[8+struct.unpack_from('<I',made,4)[0]*4:],TAIL)
+        found=[struct.unpack_from('<II',made,20+16*i+8) for i in range(count)];return [made[base+p:base+p+n].decode() for n,p in found if n]
+
+    def test_unknown_fields_are_refused(self):
+        game=self.game();value=json.loads((game.source/'fields.json').read_text('utf-8'));value['files']['a/text.bin']['pieces']={};game.save('fields',value)
+        with self.assertRaisesRegex(localization.Refused,'does not know: pieces'):game.pack()
+
+    def test_a_text_shown_in_parts(self):
+        text='<color000000>One, two  <color000000>\nThree\nfour<color0000FF>...five.'
+        self.assertEqual(self.parted(text),['<color000000>One, two','<color000000>\nThree\nfour','<color0000FF>...five.'])
+        self.assertIn('other commands',self.parted(text.replace('0000FF','FF0000')));self.assertIn('text before',self.parted('  '+text))
+        self.assertIn('not where the game has them',self.parted(text,lambda rows:rows[1].__setitem__(3,rows[1][3]-1)))
+        self.assertIn('not where the game has them',self.parted(text,lambda rows:rows[1].__setitem__(1,rows[0][1])))
+
     def test_a_box_that_scrolls(self):
         rule=dict(separator='\0',cells=40,styles=[dict(keys=['T|1'],cells=20,rows=1,still=8,icon=2)]);old='<iconOK> go'
         why=lambda text,key='T|1':localization.check(text,old,rule,set(),key)

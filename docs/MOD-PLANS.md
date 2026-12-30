@@ -90,6 +90,13 @@ box shows without scrolling. `icon` is the width of a button picture (4 cells).
 Line breaks at the start and end of a text have to match the original, because
 games join texts.
 
+A game can also show one text in parts, each found by its own byte length and
+place. A file's `parts` names those numbers for a text: `[length offset, place
+offset, start, stop]` for every part, in order, covering the whole text. Each part
+starts with a command (`<color000000>`), the translation keeps the same commands
+in the same order, and the compiler writes the new lengths and places. Numbers
+that do not match the original, or other commands, refuse the build.
+
 Mods then lists one feature, Language, on by default, with one choice per catalog
 entry. Off plays the original. Adding a language is one catalog entry and its
 files. A package whose language data is damaged shows a notice and plays the
