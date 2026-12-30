@@ -98,21 +98,22 @@ def merge(stack):
     return {file:{k:v for k,v in rows.items() if v is not None} for file,rows in texts.items()},assets
 
 
-def cells(line):
-    """Width in half-width letters. A button picture counts as four, as the game draws it."""
-    line=TAG.sub(lambda m:'\u25a0\u25a0' if m[1].startswith('icon') else '',line)
+def cells(line,icon=4):
+    """Width in half-width letters. A button picture counts as four, unless its box says otherwise."""
+    line=TAG.sub(lambda m:' '*icon if m[1].startswith('icon') else '',line)
     line=CODE.sub(lambda m:'%' if m[0].endswith('%') else '0'*max(1,int(re.search(r'\d*',m[0][1:].lstrip('-+ 0#'))[0] or 1)),line)
     return sum(1 if ord(c)<128 or 0xff61<=ord(c)<=0xff9f else 2 for c in line)
 
 
-def box(rule,text):
-    """The limits for one text. A table can hold texts for different boxes, told apart by how they start."""
-    return {**rule,**next((style for style in rule.get('styles',()) if text.startswith(style['starts'])),{})}
+def box(rule,text,key=''):
+    """The limits for one text. A table can hold texts for different boxes, told apart by how they start or by key."""
+    ours=lambda style:key in style['keys'] if 'keys' in style else text.startswith(style['starts'])
+    return {**rule,**next((style for style in rule.get('styles',()) if ours(style)),{})}
 
 
-def check(text,original,rule,characters):
+def check(text,original,rule,characters,key=''):
     """Why the game could not show this text in place of the original, if so."""
-    problems=[];rule=box(rule,original)
+    problems=[];rule=box(rule,original,key)
     if not text.strip():problems.append('empty')
     if '\0' in text or any(ord(c)<32 and c!='\n' for c in text):problems.append('control character')
     if rule['separator']!='\0' and rule['separator'] in text and rule['separator'] not in original:
@@ -121,6 +122,10 @@ def check(text,original,rule,characters):
     # Values are filled in by position. A percent sign and one digit is a picture and can stand anywhere.
     codes=lambda s:[c for c in CODE.findall(s) if not c[-1].isdigit()]+sorted(c for c in CODE.findall(s) if c[-1].isdigit())
     if codes(text)!=codes(original):problems.append(f'codes {CODE.findall(text)} for {CODE.findall(original)}')
+    edge=lambda s:(len(s)-len(s.lstrip('\n')),len(s)-len(s.rstrip('\n')))
+    closed=text
+    if rule.get('still') and text.endswith('\n') and not original.endswith('\n'):closed=text[:-1]
+    if edge(closed)!=edge(original):problems.append('other line breaks at its start or end; the game may join it to another text')
     icons=lambda s:sorted(m[0] for m in TAG.finditer(s) if not m[1].startswith('color'))
     if icons(text)!=icons(original):problems.append('different pictures or commands in the line')
     if rule.get('balloons'):
@@ -128,9 +133,12 @@ def check(text,original,rule,characters):
         if count(text)!=count(original):problems.append(f'{count(text)} balloons for {count(original)}')
     lost=sorted({c for c in TAG.sub('',text) if not (32<=ord(c)<127 or c=='\n' or c in characters)})
     if lost:problems.append('no letter in the font for '+' '.join(lost))
+    if rule.get('still'):
+        length=len(TAG.sub(lambda m:' ' if m[1].startswith('icon') else '',text))
+        if length>rule['still'] and '\n' not in text:problems.append(f"{length} letters; the game scrolls it and draws only {rule['still']} at a time, unless a line break closes it")
     if rule['cells']:
         parts=re.sub('<color[0-9A-Fa-f]{6}>','\n',text) if rule.get('balloons') else text
-        wide=max(cells(line) for line in parts.replace('\\n','\n').split('\n'))
+        wide=max(cells(line,rule.get('icon',4)) for line in parts.replace('\\n','\n').split('\n'))
         if wide>rule['cells']:problems.append(f"{wide} cells, {wide-rule['cells']} over the limit")
     if rule.get('rows'):
         rows=lambda s:s.replace('\\n','\n').rstrip('\n').count('\n')+1;room=max(rule['rows'],rows(original))
@@ -138,9 +146,10 @@ def check(text,original,rule,characters):
     return problems
 
 
-def trim(text):
-    """Centred lines count spaces at their end, so none may stay there."""
-    return '\n'.join(line.rstrip(' ') for line in text.split('\n'))
+def trim(text,original=''):
+    """Centred lines count spaces at their end, so none may stay there. A label stays apart from the value the game puts behind it."""
+    joined=text.endswith(' ') and original[-1:] in tuple(':(\uff1a\uff08\u300c\u300e\u3010')
+    return '\n'.join(line.rstrip(' ') for line in text.split('\n'))+(' ' if joined else '')
 
 
 def text_edits(name,original,source,rows,language):
@@ -150,8 +159,8 @@ def text_edits(name,original,source,rows,language):
     for key in sorted(set(rows)-set(known)):problems.append((f'{name}|{key}','no such text in the game'))
     for key,(offset,size,*encoding) in sorted(known.items(),key=lambda item:item[1]):
         if key not in rows:continue
-        old=original[offset:offset+size].decode(encoding[0] if encoding else 'utf-8');new=trim(rows[key])
-        problems+=[(f'{name}|{key}',why) for why in check(new,old,source['tables'][key.rsplit('|',1)[0]],characters)]
+        old=original[offset:offset+size].decode(encoding[0] if encoding else 'utf-8');new=trim(rows[key],old)
+        problems+=[(f'{name}|{key}',why) for why in check(new,old,source['tables'][key.rsplit('|',1)[0]],characters,key)]
         for letter,code in language.get('stand_ins',{}).items():new=new.replace(letter,code)
         if new!=old:edits.append((offset,size,new.encode('utf-8')))
     return edits,problems

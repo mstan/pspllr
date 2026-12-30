@@ -66,12 +66,24 @@ class CompilerTests(unittest.TestCase):
         for name,original,_ in game.members:
             if name!='a/text.bin':self.assertEqual(unpacked(view,name),original)
 
+    def test_a_box_that_scrolls(self):
+        rule=dict(separator='\0',cells=40,styles=[dict(keys=['T|1'],cells=20,rows=1,still=8,icon=2)]);old='<iconOK> go'
+        why=lambda text,key='T|1':localization.check(text,old,rule,set(),key)
+        self.assertEqual(why('<iconOK> run!'),[]);self.assertEqual(why('Now press <iconOK>!\n'),[])
+        self.assertIn('scrolls',why('Now press <iconOK>!')[0]);self.assertIn('over the limit',why('Now press <iconOK> at once!\n')[0])
+        self.assertEqual(why('Now press <iconOK> at once!','T|2'),[]);self.assertIn('start or end',why('Now press <iconOK>!\n','T|2')[0])
+
+    def test_spaces_at_the_end(self):
+        self.assertEqual(localization.trim('One \nTwo ','A\nB'),'One\nTwo')
+        for label in ('A:','\u5024\uff1a','\u5024\u300e'):self.assertEqual(localization.trim('One \nValue: ',label),'One\nValue: ')
+
     def test_refusals(self):
         self.refused({'1':'Got it'},'codes');self.refused({'1':'Got %d'},'codes');self.refused({'4':'Attack'},'codes')
         self.refused({'1':'Got % s'},'codes');self.refused({'1':'Got %s, 50% sure'},'percent sign')
         self.refused({'5':'OK'},'pictures or commands');self.refused({'0':'Hello \u4e16'},'no letter in the font')
         self.refused({'0':'x'*21},'1 over the limit');self.refused({'0':'\t'},'empty');self.refused({'0':'a\tb'},'control character')
         self.refused({'9':'No such line'},'no such text')
+        self.refused({'0':'\nHello'},'start or end');self.refused({'2':'One\nTwo\n'},'start or end')
         self.refused({'0':'a\nb'},'2 rows for 1',rule=dict(rows=1))
         self.refused({'2':'a\nb\nc'},'3 rows for 2',rule=dict(rows=1))
         self.refused({'3':'<color000000>x\ny<color000000>'+'z'*12},'over the limit',rule=dict(styles=[dict(starts='<color000000>',cells=10)]))
