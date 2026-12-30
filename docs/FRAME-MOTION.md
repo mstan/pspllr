@@ -17,8 +17,24 @@ of the title's. Then the pictures whose time comes while the title already runs 
 own among them, and the host runs the title in steps of 250 microseconds to show each at its time. It goes back
 to a shorter delay after 300 pictures that did not need it, and at once when there is no 3D.
 
-The title's speed comes first. Only as many are made as fit in before it has to go on. When that is fewer than
-the display could show, those are spread evenly.
+The title's own pictures are the ones it shows with the feature off, to the last bit. Where the draw engine is
+flushed decides how vertices are rounded, so no flush may hang on the time here: the steps lie inside the same
+sixtieths of a second that the title runs in without them, each of those ends with a flush whether a picture is shown
+or not, and a held picture whose time comes in the middle of a batch is shown with that batch set aside.
+A new host frame also loads the palette again from the title's memory. That too happens where it does without the
+feature, and not when a held picture is shown.
+Drawing or showing a picture leaves the renderer's state to be set anew, and some of what the title's next draw is
+worked out by, its time and its clipping among it, is only worked out again when something is marked for that. So
+these marks are lent to the draw engine for the length of a flush (`Disturbed`, `Lend`, `TakeBack`) and the title's
+own stay as they are without the feature.
+The same goes for what the renderer notes when a picture is shown and when a host frame begins: which image was on
+display, what was drawn since, how old images and textures are. It is noted at the end of each of those sixtieths, and
+not for a held picture (`PspllrTurnEnd`, `PspllrRestoreNotes`).
+
+The title's speed comes first. Only as many are made as nine in ten of the last pictures had time for, and as fit in
+before it has to go on. With everything shown later anyway that may be 0.4 of a field after its own was due. When
+that is fewer than the display could show, those are spread evenly. A picture that is late because the title lost
+time, and those until it has caught up, do not count for the ones after them.
 
 The rules are `retro_presentation/frame_motion.h` of recomp-presentation-core, shared with other
 engines. A picture gets none in front of it when
@@ -57,8 +73,9 @@ and is drawn in its place in the order, under the fades that lie over it.
 It is drawn into images of ours that take the place of the title's meanwhile (`PspllrFrameReplayHW.inl`).
 A title may be far into its next picture by then, and may have made a trail or a glow from its last one. So before
 the first draw of a picture into an image, what is in it is kept; a picture that went on from it or read it gets
-that. Draws that the title's list joins to one another are joined again, and a batch that the host cut short is cut
-short again, as how a batch is rounded hangs on what is in it.
+that. Draws that the title's list joins to one another are joined again, and a batch ends where the title's ended,
+whatever ended it, as how a batch is rounded hangs on what is in it. What the title's draw was clipped by
+goes with it for the same reason.
 
 **Worked out from finished pictures.** The shared shader steps estimate the motion between two finished
 pictures. That is for what cannot be drawn again: curved surfaces, immediate vertices, copies into or out of
@@ -96,9 +113,18 @@ session, so that both can be looked at on one machine, and `"vulkan"`, which no 
 when it was due, how much time was left, the interval, what was decided and why, how many places were
 used, whether they were drawn again and if not why, how many 3D draws there were and how many had a partner,
 how many belonged to something that jumped, how far the scene moved, how often it was copied, what it cost, how
-late the worst place was and how late the title's own picture was, how many there would be with time enough and how
-many fields later everything is shown. The last 8192 are kept. `pspllr.motion.shows` has one row for every picture
+late the worst place was and how late the title's own picture was, how many there would be with time enough, how
+many fields later everything is shown and how many of those this picture needed. The last 8192 are kept. `pspllr.motion.shows` has one row for every picture
 that was shown, the title's and the ones in between: when, and when it was meant to be. The last 16384 are kept.
+
+Everything done for this feature between two draws of the title's stands inside a `Watch`. Developer builds take a
+fingerprint of what the title's draws hang on before and after each: the GE's registers, the marks for what is to be
+worked out again, what was worked out, the batch, the images, the palette, the textures, the GE's time. 24 fields in all.
+`pspllr.motion.state` counts for every place how often it was looked at and how often something was left changed, names
+the first field of the last ones, and has the fingerprint at the end of every sixtieth of a second, kept for the last
+40960 and also with the feature off, so that two runs can be laid beside each other. Nothing may be left changed, and
+the fingerprints with and without the feature are the same. `PSPLLR_NO_STATE_WATCH=1` turns it off where time is
+measured; player builds never look.
 
 Developer builds started with `PSPLLR_PRESENTED_PICTURES=<n>` also keep the last n pictures the
 window showed, and `save` writes them to a folder: `T` the title's, `B` one in between, `R` the title's again,

@@ -215,6 +215,18 @@ int main() {
 	for (uint32_t w = b.draws[2].word; w < b.draws[2].word + b.draws[2].words; ++w) kept = kept || b.words[w] == Op(0x22, 1);
 	CHECK(kept);
 
+	// The host loads the palette again when its frame turns over: what is in its memory by then.
+	t.Begin(); t.Do(Op(0xC4, 1)); ram[0x8000] = 99; t.r.Take(Op(0xC4, 1), 0, false); t.Thing(7, 0, 0, -20);
+	t.r.Finish(a);
+	CHECK(a.palettes.size() == 2 && a.data[a.palettes[0].at] == 77 && a.data[a.palettes[1].at] == 99 && a.palettes[1].word < a.draws[1].word + a.draws[1].words);
+
+	// How the title's draw was clipped goes with it, also when it belongs to the next picture.
+	t.Begin(); t.Thing(8, 0, 0, -20); t.r.Clip(1, {false, true, false}); t.Thing(9, 0, 0, -20); t.r.Clip(2, {true, false, true});
+	t.r.Finish(a);
+	Split(a, 2, b);
+	CHECK(a.draws[0].clip.anew && !a.draws[1].clip.anew && a.draws[1].clip.nearPlane && !a.draws[1].clip.bothPlanes);
+	CHECK(b.draws.size() == 1 && b.draws[0].clip.anew && !b.draws[0].clip.nearPlane && b.draws[0].clip.bothPlanes);
+
 	// What cannot be drawn again says so, for that picture alone.
 	t.Do(Op(5, 0x0404)); t.r.Finish(a);
 	CHECK(a.obstacle);

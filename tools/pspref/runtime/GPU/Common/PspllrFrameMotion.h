@@ -22,6 +22,7 @@ inline GPUCommonHW *hardware = nullptr;  // The renderer, when it is one that dr
 inline PspllrFrameReplay::Recorder *recorder = nullptr;  // Set while pictures are kept to be drawn again.
 inline bool redraws = true;     // Developer builds turn it off to look at the pictures that are worked out instead.
 inline bool replaying = false;  // One is being drawn again: nothing of the title's may change.
+inline bool aside = false;      // One is being shown while the title is at something else: the same.
 
 void Notice(const Batch &batch);
 // A draw of the title that is about to happen. Keeps what it draws over.
@@ -31,17 +32,33 @@ void BeforeDraw(const PspllrFrameReplay::Draw &draw);
 int NextPicture(double due, double rate, uint32_t vblank);
 bool Make(int slot);
 double Cost();                   // How long that takes here.
+double Slack();                  // For so long after the title's is due they may still be made.
 struct Image { Draw::Framebuffer *image = nullptr; int width = 0, height = 0; };  // Without a size: like the title's image.
 Image Shown();                   // What the display copy takes instead of the title's, empty for its own.
 void Presented(double at);       // That one was shown.
 void PresentedTitle(double at);  // The title's own was shown when it was due.
 
-// The title runs in small steps for them.
-extern bool stepping;
+// What is drawn for them, or copied, leaves the renderer's state to be set anew. The title may not notice: some of what
+// is worked out when its next draw comes, the time that takes and whether it is clipped among it, is only worked out
+// again when something is dirty, and would be at another moment without the feature. So the bits are owed, lent to the
+// draw engine while it flushes, and what is left of them taken back.
+extern uint64_t owed, lent;
+void Disturbed(uint64_t title);  // Which bits were dirty before.
+void Lend();
+void TakeBack();
+bool SameTexture();              // The title would not have looked at its texture again for this flush.
+
+// The title runs in small steps for them. `stepped` when one has ended for no other reason and before stepUntil,
+// in guest cycles, where the title would have been stopped without steps.
+extern bool stepping, stepped;
+extern uint64_t stepUntil;
 // The host is about to take what is drawn so far. Which draws become one batch decides how they are rounded, so
 // that has to be known when they are drawn again.
 void Drain();
-bool MidBatch();                 // Better not now.
+void TurnEnd();                  // GPUCommonHW::PspllrTurnEnd,
+void Displayed();                // ::PspllrDisplayed,
+void PaletteAgain();             // ::PspllrPaletteAgain
+void AroundBatch(void (*run)(void *), void *with);  // and ::PspllrAroundBatch.
 // Pictures wait here for their time, in order. Where the wait before the title's is due is too short for the ones
 // before it, the title's own are held too and everything is shown a field or more later, up to one interval of the
 // title's.
@@ -68,6 +85,36 @@ const retro_frame_motion_veil &Veil();  // The flat fades over it.
 bool Engaged();
 void Shutdown();
 
+// Whatever is made, copied or shown for this feature has to leave everything the title's draws hang on as it was. Developer
+// builds watch that: a fingerprint of it by field before and after, and one at the end of every turn of the title's, which
+// can be laid beside that of a run without the feature. Other builds never set `watching`.
+constexpr int StateFieldCount = 24;
+extern const char *const StateFields[StateFieldCount];
+using TitleState = std::array<uint32_t, StateFieldCount>;
+enum Place { PlaceShow, PlaceSceneCopy, PlaceImageCopy, PlaceDecide, PlaceMake, PlaceHoldTitle, PlaceCheck, PlaceCount };
+extern const char *const Places[PlaceCount];
+inline bool watching = false;
+class Watch {
+public:
+	explicit Watch(Place place) : place_(place), on_(watching) { if (on_) Look(before_); }
+	~Watch() { if (on_) Compare(); }
+	Watch(const Watch &) = delete;
+	Watch &operator=(const Watch &) = delete;
+private:
+	static void Look(TitleState &out);
+	void Compare();
+	TitleState before_;
+	Place place_;
+	bool on_;
+};
+struct Leak { uint32_t vblank, fields; uint8_t place, first; };  // The fields that differ as bits, and the first.
+struct Leaks { std::array<Leak, 1024> rows{}; uint64_t count = 0; std::array<uint64_t, PlaceCount> looked{}, differed{}; std::array<uint64_t, StateFieldCount> byField{}; };
+inline Leaks leaks;
+struct Turn { uint32_t vblank; TitleState state; };
+inline std::vector<Turn> turns;  // 40960 of them once anything watches.
+inline uint64_t turnCount = 0;
+void NoteTurn();
+
 // What was decided for every new picture, always kept while the feature is on.
 struct Row {
 	double due = 0, now = 0;
@@ -79,6 +126,7 @@ struct Row {
 	uint8_t obstacle = 0;    // Why not: Obstacles.
 	uint8_t wanted = 0;      // How many there would be with time enough.
 	uint8_t delay = 0;       // Fields that the title's own is shown after it was due.
+	uint8_t need = 0;        // And how many of those this one needed.
 	uint32_t draws = 0, paired = 0, jumped = 0, matchNs = 0;
 	int32_t differ = -1;     // Developer builds: pixels of the title's picture drawn again as it is that are not the same.
 	float step = 0;          // How far the scene moved, in screen widths.

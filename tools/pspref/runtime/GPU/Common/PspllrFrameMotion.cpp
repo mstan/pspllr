@@ -6,6 +6,7 @@
 #include <deque>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <initializer_list>
 #include <iterator>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "Common/GPU/ShaderWriter.h"
 #include "Common/GPU/thin3d.h"
 #include "Common/TimeUtil.h"
+#include "Core/HW/Display.h"
 #include "Core/PspllrMods.h"
 #include "GPU/Common/FramebufferManagerCommon.h"
 #include "GPU/Common/PspllrFrameReplay.h"
@@ -121,6 +123,8 @@ struct State {
 	int behind = 0;              // Pictures in a row that the title had no time left at.
 	int delay = 0, delayNeeded = 0, delayCount = 0;        // Fields, and the most that the last pictures needed.
 	std::array<uint8_t, 60> fits{};  // How many there was time to make for the last pictures.
+	int usual = 255;             // And for nine in ten of them.
+	int catching = 0;            // Pictures for which the title may still be making up for time it lost.
 	uint32_t fitCount = 0;
 };
 State s;
@@ -236,11 +240,19 @@ void Run(Step step, const Picture &out, float phase, std::initializer_list<Draw:
 	s.draw->DrawUP(quad, 4);
 }
 
-void Begin() { s.draw->Invalidate(InvalidationFlags::CACHED_RENDER_STATE); }
-void End() {
-	s.draw->Invalidate(InvalidationFlags::CACHED_RENDER_STATE);
-	gstate_c.Dirty(DIRTY_ALL);
-}
+// Around drawing of ours between two draws of the title's.
+class Aside {
+public:
+	Aside() : dirty_(gstate_c.dirty), image_(Manager()->GetCurrentRenderVFB()) { s.draw->Invalidate(InvalidationFlags::CACHED_RENDER_STATE); }
+	~Aside() {
+		s.draw->Invalidate(InvalidationFlags::CACHED_RENDER_STATE);
+		const bool there = Manager()->PspllrResume(image_, "after motion");
+		Disturbed(there ? dirty_ : dirty_ | DIRTY_FRAMEBUF);
+	}
+private:
+	const uint64_t dirty_;
+	VirtualFramebuffer *const image_;
+};
 
 bool SizeImages() {
 	const int tile = retro_frame_motion_tile(s.h), gw = retro_frame_motion_grid(s.w, tile), gh = retro_frame_motion_grid(s.h, tile);
@@ -289,9 +301,13 @@ void Notice(const Batch &batch) {
 	int w, h;
 	VisibleSize(*image, w, h);
 	if (w <= 0 || h <= 0 || image->fbo->MultiSampleLevel() > 0 || !t.copy.Size(s.draw, w, h, "motion scene")) { t.drawn.Lost(); return; }
+	const Watch watch(PlaceSceneCopy);
+	// This is in the middle of a flush, which needs them at once.
+	const uint64_t before = gstate_c.dirty;
 	s.draw->CopyFramebufferImage(image->fbo, 0, 0, 0, 0, t.copy.image, 0, 0, 0, 0, w, h, 1, Draw::Aspect::COLOR_BIT, "motion scene");
 	manager->RebindFramebuffer("after motion scene");
-	gstate_c.Dirty(DIRTY_ALL);
+	Disturbed(before & ~lent);
+	Lend();
 }
 
 static void CopyImage(Draw::Framebuffer *from, Draw::Framebuffer *to, int w, int h) {
@@ -351,11 +367,13 @@ void BeforeDraw(const PspllrFrameReplay::Draw &d) {
 		}
 		copy->serial = 0;
 		if (!Have(copy->image, spare)) continue;
+		const Watch watch(PlaceImageCopy);
 		gpu->Flush();
+		const uint64_t before = gstate_c.dirty;
 		CopyImage(v->fbo, copy->image, spare.w, spare.h);
 		copy->serial = d.serial;
 		Manager()->RebindFramebuffer("after motion copy");
-		gstate_c.Dirty(DIRTY_ALL);
+		Disturbed(before);
 	}
 }
 
@@ -427,6 +445,7 @@ static uint8_t Number(const char *obstacle) {
 }
 
 int NextPicture(double due, double rate, uint32_t vblank) {
+	const Watch watch(PlaceDecide);
 	const double now = time_now_d();
 	const uint32_t fields = vblank - s.lastVblank;
 	auto *manager = Manager();
@@ -462,13 +481,14 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 		if (!usable) obstacle = NoMemory;
 	}
 	s.split = false;
+	std::optional<Aside> aside;
 	if (usable) {
 		s.now = 1 - s.now;
 		// Something of the scene came after the last copy: the finished picture is the scene.
 		const bool split = t->drawn.Split();
 		int fullW = w, fullH = h;
 		if (!split) s.draw->GetFramebufferDimensions(image->fbo, &fullW, &fullH);
-		Begin();
+		aside.emplace();
 		Run(Levels, s.levels[s.now], 0, {split ? t->copy.image : image->fbo}, (float)w / fullW, (float)h / fullH);
 		row.split = s.split = split;
 		if (split) s.veil = t->drawn.Veil();
@@ -491,21 +511,27 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 	if (!usable) s.delay = s.delayNeeded = 0;
 	if (most) {
 		// The title's speed comes first: no more than fit in before it has to go on. Fewer are spread evenly.
-		const int fit = std::clamp((int)((due - now) / picture.margin), 0, most);
+		const int time = std::clamp((int)((due + Slack() - now) / picture.margin), 0, 255), fit = std::min(time, most);
 		// A title that cannot keep up is not held back by us.
 		if (fit) s.behind = 0;
 		else if (++s.behind >= 30) s.delay = s.delayNeeded = 0;
-		s.fits[s.fitCount++ % s.fits.size()] = (uint8_t)std::max(fit, 1);
+		// One that has just lost time says nothing about this host until it has caught up.
+		if (!fit) s.catching = 30;
+		else if (fit >= std::min(s.usual, most)) s.catching = 0;
+		else if (s.catching) --s.catching;
+		if (!s.catching) s.fits[s.fitCount++ % s.fits.size()] = (uint8_t)time;
 		// As many as nine in ten of the last pictures had time for. A single slow one only has fewer itself.
 		auto fits = s.fits;
 		const auto known = std::min<size_t>(s.fitCount, fits.size()), tenth = known / 10;
 		std::nth_element(fits.begin(), fits.begin() + tenth, fits.begin() + known);
-		const int count = std::min<int>(fits[tenth], fit);
+		if (known) s.usual = fits[tenth];
+		const int count = std::min(s.usual, fit);
 		const double wanted = count == most ? rate : (count + 1) / (fields * Field), from = std::max(now, s.lastAt);
 		int need = 0;
 		if (!count) { s.count = 0; reason = RETRO_FRAME_MOTION_LATE; }
 		else while (plan(need, wanted, from) < count && need < (int)fields) ++need;
 		// More at once, less only after a while: each change is a small hitch.
+		row.need = (uint8_t)need;
 		s.delayNeeded = std::max(s.delayNeeded, need);
 		if (need > s.delay) s.delay = need;
 		else if (++s.delayCount >= 300) { s.delay = s.delayNeeded; s.delayNeeded = s.delayCount = 0; }
@@ -534,7 +560,7 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 		Run(Agree, s.agree, 0, {before, after, s.search.image});
 		Run(Smooth, s.flow, 0, {s.agree.image, s.search.image});
 	}
-	if (usable) End();
+	aside.reset();
 	// The next one needs 3D of its own.
 	if (t) t->drawn.Fresh();
 	s.lastDue = due;
@@ -549,6 +575,8 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 }
 
 double Cost() { return s.cost; }
+// While its own is shown later anyway the title can make up for a little: it is ahead of the time most of a field.
+double Slack() { return s.delay ? Field * 0.4 : 0.0; }
 
 // The title's draws once more, into images of ours.
 static bool Redraw(float phase) {
@@ -571,9 +599,9 @@ static bool Redraw(float phase) {
 		return nullptr;
 	});
 	s.redrawn = nullptr;
+	const Aside aside;
 	if (good) {
 		for (auto &w : swaps) w.image->fbo = place(w);
-		Begin();
 		// Where the title drew last may be where this picture begins, and is not bound again then.
 		manager->RebindFramebuffer("motion drawn again");
 		hardware->PspllrReplay(s.pictures[0], now, s.pairs, phase);
@@ -591,8 +619,6 @@ static bool Redraw(float phase) {
 		*w.image = w.kept;
 	}
 	for (size_t i = s.spares.size(); i-- > 0;) if (s.clock - s.spares[i].used > 100000) { DropSpare(s.spares[i]); s.spares.erase(s.spares.begin() + i); }
-	manager->RebindFramebuffer("after motion drawn again");
-	End();
 	return s.redrawn != nullptr;
 }
 
@@ -601,14 +627,14 @@ bool Make(int slot) {
 	// The renderer may have let go of its images since the last one.
 	const auto &images = Manager()->GetVFBs();
 	if (std::find(images.begin(), images.end(), s.display) == images.end() || !s.display->fbo) return false;
+	const Watch watch(PlaceMake);
 	const double begin = time_now_d();
 	if (s.redraw) {
 		if (!Redraw(s.slots[slot].phase)) return false;
 	} else {
-	Begin();
+	const Aside aside;
 	Run(Warp, s.warped, s.slots[slot].phase, {s.levels[1 - s.now].image, s.levels[s.now].image, s.flow.image});
 	Run(Finish, s.result, s.slots[slot].phase, {s.warped.image, s.levels[s.now].image, s.display->fbo});
-	End();
 	}
 	s.making = true;
 	const double took = time_now_d() - begin;
@@ -622,10 +648,69 @@ Image Shown() {
 	return s.showing ? s.showing->image : Image{};
 }
 
-void Drain() { if (recorder && hardware && hardware->PspllrPending()) recorder->Split(); }
-bool MidBatch() { return hardware && hardware->PspllrMidBatch(); }
+uint64_t owed = 0, lent = 0;
+// The draw engine sets no framebuffer, and the products of the matrices do not hang on the renderer.
+constexpr uint64_t Lendable = DIRTY_ALL & ~(uint64_t)(DIRTY_FRAMEBUF | DIRTY_WORLD_VIEW_PROJ_MATRIX | DIRTY_VIEW_PROJ_MATRIX | DIRTY_CULL_MATRIX);
+constexpr uint64_t TextureBits = DIRTY_TEXTURE_IMAGE | DIRTY_TEXTURE_PARAMS;
+void Disturbed(uint64_t title) {
+	owed |= Lendable;
+	gstate_c.dirty = title;
+}
+void Lend() {
+	TakeBack();
+	lent = owed & ~gstate_c.dirty;
+	owed = 0;
+	gstate_c.dirty |= lent;
+}
+void TakeBack() {
+	owed |= gstate_c.dirty & lent;
+	gstate_c.dirty &= ~lent;
+	lent = 0;
+}
+bool SameTexture() { return (lent & TextureBits) == TextureBits; }
 
-bool stepping = false;
+void Drain() { if (recorder && hardware && hardware->PspllrPending()) recorder->Split(); }
+void TurnEnd() {
+	Drain();
+	if (hardware) hardware->PspllrTurnEnd();
+}
+void Displayed() { if (hardware) hardware->PspllrDisplayed(); }
+void PaletteAgain() { if (hardware) hardware->PspllrPaletteAgain(); }
+void AroundBatch(void (*run)(void *), void *with) {
+	const Watch watch(PlaceShow);
+	if (hardware) hardware->PspllrAroundBatch(run, with);
+	else run(with);
+}
+
+const char *const Places[PlaceCount] = {"a held picture shown", "the scene copied", "an image copied", "a new picture decided on",
+	"one in between made", "the title's own held", "the title's own drawn again to compare"};
+void Watch::Look(TitleState &out) {
+	out = {};
+	if (hardware) hardware->PspllrFingerprint(out);
+}
+void Watch::Compare() {
+	TitleState after;
+	Look(after);
+	++leaks.looked[place_];
+	uint32_t fields = 0;
+	for (int i = 0; i < StateFieldCount; ++i) if (before_[i] != after[i]) { fields |= 1u << i; ++leaks.byField[i]; }
+	if (!fields) return;
+	++leaks.differed[place_];
+	uint8_t first = 0;
+	while (!(fields >> first & 1)) ++first;
+	leaks.rows[leaks.count++ % leaks.rows.size()] = {(uint32_t)__DisplayGetNumVblanks(), fields, (uint8_t)place_, first};
+}
+void NoteTurn() {
+	if (!watching || !hardware) return;
+	if (turns.empty()) turns.resize(40960);
+	Turn &turn = turns[turnCount++ % turns.size()];
+	turn.vblank = (uint32_t)__DisplayGetNumVblanks();
+	turn.state = {};
+	hardware->PspllrFingerprint(turn.state);
+}
+
+bool stepping = false, stepped = false;
+uint64_t stepUntil = 0;
 double nextAt = 0;
 bool Due() { return time_now_d() >= nextAt; }
 void (*showNext)() = nullptr;
@@ -685,6 +770,8 @@ void Hold(int slot) {
 
 bool HoldTitle() {
 	if (!s.usable || !s.delay || !s.display || !s.display->fbo) return false;
+	const Watch watch(PlaceHoldTitle);
+	const Aside aside;
 	Held held = Take(s.display->renderWidth, s.display->renderHeight, true);
 	if (!held.image.image) return false;
 	s.draw->CopyFramebufferImage(s.display->fbo, 0, 0, 0, 0, held.image.image, 0, 0, 0, 0, held.w, held.h, 1, Draw::Aspect::COLOR_BIT, "motion held");
@@ -709,6 +796,7 @@ Image Scene() {
 }
 
 Image Again() {
+	const Watch watch(PlaceCheck);
 	if (!s.redraw || !s.display || !s.display->fbo || !Redraw(1.0f)) return {};
 	Image image{s.redrawn};
 	VisibleSize(*s.display, image.width, image.height);

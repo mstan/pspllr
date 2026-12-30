@@ -12,6 +12,10 @@
 
 namespace PspllrMotionHost {
 inline int lastFlips = -1, repeats = 0;
+#if PSPLLR_REVIEW
+// Also without the feature, to have something to compare with. Off where time is measured.
+inline const bool watched = PspllrFrameMotion::watching = std::getenv("PSPLLR_NO_STATE_WATCH") == nullptr;
+#endif
 
 // The title has shown a new picture since the last call.
 inline bool NewPicture() {
@@ -43,6 +47,9 @@ inline double Rate() {
 // at the start. They are written when the debugger asks (pspllr.motion.pictures).
 struct Kept { char kind; float phase; u32 vblank; double at; u32 width, height; std::vector<u32> pixels; retro_frame_motion_veil veil; };
 inline std::deque<Kept> kept;
+// And of every presented picture its hash, to compare whole runs.
+struct Digest { u32 vblank; char kind; u64 hash; };
+inline std::vector<Digest> digests;
 inline size_t Capacity() {
 #if PSPLLR_REVIEW
 	static const size_t capacity = [] {
@@ -57,6 +64,8 @@ inline size_t Capacity() {
 inline int Save(const char *folder) {
 	std::ofstream index(std::string(folder) + "/presented.csv", std::ios::binary);
 	index << "file,kind,phase,vblank,at,red,green,blue,left\n";
+	std::ofstream all(std::string(folder) + "/digests.csv", std::ios::binary);
+	for (const auto &d : digests) all << d.vblank << ',' << d.kind << ',' << d.hash << '\n';
 	int n = 0;
 	for (const auto &picture : kept) {
 		char name[64];
@@ -85,6 +94,9 @@ inline bool Read(Draw::DrawContext *draw, Draw::Framebuffer *image, int width, i
 	Kept picture{kind, phase, vblank ? vblank : (u32)__DisplayGetNumVblanks(), time_now_d(), (u32)width, (u32)height, {}, PspllrFrameMotion::Veil()};
 	picture.pixels = TranslateDebugBufferToCompare(&output, picture.width, picture.height);
 	if (picture.pixels.size() != size_t(width) * height) return false;
+	u64 hash = size_t(width) << 32 | u32(height);
+	for (const u32 pixel : picture.pixels) hash = (hash ^ (pixel & 0x00FFFFFF)) * 0x100000001B3ull;
+	digests.push_back({picture.vblank, kind, hash});
 	if (kept.size() >= Capacity()) kept.pop_front();
 	kept.push_back(std::move(picture));
 	return true;
@@ -128,11 +140,7 @@ inline void Put(Draw::DrawContext *draw, char kind, float phase, double at, u32 
 	using namespace Draw;
 	const auto &layout = g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape);
 	const bool dirty = gpu->CurFramebufferDirty();
-	// The title may be drawing its next picture into what is on display. That one is still to be noticed.
-	auto *display = gpu->GetFramebufferManagerCommon()->GetDisplayVFB();
-	const bool drawn = display && display->dirtyAfterDisplay, reallyDrawn = display && display->reallyDirtyAfterDisplay;
 	gpu->PrepareCopyDisplayToOutput(layout);
-	if (display) { display->dirtyAfterDisplay = drawn; display->reallyDirtyAfterDisplay = reallyDrawn; }
 	draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR between");
 	gpu->CopyDisplayToOutput(layout);
 	Keep(draw, kind, phase, vblank);
@@ -150,40 +158,49 @@ inline void Put(Draw::DrawContext *draw, char kind, float phase, double at, u32 
 	gpu->BeginHostFrame(layout);
 	gpu->SetCurFramebufferDirty(dirty);
 }
+// The title may be anywhere in its picture. Its list may have stopped in the middle of a batch: where a batch ends
+// decides how it is rounded, and that may not hang on the time here, so it is left as it is.
 inline void PutHeld(Draw::DrawContext *draw) {
-	const auto held = *PspllrFrameMotion::Next();
-	PspllrFrameMotion::ShowHeld();
-	Put(draw, held.title ? 'T' : 'B', held.phase, held.at, held.vblank);
-	PspllrFrameMotion::Release();
+	PspllrFrameMotion::AroundBatch([](void *draw) {
+		const auto held = *PspllrFrameMotion::Next();
+		PspllrFrameMotion::ShowHeld();
+		Put((Draw::DrawContext *)draw, held.title ? 'T' : 'B', held.phase, held.at, held.vblank);
+		PspllrFrameMotion::Release();
+	}, draw);
 }
 // Between two time slices of the title: shows the held picture whose time has come.
 inline void Pump(Draw::DrawContext *draw) {
 	const double now = time_now_d() + 0.0002;
 	const auto *held = PspllrFrameMotion::Next();
-	if (!held || held->at > now) return;
-	// The list asks by itself where it leaves nothing to draw. That comes soon.
-	if (PspllrFrameMotion::MidBatch() && held->at > now - 0.002) return;
-	PspllrFrameMotion::Drain();
-	gpu->FlushPendingDrawing();
-	gpu->Flush();
-	// It may have been shown in the middle of that.
-	if (PspllrFrameMotion::Next() == held) PutHeld(draw);
+	if (held && held->at <= now) PutHeld(draw);
 }
 inline Draw::DrawContext *showOn = nullptr;
-// Runs the title in small steps while pictures wait for their time.
+// The next turn of the title's in small steps while pictures wait for their time. It ends where it would have: what
+// the title drew is taken there. The host's own step after this one finds it ended.
 inline void RunWithHeld(Draw::DrawContext *draw) {
-	while (PspllrFrameMotion::Next() && coreState == CORE_RUNNING_CPU) {
-		PspllrPathReport::frameRecord.Stage(1);
-		const int field = __DisplayGetNumVblanks(), flips = gpuStats.totals.numFlips;
+	if (coreState != CORE_RUNNING_CPU) return;
+	const u64 end = CoreTiming::GetTicks(currentMIPS) + usToCycles(1000000 / 60), step = usToCycles(250);
+	PspllrPathReport::frameRecord.Stage(1);
+	PspllrFrameMotion::stepUntil = end;
+	while (true) {
+		const u64 now = CoreTiming::GetTicks(currentMIPS);
+		const int left = end > now ? (int)(end - now) : 0;
+		if (!PspllrFrameMotion::Next() || (u64)left <= step) {
+			PSP_RunLoopFor(left);
+			break;
+		}
 		PspllrFrameMotion::stepping = true;
-		PSP_RunLoopFor((int)usToCycles(250));
+		PspllrFrameMotion::stepped = false;
+		PSP_RunLoopFor((int)step);
 		PspllrFrameMotion::stepping = false;
+		// Anything else that ended it ends the whole.
+		if (!PspllrFrameMotion::stepped || coreState != CORE_NEXTFRAME) break;
+		coreState = CORE_RUNNING_CPU;
 		PspllrPathReport::frameRecord.Stage(0);
-		if (coreState != CORE_RUNNING_CPU && coreState != CORE_NEXTFRAME) return;
 		Pump(draw);
-		// A step ends as a frame does. Only a field or a picture of the title's is one.
-		if (field == __DisplayGetNumVblanks() && flips == gpuStats.totals.numFlips) coreState = CORE_RUNNING_CPU;
+		PspllrPathReport::frameRecord.Stage(1);
 	}
+	PspllrPathReport::frameRecord.Stage(0);
 }
 // Shows the held pictures up to a time, each when it is due.
 inline void Wait(Draw::DrawContext *draw, double until) {
@@ -202,7 +219,7 @@ inline bool ShowBetween(Draw::DrawContext *draw) {
 		// One whose time comes before the next is made goes first.
 		if (const auto *held = PspllrFrameMotion::Next(); held && held->at < time_now_d() + PspllrFrameMotion::Cost()) PutHeld(draw);
 		// The title has to go on. What there is no time for is left out.
-		if (due > 0 && time_now_d() > due) break;
+		if (due > 0 && time_now_d() > due + PspllrFrameMotion::Slack()) break;
 		if (!PspllrFrameMotion::Make(i)) break;
 		gpu->SetCurFramebufferDirty(dirty);
 		PspllrFrameMotion::Hold(i);
@@ -213,6 +230,7 @@ inline bool ShowBetween(Draw::DrawContext *draw) {
 	// Without a delay nothing goes behind the title's own.
 	if (!held) while (PspllrFrameMotion::Next()) { PspllrFrameMotion::ShowHeld(); PspllrFrameMotion::Release(); }
 	gpu->SetCurFramebufferDirty(dirty);
+	if (held) PspllrFrameMotion::Displayed();
 	return held;
 }
 }  // namespace PspllrMotionHost

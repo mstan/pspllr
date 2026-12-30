@@ -6,6 +6,12 @@
 #include <memory>
 #include "Core/MemMap.h"
 #include "Core/PspllrWideScene.h"
+#ifndef XXH_STATIC_LINKING_ONLY
+#define XXH_STATIC_LINKING_ONLY  // The size of a running hash.
+#endif
+#include "ext/xxhash.h"
+#include "Core/CoreTiming.h"
+#include "Core/MIPS/MIPS.h"
 #include "GPU/Common/PspllrFrameMotion.h"
 #include "GPU/Common/PspllrFrameReplay.h"
 
@@ -67,6 +73,11 @@ void GPUCommonHW::PspllrRecordRunLoop(DisplayList &list) {
 	}
 	auto &recorder = *PspllrFrameMotion::recorder;
 	PspllrSyncRecorder(recorder);
+	// Which draws become one batch decides how they are rounded, so every end of one is told, whatever ended it: a
+	// matrix that was changed and changed back, the end of a list, or the console's own programs between two lists.
+	// Only a draw ends one by itself again.
+	static bool left = false;
+	if (left && !PspllrPending()) recorder.Split();
 	int dc = downcount;
 	for (; dc > 0; --dc) {
 		const u32 pc = list.pc;
@@ -75,8 +86,9 @@ void GPUCommonHW::PspllrRecordRunLoop(DisplayList &list) {
 		const CommandInfo &info = cmdInfo_[cmd];
 		const u32 diff = op ^ gstate.cmdmem[cmd];
 		const bool shallow = cmd == GE_CMD_CALL && list.HardwareCallDepth() < 2;
+		const bool pending = cmd != GE_CMD_PRIM && PspllrPending();
+		const size_t known = recorder.Now().draws.size();
 		if (cmd == GE_CMD_PRIM) {
-			const size_t known = recorder.Now().draws.size();
 			recorder.Take(op, pc, false);
 			if (recorder.Now().draws.size() > known) PspllrFrameMotion::BeforeDraw(recorder.Now().draws.back());
 		}
@@ -88,6 +100,7 @@ void GPUCommonHW::PspllrRecordRunLoop(DisplayList &list) {
 		}
 		gstate.cmdmem[cmd] = op;
 		pspllrExtended_.clear();
+		const bool clipAnew = gstate_c.IsDirty(DIRTY_CULL_MATRIX);
 		if ((info.flags & FLAG_EXECUTE) || (diff && (info.flags & FLAG_EXECUTEONCHANGE))) {
 			downcount = dc;
 			(this->*info.func)(op, diff);
@@ -120,15 +133,143 @@ void GPUCommonHW::PspllrRecordRunLoop(DisplayList &list) {
 				for (const auto &run : pspllrExtended_) extends |= next - run.pc < (u32)run.count * 4;
 				recorder.Take(*(const u32_le *)(Memory::base + next), next, true, extends);
 			}
+			if (cmd == GE_CMD_PRIM) recorder.Clip(known, {clipAnew, gstate_c.viewportNearPlaneMatchesOutput, gstate_c.viewportZPlanesOnClipPlanes});
 			break;
 		}
+		if (pending && !PspllrPending()) recorder.Split();
 		list.pc += 4;
 	}
 	downcount = 0;
+	left = PspllrPending();
 }
 
 bool GPUCommonHW::PspllrPending() const { return drawEngineCommon_->PspllrPending(); }
-bool GPUCommonHW::PspllrMidBatch() const { return PspllrPending() && !dlQueue.empty(); }
+
+void GPUCommonHW::PspllrPaletteAgain() {
+	if (!PspllrFrameMotion::recorder) return;
+	PspllrSyncRecorder(*PspllrFrameMotion::recorder);
+	PspllrFrameMotion::recorder->Take(gstate.cmdmem[GE_CMD_LOADCLUT], 0, false);
+}
+
+void GPUCommonHW::PspllrDisplayed() {
+	framebufferManager_->PspllrTurnEnd(curFramebufferDirty_);
+	curFramebufferDirty_ = false;
+}
+
+void GPUCommonHW::PspllrTurnEnd() {
+	drawEngineCommon_->FlushQueuedDepth();
+	drawEngineCommon_->Flush();
+	PspllrDisplayed();
+	ReapplyGfxState();
+	gstate_c.Dirty(DIRTY_ALL);
+	textureCache_->PspllrTurnEnd();
+	PspllrPaletteAgain();
+}
+
+void GPUCommonHW::PspllrAroundBatch(void (*run)(void *), void *with) {
+	const auto aside = drawEngineCommon_->PspllrSetAside();
+	const auto palette = std::make_unique<TextureCacheCommon::PspllrPalette>();
+	textureCache_->PspllrKeepPalette(*palette);
+	const auto keptCache = std::make_unique<GPUStateCache>(gstate_c);
+	VirtualFramebuffer *const image = framebufferManager_->GetCurrentRenderVFB();
+	const auto notes = framebufferManager_->PspllrKeepNotes();
+	PspllrFrameMotion::aside = true;
+	run(with);
+	PspllrFrameMotion::aside = false;
+	framebufferManager_->PspllrRestoreNotes(notes);
+	textureCache_->PspllrRestorePalette(*palette);
+	// A new host frame applies the registers again, which overwrites some of what was worked out since. When the settings
+	// have changed with it, all of that is worked out anew.
+	const bool same = gstate_c.GetUseFlags() == keptCache->GetUseFlags();
+	if (same) gstate_c = *keptCache;
+	const bool there = framebufferManager_->PspllrResume(image, "after motion shown");
+	if (aside.verts || aside.inds) {
+		if (!there) {
+			bool changed;
+			framebufferManager_->SetRenderFrameBuffer(true, gstate_c.skipDrawReason, &changed);
+		}
+		drawEngineCommon_->PspllrPutBack(aside);
+	}
+	PspllrFrameMotion::Disturbed(same ? (there ? keptCache->dirty : keptCache->dirty | DIRTY_FRAMEBUF) : DIRTY_ALL);
+}
+
+const char *const PspllrFrameMotion::StateFields[StateFieldCount] = {"GE registers", "vertex, index and offset address",
+	"renewal marks", "matrix products and clipping", "worked out settings", "worked out texture", "texture sync", "batch counts",
+	"batch draws", "batch vertices", "image drawn into", "images: place and size", "images: drawn since shown", "images: ages",
+	"images: uses", "image on display", "palette", "entries of the texture", "all textures", "time of a vertex", "GE time",
+	"lists", "flips", "console clock"};
+
+struct PspllrFrameState {
+	class Hash {
+	public:
+		Hash() { XXH32_reset(&state_, 0); }
+		Hash &Bytes(const void *data, size_t bytes) { if (bytes) XXH32_update(&state_, data, bytes); return *this; }
+		template <class... T> Hash &Of(const T &...values) { (Bytes(&values, sizeof(values)), ...); return *this; }
+		operator uint32_t() const { return XXH32_digest(&state_); }
+	private:
+		XXH32_state_t state_;
+	};
+	static void Take(GPUCommonHW &gpu, PspllrFrameMotion::TitleState &out) {
+		const GPUStateCache &c = gstate_c;
+		int n = 0;
+		const auto put = [&](uint32_t value) { out[n++] = value; };
+		put(Hash().Bytes(gstate.cmdmem, sizeof(gstate.cmdmem)).Bytes(gstate.worldMatrix, sizeof(gstate.worldMatrix)).Bytes(gstate.viewMatrix, sizeof(gstate.viewMatrix))
+			.Bytes(gstate.projMatrix, sizeof(gstate.projMatrix)).Bytes(gstate.tgenMatrix, sizeof(gstate.tgenMatrix)).Bytes(gstate.boneMatrix, sizeof(gstate.boneMatrix)));
+		put(Hash().Of(c.vertexAddr, c.indexAddr, c.offsetAddr));
+		put(Hash().Of(c.dirty & ~PspllrFrameMotion::lent));
+		put(Hash().Of(c.viewproj, c.worldviewproj, c.cullMatrix, c.viewportNearPlaneMatchesOutput, c.viewportZPlanesOnClipPlanes));
+		put(Hash().Of(c.skipDrawReason, c.framebufFormat, c.blueToAlpha, c.dstSquared, c.GetUseFlags(), c.morphWeights, c.submitType, c.usingDepth, c.clearingDepth));
+		put(Hash().Of(c.curTextureWidth, c.curTextureHeight, c.actualTextureHeight, c.curTextureXOffset, c.curTextureYOffset, c.curTextureIs3D, c.textureSolidAlpha,
+			c.needShaderTexClamp, c.textureIsArray, c.textureIsFramebuffer, c.textureIsVideo, c.videoRows, c.videoColumns, c.shaderDepalMode, c.depalTextureFormat));
+		put(Hash().Of(c.textureSyncTimeDomain));
+		const DrawEngineCommon &e = *gpu.drawEngineCommon_;
+		put(Hash().Of(e.numDrawVerts_, e.numDrawInds_, e.vertexCountInDrawCalls_, e.expandedVertsInDrawCalls_, e.numVertsToDecode_, e.decodeVertsCounter_, e.decodeIndsCounter_,
+			e.seenPrims_, e.anyCCWOrIndexed_, e.clipInfoFlags_, e.lastVType_, e.prevPrim_, e.numDecodedVerts_));
+		Hash draws;
+		for (int i = 0; i < e.numDrawVerts_; ++i) {
+			const auto &d = e.drawVerts_[i];
+			draws.Of(d.verts, d.uvScale, d.vertexCount, d.indexLowerBound, d.indexUpperBound, d.predecoded);
+		}
+		for (int i = 0; i < e.numDrawInds_; ++i) {
+			const auto &d = e.drawInds_[i];
+			draws.Of(d.inds, d.vertexCount, d.vertDecodeIndex, d.indexType, d.prim, d.clockwise, d.offset);
+		}
+		put(draws);
+		put(Hash().Of(c.vertexFullAlpha, c.vertBounds.minU, c.vertBounds.minV, c.vertBounds.maxU, c.vertBounds.maxV)
+			.Bytes(e.decoded_, e.dec_ && e.numDrawVerts_ ? (size_t)e.numDecodedVerts_ * e.dec_->GetDecVtxFmt().stride : 0));
+		const FramebufferManagerCommon &m = *gpu.framebufferManager_;
+		const auto address = [](const VirtualFramebuffer *v) { return v ? v->fb_address : 0xFFFFFFFFu; };
+		put(Hash().Of(address(m.currentRenderVfb_), c.curRTWidth, c.curRTHeight, c.curRTRenderWidth, c.curRTRenderHeight, c.curRTOffsetX, c.curRTOffsetY));
+		Hash place, drawn, ages, uses;
+		for (const VirtualFramebuffer *v : m.vfbs_) {
+			place.Of(v->fb_address, v->z_address, v->fb_stride, v->z_stride, v->fb_format, v->width, v->height, v->bufferWidth, v->bufferHeight, v->renderWidth, v->renderHeight, v->newWidth, v->newHeight, v->pspllrSceneAspect);
+			drawn.Of(v->dirtyAfterDisplay, v->reallyDirtyAfterDisplay, v->memoryUpdated, v->readbackShadowValid);
+			ages.Of(v->last_frame_used, v->last_frame_attached, v->last_frame_render, v->last_frame_displayed, v->last_frame_clut, v->last_frame_failed, v->last_frame_depth_updated, v->last_frame_depth_render, v->lastFrameNewSize);
+			uses.Of(v->usageFlags, v->drawnWidth, v->drawnHeight, v->safeWidth, v->safeHeight, v->clutUpdatedBytes);
+		}
+		put(place); put(drawn); put(ages); put(uses);
+		put(Hash().Of(m.displayFramebufPtr_, m.displayStride_, m.displayFormat_, address(m.displayFramebuf_), address(m.prevDisplayFramebuf_), address(m.prevPrevDisplayFramebuf_)));
+		const TextureCacheCommon &t = *gpu.textureCache_;
+		put(Hash().Of(t.clutTotalBytes_, t.clutRenderAddress_, t.clutRenderAddress_ == 0xFFFFFFFF ? 0 : t.clutRenderOffset_).Bytes(t.clutBufRaw_, 2048));
+		// The ones at the address the next draw would read from decide whether it looks at the memory again.
+		Hash entries, all;
+		const u64 low = (u64)(gstate.getTextureAddress(0) & 0x3FFFFFFF) << 32;
+		for (const auto &[key, entry] : t.cache_) {
+			all.Of(key, entry->fullhash);
+			if (key >= low && key < low + (1ULL << 32))
+				entries.Of(key, entry->status, entry->format, entry->maxLevel, entry->dim, entry->bufw, entry->maxSeenV, entry->fullhash, entry->cluthash, entry->lastSyncDomain);
+		}
+		put(entries); put(all);
+		put(gpu.vertexCost_);
+		put(Hash().Of(gpu.cyclesExecuted, gpu.downcount, gpu.drawCompleteTicks, gpu.busyTicks));
+		Hash lists;
+		for (int id : gpu.dlQueue) lists.Of(id, gpu.dls[id].pc, gpu.dls[id].stall, gpu.dls[id].state, gpu.dls[id].stackptr, gpu.dls[id].offsetAddr);
+		put(lists.Of(gpu.currentList ? gpu.currentList->pc : 0, gpu.immCount_));
+		put(gpuStats.totals.numFlips);
+		put(Hash().Of(CoreTiming::GetTicks(currentMIPS)));
+	}
+};
+void GPUCommonHW::PspllrFingerprint(PspllrFrameMotion::TitleState &out) { PspllrFrameState::Take(*this, out); }
 
 const char *GPUCommonHW::PspllrReplayObstacle() const {
 	const auto &flags = PSP_CoreParameter().compat.flags();
@@ -181,6 +322,7 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 	currentList = &list;
 	useFastRunLoop_ = true;  // What follows a draw is in pspllrFollow_, not in guest memory.
 	gstate_c.skipDrawReason = 0;
+	PspllrFrameMotion::owed = PspllrFrameMotion::lent = 0;
 	gstate_c.Dirty(DIRTY_ALL);
 	for (u32 cmd = 0; cmd < 256; ++cmd) if (Carried(cmd)) PspllrReplayWord((cmd << 24) | (now.start.value[cmd] & 0x00FFFFFF));
 	TextureCacheCommon::PspllrPalette start = *keptPalette;
@@ -256,6 +398,12 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 		pspllrFollow_ = follow.data();
 		pspllrFollowEnd_ = pspllrFollow_ + follow.size();
 		list.pc = PSP_GetUserMemoryBase();
+		// Not every register that decides how it is clipped has that worked out again when it changes.
+		if (d.clip.anew) gstate_c.Dirty(DIRTY_CULL_MATRIX);
+		else if (phase >= 1.0f && i) gstate_c.Clean(DIRTY_CULL_MATRIX);
+		UpdateMatrixProducts();
+		gstate_c.viewportNearPlaneMatchesOutput = d.clip.nearPlane;
+		gstate_c.viewportZPlanesOnClipPlanes = d.clip.bothPlanes;
 		Execute_Prim(d.op, 0);
 		if (gstate.cmdmem[GE_CMD_CULL] != cull) {
 			// It stopped halfway. The rest begins with the title's own.
@@ -283,5 +431,5 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 	gpuStats = *keptStats;
 	gstate = *keptState;
 	gstate_c = *keptCache;
-	gstate_c.Dirty(DIRTY_ALL);
+	PspllrFrameMotion::Disturbed(keptCache->dirty);
 }

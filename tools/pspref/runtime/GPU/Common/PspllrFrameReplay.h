@@ -48,6 +48,9 @@ struct Draw {
 	bool extends = false;        // Goes on with the vertices of the one before, joined to it without a look at it.
 	bool flipped = false;        // Turned over instead of the cull mode, to be joined to the one before.
 	bool splits = false;         // The host needed the renderer just before it: those before are a batch of their own.
+	// What the title's draw was clipped by: whether that was worked out for it or left from one before, and with what
+	// result for the depth range.
+	struct Clip { bool anew = true, nearPlane = false, bothPlanes = false; } clip;
 	uint32_t Count() const { return op & 0xFFFF; }
 	int Shape() const { return (op >> 16) & 7; }
 	bool Through() const { return (vertexType >> 23) & 1; }
@@ -92,7 +95,8 @@ public:
 	void Take(uint32_t op, uint32_t pc, bool inside, bool extends = false);
 	void Obstacle(const char *why) { if (!now_.obstacle) now_.obstacle = why; }
 	void Palette(const void *data, uint32_t bytes);
-	void Split() { split_ = true; }  // The host has what is drawn so far, though the title did not ask for it.
+	void Split() { split_ = true; }  // The batch has ended: what is drawn next begins another.
+	void Clip(size_t first, Draw::Clip clip) { for (; first < now_.draws.size(); ++first) now_.draws[first].clip = clip; }
 	// The picture is complete. The next one begins.
 	void Finish(Picture &out);
 	void Carry(Picture &rest);  // Straight after it: what was already drawn of the next one.
