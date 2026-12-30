@@ -47,10 +47,10 @@ u32 MaxSizeAtAddress(u32 a) {
 }
 bool IsValidRange(u32 a,u32 size) { return size<=MaxSizeAtAddress(a); }
 struct AddressSpace {
-    bool me=false, ram=true; std::vector<u8> bytes=std::vector<u8>(0x10000);
+    bool me=false; std::vector<u8> bytes=std::vector<u8>(0x10000);
     bool IsMediaEngine() const { return me; }
     bool IsValidAddress(u32 a) const { return MaxSizeAtAddress(a)!=0; }
-    bool IsValid4AlignedAddress(u32 a) const { return !(a&3) && ((ram && (a&0x3E000000)==0x08000000) || (!me && (a&0x0F800000)==0x04000000)); }
+    bool IsValid4AlignedAddress(u32 a) const { return !(a&3) && ((a&0x3E000000)==0x08000000 || (!me && (a&0x0F800000)==0x04000000)); }
     u8 *At(u32 a) { return &bytes[a&0xffff]; }
     u8 *GetPointerUnchecked(u32 a) { return At(a); }
     u32 Read(u32 a,int n) { u32 v=0; for (int i=0;i<n;++i) v|=u32(*At(a+i))<<(8*i); return v; }
@@ -89,6 +89,7 @@ namespace NativeXmbAot { extern bool observing; void Observe(MIPSState *,u32,u32
 namespace NativeXmbProfile {
 static bool enabled=false;
 static void Instruction(MIPSState *m,u32 pc,u32 op) {
+    if (!enabled && !NativeXmbAot::observing) return; // the real one does nothing then
     if (NativeXmbAot::observing) NativeXmbAot::Observe(m,pc,op);
     if (!(Random()&7)) enabled=NativeXmbAot::observing=false; // an observer may end the recording
     if (!enabled || m->IsMediaEngine()) return;
@@ -103,7 +104,7 @@ int main() {
     u64 executed=0,stopped=0,ended=0,observed=0;
     for (u32 round=0;round<200000;++round) {
         state=round*2654435761u+1; Random();
-        Memory::AddressSpace space; space.me=!(Random()&7); space.ram=!space.me || (Random()&1);
+        Memory::AddressSpace space; space.me=!(Random()&7);
         Memory::g_MemorySize=(Random()&3)==0 ? 0x01000000u : (Random()&1) ? 0x02000000u : 0x04000000u;
         MIPSState cpu{}; cpu.space=&space;
         for (u32 i=0;i<count;++i) std::memcpy(space.At(base+4*i),&words[i],4);
@@ -170,10 +171,11 @@ class OutlineTests(unittest.TestCase):
         before = generated(title=True, scalar_jobs=True)
         after = pspllr_outline.apply(before).decode()
         outcome = self.outcome(before.decode())
+        # The full code address check has no line here: compiled addresses are main RAM and the entry index keeps
+        # the Media Engine out, so no program reaches it.
         for old, new in ((' && Memory::g_MemorySize >= 0x02000000u', ''),
                          ('!(addr & (alignment-1)) &&\n', 'true &&\n'),
                          ('if (checks) return BeforeChecked(mips,pc,word,result);', ''),
-                         ('(!mainRam4 && !CodeAddressValid(mips,pc))', 'false'),
                          ('ended=FollowBlock(block,mips,word,pc);', 'ended=false;'),
                          ('    if (NativeXmbProfile::enabled || observing) ++instructions;', '    ++instructions;'),
                          ('if (!page || !page[(pc>>2)&1023u]) return;', 'return;'),

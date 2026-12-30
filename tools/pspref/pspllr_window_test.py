@@ -335,12 +335,12 @@ int main() {
             'auto a=input.Read(&pad); assert(a.buttons==(CTRL_CROSS|CTRL_START|CTRL_RIGHT|CTRL_SQUARE));\n'
             'auto padOnly=input.Read(&pad,false); assert(padOnly.buttons==(CTRL_CROSS|CTRL_START));\n'
             'auto disabled=input.Read(nullptr,false); assert(!disabled.buttons && !disabled.x && !disabled.y);\n'
-            'assert(a.x==-1 && a.y==-1);\n'
+            'assert(a.x==-1 && a.y==1);\n'
             'input.Key(VK_RIGHT,false,0); assert(!(input.Read(&pad).buttons&CTRL_RIGHT));\n'
             'input.Key(VK_SHIFT,true,0x36); assert(input.Read(nullptr).buttons&CTRL_SELECT);\n'
             'input.Focus(false); auto b=input.Read(&pad); assert(!b.buttons && !b.x && !b.y);\n'
             'input.Focus(true); assert(input.Read(nullptr).buttons==0);\n'
-            'input.Key(\'L\',true,0); input.Key(\'I\',true,0); auto c=input.Read(&pad); assert(c.x==1 && c.y==-1);\n'
+            'input.Key(\'L\',true,0); input.Key(\'I\',true,0); auto c=input.Read(&pad); assert(c.x==1 && c.y==1);\n'
             'assert(Input::Axis(0)==0 && Input::Axis(XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE)==0);\n'
             'assert(Input::PadButtons(0xffff)==(CTRL_MASK_DPAD|CTRL_MASK_ACTION|CTRL_MASK_TRIGGER|CTRL_START|CTRL_SELECT));\n'
             'input.Key(900,true,0); input.Key(\'L\',false,0); input.Key(\'I\',false,0);\n'
@@ -388,7 +388,7 @@ int main() {
     auto state=controller.Read(devices[1].guid,devices[1].path);
     assert(state.connected && opened==1 && buttons==15 && pumps==updates);
     auto mapped=Input::GameController(state.buttons.data(),state.x,state.y);
-    assert(mapped.buttons==(CTRL_CROSS|CTRL_SQUARE|CTRL_RIGHT) && mapped.x==1 && mapped.y==-1);
+    assert(mapped.buttons==(CTRL_CROSS|CTRL_SQUARE|CTRL_RIGHT) && mapped.x==1 && mapped.y==1);
     Input input;input.Focus(true);auto sample=input.ReadMapped(&mapped,false);
     assert(sample.buttons==mapped.buttons);input.Focus(false);sample=input.ReadMapped(&mapped,false);
     assert(!sample.buttons && !sample.x && !sample.y);
@@ -442,7 +442,7 @@ int main() {
     return 0;
 }
 ''')
-        cls.compile('input-poll', '#include <cassert>\n#include <cstdio>\n#include <string>\n'
+        cls.compile('input-poll', '#include <cassert>\n#include <cmath>\n#include <cstdio>\n#include <mutex>\n#include <string>\n'
             '#include "headless/PspllrWindowInput.h"\n#include "headless/PspllrWindowSDL.h"\n'+r'''
 using namespace PspllrWindow;
 namespace PspllrMods {
@@ -458,7 +458,7 @@ BOOL Iconic(HWND) {return iconic;} HWND Foreground() {return focused?window:null
 #define GetForegroundWindow Foreground
 bool Events() {return true;}
 int padCalls=0,sdlCalls=0,guestCalls=0,releases=0,audioFrames=0,sdlConnected=-1;
-u32 guest=0;float guestX=0,guestY=0;
+u32 guest=0;
 DWORD WINAPI Pad(DWORD index,XINPUT_STATE *state) {
     assert(index==2);++padCalls;state->Gamepad.wButtons=XINPUT_GAMEPAD_A;
     state->Gamepad.sThumbLX=32767;state->Gamepad.sThumbLY=32767;return ERROR_SUCCESS;
@@ -471,25 +471,30 @@ struct SDLSpy {SDLState state;
 } sdlController;
 struct Audio {void FrameUpdate(bool x) {assert(x);++audioFrames;}} audioValue,*audio=&audioValue;
 void __CtrlUpdateButtons(u32 buttons,u32 up) {++guestCalls;guest=buttons;releases=int(up);}
-void __CtrlSetAnalogXY(int,float x,float y) {guestX=x;guestY=y;}
+enum {CTRL_ANALOG_X,CTRL_ANALOG_Y};
+struct {u8 analog[2][2];} ctrlCurrent;std::mutex ctrlMutex;
+u8 clamp_u8(int i) {return i>255?255:i<0?0:(u8)i;}
+'''+definition((cls.donor/'Core/HLE/sceCtrl.cpp').read_text(encoding='utf-8'),'void __CtrlSetAnalogXY(')+r'''
+// What a title reads: 0 is up and left.
+const u8 &guestX=ctrlCurrent.analog[0][0],&guestY=ctrlCurrent.analog[0][1];
 '''+definition(WINDOW,'bool Poll()')+r'''
 int main() {
     sdlController.state.connected=true;sdlController.state.buttons[0]=1;
     sdlController.state.x=32767;sdlController.state.y=-32768;
-    assert(Poll() && guest==CTRL_CROSS && guestX==1 && guestY==-1 && !padCalls);
-    focused=false;assert(Poll() && !guest && releases==CTRL_CROSS && guestX==0 && guestY==0);
+    assert(Poll() && guest==CTRL_CROSS && guestX==255 && guestY==0 && !padCalls);
+    focused=false;assert(Poll() && !guest && releases==CTRL_CROSS && guestX==128 && guestY==128);
     focused=true;sdlController.state.connected=false;assert(Poll() && !guest);
     sdlController.state.connected=true;assert(Poll() && guest==CTRL_CROSS);
     unattended=true;const int calls=guestCalls,reads=sdlCalls;
     assert(Poll() && guestCalls==calls && sdlCalls==reads && !padCalls); // Script input untouched.
     unattended=false;PspllrMods::selection.inputSource=PspllrMods::InputSource::Gamepad;
-    assert(Poll() && padCalls==1 && sdlCalls==reads && guest==CTRL_CROSS && guestY==-1);
+    assert(Poll() && padCalls==1 && sdlCalls==reads && guest==CTRL_CROSS && guestY==0);
     PspllrMods::selection.inputSource=PspllrMods::InputSource::Auto;
     input.Key('Z',true,0);assert(Poll() && guest==(CTRL_CROSS|CTRL_SQUARE));
     PspllrMods::selection.inputSource=PspllrMods::InputSource::Keyboard;
     assert(Poll() && guest==CTRL_SQUARE && padCalls==2);
     PspllrMods::selection.inputSource=PspllrMods::InputSource::Disabled;
-    assert(Poll() && !guest && !guestX && !guestY && padCalls==2);
+    assert(Poll() && !guest && guestX==128 && guestY==128 && padCalls==2);
     return 0;
 }
 ''')

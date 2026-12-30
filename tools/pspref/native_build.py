@@ -19,6 +19,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+if sys.version_info < (3, 11): sys.exit('PSPLLR needs Python 3.11 or newer; ' + sys.executable + ' is ' + sys.version.split()[0])
 import tomllib
 import time
 import zipfile
@@ -64,9 +65,10 @@ def sha(path):
 
 def shared_root():
     """One folder for all build caches and worktrees of this machine: the pinned
-    donor, FFmpeg, other downloads and compiled objects, each stored by content."""
-    default='G:/Caches/pspllr' if os.name=='nt' and Path('G:/').is_dir() else Path.home()/'.cache/pspllr'
-    return Path(os.environ.get('PSPLLR_SHARED_CACHE',default)).resolve()
+    donor, FFmpeg, other downloads and compiled objects, each stored by content.
+    PSPLLR_SHARED_CACHE names it (--shared-cache sets that); otherwise it is in
+    the user's own cache directory. No drive is ever guessed."""
+    return Path(os.environ.get('PSPLLR_SHARED_CACHE') or Path.home()/'.cache/pspllr').resolve()
 
 
 def donor_source():
@@ -185,8 +187,8 @@ def main():
     p.add_argument('--title',type=Path,help='Game-owned game.toml; omit for PSP Menu')
     p.add_argument('--image',type=Path,help='Original external ISO, read-only')
     p.add_argument('--nand',type=Path,help='Original player NAND/firmware directory, read-only')
-    p.add_argument('--cache',type=Path,default=Path(os.environ.get('PSPLLR_BUILD_CACHE',shared_root())),
-        help='Folder for this source tree and its build; what builds have in common lives in PSPLLR_SHARED_CACHE')
+    p.add_argument('--cache',type=Path,help='Folder for this source tree and its build (PSPLLR_BUILD_CACHE; default: the shared cache)')
+    p.add_argument('--shared-cache',type=Path,help='Folder for what all builds have in common: donor, FFmpeg, downloads, compiled objects (PSPLLR_SHARED_CACHE; default: ~/.cache/pspllr)')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
@@ -201,7 +203,10 @@ def main():
     if args.title:args.title=args.title.resolve()
     if args.image:args.image=args.image.resolve()
     if args.nand:args.nand=args.nand.resolve()
-    cache=args.cache.resolve();cache.mkdir(parents=True,exist_ok=True)
+    if args.shared_cache:os.environ['PSPLLR_SHARED_CACHE']=str(args.shared_cache.resolve())
+    shared=shared_root()
+    print('Shared build cache:',shared,'' if (shared/'upstream-exports').is_dir() else '(new: the first build downloads the sources and compiles everything)',flush=True)
+    cache=Path(args.cache or os.environ.get('PSPLLR_BUILD_CACHE') or shared).resolve();cache.mkdir(parents=True,exist_ok=True)
     temporary=cache/'tmp';temporary.mkdir(exist_ok=True)
     os.environ.update(TEMP=str(temporary),TMP=str(temporary))
     (cache/'logs').mkdir(exist_ok=True)

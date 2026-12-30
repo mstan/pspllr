@@ -179,6 +179,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if title and descriptor.get('cover'):
         copy_file(Path(title).parent/descriptor['cover']['path'],output/'assets/img/boxart.jpg')
         copy_file(Path(title).parent/descriptor['cover']['notice_path'],output/'assets/img/BOXART-NOTICE.md')
+    if title:player_readme(title,output)
     (output/'title.json').write_text(json.dumps(descriptor,indent=2)+'\n',encoding='utf-8')
     (output/'launcher-target.txt').write_text(descriptor['target']+'\n',encoding='utf-8')
     if os.name=='nt':
@@ -198,6 +199,17 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
         if (output/name).is_dir():shutil.copytree(output/name,licenses/name,dirs_exist_ok=True,copy_function=copy_file)
     if (output/'python/LICENSE.txt').is_file():copy_file(output/'python/LICENSE.txt',licenses/'python/LICENSE.txt')
     return output/launcher_name
+
+
+def player_readme(title,output):
+    """What a title tells its players, beside the executable: [release] player_readme in game.toml."""
+    import tomllib
+    title=Path(title);name=tomllib.loads(title.read_text(encoding='utf-8')).get('release',{}).get('player_readme')
+    if name is None:return None
+    source=(title.parent/name).resolve() if type(name) is str else None
+    if not source or not source.is_relative_to(title.parent.resolve()) or source.suffix!='.txt' or not source.is_file():
+        raise ValueError('A player readme is a text file inside the title')
+    return copy_file(source,Path(output)/'README.txt')
 
 
 def _default_commit(repository):

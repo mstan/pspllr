@@ -95,7 +95,8 @@ static int cycleCache[{slot}];
 static int scalarCycles[{len(groups)}];
 {helper}
 static void PrepareMetadata() {{ for (int i=0;i<{slot};++i) cycleCache[i]=i*i+1; for (int i={len(groups)};i--;) scalarCycles[i]=1000*i; }}
-''' + ''.join(bodies) + f'''static const struct {{ unsigned pc; Result (*run)(unsigned); }} entries[] = {{{listing}}};
+''' + ''.join(bodies) + f'''struct Entry {{ unsigned pc; Result (*run)(unsigned); }};
+static const Entry entries[] = {{{listing}}};
 static long long Sum() {{ PrepareMetadata(); long long sum=0; for (auto &e : entries) sum=sum*31+e.run(e.pc).value; for (int i=0;i<{slot};i+=3) sum+=cycleCache[i]; return sum; }}
 }}
 ''').encode()
@@ -137,7 +138,7 @@ class SplitTests(unittest.TestCase):
         if not compiler:
             self.skipTest('no C++ compiler: set PSPLLR_TEST_CXX or put g++ on PATH')
         source = program({0x08804000 + 0x100 * n: 3 + n % 5 for n in range(40)})
-        host = '#include "%s"\nint main() { std::printf("%%lld %%llu\\n", NativeXmbAot::Sum(), (unsigned long long)NativeXmbAot::instructions); }\n' % aot_units.MAIN
+        host = '#include "%s"\nint main() { const long long sum = NativeXmbAot::Sum(); std::printf("%%lld %%llu\\n", sum, (unsigned long long)NativeXmbAot::instructions); }\n' % aot_units.MAIN
         outputs = []
         with tempfile.TemporaryDirectory() as name:
             for files in ({aot_units.MAIN: source}, aot_units.split(source, 4000)):
