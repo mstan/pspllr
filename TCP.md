@@ -52,9 +52,12 @@ of this document. `quit` belongs to both. An unknown command with `args` is answ
 | `{"state": "...", "scene": "<name>"}` | the same, and the state must hold that scene |
 
 Before the title is touched, the state's identity file must name this build, this input, this
-selection (mod plans, widescreen, title switches) and the state's SHA-256. A loaded scene is shown for
-at least two pictures (at most 60 vertical blanks) without input, then stops: `ready`, `restored`.
-A load that fails is `failed` and stays paused.
+selection (mod plans, widescreen, title switches) and the state's SHA-256. A loaded scene runs without
+input until the display shows a picture that was drawn entirely after the load, then stops: `ready`,
+`restored`. Until then the scene is `pending`, because the first pictures after a load can be old
+contents of video memory. A load that fails is `failed` and stays paused. So is a scene that shows no
+such picture within 60 vertical blanks; `state_status` then says "no fresh picture within 60 vblanks",
+and `resume` still works.
 
 | Command | Parameters | Result |
 |---|---|---|
@@ -68,7 +71,8 @@ A load that fails is `failed` and stays paused.
 
 `save_state` writes the state and `<path>.json`, `pspllr.prepared-state.v1`: build, input, selection,
 scene, frame, cycle, bytes, sha256. `at_frame` is the vertical blank to wait for. States belong to one
-build; after a rebuild they are made again. The ring records from the first instruction, keeps 16,384
+build; after a rebuild they are made again. `frame` counts from the start of the process and is not in a
+state, so compare two runs by cycle. The ring records from the first instruction, keeps 16,384
 rows and reports `first`, `next`, `dropped`, `before_retention` and `truncated`.
 
 `PSPLLR --review-controllers` prints the panel's list, `[{"id","name"}]`. Ids are `keyboard`,

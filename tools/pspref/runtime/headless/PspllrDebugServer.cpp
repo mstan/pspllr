@@ -28,9 +28,7 @@ namespace {
 
 const char *const kPanel[] = {"hello", "status", "prepare", "pause", "resume", "capture", "quit"};
 constexpr const char *kStateSchema = "pspllr.prepared-state.v1";
-// A restored scene counts as shown after two new pictures. One that draws nothing new is shown
-// again by the display within a few blanks, so a second is long enough to stop waiting.
-constexpr uint64_t kPictures = 2, kBlanks = 60;
+constexpr uint64_t kBlanks = 60;  // How long a loaded scene may take to draw itself.
 constexpr unsigned kClients = 4;  // The panel and a tool beside it.
 constexpr size_t kRing = 16384, kRows = 1024;
 
@@ -79,8 +77,8 @@ struct Server::Impl {
 	std::map<std::string, Handler> commands;
 
 	bool held = false, ready = false, waiting = false, ran = false, quit = false;
-	bool loading = false, settling = false;
-	uint64_t settleFrame = 0, settlePresented = 0;
+	bool loading = false, settling = false, drew = false;
+	uint64_t settleFrame = 0, drewAt = 0;
 	std::string scene = "none";
 
 	// The last state operation, for state_status.
@@ -188,16 +186,33 @@ struct Server::Impl {
 		// Nothing of the restored scene is on the screen yet. Let the title draw it, with nobody at
 		// the pad, and stop again.
 		settling = true;
+		drew = false;
 		settleFrame = host.frame();
-		settlePresented = host.presented();
 		Hold(false);
 	}
 
+	// The scene is back when the display shows a picture whose drawing began after the load. The first
+	// one drawn since then may have been half done when the state was written. One that was drawn to
+	// after that first one was shown is whole.
 	void Settle() {
-		if (!settling || (host.presented() - settlePresented < kPictures && host.frame() - settleFrame < kBlanks)) return;
+		if (!settling) return;
+		const Shown shown = host.shown();
+		bool whole = false;
+		if (shown.drawn && !drew) {
+			drew = true;
+			drewAt = host.presented();
+		} else if (shown.drawn) {
+			whole = shown.at >= drewAt;
+		}
+		if (!whole && host.frame() - settleFrame < kBlanks) return;
 		settling = false;
-		ready = true;
-		scene = "restored";
+		ready = whole;
+		scene = whole ? "restored" : "failed";
+		if (!whole) {
+			operation.state = "failed";
+			operation.message = "no fresh picture within " + Number(kBlanks) + " vblanks";
+			std::fprintf(stderr, "PSPLLR review: the state loaded, but %s\n", operation.message.c_str());
+		}
 		Hold(true);
 	}
 

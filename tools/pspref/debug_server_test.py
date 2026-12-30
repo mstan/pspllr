@@ -24,7 +24,7 @@ DIAGNOSTICS = ROOT / 'external/recomp-diagnostics-core'
 MODS = ROOT / 'external/recomp-mod-core'
 PATCH = HERE / 'runtime/patches/0012-review-listener.patch'
 # Headers whose contents the contract stands in for.
-STAND_INS = ('Core/HLE/sceDisplay.h', 'Core/HW/Display.h', 'Core/MIPS/MIPS.h', 'GPU/GPU.h')
+STAND_INS = ('Core/HLE/sceDisplay.h', 'Core/HW/Display.h', 'Core/MIPS/MIPS.h', 'Core/MemMap.h', 'GPU/GPU.h')
 GAMEPLAY = {'kind': 'gameplay', 'mode': 'default'}
 
 
@@ -265,9 +265,9 @@ class DebugServerTest(unittest.TestCase):
         reply = game.good(game.panel('capture', path=str(picture), view='presented'))
         self.assertEqual((reply['path'], reply['captures']), (str(picture), {'presented': str(picture)}))
         size, body = read_png(picture)
-        frame = held['frame']
+        frame, shown = held['frame'], held['frame'] & ~1  # The title shows a new picture every second frame.
         self.assertEqual(size, (8, 4))
-        self.assertEqual(body, (b'\0' + bytes((frame >> 16 & 255, frame >> 8 & 255, frame & 255)) * 8) * 4)
+        self.assertEqual(body, (b'\0' + bytes((shown >> 16 & 255, shown >> 8 & 255, shown & 255)) * 8) * 4)
         for wrong in (dict(path='picture.png'), dict(path=str(self.work / 'x.bmp')), dict(path=str(self.work / 'none/x.png')), dict(path=str(picture), view='game')):
             self.assertFalse(game.panel('capture', **wrong)['ok'])
         game.good(game.panel('resume'))
@@ -313,6 +313,49 @@ class DebugServerTest(unittest.TestCase):
         self.assertEqual({frame: again[frame] for frame in shared}, {frame: rows[frame] for frame in shared})
         self.assertEqual(rows[identity['frame']][0], identity['cycle'])
         game.close()
+
+    def picture(self, game):
+        path = self.work / 'held.png'
+        game.good(game.panel('capture', path=str(path)))
+        return int.from_bytes(read_png(path)[1][1:4], 'big')
+
+    def test_a_scene_is_restored_only_when_its_own_picture_shows(self):
+        path, _ = self.make_state()
+        frame = json.loads(Path(str(path) + '.json').read_text())['frame']
+        case = dict(GAMEPLAY, case='scene', args={'state': str(path)})
+        for memory in ('', '1'):
+            for old in range(6):
+                with self.subTest(memory=memory, old=old):
+                    game = Game(self, f'old-{memory}-{old}', case=case, CONTRACT_OLD=str(old), CONTRACT_MEMORY=memory)
+                    for turn in range(2):
+                        game.good(game.prepare(state=str(path)))
+                        while True:
+                            status = game.good(game.panel('status'))
+                            if status['phase'] != 'preparing': break
+                            self.assertEqual(status['scene'], 'pending')
+                        self.assertEqual((status['phase'], status['scene'], status['paused']), ('ready', 'restored', True))
+                        shown = self.picture(game)
+                        self.assertTrue(frame + 2 * old < shown <= status['frame'], (hex(shown), status))  # Neither old nor half drawn.
+                        self.assertEqual(shown, status['frame'] & ~1)
+                        self.assertEqual(game.good(game.tool('state_status'))['data']['state'], 'done')
+                    game.close()
+
+    def test_a_scene_that_never_draws_itself_is_not_restored(self):
+        path, _ = self.make_state()
+        frame = json.loads(Path(str(path) + '.json').read_text())['frame']
+        for memory in ('', '1'):
+            game = Game(self, 'dead' + memory, case=dict(GAMEPLAY, case='scene', args={'state': str(path)}), CONTRACT_OLD='100', CONTRACT_MEMORY=memory)
+            game.good(game.prepare(state=str(path)))
+            seen = []
+            while not seen or seen[-1]['phase'] == 'preparing': seen.append(game.good(game.panel('status')))
+            self.assertNotIn('restored', {status['scene'] for status in seen})
+            self.assertEqual((seen[-1]['phase'], seen[-1]['scene'], seen[-1]['paused'], seen[-1]['frame']), ('paused', 'failed', True, frame + 60))
+            self.assertEqual(game.good(game.tool('state_status'))['data']['message'], 'no fresh picture within 60 vblanks')
+            self.assertEqual(game.good(game.tool('state_status'))['data']['state'], 'failed')
+            game.good(game.panel('resume'))  # The title itself is whole.
+            game.wait(phase='running')
+            game.close()
+            self.assertIn('no fresh picture', game.errors)
 
     def test_a_state_of_something_else_is_refused_before_loading(self):
         path, _ = self.make_state()

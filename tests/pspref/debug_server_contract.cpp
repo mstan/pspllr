@@ -2,6 +2,7 @@
 // The shipped debug server and its host binding (runtime/headless/PspllrDebugServer.*, PspllrReview.h)
 // around a small deterministic guest, for tools/pspref/debug_server_test.py. The turn of the main
 // loop is cut out of the runtime patch (review_turn.inc). Only the emulator is stood in for.
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -39,13 +40,71 @@ static MIPSState *currentMIPS = &guest.cpu;
 static u32 pad = 0;
 struct GPUStatistics { struct { int numFlips = 0; } totals; } gpuStats;
 
+// ---- The title's two pictures, and what the renderer knows of them
+
+// The contents of a picture. Whole ones hold the number of the frame that showed them.
+constexpr u32 kOld = 0xEEEEEE, kHalf = 0xDDDDDD;
+enum GEBufferFormat { GE_FORMAT_565, GE_FORMAT_8888 = 3 };
+struct VirtualFramebuffer { int last_frame_render, last_frame_displayed; };
+constexpr u32 kPictureWords = 512 * 272;
+static std::vector<u32> video(2 * kPictureWords, kOld);  // the title's memory; no state holds the renderer's pictures
+static struct Buffers {
+	std::map<u32, VirtualFramebuffer> known;
+	std::map<u32, u32> contents;
+	u32 address = 0x04000000, presented = 0;
+	VirtualFramebuffer *GetVFBAt(u32 at) { const auto found = known.find(at); return found == known.end() ? nullptr : &found->second; }
+	VirtualFramebuffer *GetDisplayVFB() { return GetVFBAt(address); }
+	u32 CurrentDisplayFramebufAddr() { return presented; }
+	u32 DisplayFramebufAddr() { return address; }
+	u32 DisplayFramebufStride() { return 512; }
+	GEBufferFormat DisplayFramebufFormat() { return GE_FORMAT_8888; }
+} buffers;
+namespace Memory {
+static u32 Index(u32 address) { return (address - 0x04000000) / 4; }
+static bool IsValidRange(u32 address, u32 size) { return address >= 0x04000000 && Index(address) + size / 4 <= video.size(); }
+static const u8 *GetPointerUnchecked(u32 address) { return (const u8 *)&video[Index(address)]; }
+}
+static u32 Displayed() { return buffers.GetDisplayVFB() ? buffers.contents[buffers.address] : video[Memory::Index(buffers.address)]; }
+// CONTRACT_OLD: so many pictures after a load are shown without having been drawn again.
+// CONTRACT_MEMORY: the title draws with the processor, not with the renderer.
+static int oldPictures = 0;
+static bool halfPicture = false;
+
+static void ShowNextPicture() {
+	buffers.address ^= kPictureWords * 4;
+	if (oldPictures) {
+		--oldPictures;
+	} else {
+		const u32 contents = halfPicture ? kHalf : u32(guest.frame & 0xFFFFFF);
+		halfPicture = false;
+		if (Setting("CONTRACT_MEMORY").empty()) {
+			buffers.known[buffers.address].last_frame_render = gpuStats.totals.numFlips;
+			buffers.contents[buffers.address] = contents;
+		} else {
+			std::fill_n(video.begin() + Memory::Index(buffers.address), kPictureWords, contents);
+		}
+	}
+	++gpuStats.totals.numFlips;
+	if (auto *picture = buffers.GetDisplayVFB()) {
+		picture->last_frame_displayed = gpuStats.totals.numFlips;
+		buffers.presented = buffers.address;
+	}
+}
+static void LoseHostPictures() {
+	buffers.known.clear();
+	buffers.presented = 0;
+	std::fill(video.begin(), video.end(), kOld);
+	oldPictures = std::atoi(Setting("CONTRACT_OLD").c_str());
+	halfPicture = true;
+}
+
 static void RunGuest() {
 	++guest.frame;
 	guest.cycle += 3703700;
 	guest.cpu.r[4] = guest.cpu.r[4] * 1664525u + 1013904223u + pad;
 	guest.cpu.v[3] = float(guest.frame);
 	guest.cpu.pc = 0x08804000u + (guest.cpu.r[4] & 0xFFC);
-	if (guest.frame % 2 == 0) ++gpuStats.totals.numFlips;
+	if (guest.frame % 2 == 0) ShowNextPicture();
 	std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
@@ -108,9 +167,10 @@ static struct FakeGPU {
 	void PrepareCopyDisplayToOutput(const DisplayLayoutConfig &) {}
 	void CopyDisplayToOutput(const DisplayLayoutConfig &) { drawn = true; dirty = false; }
 	bool GetOutputFramebuffer(GPUDebugBuffer &out) {
-		out.pixels.assign(32, 0xFF000000u | u32(guest.frame & 0xFFFFFF));  // 0xAARRGGBB
+		out.pixels.assign(32, 0xFF000000u | Displayed());  // 0xAARRGGBB
 		return drawn;
 	}
+	Buffers *GetFramebufferManagerCommon() { return &buffers; }
 } fakeGPU, *gpu = &fakeGPU;
 static std::vector<u32> TranslateDebugBufferToCompare(const GPUDebugBuffer *buffer, u32, u32) { return buffer->pixels; }
 static void EndDrawFrame(Draw::DrawContext *) { fakeGPU.drawn = false; }
@@ -170,6 +230,7 @@ static void Load(const Path &path, int, Callback done) {
 		file.read((char *)&next, sizeof next);
 		if (file.gcount() == sizeof next) {
 			guest = next;
+			LoseHostPictures();
 			done(Status::SUCCESS, "loaded", "");
 		} else {
 			needsRestart = true;

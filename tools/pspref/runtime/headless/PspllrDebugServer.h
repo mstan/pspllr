@@ -25,11 +25,19 @@ struct Picture {
 	int width = 0, height = 0;
 };
 
+// The picture on display, after a state load. Host memory of the pictures drawn before the state was
+// written is not in the state, so the title's own memory can still hold an older one.
+struct Shown {
+	bool drawn = false;  // drawn since the load, and shown after that
+	uint64_t at = 0;     // presented() when it was last drawn to
+};
+
 struct Host {
 	Identity identity;
-	std::function<uint64_t()> frame;      // vertical blanks of the guest; a state restores it
+	std::function<uint64_t()> frame;      // vertical blanks since this process started; no state restores it
 	std::function<uint64_t()> cycle;      // the guest's clock; a state restores it
 	std::function<uint64_t()> presented;  // pictures the guest has shown in this process
+	std::function<Shown()> shown;         // asked between a load and its first good picture
 	std::function<uint64_t()> cpuDigest;  // registers of the main CPU
 	std::function<bool()> scripted;       // a script still drives the pad
 	std::function<void()> releaseInput;   // ends every scripted input and lets go of the pad
