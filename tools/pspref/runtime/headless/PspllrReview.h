@@ -4,6 +4,7 @@
 #pragma once
 #include "headless/PspllrDebugServer.h"
 #include "headless/PspllrReviewWindow.h"
+#include "Core/PspllrWideScene.h"
 #include "Core/HLE/sceDisplay.h"
 #include "Core/HW/Display.h"
 #include "Core/MemMap.h"
@@ -17,10 +18,11 @@
 namespace PspllrReview {
 
 // The build id, and the parts of the selection a saved state's memory depends on: mod plans and the
-// title's own switches. The pad, the sound and the picture quality may differ.
+// title's own switches. The pad, the sound and the picture quality may differ. So may widescreen when it
+// comes from a wide scene file: the title computes its camera from it again for every picture.
 static PspllrDebug::Identity Identity() {
 	const auto &mods = PspllrMods::Get();
-	std::string selection = "plans=" + PspllrMods::runtimePlanIdentity + ";widescreen=" + (mods.widescreen ? "1" : "0");
+	std::string selection = "plans=" + PspllrMods::runtimePlanIdentity + ";widescreen=" + (mods.widescreen && !PspllrWideScene::Active ? "1" : "0");
 	for (const auto &toggle : mods.titleToggles) selection += ";" + toggle.first + "=" + (toggle.second ? "1" : "0");
 	return {PSPLLR_BUILD_ID, PSPLLR_BUILD_PROFILE, PPSSPP_GIT_VERSION, PspllrMods::Target, PSPLLR_INPUT_SHA256, selection, PspllrCpuPolicy::name};
 }

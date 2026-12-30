@@ -42,6 +42,8 @@ console's resolution. A sprite drawn texel for pixel reads nothing else on the c
 outer half texel blended with whatever lies next to it in the texture, a line along every picture cut
 from an atlas. The rule is on the vertices (`GPU/Common/PspllrSpriteEdges.h`), so all backends show the
 same, and off at 1x (`tools/pspref/sprite_edges_test.py`).
+`0015-wide-scene.patch` places 2D over a widened 3D scene, draw by draw, for titles that describe
+their screen in a data file (`docs/WIDE-SCENE.md`, `Core/PspllrWideScene.h`).
 
 ## Debug server of developer builds
 

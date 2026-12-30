@@ -23,6 +23,9 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         identity.update(name.relative_to(tools).as_posix().encode());identity.update(name.read_bytes())
     if title:
         identity.update(Path(title).read_bytes())
+        from pspllr_wide_scene import apply as wide_scene, load as load_wide_scene
+        scene=load_wide_scene(title)
+        identity.update(repr(scene).encode())
         for folder in (Path(title).parent/'tools',Path(title).parent/'src/mods'):
             for name in sorted(folder.glob('*')):
                 if name.is_file():identity.update(name.name.encode());identity.update(name.read_bytes())
@@ -66,6 +69,7 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         else:
             # A title without declared hooks runs its original code unchanged.
             generated, files = files[xmb_aot.HEADER], {}
+        generated = wide_scene(generated, scene)
     else:
         files = {}
     import pspllr_outline

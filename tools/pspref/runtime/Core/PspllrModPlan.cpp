@@ -16,6 +16,7 @@
 #include "Core/PspllrBuildConfig.h"
 #include "Core/PspllrMods.h"
 #include "Core/PspllrPathReport.h"
+#include "Core/PspllrWideScene.h"
 #include "Core/System.h"
 #include "recomp_mod.h"
 #include <algorithm>
@@ -31,6 +32,19 @@
 #include <sstream>
 #include <stdexcept>
 #include <tuple>
+
+// Called by the instructions a title's wide scene names, declared where the generator adds the call.
+namespace NativeXmbAot {
+u32 WideAspect(u32 native) { return PspllrWideScene::AspectBits(native, PspllrMods::FrameView()); }
+void WideScreenMatrix(u32 address) {
+  const double aspect = PspllrWideScene::cameraAspect;
+  if (!PspllrWideScene::Wider(aspect) || (address & 3) || !Memory::IsValidRange(address, 64)) return;
+  float matrix[16];
+  Memory::MemcpyUnchecked(matrix, address, sizeof(matrix));
+  PspllrWideScene::KeepNativeColumns(matrix, aspect);
+  Memory::MemcpyUnchecked(address, matrix, sizeof(matrix));
+}
+} // namespace NativeXmbAot
 
 namespace PspllrModPlan {
 bool hasChangedCode = false;

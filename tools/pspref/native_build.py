@@ -272,6 +272,8 @@ def build(args,cache):
     # IDs are restricted to tokens by pspllr_title. Compile the allowlist and
     # defaults so direct launches and older selections use the same settings.
     toggles=title_toggles(descriptor)
+    from pspllr_wide_scene import load as load_wide_scene, rules_header
+    scene=load_wide_scene(args.title) if args.title else None
     toggle_entries=','.join('{' + json.dumps(k) + ',' + json.dumps(v) + '}' for k,v in toggles.items())
     supersampling_supported=any(feature['id']=='psp.rendering.supersampling'
         for feature in catalog(descriptor['target'],descriptor)['features'])
@@ -321,7 +323,8 @@ def build(args,cache):
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
-    runtime=phase('host source',materialize,ENGINE,upstream,shared,work,game=bool(args.title),headers=headers)
+    runtime=phase('host source',materialize,ENGINE,upstream,shared,work,game=bool(args.title),
+        headers={**headers,'Core/PspllrWideRules.h':rules_header(scene)} if scene else headers)
     # Bounded translation units: no compiler process holds the whole program.
     import aot_units
     phase('native unit split',aot_units.install_file,generated,runtime,work/'native-units.json')
