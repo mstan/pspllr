@@ -26,6 +26,9 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         from pspllr_wide_scene import apply as wide_scene, load as load_wide_scene
         scene=load_wide_scene(title)
         identity.update(repr(scene).encode())
+        from pspllr_stick_camera import apply as stick_camera, load as load_stick_camera
+        camera=load_stick_camera(title)
+        identity.update(repr(camera).encode())
         for folder in (Path(title).parent/'tools',Path(title).parent/'src/mods'):
             for name in sorted(folder.glob('*')):
                 if name.is_file():identity.update(name.name.encode());identity.update(name.read_bytes())
@@ -69,7 +72,7 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         else:
             # A title without declared hooks runs its original code unchanged.
             generated, files = files[xmb_aot.HEADER], {}
-        generated = wide_scene(generated, scene)
+        generated = stick_camera(wide_scene(generated, scene), camera)
     else:
         files = {}
     import pspllr_outline

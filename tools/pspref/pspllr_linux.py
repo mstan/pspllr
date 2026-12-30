@@ -29,6 +29,7 @@ WINDOW = r'''
 #include <vector>
 #include "headless/PspllrWindow.h"
 #include "headless/PspllrInput.h"
+#include "Core/PspllrStickCamera.h"
 #include "Core/PspllrMods.h"
 #include "Core/Config.h"
 #include "Core/HLE/sceCtrl.h"
@@ -56,9 +57,10 @@ static std::array<uint8_t, SDL_SCANCODE_COUNT> keys{};
 static constexpr uint16_t kKeys[PspllrInput::ActionCount] = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN,
     SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_X, SDL_SCANCODE_A, SDL_SCANCODE_Z, SDL_SCANCODE_S,
     SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_RETURN, SDL_SCANCODE_RSHIFT,
-    SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_K};
+    SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_K,
+    SDL_SCANCODE_KP_4, SDL_SCANCODE_KP_6, SDL_SCANCODE_KP_8, SDL_SCANCODE_KP_2};
 static u32 buttons = 0, previous = 0;
-static float analogX = 0.0f, analogY = 0.0f;
+static float analogX = 0.0f, analogY = 0.0f, secondX = 0.0f, secondY = 0.0f;
 static const bool unattended = [] {
     const char *value = std::getenv("PSPLLR_UNATTENDED");
     return value && value[0] == '1' && value[1] == '\0';
@@ -136,7 +138,7 @@ static std::vector<ri_device> SnapshotDevices() {
 static void SnapshotInput() {
     const auto devices=SnapshotDevices();
     const auto value=profile.Read(devices.data(),devices.size(),keys.data(),keys.size(),focused && !unattended);
-    std::lock_guard<std::mutex> lock(snapshotMutex);buttons=value.buttons;analogX=value.x;analogY=value.y;
+    std::lock_guard<std::mutex> lock(snapshotMutex);buttons=value.buttons;analogX=value.x;analogY=value.y;secondX=value.secondX;secondY=value.secondY;
 }
 bool Events() {
     // SDL event/window APIs stay on the thread which created its video subsystem.
@@ -172,10 +174,12 @@ bool Events() {
     RefreshSize();SnapshotInput();return !closing.load() && !audioFailed.load();
 }
 static void Deliver(const PspllrInput::Sample &value) {
-    __CtrlUpdateButtons(value.buttons,previous&~value.buttons);__CtrlSetAnalogXY(CTRL_STICK_LEFT,value.x,value.y);previous=value.buttons;
+    __CtrlUpdateButtons(value.buttons,previous&~value.buttons);__CtrlSetAnalogXY(CTRL_STICK_LEFT,value.x,value.y);
+    if (PspllrStickCamera::settings.on) __CtrlSetAnalogXY(CTRL_STICK_RIGHT,value.secondX,value.secondY);
+    previous=value.buttons;
 }
-bool SendPad(uint32_t pad,int16_t x,int16_t y) {
-    if (unattended) scriptedPad.Send(pad,x,y);
+bool SendPad(uint32_t pad,int16_t x,int16_t y,int16_t secondX,int16_t secondY) {
+    if (unattended) scriptedPad.Send(pad,x,y,secondX,secondY);
     return unattended;
 }
 bool Poll() {
@@ -185,7 +189,7 @@ bool Poll() {
         if (scriptedPad.Read(value)) Deliver(value);
         return true;
     }
-    { std::lock_guard<std::mutex> lock(snapshotMutex);value.buttons=buttons;value.x=analogX;value.y=analogY; }
+    { std::lock_guard<std::mutex> lock(snapshotMutex);value.buttons=buttons;value.x=analogX;value.y=analogY;value.secondX=secondX;value.secondY=secondY; }
     Deliver(value);return true;
 }
 static void SDLCALL Mix(void *,SDL_AudioStream *stream,int additional,int) {

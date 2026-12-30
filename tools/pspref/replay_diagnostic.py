@@ -23,7 +23,7 @@ MAX_FILE = 64 * 1024 * 1024
 MAX_TOTAL = 192 * 1024 * 1024
 MAX_FRAMES = 216000
 MAX_HOST_SECONDS = 3 * 3600 + 30
-SESSION_KEYS = set("schema cpu_policy services image config memstick nand cpu_report entry_report graphics debugger_port wall_seconds guest_seconds press screenshots dump_audio boot_target atrac_backend movie_backend controller_backend registry_backend mod_config diagnostic_mode diagnostic_record diagnostic_replay diagnostic_result diagnostic_candidate".split())
+SESSION_KEYS = set("schema cpu_policy services image config memstick nand cpu_report entry_report graphics debugger_port wall_seconds guest_seconds press screenshots dump_audio boot_target atrac_backend movie_backend controller_backend registry_backend mod_config stick_camera diagnostic_mode diagnostic_record diagnostic_replay diagnostic_result diagnostic_candidate".split())
 
 
 def fingerprint(path):
