@@ -2,6 +2,7 @@
 // Shows the pictures between a title's own in the wait before the next one is due. Included once by
 // Headless.cpp, after its presentation functions.
 #pragma once
+#include <algorithm>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
@@ -45,7 +46,7 @@ inline double Rate() {
 	static const double pretended = [] { const char *text = std::getenv("PSPLLR_DISPLAY_RATE"); return text ? std::atof(text) : 0.0; }();
 	if (wanted < 0 && pretended > 0) rate = pretended;
 #endif
-	return rate > 0 ? rate : 60.0;
+	return rate > 0 ? std::min(rate, (double)PspllrMods::PresentationSelection::HighestRate) : 60.0;
 }
 
 // Developer builds keep the last presented pictures when PSPLLR_PRESENTED_PICTURES names their number

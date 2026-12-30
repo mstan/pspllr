@@ -51,19 +51,18 @@ class ModSelectionTests(unittest.TestCase):
                     self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
                     self.assertEqual(state,before)
 
-    def test_frame_interpolation_is_named_only_when_chosen(self):
+    def test_frame_interpolation_follows_the_display_unless_a_rate_is_chosen(self):
         identity='psp.presentation.frame-interpolation'
         title=dict(fixture_title(target='test-title'),frame_interpolation=True)
         offered={f['id']:f for f in catalog('test-title',title)['features']}[identity]
-        self.assertFalse(offered['enabled_by_default'])
-        # The runtime also reads "display" (docs/FRAME-MOTION.md); it is offered once it is tried further.
-        self.assertEqual([c['value'] for c in offered['options'][0]['choices']],['60'])
+        self.assertTrue(offered['enabled_by_default'])
+        # The same setting as the GameCube framework's launcher.
+        self.assertEqual([(c['value'],c['label']) for c in offered['options'][0]['choices']],[('display','Display refresh')]+[(x,x+' fps') for x in ('60','120','144','165','240')])
         def chosen(state=None):return resolve_selection('test-title',state,descriptor=title)
-        self.assertNotIn('frame_interpolation',chosen())
+        self.assertEqual(chosen()['frame_interpolation'],'display')
         self.assertNotIn('frame_interpolation',chosen({identity:dict(enabled=False,options=dict(rate='60'))}))
-        self.assertEqual(chosen({identity:dict(enabled=True)})['frame_interpolation'],'60')
-        for rate in ('30','display'):
-            with self.assertRaises(ValueError):chosen({identity:dict(enabled=True,options=dict(rate=rate))})
+        self.assertEqual(chosen({identity:dict(enabled=True,options=dict(rate='165'))})['frame_interpolation'],'165')
+        with self.assertRaises(ValueError):chosen({identity:dict(enabled=True,options=dict(rate='30'))})
 
     def test_frame_interpolation_is_only_offered_by_a_title_that_declares_it(self):
         for target in ('xmb','test-title'):
@@ -86,10 +85,10 @@ class ModSelectionTests(unittest.TestCase):
             subprocess.run([compiler,'-std=c++20','-w','-I',str(folder),'-I',str(donor),str(folder/'main.cpp'),str(donor/'ext/gason/gason.cpp'),'-o',str(folder/'mods.exe')],check=True,env=environment)
             def read(value):return subprocess.run([str(folder/'mods.exe')],input=json.dumps(value),capture_output=True,text=True,env=environment)
             plain=resolve_selection('xmb');self.assertTrue(read(plain).stdout.startswith('0 '));self.assertNotIn('frame_interpolation',read(plain).stdout)
-            for rate,number in (('60','60'),('display','-1')):
+            for rate,number in (('60','60'),('75','75'),('165','165'),('360','360'),('display','-1')):
                 result=read(dict(plain,frame_interpolation=rate))
                 self.assertTrue(result.stdout.startswith(number+' '));self.assertIn('"frame_interpolation":"'+rate+'"',result.stdout)
-            for bad in ('off',60,True,''):self.assertEqual(read(dict(plain,frame_interpolation=bad)).returncode,3)
+            for bad in ('off',60,True,'','0','-1','060','60.0','361','1000'):self.assertEqual(read(dict(plain,frame_interpolation=bad)).returncode,3)
 
     def test_diagnostic_recording_default_legacy_and_saved_off(self):
         target='test-title';identity='psp.diagnostics.recording'

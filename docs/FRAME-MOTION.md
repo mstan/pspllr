@@ -1,11 +1,17 @@
 # Frame interpolation
 
 Shows pictures between a title's own. The title keeps its speed, its input timing and its picture
-rate; only what the window shows in between is new. Off by default. Off, no part of it runs.
+rate; only what the window shows in between is new. Off, no part of it runs.
 
-A title offers it on its Mods page, as "Frame interpolation" at 60 pictures a second, with `frame_interpolation = true`
-under `[launcher]` in its `game.toml`. For a title without that line it does not appear. A selection file turns it on with
-`"frame_interpolation": "60"` or `"display"`; the display's own rate is not offered yet.
+A title has it on its Mods page, as "Frame interpolation", with `frame_interpolation = true` under `[launcher]` in its
+`game.toml`. For a title without that line it does not appear and nothing is added. The setting is that of the GameCube
+framework: on unless turned off, "Display refresh" at first, or 60, 120, 144, 165 or 240 fps. A selection file names it with
+`"frame_interpolation"`: `"display"` or any whole rate up to `"360"`; without it there is none.
+
+"Display refresh" is the rate of the display the window is on, up to 360, and 60 if it is not known. A rate that is no
+multiple of the title's works as well. The title's own pictures stay at their times and the ones in between are counted
+back from the next of them, so one gap in each interval is shorter: at 75 for a title with 30, 6.7 ms and then twice 13.3.
+Each picture shows the moment it is shown at, so movement keeps its speed.
 
 ## When
 
