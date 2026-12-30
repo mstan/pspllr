@@ -38,12 +38,16 @@ struct Draw {
 	uint32_t word = 0, words = 0;                            // Register writes before it.
 	uint32_t content = 0;        // Of its vertices and indices.
 	uint32_t target = 0;         // The image it draws into.
+	uint64_t serial = 0;         // Of all draws, from 1.
 	float place[3]{};            // Where its first vertex is in the world.
 	uint32_t matrix[KindCount]{};
 	uint32_t bone[MaxBones]{};
 	float texture2D[4]{};        // Scale and offset of the texture place, by registers.
 	uint8_t bones = 0;           // How many it uses.
 	bool perspective = false, clears = false;
+	bool extends = false;        // Goes on with the vertices of the one before, joined to it without a look at it.
+	bool flipped = false;        // Turned over instead of the cull mode, to be joined to the one before.
+	bool splits = false;         // The host needed the renderer just before it: those before are a batch of their own.
 	uint32_t Count() const { return op & 0xFFFF; }
 	int Shape() const { return (op >> 16) & 7; }
 	bool Through() const { return (vertexType >> 23) & 1; }
@@ -58,9 +62,10 @@ struct Picture {
 	std::vector<uint8_t> data;
 	struct Palette { uint32_t word, at, bytes; };
 	std::vector<Palette> palettes;   // What the palette loads among the words read, by word.
-	struct Target { uint32_t address; bool cleared; };
-	std::vector<Target> targets;     // The images it draws into, and whether that began with a full clear.
-	std::vector<uint32_t> sources;   // Textures in the video memory: they may be images that were drawn.
+	struct Target { uint32_t address; bool cleared; uint64_t first; };
+	std::vector<Target> targets;     // The images it draws into, whether that began with a full clear, and with which draw.
+	struct Source { uint32_t address; uint64_t first; };
+	std::vector<Source> sources;     // Textures in the video memory: they may be images that were drawn.
 	const char *obstacle = nullptr;  // Something that cannot be drawn again.
 	void Clear();
 	const uint8_t *Vertices(const Draw &draw) const;
@@ -83,18 +88,23 @@ public:
 	// The addresses alone, after commands that jump.
 	void Follow(uint32_t vertexAddress, uint32_t indexAddress, uint32_t offset);
 	// One command. `inside`: it was run together with the draw before it, so a CALL is a bone matrix.
-	void Take(uint32_t op, uint32_t pc, bool inside);
+	// `extends`: and joined to it without being tested.
+	void Take(uint32_t op, uint32_t pc, bool inside, bool extends = false);
 	void Obstacle(const char *why) { if (!now_.obstacle) now_.obstacle = why; }
 	void Palette(const void *data, uint32_t bytes);
+	void Split() { split_ = true; }  // The host has what is drawn so far, though the title did not ask for it.
 	// The picture is complete. The next one begins.
 	void Finish(Picture &out);
 	void Carry(Picture &rest);  // Straight after it: what was already drawn of the next one.
 	void Reset();
 	const Registers &State() const { return state_; }
 	const Picture &Now() const { return now_; }
+	uint64_t Serial() const { return serial_; }  // Of the last draw.
 
 private:
-	void Prim(uint32_t op);
+	void Prim(uint32_t op, bool extends);
+	uint32_t Extend(const uint8_t *vertices, uint32_t bytes);
+	void Settle();
 	uint32_t Keep(const float *matrix, int size, uint32_t last);
 	uint32_t Relative(uint32_t data) const { return (state_.offset + (((state_.value[0x10] & 0x000F0000) << 8) | data)) & 0x0FFFFFFF; }
 	void BoneWord(uint32_t op);
@@ -103,6 +113,9 @@ private:
 	Registers state_;
 	Picture now_;
 	uint32_t wordsTaken_ = 0;
+	uint64_t serial_ = 0;
+	bool split_ = false;
+	uint32_t cull_ = 0;          // The CULL command among draws run together, 0 for none.
 	uint32_t matrix_[KindCount]{None, None, None, None}, bone_[MaxBones]{None, None, None, None, None, None, None, None};
 	bool stale_[KindCount]{true, true, true, true}, staleBone_[MaxBones]{true, true, true, true, true, true, true, true};
 	uint32_t lastAddress_ = 0, lastBytes_ = 0, lastAt_ = None;
@@ -119,6 +132,7 @@ struct Pairs {
 	uint32_t jumped = 0;             // Belong to a thing that is too far away, or turned too much, to have moved there.
 	float step = 0;                  // How far the scene moves, in screen widths: the middle one of its vertices.
 	bool cut = false;                // The camera jumped.
+	bool moves = false;              // Something is elsewhere, so a picture in between would not be the new one.
 	bool Known() const { return vertices && pairedVertices * 2 >= vertices; }  // Enough to go by.
 };
 inline constexpr float CutStep = 0.3f, JumpStep = 0.25f, JumpTurn = 1.2f, JumpShare = 0.5f;

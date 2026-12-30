@@ -7,7 +7,7 @@
 +target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp GPU/Common/PspllrFrameReplay.cpp)
 --- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
 +++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
-@@ -262,6 +262,44 @@
+@@ -262,6 +262,65 @@
          j.pop();
      });
  }
@@ -37,14 +37,35 @@
 +        j.pushArray("obstacles");  // Why one was not drawn again but worked out from finished pictures.
 +        for (const char *obstacle : PspllrFrameMotion::obstacles) j.writeString(obstacle);
 +        j.pop();
-+        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,drawn,obstacle,draws,paired,jumped,matchNs,lateNs,titleLateNs,step");
++        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,drawn,obstacle,draws,paired,jumped,matchNs,lateNs,titleLateNs,step,differ,wanted,delay");
 +        j.pushArray("rows");
 +        for (u64 n = first; n <= ring.count && n < first + count; ++n) {
 +            const auto &r = ring.rows[(n - 1) % ring.rows.size()];
 +            j.pushArray(); j.writeUint(r.vblank); j.writeFloat(r.due * 1e6); j.writeFloat(r.due > 0 ? (r.due - r.now) * 1e6 : 0.0);
 +            for (u32 v : {(u32)r.fields, (u32)r.reason, (u32)r.planned, (u32)r.shown, (u32)r.scenes, (u32)r.split, r.makeNs, (u32)r.drawn, (u32)r.obstacle, r.draws, r.paired, r.jumped, r.matchNs}) j.writeUint(v);
-+            j.writeInt(r.lateNs); j.writeInt(r.titleLateNs); j.writeFloat(r.step);
++            j.writeInt(r.lateNs); j.writeInt(r.titleLateNs); j.writeFloat(r.step); j.writeInt(r.differ); j.writeUint(r.wanted); j.writeUint(r.delay);
 +            j.pop();
++        }
++        j.pop();
++    });
++}
++// Every picture that was shown, the title's own (phase 1) and the ones between, from a ring that is always kept.
++static void PspllrMotionShows(DebuggerRequest &req) {
++    u32 after = 0, count = 4096;
++    if (!req.ParamU32("after", &after, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("count", &count, false, DebuggerParamType::OPTIONAL)) return;
++    if (count < 1 || count > 4096) return req.Fail("count must be 1..4096");
++    Core_RunOnCPUThread([&] {
++        const auto &shows = PspllrFrameMotion::shows;
++        const u64 oldest = shows.count > shows.rows.size() ? shows.count - shows.rows.size() + 1 : 1;
++        const u64 first = std::max<u64>(oldest, (u64)after + 1);
++        auto &j = req.Respond();
++        j.writeFloat("pictures", (double)shows.count); j.writeFloat("first", (double)first);
++        j.writeString("columns", "vblank,phase,atUs,wantedUs");
++        j.pushArray("rows");
++        for (u64 n = first; n <= shows.count && n < first + count; ++n) {
++            const auto &r = shows.rows[(n - 1) % shows.rows.size()];
++            j.pushArray(); j.writeUint(r.vblank); j.writeFloat(r.phase); j.writeFloat(r.at * 1e6); j.writeFloat(r.wanted * 1e6); j.pop();
 +        }
 +        j.pop();
 +    });
@@ -52,11 +73,12 @@
  static void PspllrCpuPolicyRead(DebuggerRequest &req) {
      Core_RunOnCPUThread([&] {
          auto &j=req.Respond();
-@@ -356,6 +394,7 @@
+@@ -356,6 +415,8 @@
  	map["native.xmb.profile.start"] = &NativeXmbProfileStart;
  	map["pspllr.cpu.policy"] = &PspllrCpuPolicyRead;
  	map["pspllr.frame.times"] = &PspllrFrameTimes;
 +	map["pspllr.motion.pictures"] = &PspllrMotionPictures;
++	map["pspllr.motion.shows"] = &PspllrMotionShows;
  	map["native.xmb.profile.read"] = &NativeXmbProfileRead;
  	map["cpu.getAllRegs"] = &WebSocketCPUGetAllRegs;
  	map["cpu.getReg"] = &WebSocketCPUGetReg;
@@ -99,6 +121,33 @@
  	lastFrameTime = nextFrameTime;
  	wasPaused = false;
  }
+--- a/Core/MIPS/MIPSTables.cpp
++++ b/Core/MIPS/MIPSTables.cpp
+@@ -1355,6 +1355,8 @@
+ }
+ #undef _RS
+ 
++namespace PspllrFrameMotion { extern bool stepping; }
++
+ int MIPSInterpret_RunUntil(MIPSState *mips, u64 globalTicks) {
+ 	NativeXmbProfile::InterpreterScope profileScope(mips);
+ 	while (coreState == CORE_RUNNING_CPU) {
+@@ -1368,7 +1370,14 @@
+ 
+ 		uint64_t ticksLeft = globalTicks - CoreTiming::GetTicks(mips);
+ 		if (g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints() || ticksLeft <= mips->downcount) {
+-			RunUntilDowncountZeroWithChecks(mips, globalTicks);
++			if (PspllrFrameMotion::stepping && !(g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints())) {
++				// Many small steps for the host's sake: a short slice at full speed.
++				CoreTiming::slicelength -= mips->downcount - (int)ticksLeft;
++				mips->downcount = (int)ticksLeft;
++				RunUntilDowncountZeroFast(mips);
++			} else {
++				RunUntilDowncountZeroWithChecks(mips, globalTicks);
++			}
+ 		} else {
+ 			RunUntilDowncountZeroFast(mips);
+ 		}
 --- a/GPU/Common/DrawEngineCommon.cpp
 +++ b/GPU/Common/DrawEngineCommon.cpp
 @@ -38,6 +38,7 @@
@@ -195,7 +244,15 @@
  
 --- a/GPU/Common/DrawEngineCommon.h
 +++ b/GPU/Common/DrawEngineCommon.h
-@@ -175,6 +175,7 @@
+@@ -168,6 +168,7 @@
+ 	void WaitForSubmittedDepth();
+ 	// Waits if depth rasterization in progress may write to these bytes.
+ 	void WaitForDepthWrites(u32 addr, u32 size);
++	bool PspllrPending() const { return numDrawInds_ > 0; }  // Draws that are not with the renderer yet.
+ 
+ protected:
+ 	bool CheckClipFlags(bool useHwTransform) const;
+@@ -175,6 +176,7 @@
  	void DecodeVerts(const VertexDecoder *dec, u8 *dest);
  	int DecodeInds();
  	void PspllrNoticeWideScene(int first);
@@ -219,7 +276,7 @@
  		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
 -		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
 +		Draw::Framebuffer *source = vfb->fbo;
-+		if (const auto between = PspllrFrameMotion::Shown(vfb); between.image) {
++		if (const auto between = PspllrFrameMotion::Shown(); between.image) {
 +			// With a size it holds the visible part only, otherwise it is laid out like the title's.
 +			source = between.image;
 +			if (between.width) {
@@ -333,6 +390,45 @@
  		canExtend = false;
  	}
  
+@@ -1055,7 +1063,7 @@
+ 		}
+ 		canExtend = false;
+ 	} else if (passCulling) {
+-		if (!drawEngineCommon_->SubmitPrim(verts, inds, prim, count, decoder, vertTypeID, true, &bytesRead, flags)) {
++		if (!drawEngineCommon_->SubmitPrim(verts, inds, prim, count, decoder, vertTypeID, !pspllrFlipped_, &bytesRead, flags)) {
+ 			canExtend = false;
+ 		}
+ 		// onePassed = true;
+@@ -1073,9 +1081,9 @@
+ 	int totalVertCount = count;
+ 
+ 	// PRIMs are often followed by more PRIMs. Save some work and submit them immediately.
+-	const u32_le *start = (const u32_le *)Memory::GetPointerUnchecked(currentList->pc + 4);
++	const u32_le *start = pspllrVertices_ ? pspllrFollow_ : (const u32_le *)Memory::GetPointerUnchecked(currentList->pc + 4);
+ 	const u32_le *src = start;
+-	const u32_le *stall = currentList->stall ? (const u32_le *)Memory::GetPointerUnchecked(currentList->stall) : 0;
++	const u32_le *stall = pspllrVertices_ ? pspllrFollowEnd_ : currentList->stall ? (const u32_le *)Memory::GetPointerUnchecked(currentList->stall) : 0;
+ 
+ 	// Optimized submission of sequences of PRIM. Allows us to avoid going through all the mess
+ 	// above for each one. This can be expanded to support additional games that intersperse
+@@ -1097,6 +1105,8 @@
+ 			GEPrimitiveType newPrim = static_cast<GEPrimitiveType>((data >> 16) & 7);
+ 			if (IsTrianglePrim(newPrim) != isTriangle || discardLines)
+ 				goto bail;  // Can't join over this boundary. Might as well exit and get this on the next time around.
++			if (pspllrVertices_ && !canExtend)
++				goto bail;  // Drawn again: its vertices are not in guest memory.
+ 			// TODO: more efficient updating of verts/inds
+ 
+ 			u32 count = data & 0xFFFF;
+@@ -1109,6 +1119,8 @@
+ 				if (!commandsExecuted) {
+ 					goto bail;
+ 				}
++				if (PspllrFrameMotion::recorder && !pspllrVertices_)
++					pspllrExtended_.push_back({currentList->pc + 4 + (u32)(src - start) * 4, commandsExecuted});
+ 				src += commandsExecuted - 1;
+ 				gstate_c.vertexAddr += bytesRead;
+ 				totalVertCount += count;
 --- a/GPU/GPUCommonHW.h
 +++ b/GPU/GPUCommonHW.h
 @@ -2,6 +2,8 @@
@@ -344,13 +440,15 @@
  class StringWriter;
  
  // Shared GPUCommon implementation for the HW backends.
-@@ -75,7 +77,20 @@
+@@ -75,7 +77,27 @@
  	void SetPresentationOutput(const OutputParams *output) override;
  	bool PresentsToOtherOutput() const override;
  
 +	// Drawing a title's picture again at another moment: GPU/Common/PspllrFrameReplayHW.inl.
 +	void PspllrStartRecorder();
 +	void PspllrRecordPalette(PspllrFrameReplay::Recorder &recorder);  // Before a picture is taken out of it.
++	bool PspllrPending() const;
++	bool PspllrMidBatch() const;  // And the list they are from goes on, so more may join them.
 +	const char *PspllrReplayObstacle() const;  // What stands in the way of it for good.
 +	void PspllrReplay(const PspllrFrameReplay::Picture &before, const PspllrFrameReplay::Picture &now, const PspllrFrameReplay::Pairs &pairs, float phase);
 +
@@ -361,6 +459,11 @@
 +	void PspllrReplayPalette(const void *data, u32 bytes);
 +	const u8 *pspllrVertices_ = nullptr;  // Set while drawing again: instead of guest memory.
 +	const u8 *pspllrIndices_ = nullptr;
++	const u32_le *pspllrFollow_ = nullptr;  // And the commands after that draw, up to the end.
++	const u32_le *pspllrFollowEnd_ = nullptr;
++	bool pspllrFlipped_ = false;  // Its triangles are turned over instead of the cull mode.
++	struct PspllrExtended { u32 pc; int count; };
++	std::vector<PspllrExtended> pspllrExtended_;  // Draws joined to the one before unlooked at, while a picture is kept.
 +
  	void CheckDepthUsage(VirtualFramebuffer *vfb) override;
  	void CheckFlushOp(int cmd, u32 diff);
@@ -404,7 +507,16 @@
  
  static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &coreParameter, const AutoTestOptions &opt) {
  	if (!PspllrApplyInitialQuality(graphicsContext, coreParameter)) return false;
-@@ -838,6 +842,13 @@
+@@ -820,6 +824,8 @@
+ 			}
+ 		}
+ 
++		if (gpu && draw && PspllrFrameMotion::Next()) PspllrMotionHost::RunWithHeld(draw);
++
+ 		// Finer steps when input is scripted, so short presses land.
+ 		int blockTicks = (int)usToCycles(1000000 / 60);
+ 		const uint64_t loopStart=contentReport.Enabled() && !contentReport.rows.empty() ? NativeXmbContent::Ns() : 0;
+@@ -838,6 +844,13 @@
  			const uint64_t housekeepingStart=contentReport.Enabled() ? NativeXmbContent::Ns() : 0;
  			// INFO_LOG(Log::System, "(frame)");
  			coreState = CORE_RUNNING_CPU;
@@ -418,15 +530,18 @@
  			// Close and reopen the frame, which is what the app does once per displayed frame.
  			// All the GPU's per-frame work hangs off BeginHostFrame - the texture cache's
  			// StartFrame and the framebuffer manager's DecimateFBOs - so with a single host frame
-@@ -849,21 +860,26 @@
+@@ -848,23 +861,37 @@
+ 			// nothing is ever reused and every allocation takes a fresh 8MB block - about 13MB a
  			// second, which runs a long test out of device memory. Draw frame outside, host frame
  			// inside, the way the app nests them.
++			bool held = false;
  			if (gpu) {
 -				gpu->EndHostFrame();
 +				if (draw && (PspllrMods::Get().widescreen || motion)) {
 +					// The title publishes its consumed GE scene aspect while decoding.
 +					// Drain before layout: preparation caches the output/postshader rect.
 +					// Inside the host frame, whose end takes OpenGL's vertex buffers away.
++					if (motion) PspllrFrameMotion::Drain();
 +					gpu->FlushPendingDrawing();
 +					gpu->Flush();
 +				}
@@ -440,19 +555,29 @@
 -						gpu->FlushPendingDrawing();
 -						gpu->Flush();
 -					}
-+					if (newPicture) PspllrMotionHost::ShowBetween(draw);
++					held = newPicture && PspllrMotionHost::ShowBetween(draw);
++				}
++				if (gpu && !held) {
  					gpu->PrepareCopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
  					draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR window");
  					gpu->CopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
 +					PspllrMotionHost::Keep(draw, newPicture ? 'T' : 'R', 1.0f);
-+					if (motion) gpu->EndHostFrame();
++				}
++				if (gpu && motion) gpu->EndHostFrame();
++				if (held) {
++					// Its time comes while the title goes on.
++					g_frameTiming.PostSubmit();
++				} else {
++					EndDrawFrame(draw);
++					if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
++					draw->BeginFrame(Draw::DebugFlags::NONE);
  				}
- 				EndDrawFrame(draw);
-+				if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
- 				draw->BeginFrame(Draw::DebugFlags::NONE);
+-				EndDrawFrame(draw);
+-				draw->BeginFrame(Draw::DebugFlags::NONE);
  			}
  			if (gpu) {
-@@ -1088,6 +1104,7 @@
+ 				PspllrApplyFramePresentation(graphicsContext);
+@@ -1088,6 +1115,7 @@
  		return true;
  	}
  	void ShutdownGraphics(GraphicsContext *graphicsContext) override {
@@ -460,13 +585,14 @@
  		graphicsContext->NotifyEmuThreadExit();
  	}
  };
-@@ -1394,14 +1411,19 @@
+@@ -1394,14 +1422,22 @@
  		g_Config.iInternalResolution = PspllrMods::Get().internalResolution;
  	g_Config.iCpuCore = (int)CPUCore::INTERPRETER;
  
 +    bool developerRenderer = false;
 +#if PSPLLR_REVIEW && defined(_WIN32)
-+    developerRenderer = g_Config.iGPUBackend == (int)GPUBackend::OPENGL;
++    const int developerBackend = g_Config.iGPUBackend;
++    developerRenderer = developerBackend == (int)GPUBackend::OPENGL || developerBackend == (int)GPUBackend::VULKAN;
 +#endif
      // A diagnostic CLI cannot silently select a different implementation.
      if (g_Config.bSoftwareRendering != NativeXmbFrame::software ||
@@ -477,32 +603,44 @@
          return 2;
      }
      NativeXmbFrame::Apply();
-+    if (developerRenderer) g_Config.iGPUBackend = (int)GPUBackend::OPENGL;
++#if PSPLLR_REVIEW && defined(_WIN32)
++    if (developerRenderer) g_Config.iGPUBackend = developerBackend;
++#endif
  
  	// pspautotests is plain homebrew PRXes so do not ship user libraries that a retail disc may carry. 
  	// So we must use HLE, unless we install firmware.
-@@ -1949,7 +1971,12 @@
+@@ -1462,7 +1498,8 @@
+ 		if (gpuCore == GPUCORE_VULKAN) {
+ 			// Vulkan renders into images of its own, with no window or swapchain.
+ 			VulkanGraphicsContext *vulkanContext = new VulkanGraphicsContext();
+-			vulkanContext->SetOffscreen(480, 272);
++			const int presented = PspllrMods::Get().internalResolution;
++			vulkanContext->SetOffscreen(480 * presented, 272 * presented);
+ 			graphicsContext = vulkanContext;
+ 			deviceSetting = &g_Config.sVulkanDevice;
+ #if PPSSPP_API(METAL)
+@@ -1949,7 +1986,12 @@
          !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
          !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
      s.port = (int)port;
 -    if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
 +    std::string graphics = s.graphics;
 +#if PSPLLR_REVIEW && defined(_WIN32)
-+    // Developer builds also run the renderer of the Linux host.
-+    if (graphics == "opengl") graphics = "d3d11";
++    // Developer builds also run the renderer of the Linux host, and Vulkan into images without a window.
++    if (graphics == "opengl" || graphics == "vulkan") graphics = "d3d11";
 +#endif
 +    if (graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
      // Positional content must never be interpreted as a donor CLI option.
      if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
      return true;
-@@ -2146,7 +2173,11 @@
+@@ -2146,7 +2188,11 @@
          (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
          std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
      }
 -    if (s.graphics != "d3d11" && (
 +    bool mods = true;
 +#if PSPLLR_REVIEW && defined(_WIN32)
-+    mods = s.graphics != "opengl";
++    mods = s.graphics != "opengl" && s.graphics != "vulkan";
 +#endif
 +    if (mods && s.graphics != "d3d11" && (
          PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||

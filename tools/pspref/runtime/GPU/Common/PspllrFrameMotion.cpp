@@ -3,6 +3,7 @@
 #include "GPU/Common/PspllrFrameMotion.h"
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -23,9 +24,9 @@
 
 namespace PspllrFrameMotion {
 const char *const Reasons[] = {"shown", "no scene", "no history", "unsteady", "no room", "late",
-	"movie", "no frame limit", "part of an image", "size", "multisampled", "no memory", "cut"};
+	"movie", "no frame limit", "part of an image", "size", "multisampled", "no memory", "cut", "nothing moves"};
 // Why there is no scene to work with, after the shared reasons.
-enum { Movie = RETRO_FRAME_MOTION_REASONS, NoLimit, Part, Size, Multisampled, NoMemory, Cut, ReasonEnd };
+enum { Movie = RETRO_FRAME_MOTION_REASONS, NoLimit, Part, Size, Multisampled, NoMemory, Cut, Still, ReasonEnd };
 const int ReasonCount = ReasonEnd;
 std::vector<const char *> obstacles{"none"};
 static_assert(sizeof(Reasons) / sizeof(*Reasons) == ReasonEnd);
@@ -78,15 +79,11 @@ struct Spare {
 	int w = 0, h = 0;
 	uint64_t used = 0;
 	Draw::Framebuffer *image = nullptr;
-	// How the last two pictures that drew into the title's left it. By the time a picture is drawn again the title
-	// may be drawing over what it went on from or read.
-	struct Copy { Draw::Framebuffer *image = nullptr; uint64_t picture = 0; } copies[2];
-	// As it was before a picture, -1 where that is not known.
-	int Before(uint64_t picture) const {
-		int best = -1;
-		for (int i = 0; i < 2; ++i) if (copies[i].picture && copies[i].picture < picture && (best < 0 || copies[i].picture > copies[best].picture)) best = i;
-		return best;
-	}
+	// What was in the title's before some draw began to change it, for the pictures that went on from that or read
+	// it: by the time one is drawn again the title may be far into the next.
+	struct Copy { Draw::Framebuffer *image = nullptr; uint64_t serial = 0; };
+	std::vector<Copy> copies;
+	uint64_t round = 0;     // When the last one was made.
 };
 
 struct State {
@@ -98,7 +95,8 @@ struct State {
 	const char *obstacle = "no picture before";
 	bool redraw = false, known = false;
 	int waited = 0;
-	uint64_t number = 0;    // Of the new picture.
+	uint64_t round = 1;     // Goes up when the title begins another picture.
+	uint32_t target = 0, cleared = 0;  // Of the last draw, and of the last full clear.
 	Draw::Pipeline *pipelines[StepCount]{};
 	Draw::SamplerState *linear = nullptr;
 	bool tried = false, able = false;
@@ -115,7 +113,15 @@ struct State {
 	uint32_t lastVblank = 0;
 	const VirtualFramebuffer *display = nullptr;
 	retro_frame_motion_veil veil{};  // Over the scene of the new picture.
-	bool making = false, engaged = false, split = false;
+	bool making = false, engaged = false, split = false, usable = false;
+	std::deque<Held> held;
+	std::vector<Held> free;      // Their images, to be used again.
+	const Held *showing = nullptr;
+	double lastAt = 0;           // Of the last one that was held.
+	int behind = 0;              // Pictures in a row that the title had no time left at.
+	int delay = 0, delayNeeded = 0, delayCount = 0;        // Fields, and the most that the last pictures needed.
+	std::array<uint8_t, 60> fits{};  // How many there was time to make for the last pictures.
+	uint32_t fitCount = 0;
 };
 State s;
 
@@ -263,6 +269,7 @@ bool Active(Draw::DrawContext *draw) {
 		if (unavailable) std::fprintf(stderr, "PSPLLR: no frame interpolation on this device, %s. The original pictures are shown.\n", unavailable);
 	}
 	if (s.able && redraws && !recorder && hardware) hardware->PspllrStartRecorder();
+	if (!redraws) recorder = nullptr;
 	return active = s.able;
 }
 
@@ -295,36 +302,29 @@ static void CopyImage(Draw::Framebuffer *from, Draw::Framebuffer *to, int w, int
 
 static void DropSpare(Spare &spare) {
 	Drop(spare.image);
-	for (auto &copy : spare.copies) { Drop(copy.image); copy.picture = 0; }
+	for (auto &copy : spare.copies) Drop(copy.image);
+	spare.copies.clear();
+	spare.round = 0;
 }
 
 static bool Within(const VirtualFramebuffer &v, uint32_t address) {
 	return address >= v.fb_address && address < v.fb_address + v.BufferByteSize(RASTER_COLOR);
 }
 static const PspllrFrameReplay::Picture::Target *Drawn(const PspllrFrameReplay::Picture &picture, const VirtualFramebuffer &v) {
-	for (const auto &t : picture.targets) if (Within(v, t.address)) return &t;
-	return nullptr;
+	const PspllrFrameReplay::Picture::Target *first = nullptr;
+	for (const auto &t : picture.targets) if (Within(v, t.address) && (!first || t.first < first->first)) first = &t;
+	return first;
 }
 
-// Calls use(image, its spare, how the picture draws into it, null when it reads it only) for all images of a picture.
-// Null, or why one cannot be had.
-template <class Use> static const char *ForImages(const PspllrFrameReplay::Picture &picture, Use &&use) {
-	++s.clock;
-	for (VirtualFramebuffer *v : Manager()->GetVFBs()) {
-		if (!v->fbo) continue;
-		const auto *drawn = Drawn(picture, *v);
-		if (!drawn && std::none_of(picture.sources.begin(), picture.sources.end(), [&](uint32_t address) { return Within(*v, address & 0x041FFFFF); })) continue;
-		if (v->fbo->MultiSampleLevel() > 0) return "its images are multisampled";
-		auto spare = std::find_if(s.spares.begin(), s.spares.end(), [&](const Spare &p) { return p.address == v->fb_address && p.format == (uint32_t)v->fb_format && p.used != s.clock; });
-		if (spare == s.spares.end()) spare = s.spares.insert(spare, Spare{v->fb_address, (uint32_t)v->fb_format});
-		spare->used = s.clock;
-		if (spare->w != v->renderWidth || spare->h != v->renderHeight) {
-			DropSpare(*spare);
-			spare->w = v->renderWidth; spare->h = v->renderHeight;
-		}
-		if (const char *why = use(v, *spare, drawn)) return why;
+static Spare &SpareFor(const VirtualFramebuffer &v) {
+	auto spare = std::find_if(s.spares.begin(), s.spares.end(), [&](const Spare &p) { return p.address == v.fb_address && p.format == (uint32_t)v.fb_format; });
+	if (spare == s.spares.end()) spare = s.spares.insert(spare, Spare{v.fb_address, (uint32_t)v.fb_format});
+	spare->used = ++s.clock;
+	if (spare->w != v.renderWidth || spare->h != v.renderHeight) {
+		DropSpare(*spare);
+		spare->w = v.renderWidth; spare->h = v.renderHeight;
 	}
-	return nullptr;
+	return *spare;
 }
 
 static bool Have(Draw::Framebuffer *&image, const Spare &spare) {
@@ -332,40 +332,72 @@ static bool Have(Draw::Framebuffer *&image, const Spare &spare) {
 	return image != nullptr;
 }
 
-// Whether what the new picture went on from and read is still there.
-static const char *Missing() {
-	return ForImages(s.pictures[1], [&](VirtualFramebuffer *v, Spare &spare, const auto *drawn) -> const char * {
-		if ((drawn && drawn->cleared) || spare.Before(s.number) >= 0) return nullptr;
-		if (drawn) return "it goes on from an image that was not kept";
-		return Drawn(recorder->Now(), *v) ? "it reads an image that was not kept" : nullptr;
-	});
-}
-
-// How the new picture leaves its images, for the next ones.
-static void KeepEnds() {
-	bool copied = false;
-	ForImages(s.pictures[1], [&](VirtualFramebuffer *v, Spare &spare, const auto *drawn) -> const char * {
-		if (!drawn) return nullptr;
-		auto &copy = spare.copies[spare.copies[0].picture > spare.copies[1].picture];
-		copy.picture = 0;
-		// The title is drawing into it again already.
-		if (Drawn(recorder->Now(), *v)) { spare.copies[0].picture = spare.copies[1].picture = 0; return nullptr; }
-		if (!Have(copy.image, spare)) return nullptr;
-		CopyImage(v->fbo, copy.image, spare.w, spare.h);
-		copy.picture = s.number;
-		copied = true;
-		return nullptr;
-	});
-	if (copied) {
+void BeforeDraw(const PspllrFrameReplay::Draw &d) {
+	if (d.clears && d.target != s.cleared) { s.cleared = d.target; ++s.round; }
+	else if (d.target == s.target) return;
+	s.target = d.target;
+	for (VirtualFramebuffer *v : Manager()->GetVFBs()) {
+		if (!v->fbo || v->fbo->MultiSampleLevel() > 0 || !Within(*v, d.target)) continue;
+		Spare &spare = SpareFor(*v);
+		if (spare.round == s.round) continue;
+		spare.round = s.round;
+		// Nothing asks for what is older than the picture the title is drawing.
+		const auto &now = recorder->Now();
+		const uint64_t oldest = now.draws.empty() ? recorder->Serial() : now.draws.front().serial;
+		auto copy = std::find_if(spare.copies.begin(), spare.copies.end(), [&](const auto &c) { return c.serial < oldest; });
+		if (copy == spare.copies.end()) {
+			if (spare.copies.size() >= 4) copy = std::min_element(spare.copies.begin(), spare.copies.end(), [](const auto &a, const auto &b) { return a.serial < b.serial; });
+			else copy = spare.copies.insert(copy, Spare::Copy{});
+		}
+		copy->serial = 0;
+		if (!Have(copy->image, spare)) continue;
+		gpu->Flush();
+		CopyImage(v->fbo, copy->image, spare.w, spare.h);
+		copy->serial = d.serial;
 		Manager()->RebindFramebuffer("after motion copy");
 		gstate_c.Dirty(DIRTY_ALL);
 	}
 }
 
+// How a picture uses one of the title's images.
+struct Use {
+	bool drawn = false;
+	int copy = -1;               // What it has to begin with, -1 for nothing or the image itself.
+	const char *missing = nullptr;
+};
+static Use How(const PspllrFrameReplay::Picture &picture, const VirtualFramebuffer &v, const Spare &spare) {
+	Use use;
+	const auto *drawn = Drawn(picture, v);
+	uint64_t read = 0;
+	for (const auto &from : picture.sources) if (Within(v, from.address & 0x041FFFFF) && (!read || from.first < read)) read = from.first;
+	use.drawn = drawn != nullptr;
+	if (drawn && drawn->cleared && (!read || read > drawn->first)) return use;
+	const uint64_t from = drawn ? drawn->first : picture.draws.back().serial;
+	uint64_t best = ~0ull;
+	for (size_t i = 0; i < spare.copies.size(); ++i) if (const uint64_t at = spare.copies[i].serial; at >= from && at < best) { best = at; use.copy = (int)i; }
+	if (drawn && best != drawn->first) { use.copy = -1; use.missing = "it goes on from an image that was not kept"; }
+	if (!drawn && use.copy < 0 && Drawn(recorder->Now(), v)) use.missing = "it reads an image that was not kept";
+	return use;
+}
+
+// Calls use(image, its spare, how) for all images of a picture. Null, or why one cannot be had.
+template <class Each> static const char *ForImages(const PspllrFrameReplay::Picture &picture, Each &&each) {
+	for (VirtualFramebuffer *v : Manager()->GetVFBs()) {
+		if (!v->fbo) continue;
+		if (!Drawn(picture, *v) && std::none_of(picture.sources.begin(), picture.sources.end(), [&](const auto &from) { return Within(*v, from.address & 0x041FFFFF); })) continue;
+		if (v->fbo->MultiSampleLevel() > 0) return "its images are multisampled";
+		Spare &spare = SpareFor(*v);
+		const Use use = How(picture, *v, spare);
+		if (use.missing) return use.missing;
+		if (const char *why = each(v, spare, use)) return why;
+	}
+	return nullptr;
+}
+
 // What the title drew for this picture goes to s.pictures[1]. Null, or why it cannot be drawn again.
 static const char *Take(const VirtualFramebuffer *image) {
 	std::swap(s.pictures[0], s.pictures[1]);
-	++s.number;
+	++s.round;
 	auto &now = s.pictures[1];
 	hardware->PspllrRecordPalette(*recorder);
 	recorder->Finish(now);
@@ -384,7 +416,7 @@ static const char *Take(const VirtualFramebuffer *image) {
 	}
 	if (now.obstacle) return now.obstacle;
 	if (const char *why = hardware->PspllrReplayObstacle()) return why;
-	return Missing();
+	return ForImages(now, [](VirtualFramebuffer *, Spare &, const Use &) -> const char * { return nullptr; });
 }
 
 static uint8_t Number(const char *obstacle) {
@@ -406,7 +438,6 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 
 	const char *const lastObstacle = s.obstacle;
 	s.obstacle = recorder ? Take(image) : "it was not kept";
-	if (recorder) KeepEnds();
 	s.redraw = false;
 
 	int w = 0, h = 0;
@@ -447,7 +478,39 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 	const retro_frame_motion_picture picture{due, now, Field, rate, s.cost + 0.0005, std::min(fields, 255u), s.epoch, usable};
 	int reason = 0;
 	// A picture that is late has no places, but stays the neighbour of the next one.
-	s.count = retro_frame_motion_slots(&s.cadence, &picture, s.slots, RETRO_FRAME_MOTION_MAX_SLOTS, &reason);
+	const auto cadence = s.cadence;
+	const auto plan = [&](int delay, double wanted, double from) {
+		s.cadence = cadence;
+		auto p = picture;
+		p.due += delay * Field; p.rate = wanted; p.now = from;
+		return s.count = retro_frame_motion_slots(&s.cadence, &p, s.slots, RETRO_FRAME_MOTION_MAX_SLOTS, &reason);
+	};
+	const int most = plan(0, rate, due - 1.0);
+	row.wanted = (uint8_t)most;
+	s.usable = usable;
+	if (!usable) s.delay = s.delayNeeded = 0;
+	if (most) {
+		// The title's speed comes first: no more than fit in before it has to go on. Fewer are spread evenly.
+		const int fit = std::clamp((int)((due - now) / picture.margin), 0, most);
+		// A title that cannot keep up is not held back by us.
+		if (fit) s.behind = 0;
+		else if (++s.behind >= 30) s.delay = s.delayNeeded = 0;
+		s.fits[s.fitCount++ % s.fits.size()] = (uint8_t)std::max(fit, 1);
+		// As many as nine in ten of the last pictures had time for. A single slow one only has fewer itself.
+		auto fits = s.fits;
+		const auto known = std::min<size_t>(s.fitCount, fits.size()), tenth = known / 10;
+		std::nth_element(fits.begin(), fits.begin() + tenth, fits.begin() + known);
+		const int count = std::min<int>(fits[tenth], fit);
+		const double wanted = count == most ? rate : (count + 1) / (fields * Field), from = std::max(now, s.lastAt);
+		int need = 0;
+		if (!count) { s.count = 0; reason = RETRO_FRAME_MOTION_LATE; }
+		else while (plan(need, wanted, from) < count && need < (int)fields) ++need;
+		// More at once, less only after a while: each change is a small hitch.
+		s.delayNeeded = std::max(s.delayNeeded, need);
+		if (need > s.delay) s.delay = need;
+		else if (++s.delayCount >= 300) { s.delay = s.delayNeeded; s.delayNeeded = s.delayCount = 0; }
+		if (count && need != s.delay) plan(s.delay, wanted, from);
+	}
 	if (obstacle) reason = obstacle;
 	const char *why = !s.obstacle && lastObstacle ? "the one before cannot be" : s.obstacle;
 	if (s.count && !why) {
@@ -458,6 +521,7 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 		// A title whose things are always new to us is left to the other way. Otherwise few old ones are another scene.
 		if ((known && s.pairs.cut) || (!known && s.known)) { s.count = 0; reason = Cut; }
 		else if (!known) why = "few of its draws were in the one before";
+		else if (!s.pairs.moves) { s.count = 0; reason = Still; }
 		s.redraw = s.count && !why;
 		s.known = known;
 		row.matchNs = (uint32_t)((time_now_d() - begin) * 1e9);
@@ -475,7 +539,8 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 	if (t) t->drawn.Fresh();
 	s.lastDue = due;
 	s.lastVblank = vblank;
-	s.engaged = s.count > 0;
+	s.engaged = s.count > 0 || s.delay;
+	row.delay = (uint8_t)s.delay;
 	row.due = due; row.now = now; row.vblank = vblank;
 	row.fields = (uint8_t)std::min(fields, 255u); row.reason = (uint8_t)reason; row.planned = (uint8_t)s.count;
 	row.makeNs = (uint32_t)((time_now_d() - now) * 1e9);
@@ -483,7 +548,7 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 	return s.count;
 }
 
-Slot At(int slot) { return {s.slots[slot].at, s.slots[slot].phase}; }
+double Cost() { return s.cost; }
 
 // The title's draws once more, into images of ours.
 static bool Redraw(float phase) {
@@ -492,17 +557,16 @@ static bool Redraw(float phase) {
 	struct Swap { VirtualFramebuffer *image, kept; size_t spare; int copy; };
 	std::vector<Swap> swaps;
 	const auto place = [](const Swap &w) -> Draw::Framebuffer *& { Spare &spare = s.spares[w.spare]; return w.copy < 0 ? spare.image : spare.copies[w.copy].image; };
-	const bool good = !ForImages(now, [&](VirtualFramebuffer *v, Spare &spare, const auto *drawn) -> const char * {
-		const int before = spare.Before(s.number);
+	const bool good = !ForImages(now, [&](VirtualFramebuffer *v, Spare &spare, const Use &use) -> const char * {
 		const size_t at = &spare - s.spares.data();
-		if (!drawn) {
-			if (before >= 0) swaps.push_back({v, *v, at, before});
+		if (!use.drawn) {
+			if (use.copy >= 0) swaps.push_back({v, *v, at, use.copy});
 			return nullptr;
 		}
 		if (!Have(spare.image, spare)) return "no memory";
 		const auto clear = Draw::RPAction::CLEAR;
 		s.draw->BindFramebufferAsRenderTarget(spare.image, {clear, clear, clear}, "motion drawn again");
-		if (!drawn->cleared && before >= 0) CopyImage(spare.copies[before].image, spare.image, spare.w, spare.h);
+		if (use.copy >= 0) CopyImage(spare.copies[use.copy].image, spare.image, spare.w, spare.h);
 		swaps.push_back({v, *v, at, -1});
 		return nullptr;
 	});
@@ -510,6 +574,8 @@ static bool Redraw(float phase) {
 	if (good) {
 		for (auto &w : swaps) w.image->fbo = place(w);
 		Begin();
+		// Where the title drew last may be where this picture begins, and is not bound again then.
+		manager->RebindFramebuffer("motion drawn again");
 		hardware->PspllrReplay(s.pictures[0], now, s.pairs, phase);
 	}
 	for (auto &w : swaps) {
@@ -518,7 +584,7 @@ static bool Redraw(float phase) {
 			// The renderer made it anew and lets go of ours by itself.
 			place(w) = w.image->fbo;
 			spare.w = w.image->renderWidth; spare.h = w.image->renderHeight;
-			for (auto &copy : spare.copies) if (copy.image != w.image->fbo) { Drop(copy.image); copy.picture = 0; }
+			for (auto &copy : spare.copies) if (copy.image != w.image->fbo) { Drop(copy.image); copy.serial = 0; }
 			if (spare.image != w.image->fbo) Drop(spare.image);
 		}
 		if (w.image == s.display) s.redrawn = good ? spare.image : nullptr;
@@ -545,28 +611,96 @@ bool Make(int slot) {
 	End();
 	}
 	s.making = true;
-	ring.rows[(ring.count - 1) % ring.rows.size()].makeNs += (uint32_t)((time_now_d() - begin) * 1e9);
+	const double took = time_now_d() - begin;
+	ring.rows[(ring.count - 1) % ring.rows.size()].makeNs += (uint32_t)(took * 1e9);
+	// What making one takes on this host decides how many there are and how close to its time one can still begin.
+	s.cost = std::clamp(s.cost * 0.9 + took * 0.1, 0.0002, 0.012);
 	return true;
 }
 
-void ShowTitle() { s.making = false; }
-
-Image Shown(const VirtualFramebuffer *display) {
-	if (!s.making || display != s.display) return {};
-	if (s.redraw) return {s.redrawn};
-	return {s.result.image, s.w, s.h};
+Image Shown() {
+	return s.showing ? s.showing->image : Image{};
 }
 
-void Presented(int slot, double at) {
-	Row &row = ring.rows[(ring.count - 1) % ring.rows.size()];
-	++row.shown;
-	row.lateNs = std::max(row.lateNs, (int32_t)std::clamp((at - s.slots[slot].at) * 1e9, -1e9, 1e9));
-	// What making one takes on this host decides how close to a slot it can still begin.
-	s.cost = std::clamp(s.cost * 0.9 + row.makeNs * 1e-9 / row.shown * 0.1, 0.0002, 0.008);
+void Drain() { if (recorder && hardware && hardware->PspllrPending()) recorder->Split(); }
+bool MidBatch() { return hardware && hardware->PspllrMidBatch(); }
+
+bool stepping = false;
+double nextAt = 0;
+bool Due() { return time_now_d() >= nextAt; }
+void (*showNext)() = nullptr;
+
+static void Note(double at, double wanted, float phase, uint32_t vblank, uint64_t number) {
+	shows.rows[shows.count++ % shows.rows.size()] = {at, wanted, phase, vblank};
+	Row &row = ring.rows[number % ring.rows.size()];
+	const auto late = (int32_t)std::clamp((at - wanted) * 1e9, -1e9, 1e9);
+	if (phase >= 1.0f) row.titleLateNs = late;
+	else { row.lateNs = row.shown ? std::max(row.lateNs, late) : late; ++row.shown; }
+}
+
+void Presented(double at) {
+	if (s.showing) Note(at, s.showing->at, s.showing->phase, s.showing->vblank, s.showing->row);
 }
 
 void PresentedTitle(double at) {
-	if (s.lastDue > 0) ring.rows[(ring.count - 1) % ring.rows.size()].titleLateNs = (int32_t)std::clamp((at - s.lastDue) * 1e9, -1e9, 1e9);
+	if (s.lastDue > 0) Note(at, s.lastDue, 1.0f, s.lastVblank, ring.count - 1);
+}
+
+// An image for one that is held. The title's have depth, as the ones it draws into are taken for it.
+static Held Take(int w, int h, bool depth) {
+	for (size_t i = 0; i < s.free.size(); ++i) if (s.free[i].w == w && s.free[i].h == h && s.free[i].depth == depth) {
+		const Held held = s.free[i];
+		s.free.erase(s.free.begin() + i);
+		return held;
+	}
+	// Of another size are those from before the window or the resolution changed.
+	for (size_t i = s.free.size(); i-- > 0;) if (s.free[i].w != w || s.free[i].h != h) { Drop(s.free[i].image.image); s.free.erase(s.free.begin() + i); }
+	Held held;
+	held.w = w; held.h = h; held.depth = depth;
+	held.image.image = s.draw->CreateFramebuffer({w, h, 1, 1, 0, depth, "motion held"});
+	return held;
+}
+
+static void Queue(Held held, double at, float phase) {
+	held.at = at; held.phase = phase; held.title = phase >= 1.0f;
+	held.row = ring.count - 1; held.vblank = s.lastVblank;
+	s.lastAt = at;
+	s.held.push_back(held);
+	nextAt = s.held.front().at;
+}
+
+void Hold(int slot) {
+	if (!s.making) return;
+	s.making = false;
+	Draw::Framebuffer **made = &s.result.image;
+	int w = s.result.w, h = s.result.h;
+	if (s.redraw) for (auto &spare : s.spares) if (spare.image == s.redrawn) { made = &spare.image; w = spare.w; h = spare.h; }
+	Held held = Take(w, h, s.redraw);
+	if (!held.image.image) return;
+	std::swap(*made, held.image.image);
+	held.image.width = s.redraw ? 0 : w;
+	held.image.height = s.redraw ? 0 : h;
+	Queue(held, s.slots[slot].at, s.slots[slot].phase);
+}
+
+bool HoldTitle() {
+	if (!s.usable || !s.delay || !s.display || !s.display->fbo) return false;
+	Held held = Take(s.display->renderWidth, s.display->renderHeight, true);
+	if (!held.image.image) return false;
+	s.draw->CopyFramebufferImage(s.display->fbo, 0, 0, 0, 0, held.image.image, 0, 0, 0, 0, held.w, held.h, 1, Draw::Aspect::COLOR_BIT, "motion held");
+	held.image.width = held.image.height = 0;
+	Queue(held, s.lastDue + s.delay * Field, 1.0f);
+	return true;
+}
+
+const Held *Next() { return s.held.empty() ? nullptr : &s.held.front(); }
+void ShowHeld() { s.showing = &s.held.front(); }
+void Release() {
+	s.showing = nullptr;
+	if (s.free.size() < 32) s.free.push_back(s.held.front());
+	else Drop(s.held.front().image.image);
+	s.held.pop_front();
+	nextAt = s.held.empty() ? 0 : s.held.front().at;
 }
 
 Image Scene() {
@@ -581,6 +715,14 @@ Image Again() {
 	return image;
 }
 
+Image Original() {
+	if (!s.display || !s.display->fbo) return {};
+	Image image{s.display->fbo};
+	VisibleSize(*s.display, image.width, image.height);
+	return image;
+}
+void Compared(int differ) { ring.rows[(ring.count - 1) % ring.rows.size()].differ = differ; }
+
 const retro_frame_motion_veil &Veil() { return s.veil; }
 
 bool Engaged() { return s.engaged; }
@@ -590,8 +732,11 @@ void Shutdown() {
 	Drop(s.linear);
 	for (auto &t : s.targets) Drop(t.copy.image);
 	for (auto &spare : s.spares) DropSpare(spare);
+	for (auto &held : s.held) Drop(held.image.image);
+	for (auto &held : s.free) Drop(held.image.image);
 	for (auto *picture : {&s.levels[0], &s.levels[1], &s.search, &s.agree, &s.flow, &s.warped, &s.result}) Drop(picture->image);
 	s = State{};
+	nextAt = 0;
 	active = false;
 	recorder = nullptr;
 }

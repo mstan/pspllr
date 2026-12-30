@@ -75,9 +75,19 @@ void GPUCommonHW::PspllrRecordRunLoop(DisplayList &list) {
 		const CommandInfo &info = cmdInfo_[cmd];
 		const u32 diff = op ^ gstate.cmdmem[cmd];
 		const bool shallow = cmd == GE_CMD_CALL && list.HardwareCallDepth() < 2;
+		if (cmd == GE_CMD_PRIM) {
+			const size_t known = recorder.Now().draws.size();
+			recorder.Take(op, pc, false);
+			if (recorder.Now().draws.size() > known) PspllrFrameMotion::BeforeDraw(recorder.Now().draws.back());
+		}
 		if (cmd == GE_CMD_TRANSFERSTART && PspllrTransferTouchesImage(framebufferManager_)) recorder.Obstacle("a copy into or out of its images");
-		if (diff && (info.flags & FLAG_FLUSHBEFOREONCHANGE)) drawEngineCommon_->Flush();
+		if (diff && (info.flags & FLAG_FLUSHBEFOREONCHANGE)) {
+			drawEngineCommon_->Flush();
+			// A picture that waits for its time does not wait for the rest of the list.
+			if (PspllrFrameMotion::nextAt > 0 && PspllrFrameMotion::Due()) PspllrFrameMotion::showNext();
+		}
 		gstate.cmdmem[cmd] = op;
+		pspllrExtended_.clear();
 		if ((info.flags & FLAG_EXECUTE) || (diff && (info.flags & FLAG_EXECUTEONCHANGE))) {
 			downcount = dc;
 			(this->*info.func)(op, diff);
@@ -103,16 +113,22 @@ void GPUCommonHW::PspllrRecordRunLoop(DisplayList &list) {
 			if (textureCache_->PspllrPaletteDrawn()) recorder.Obstacle("a palette the title draws");
 			break;
 		default:
-			recorder.Take(op, pc, false);
+			if (cmd != GE_CMD_PRIM) recorder.Take(op, pc, false);
 			// The draw and matrix commands read on by themselves.
-			for (u32 next = pc + 4; next <= list.pc && next > pc; next += 4)
-				recorder.Take(*(const u32_le *)(Memory::base + next), next, true);
+			for (u32 next = pc + 4; next <= list.pc && next > pc; next += 4) {
+				bool extends = false;
+				for (const auto &run : pspllrExtended_) extends |= next - run.pc < (u32)run.count * 4;
+				recorder.Take(*(const u32_le *)(Memory::base + next), next, true, extends);
+			}
 			break;
 		}
 		list.pc += 4;
 	}
 	downcount = 0;
 }
+
+bool GPUCommonHW::PspllrPending() const { return drawEngineCommon_->PspllrPending(); }
+bool GPUCommonHW::PspllrMidBatch() const { return PspllrPending() && !dlQueue.empty(); }
 
 const char *GPUCommonHW::PspllrReplayObstacle() const {
 	const auto &flags = PSP_CoreParameter().compat.flags();
@@ -163,7 +179,7 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 	DisplayList list{};
 	list.pc = PSP_GetUserMemoryBase();
 	currentList = &list;
-	useFastRunLoop_ = false;  // Nothing follows a draw in guest memory.
+	useFastRunLoop_ = true;  // What follows a draw is in pspllrFollow_, not in guest memory.
 	gstate_c.skipDrawReason = 0;
 	gstate_c.Dirty(DIRTY_ALL);
 	for (u32 cmd = 0; cmd < 256; ++cmd) if (Carried(cmd)) PspllrReplayWord((cmd << 24) | (now.start.value[cmd] & 0x00FFFFFF));
@@ -179,12 +195,25 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 		memcpy(to, from, size * sizeof(float));
 		gstate_c.Dirty(dirty);
 	};
-	size_t palette = 0;
+	// Draws that the title's list had joined are joined here too, as far as they move together: those are only
+	// tested once, and how they are drawn hangs on that.
+	std::vector<u32_le> follow;
+	const auto together = [&](const Way &a, const Way &b) { return a.to == b.to && (phase >= 1.0f || a.from == b.from); };
+	const auto joins = [&](size_t j, size_t head, const float *texture2D) {
+		if (j >= now.draws.size() || !now.draws[j].extends || now.draws[j].splits || now.draws[j].words || now.draws[j].target != now.draws[head].target) return false;
+		for (int k = 0; k < KindCount; ++k) if (!together(MatrixWay(before, now, pairs, j, k), MatrixWay(before, now, pairs, head, k))) return false;
+		for (int b = 0; b < now.draws[j].bones; ++b) if (!together(BoneWay(before, now, pairs, j, b), BoneWay(before, now, pairs, head, b))) return false;
+		float other[4];
+		Texture2D(before, now, pairs, j, phase, other);
+		return !memcmp(other, texture2D, sizeof(other));
+	};
+	size_t palette = 0, joined = 0;  // Up to there a run is known to move together.
 	Way last[KindCount], lastBone[MaxBones];
 	for (auto &way : last) way = {None, None};
 	for (auto &way : lastBone) way = {None, None};
-	for (size_t i = 0; i < now.draws.size(); ++i) {
+	for (size_t i = 0, next = 0; i < now.draws.size(); i = next) {
 		const auto &d = now.draws[i];
+		if (d.splits) drawEngineCommon_->Flush();
 		for (u32 w = d.word; w < d.word + d.words; ++w) {
 			const u32 op = now.words[w];
 			if ((op >> 24) != GE_CMD_LOADCLUT) { PspllrReplayWord(op); continue; }
@@ -212,8 +241,33 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 		gstate_c.indexAddr = d.indexAddress;
 		pspllrVertices_ = now.Vertices(d);
 		pspllrIndices_ = now.Indices(d);
+		pspllrFlipped_ = d.flipped;
+		follow.clear();
+		const u32 cull = gstate.cmdmem[GE_CMD_CULL];
+		bool turned = false;
+		const auto turn = [&](bool to) { if (turned != to) follow.push_back(cull ^ (turned = to)); };
+		size_t j = i + 1;
+		for (; j < joined || joins(j, i, texture2D); ++j) {
+			turn(now.draws[j].flipped);
+			follow.push_back(now.draws[j].op);
+		}
+		joined = j;
+		turn(false);
+		pspllrFollow_ = follow.data();
+		pspllrFollowEnd_ = pspllrFollow_ + follow.size();
+		list.pc = PSP_GetUserMemoryBase();
 		Execute_Prim(d.op, 0);
+		if (gstate.cmdmem[GE_CMD_CULL] != cull) {
+			// It stopped halfway. The rest begins with the title's own.
+			drawEngineCommon_->Flush();
+			gstate.cmdmem[GE_CMD_CULL] = cull;
+			gstate_c.Dirty(DIRTY_RASTER_STATE);
+		}
+		next = i + 1;
+		for (u32 done = 0; done < (list.pc - PSP_GetUserMemoryBase()) / 4; ++done) next += (follow[done] >> 24) == GE_CMD_PRIM;
 	}
+	pspllrFlipped_ = false;
+	pspllrFollow_ = pspllrFollowEnd_ = nullptr;
 	drawEngineCommon_->Flush();
 	pspllrVertices_ = pspllrIndices_ = nullptr;
 

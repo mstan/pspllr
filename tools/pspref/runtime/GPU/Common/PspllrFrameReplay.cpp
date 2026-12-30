@@ -13,7 +13,7 @@ enum : uint32_t { Nop = 0x00, Vaddr = 0x01, Iaddr = 0x02, PrimOp = 0x04, Bezier 
 	Jump = 0x08, BJump = 0x09, Call = 0x0A, Ret = 0x0B, End = 0x0C, Signal = 0x0E, FinishOp = 0x0F, Base = 0x10, VertexType = 0x12,
 	OffsetAddr = 0x13, Origin = 0x14, TexScaleU = 0x48, BoneNumber = 0x2A, BoneData = 0x2B, WorldNumber = 0x3A, TexGenData = 0x41,
 	FrameBuffer = 0x9C, TexAddress = 0xA0, TexWidth = 0xA8, ClutAddress = 0xB0, ClutUpper = 0xB1, LoadClut = 0xC4, ClearMode = 0xD3,
-	TextureEnable = 0x1E, TransferStart = 0xEA, ImmediateFirst = 0xF0, ImmediateLast = 0xF9,
+	TextureEnable = 0x1E, CullEnable = 0x1D, Cull = 0x9B, TransferStart = 0xEA, ImmediateFirst = 0xF0, ImmediateLast = 0xF9,
 	TexSize = 0xB8, TexFlush = 0xCB };
 
 float Float24(uint32_t op) { const uint32_t bits = op << 8; float f; std::memcpy(&f, &bits, 4); return f; }
@@ -124,9 +124,9 @@ uint32_t VertexSize(uint32_t vertexType) { return Of(vertexType).size; }
 // What a picture draws into and from, one draw more.
 static void Note(Picture &picture, const Draw &d) {
 	if (std::none_of(picture.targets.begin(), picture.targets.end(), [&](const auto &t) { return t.address == d.target; }))
-		picture.targets.push_back({d.target, d.clears});
-	if ((d.texture & 0x0F000000) == 0x04000000 && std::find(picture.sources.begin(), picture.sources.end(), d.texture) == picture.sources.end())
-		picture.sources.push_back(d.texture);
+		picture.targets.push_back({d.target, d.clears, d.serial});
+	if ((d.texture & 0x0F000000) == 0x04000000 && std::none_of(picture.sources.begin(), picture.sources.end(), [&](const auto &from) { return from.address == d.texture; }))
+		picture.sources.push_back({d.texture, d.serial});
 }
 
 void Picture::Clear() {
@@ -165,9 +165,11 @@ void Split(Picture &picture, size_t draws, Picture &rest) {
 		index = matrices[index];
 	};
 	uint32_t from = None, to = 0;
+	rest.draws.front().extends = false;
 	for (auto &d : rest.draws) {
 		d.word -= word;
-		if (d.vertexAt != from) { from = d.vertexAt; to = keep(d.vertexAt, d.vertexBytes, 16); }
+		// One that goes on with the vertices before it stays right behind them.
+		if (d.vertexAt != from) { from = d.vertexAt; to = keep(d.vertexAt, d.vertexBytes, d.extends ? 1 : 16); }
 		d.vertexAt = to;
 		if (d.indexAt != None) d.indexAt = keep(d.indexAt, d.Count() << (((d.vertexType >> 11) & 3) - 1), 4);
 		for (auto &m : d.matrix) matrix(m);
@@ -188,13 +190,25 @@ void Recorder::Reset() {
 	now_.Clear();
 	now_.start = state_;
 	wordsTaken_ = 0;
+	cull_ = 0;
 	for (auto &m : matrix_) m = None;
 	for (auto &m : bone_) m = None;
 	lastAt_ = None;
 	lastBytes_ = 0;
 }
 
+// The cull mode that a run of draws ended with.
+void Recorder::Settle() {
+	const uint32_t op = cull_;
+	cull_ = 0;
+	if (op && ((op ^ state_.value[Cull]) & 1)) {
+		state_.value[Cull] = op;
+		now_.words.push_back(op);
+	}
+}
+
 void Recorder::Finish(Picture &out) {
+	Settle();
 	std::swap(out, now_);
 	Reset();
 }
@@ -210,6 +224,7 @@ void Recorder::Palette(const void *data, uint32_t bytes) {
 }
 
 void Recorder::Sync(const Registers &r) {
+	Settle();
 	for (uint32_t i = 0; i < 256; ++i) if (state_.value[i] != r.value[i]) {
 		if (Carried(i)) now_.words.push_back((i << 24) | (r.value[i] & 0x00FFFFFF));
 		state_.value[i] = r.value[i];
@@ -241,8 +256,9 @@ void Recorder::BoneWord(uint32_t op) {
 	number = (number & 0xFF000000) | ((at + 1) & 0x7F);
 }
 
-void Recorder::Take(uint32_t op, uint32_t pc, bool inside) {
+void Recorder::Take(uint32_t op, uint32_t pc, bool inside, bool extends) {
 	const uint32_t command = op >> 24, data = op & 0x00FFFFFF;
+	if (!inside) Settle();
 	const uint32_t diff = state_.value[command] ^ op;
 	switch (command) {
 	case Vaddr: state_.value[command] = op; state_.vertexAddress = Relative(data); return;
@@ -250,7 +266,8 @@ void Recorder::Take(uint32_t op, uint32_t pc, bool inside) {
 	case Base: state_.value[command] = op; return;
 	case OffsetAddr: state_.value[command] = op; state_.offset = op << 8; return;
 	case Origin: state_.value[command] = op; state_.offset = pc; return;
-	case PrimOp: state_.value[command] = op; Prim(op); return;
+	case PrimOp: state_.value[command] = op; Prim(op, extends); return;
+	case Cull: if (inside) { cull_ = op; return; } break;
 	case Bezier: case Spline: Obstacle("curved surfaces"); return;
 	case Call:
 		if (inside) if (const uint8_t *bone = memory_(Relative(op & 0x00FFFFFC), 48)) {
@@ -305,7 +322,24 @@ uint32_t Recorder::Keep(const float *matrix, int size, uint32_t last) {
 	return (uint32_t)now_.matrices.size() - 1;
 }
 
-void Recorder::Prim(uint32_t op) {
+// Where the vertices of a draw go that continues the last one: right behind its.
+uint32_t Recorder::Extend(const uint8_t *vertices, uint32_t bytes) {
+	Draw &last = now_.draws.back();
+	uint32_t at = last.vertexAt + last.vertexBytes;
+	if (at + bytes <= now_.data.size() && !std::memcmp(now_.data.data() + at, vertices, bytes)) return at;
+	if (at != now_.data.size()) {
+		// They were kept for a draw before that. Only the first of a run can be such.
+		now_.data.resize((now_.data.size() + 15) & ~(size_t)15);
+		const std::vector<uint8_t> copy(now_.data.begin() + last.vertexAt, now_.data.begin() + at);
+		last.vertexAt = (uint32_t)now_.data.size();
+		now_.data.insert(now_.data.end(), copy.begin(), copy.end());
+		at = (uint32_t)now_.data.size();
+	}
+	now_.data.insert(now_.data.end(), vertices, vertices + bytes);
+	return at;
+}
+
+void Recorder::Prim(uint32_t op, bool extends) {
 	const uint32_t count = op & 0xFFFF, type = state_.value[VertexType] & 0x00FFFFFF;
 	const Layout layout = Of(type);
 	const uint32_t index = (type >> 11) & 3;
@@ -346,8 +380,19 @@ void Recorder::Prim(uint32_t op) {
 	d.words = (uint32_t)now_.words.size() - wordsTaken_;
 	wordsTaken_ = (uint32_t)now_.words.size();
 
+	const bool turned = cull_ && (state_.value[CullEnable] & 1) && ((cull_ ^ state_.value[Cull]) & 1);
+	d.flipped = turned;
+	d.splits = split_;
+	split_ = false;
+	// Where a run of them cannot be kept together it is drawn in parts.
+	d.extends = extends && !d.splits && !index && !now_.draws.empty() && !now_.draws.back().Indexed() && now_.draws.back().vertexType == type && !d.words &&
+		now_.draws.back().vertexAddress + now_.draws.back().vertexBytes == vertexAddress && (now_.draws.back().extends || now_.draws.back().vertexBytes);
 	// The same vertices again: a model drawn in layers.
-	if (lastAt_ != None && lastAddress_ == vertexAddress + first * layout.size && lastBytes_ == bytes && !std::memcmp(now_.data.data() + lastAt_, vertices, bytes)) {
+	if (d.extends) {
+		d.vertexAt = lastAt_ = Extend(vertices, (uint32_t)bytes);
+		lastAddress_ = vertexAddress;
+		lastBytes_ = (uint32_t)bytes;
+	} else if (lastAt_ != None && lastAddress_ == vertexAddress + first * layout.size && lastBytes_ == bytes && !std::memcmp(now_.data.data() + lastAt_, vertices, bytes)) {
 		d.vertexAt = lastAt_;
 	} else {
 		// Aligned as in the console's memory.
@@ -407,6 +452,7 @@ void Recorder::Prim(uint32_t op) {
 		Move(state_.matrix[World], place, d.place);
 		d.perspective = Perspective(state_.matrix[Projection]);
 	}
+	d.serial = ++serial_;
 	Note(now_, d);
 	now_.draws.push_back(d);
 }
@@ -539,6 +585,23 @@ Pairs Match(const Picture &before, const Picture &now) {
 		if (out.stays[i] != 1) for (int k : {View, Projection}) if (uint32_t &was = out.was[id[d.matrix[k]]]; was == None) was = b.matrix[k];
 	}
 	for (uint32_t m = 0; m < count; ++m) if (id[m] != m) out.was[m] = out.was[id[m]];
+
+	std::vector<uint32_t> still(count, None);  // The one before that this one is the same as.
+	const auto moved = [&](const Way &way) {
+		if (way.from == None || still[way.to] == way.from) return false;
+		if (before.matrices[way.from] != now.matrices[way.to]) return true;
+		still[way.to] = way.from;
+		return false;
+	};
+	for (size_t i = 0; i < now.draws.size() && !out.moves; ++i) {
+		const Draw &d = now.draws[i];
+		if (!d.perspective) continue;
+		for (int k = 0; k < KindCount; ++k) out.moves |= moved(MatrixWay(before, now, out, i, k));
+		for (int b = 0; b < d.bones; ++b) out.moves |= moved(BoneWay(before, now, out, i, b));
+		float slid[4];
+		Texture2D(before, now, out, i, 0.5f, slid);
+		out.moves |= std::memcmp(slid, d.texture2D, sizeof(slid)) != 0;
+	}
 	return out;
 }
 

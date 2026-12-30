@@ -9,8 +9,16 @@ It is not finished and no Mods page offers it. A selection file turns it on with
 ## When
 
 A picture is finished some time before it is due, and the host used to sleep through that wait. The
-pictures in between are made and shown in it, so the title's own are shown when they always were. They
-lead up to the new picture, from the one before it. Nothing is shown later than without the feature.
+pictures in between are made in it and lead up to the new picture, from the one before it. While the wait is long
+enough for all of them, the title's own are shown when they always were: nothing is later than without the feature.
+
+Where the title leaves less time, everything is shown one field later, or as many as it takes, up to one interval
+of the title's. Then the pictures whose time comes while the title already runs on wait in a queue, the title's
+own among them, and the host runs the title in steps of 250 microseconds to show each at its time. It goes back
+to a shorter delay after 300 pictures that did not need it, and at once when there is no 3D.
+
+The title's speed comes first. Only as many are made as fit in before it has to go on. When that is fewer than
+the display could show, those are spread evenly.
 
 The rules are `retro_presentation/frame_motion.h` of recomp-presentation-core, shared with other
 engines. A picture gets none in front of it when
@@ -18,8 +26,10 @@ engines. A picture gets none in front of it when
 - it has no 3D (movies, menus, story pictures), or has none that is newer than the last time;
 - the interval to the picture before is not the one before that, or is longer than four fields;
 - the size or the shape changed, a state was loaded, or the clock did not run evenly;
-- it was finished too late for any of its places. It still counts as the neighbour of the next one, so a
-  slow moment costs only the pictures it hits.
+- there is no time to make one before the title has to go on. It still counts as the neighbour of the next one,
+  so a slow moment costs only the pictures it hits.
+
+A picture in which no 3D moved gets none either: it would be the new one shown early.
 
 A cut shows no picture in between: the camera's step in the middle of the scene is more than 0.3 screens
 wide, or things that were all known a picture ago suddenly are not.
@@ -41,13 +51,14 @@ and is drawn in its place in the order, under the fades that lie over it.
   or turned by more than 1.2 radians, it was put there: all of it stands where it is now.
 - A camera that jumps by itself, like a mirror's, shows its scene as it is now.
 - A sliding texture slides along. One that starts over does not run back.
-- Vertices a title works out on the CPU, morph weights and lights are the newer picture's.
+- Vertices a title works out on the CPU, morph weights and lights are the newer picture's. So is 2D that
+  is meant to follow something in the scene, like a name over a head: it moves at the title's rate.
 
 It is drawn into images of ours that take the place of the title's meanwhile (`PspllrFrameReplayHW.inl`).
-The title may be drawing the next picture over the one before by then, so how the last two pictures left
-each image is kept: a trail that a title makes from its last picture is made from that same one.
-The console's registers, the renderer's bookkeeping and the palette are put back, nothing is read back, and
-nothing is written to guest memory. Drawn again as it is, a picture is the same as the title's.
+A title may be far into its next picture by then, and may have made a trail or a glow from its last one. So before
+the first draw of a picture into an image, what is in it is kept; a picture that went on from it or read it gets
+that. Draws that the title's list joins to one another are joined again, and a batch that the host cut short is cut
+short again, as how a batch is rounded hangs on what is in it.
 
 **Worked out from finished pictures.** The shared shader steps estimate the motion between two finished
 pictures. That is for what cannot be drawn again: curved surfaces, immediate vertices, copies into or out of
@@ -77,7 +88,7 @@ device without texel fetches (OpenGL 2, OpenGL ES 2), or whose shader compiler r
 once and shows the title's pictures as before. Multisampled images are left alone as well.
 
 Windows ships Direct3D 11 and Linux OpenGL. Developer builds on Windows accept `"graphics": "opengl"` in a
-session, so that both can be looked at on one machine; player builds do not.
+session, so that both can be looked at on one machine, and `"vulkan"`, which no build ships; player builds do not.
 
 ## Looking at it
 
@@ -85,7 +96,13 @@ session, so that both can be looked at on one machine; player builds do not.
 when it was due, how much time was left, the interval, what was decided and why, how many places were
 used, whether they were drawn again and if not why, how many 3D draws there were and how many had a partner,
 how many belonged to something that jumped, how far the scene moved, how often it was copied, what it cost, how
-late the worst place was and how late the title's own picture was. The last 8192 are kept. Developer builds started with `PSPLLR_PRESENTED_PICTURES=<n>` also keep the last n pictures the
+late the worst place was and how late the title's own picture was, how many there would be with time enough and how
+many fields later everything is shown. The last 8192 are kept. `pspllr.motion.shows` has one row for every picture
+that was shown, the title's and the ones in between: when, and when it was meant to be. The last 16384 are kept.
+
+Developer builds started with `PSPLLR_PRESENTED_PICTURES=<n>` also keep the last n pictures the
 window showed, and `save` writes them to a folder: `T` the title's, `B` one in between, `R` the title's again,
-`S` the scene of the `T` after it, without its 2D, `N` that `T` drawn again as it is, to compare the two.
-`PSPLLR_NO_REDRAW=1` leaves only the pictures that are worked out.
+`S` the scene of the `T` after it, without its 2D, `N` that `T` drawn again as it is. `N` has to be the title's own to
+the last bit; `differ` in the rows is the number of pixels that are not, and `O` is the title's own then.
+`PSPLLR_NO_REDRAW=1` leaves only the pictures that are worked out, `PSPLLR_DISPLAY_RATE=<n>` stands for a display that
+is not there.

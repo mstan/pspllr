@@ -12,7 +12,7 @@
 namespace Draw { class DrawContext; class Framebuffer; }
 struct VirtualFramebuffer;
 class GPUCommonHW;
-namespace PspllrFrameReplay { class Recorder; }
+namespace PspllrFrameReplay { class Recorder; struct Draw; }
 
 namespace PspllrFrameMotion {
 // The selection asks for it and this device can do it. False costs nothing anywhere.
@@ -24,22 +24,45 @@ inline bool redraws = true;     // Developer builds turn it off to look at the p
 inline bool replaying = false;  // One is being drawn again: nothing of the title's may change.
 
 void Notice(const Batch &batch);
+// A draw of the title that is about to happen. Keeps what it draws over.
+void BeforeDraw(const PspllrFrameReplay::Draw &draw);
 
-struct Slot { double at; float phase; };
 // The title shows a new picture. Returns how many go before it. `due` may have passed; 0 is no frame limit.
 int NextPicture(double due, double rate, uint32_t vblank);
-Slot At(int slot);
-// Makes that picture. Until ShowTitle() the display copy takes it instead of the title's.
 bool Make(int slot);
-void ShowTitle();
+double Cost();                   // How long that takes here.
 struct Image { Draw::Framebuffer *image = nullptr; int width = 0, height = 0; };  // Without a size: like the title's image.
-Image Shown(const VirtualFramebuffer *display);
-void Presented(int slot, double at);
-void PresentedTitle(double at);
+Image Shown();                   // What the display copy takes instead of the title's, empty for its own.
+void Presented(double at);       // That one was shown.
+void PresentedTitle(double at);  // The title's own was shown when it was due.
+
+// The title runs in small steps for them.
+extern bool stepping;
+// The host is about to take what is drawn so far. Which draws become one batch decides how they are rounded, so
+// that has to be known when they are drawn again.
+void Drain();
+bool MidBatch();                 // Better not now.
+// Pictures wait here for their time, in order. Where the wait before the title's is due is too short for the ones
+// before it, the title's own are held too and everything is shown a field or more later, up to one interval of the
+// title's.
+struct Held { double at = 0; float phase = 0; bool title = false; Image image; bool depth = false; int w = 0, h = 0; uint64_t row = 0; uint32_t vblank = 0; };
+void Hold(int slot);             // The one that Make made.
+bool HoldTitle();                // False when the title's own is to be shown when it is due.
+const Held *Next();              // The earliest, null when there is none.
+// When that is, or 0. A long list of the title's asks between two batches, where nothing of it is left to draw,
+// and calls the host then.
+extern double nextAt;
+bool Due();
+extern void (*showNext)();
+void ShowHeld();                 // Until Release() the display copy takes that one.
+void Release();
 // The scene of the title's last picture without its 2D, when the two could be told apart.
 Image Scene();
 // The title's last picture drawn again as it is, to compare the two. Empty when it was not drawn again.
 Image Again();
+// That picture of the title's itself, and how many pixels the two differ in.
+Image Original();
+void Compared(int differ);
 const retro_frame_motion_veil &Veil();  // The flat fades over it.
 // Pictures were added to the last one, so repeating it in the meantime would only take their place.
 bool Engaged();
@@ -54,11 +77,18 @@ struct Row {
 	uint8_t fields = 0, reason = 0, planned = 0, shown = 0, scenes = 0, split = 0;
 	uint8_t drawn = 0;       // Its pictures in between are drawn again, not worked out from finished ones.
 	uint8_t obstacle = 0;    // Why not: Obstacles.
+	uint8_t wanted = 0;      // How many there would be with time enough.
+	uint8_t delay = 0;       // Fields that the title's own is shown after it was due.
 	uint32_t draws = 0, paired = 0, jumped = 0, matchNs = 0;
+	int32_t differ = -1;     // Developer builds: pixels of the title's picture drawn again as it is that are not the same.
 	float step = 0;          // How far the scene moved, in screen widths.
 };
 struct Ring { std::array<Row, 8192> rows{}; uint64_t count = 0; };
 inline Ring ring;
+// And every picture that was shown.
+struct Show { double at, wanted; float phase; uint32_t vblank; };  // phase 1 is the title's own.
+struct Shows { std::array<Show, 16384> rows{}; uint64_t count = 0; };
+inline Shows shows;
 extern const char *const Reasons[];
 extern const int ReasonCount;
 extern std::vector<const char *> obstacles;  // The ones seen, by number. The first is none.

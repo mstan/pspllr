@@ -21,7 +21,7 @@ static uint32_t Op(uint32_t command, uint32_t data) { return (command << 24) | (
 struct Title {
 	Recorder r{&Read};
 	uint32_t pc = 0x08800000;
-	void Do(uint32_t op, bool inside = false) { r.Take(op, pc, inside); pc += 4; }
+	void Do(uint32_t op, bool inside = false, bool extends = false) { r.Take(op, pc, inside, extends); pc += 4; }
 	void Matrix(uint32_t number, std::initializer_list<float> m) { Do(Op(number, 0)); for (float f : m) Do(Op(number + 1, F24(f)), true); }
 	void Move(uint32_t number, float x, float y, float z) { Matrix(number, {1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, z}); }
 	void At(uint32_t command, uint32_t address) { Do(Op(0x10, (address >> 8) & 0xF0000)); Do(Op(command, address)); }
@@ -71,7 +71,8 @@ int main() {
 	CHECK(b.Vertices(b.draws[1])[3] == a.Vertices(a.draws[1])[3]);
 	Pairs p = Match(a, b);
 	CHECK(p.draws == 5 && p.paired == 4 && p.partner[0] == None && p.partner[1] == 1 && p.partner[2] == 2 && p.partner[3] == 4 && p.partner[4] == 3 && p.partner[5] == None);
-	CHECK(p.Known() && !p.cut && p.step > 0.05f && p.step < 0.1f);
+	CHECK(p.Known() && !p.cut && p.moves && p.step > 0.05f && p.step < 0.1f);
+	CHECK(!Match(a, a).moves && !Match(b, b).moves);
 	Posed pose;
 	At(a, b, p, 2, 0.5f, pose);
 	CHECK(Near(pose.matrix[World][9], 1.5f) && Near(pose.matrix[View][9], 1.0f) && Near(pose.matrix[World][11], -20));
@@ -154,10 +155,10 @@ int main() {
 	const auto sliding = [&](float x) { t.Begin(); t.Move(0x3C, 0, 0, 0); t.Do(Op(0x4A, F24(x))); t.Thing(7, 0, 0, -20); };
 	sliding(0.75f); t.r.Finish(a); sliding(1.0f); t.r.Finish(b);
 	At(a, b, Match(a, b), 1, 0.5f, pose);
-	CHECK(Near(pose.texture2D[2], 0.875f));
+	CHECK(Near(pose.texture2D[2], 0.875f) && Match(a, b).moves);
 	sliding(0.0f); t.r.Finish(a);
 	At(b, a, Match(b, a), 1, 0.5f, pose);
-	CHECK(pose.texture2D[2] == 0.0f);
+	CHECK(pose.texture2D[2] == 0.0f && !Match(b, a).moves);
 
 	// Indices, from an address the draw before it left behind.
 	const uint16_t indices[6] = {7, 5, 6, 6, 5, 7};
@@ -166,6 +167,31 @@ int main() {
 	t.r.Finish(a);
 	CHECK(a.draws.size() == 3 && a.draws[1].vertexFirst == 5 && a.draws[1].vertexBytes == 36 && a.draws[2].indexAddress == 0x08007006);
 	CHECK(!std::memcmp(a.Vertices(a.draws[1]) + 5 * 12, ram + 0x2000 + 60, 36) && !std::memcmp(a.Indices(a.draws[2]), indices + 3, 6));
+
+	// Strips that the title's list joins stay together, turned over where the cull mode changes among them, and
+	// are kept once for each layer.
+	for (int i = 0; i < 9; ++i) { const float v[3] = {float(i), 0, 1}; std::memcpy(ram + 0x9000 + i * 12, v, 12); }
+	const auto strips = [&] {
+		t.At(1, 0x08009000); t.Do(Op(4, 0x040003));
+		t.Do(Op(4, 0x040003), true, true); t.Do(Op(0x9B, 1), true); t.Do(Op(4, 0x040003), true, true);
+	};
+	t.Begin(); t.Do(Op(0x12, 0x180)); t.Do(Op(0x1D, 1)); t.Do(Op(0x9B, 0)); strips();
+	t.Do(Op(0x9B, 0)); t.At(1, 0x08009000); t.Do(Op(4, 0x040003)); strips(); t.Do(Op(0x21, 0));
+	t.r.Finish(a);
+	CHECK(a.draws.size() == 8 && !a.draws[1].extends && a.draws[2].extends && !a.draws[2].flipped && a.draws[3].extends && a.draws[3].flipped);
+	CHECK(a.draws[2].vertexAt == a.draws[1].vertexAt + 36 && a.draws[3].vertexAt == a.draws[1].vertexAt + 72 && !a.draws[2].words && !a.draws[3].words);
+	CHECK(!std::memcmp(a.data.data() + a.draws[1].vertexAt, ram + 0x9000, 108));
+	CHECK(!a.draws[4].extends && a.draws[4].words == 2 && a.words[a.draws[4].word] == Op(0x9B, 1) && a.words[a.draws[4].word + 1] == Op(0x9B, 0));
+	CHECK(a.draws[6].extends && a.draws[6].vertexAt == a.draws[5].vertexAt + 36 && a.draws[7].vertexAt == a.draws[5].vertexAt + 72);
+	CHECK(!std::memcmp(a.data.data() + a.draws[5].vertexAt, ram + 0x9000, 108));
+	Split(a, 5, b);
+	CHECK(b.draws.size() == 3 && !b.draws[0].extends && b.draws[1].extends && b.draws[2].vertexAt == b.draws[0].vertexAt + 72);
+	CHECK(!std::memcmp(b.data.data() + b.draws[0].vertexAt, ram + 0x9000, 108));
+	// Where the host took what was drawn so far, the batch ends there again.
+	t.At(1, 0x08009000); t.Do(Op(4, 0x040003)); t.r.Split(); t.Do(Op(4, 0x040003), true, true); t.Do(Op(4, 0x040003), true, true);
+	t.r.Finish(b);
+	CHECK(b.draws.size() == 3 && !b.draws[0].splits && b.draws[1].splits && !b.draws[1].extends && !b.draws[2].splits && b.draws[2].extends);
+	t.Do(Op(0x1D, 0));
 
 	// The title is a picture ahead: the rest goes to the next one, with its registers and its palette.
 	for (int i = 0; i < 32; ++i) ram[0x8000 + i] = uint8_t(i);
@@ -178,7 +204,7 @@ int main() {
 	Split(a, 2, b);
 	CHECK(a.draws.size() == 2 && a.targets.size() == 1 && a.palettes.size() == 1 && a.data[a.palettes[0].at] == 0);
 	CHECK(b.draws.size() == 2 && b.targets.size() == 1 && b.targets[0].address == 0x04044000 && b.targets[0].cleared && b.draws[0].word == 0);
-	CHECK(a.sources.empty() && b.sources.size() == 1 && b.sources[0] == 0x04000000);
+	CHECK(a.sources.empty() && b.sources.size() == 1 && b.sources[0].address == 0x04000000 && b.sources[0].first == b.draws[1].serial && b.targets[0].first == b.draws[0].serial);
 	CHECK(b.palettes.size() == 1 && b.data[b.palettes[0].at] == 77 && b.start.palette[0] == 0 && b.start.palette[5] == 5 && b.start.paletteBytes == 32 && (b.start.value[0x21] & 1) == 1);
 	CHECK(b.matrices.size() < a.matrices.size() + 1 && b.data.size() < 200);
 	t.r.Carry(b);
