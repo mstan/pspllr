@@ -91,7 +91,7 @@ void Shutdown();
 constexpr int StateFieldCount = 24;
 extern const char *const StateFields[StateFieldCount];
 using TitleState = std::array<uint32_t, StateFieldCount>;
-enum Place { PlaceShow, PlaceSceneCopy, PlaceImageCopy, PlaceDecide, PlaceMake, PlaceHoldTitle, PlaceCheck, PlaceCount };
+enum Place { PlaceShow, PlaceSceneCopy, PlaceImageCopy, PlaceDecide, PlaceMake, PlaceHoldTitle, PlaceCheck, PlaceHostFrame, PlaceCount };
 extern const char *const Places[PlaceCount];
 inline bool watching = false;
 class Watch {
@@ -114,6 +114,7 @@ struct Turn { uint32_t vblank; TitleState state; };
 inline std::vector<Turn> turns;  // 40960 of them once anything watches.
 inline uint64_t turnCount = 0;
 void NoteTurn();
+inline void NoteHostFrame(bool twice) { ++leaks.looked[PlaceHostFrame]; leaks.differed[PlaceHostFrame] += twice; }
 
 // What was decided for every new picture, always kept while the feature is on.
 struct Row {

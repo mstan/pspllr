@@ -5,10 +5,15 @@
 #include <cstdlib>
 #include <deque>
 #include <fstream>
+#include <mutex>
 #include "Core/FrameTiming.h"
 #include "Core/HLE/sceDisplay.h"
 #include "GPU/Common/PspllrFrameMotion.h"
 #include "retro_presentation/png.h"
+#if PSPLLR_REVIEW && defined(_WIN32)
+#include "Common/GPU/OpenGL/GLCommon.h"
+extern void (*PspllrBeforeSwap)();
+#endif
 
 namespace PspllrMotionHost {
 inline int lastFlips = -1, repeats = 0;
@@ -48,8 +53,15 @@ inline double Rate() {
 struct Kept { char kind; float phase; u32 vblank; double at; u32 width, height; std::vector<u32> pixels; retro_frame_motion_veil veil; };
 inline std::deque<Kept> kept;
 // And of every presented picture its hash, to compare whole runs.
-struct Digest { u32 vblank; char kind; u64 hash; };
+struct Digest { u32 vblank; char kind; u64 hash; u32 width, height; };
 inline std::vector<Digest> digests;
+inline std::mutex digestLock;  // OpenGL adds to them on the thread that shows the window.
+inline void AddDigest(u32 vblank, char kind, const u32 *pixels, u32 width, u32 height) {
+	u64 hash = u64(width) << 32 | height;
+	for (size_t i = 0, n = size_t(width) * height; i < n; ++i) hash = (hash ^ (pixels[i] & 0x00FFFFFF)) * 0x100000001B3ull;
+	std::lock_guard<std::mutex> guard(digestLock);
+	digests.push_back({vblank, kind, hash, width, height});
+}
 inline size_t Capacity() {
 #if PSPLLR_REVIEW
 	static const size_t capacity = [] {
@@ -65,7 +77,8 @@ inline int Save(const char *folder) {
 	std::ofstream index(std::string(folder) + "/presented.csv", std::ios::binary);
 	index << "file,kind,phase,vblank,at,red,green,blue,left\n";
 	std::ofstream all(std::string(folder) + "/digests.csv", std::ios::binary);
-	for (const auto &d : digests) all << d.vblank << ',' << d.kind << ',' << d.hash << '\n';
+	std::lock_guard<std::mutex> guard(digestLock);
+	for (const auto &d : digests) all << d.vblank << ',' << d.kind << ',' << d.hash << ',' << d.width << ',' << d.height << '\n';
 	int n = 0;
 	for (const auto &picture : kept) {
 		char name[64];
@@ -94,12 +107,71 @@ inline bool Read(Draw::DrawContext *draw, Draw::Framebuffer *image, int width, i
 	Kept picture{kind, phase, vblank ? vblank : (u32)__DisplayGetNumVblanks(), time_now_d(), (u32)width, (u32)height, {}, PspllrFrameMotion::Veil()};
 	picture.pixels = TranslateDebugBufferToCompare(&output, picture.width, picture.height);
 	if (picture.pixels.size() != size_t(width) * height) return false;
-	u64 hash = size_t(width) << 32 | u32(height);
-	for (const u32 pixel : picture.pixels) hash = (hash ^ (pixel & 0x00FFFFFF)) * 0x100000001B3ull;
-	digests.push_back({picture.vblank, kind, hash});
+	AddDigest(picture.vblank, kind, picture.pixels.data(), picture.width, picture.height);
+	if (!Capacity()) return true;
 	if (kept.size() >= Capacity()) kept.pop_front();
 	kept.push_back(std::move(picture));
 	return true;
+}
+// The image that the display copy takes from.
+inline void ReadSource(Draw::DrawContext *draw, char kind, float phase, u32 vblank) {
+	const auto *display = gpu ? gpu->GetFramebufferManagerCommon()->GetDisplayVFB() : nullptr;
+	auto shown = PspllrFrameMotion::Shown();
+	if (!shown.image && display) shown.image = display->fbo;
+	if (shown.image && !shown.width) draw->GetFramebufferDimensions(shown.image, &shown.width, &shown.height);
+	if (shown.image) Read(draw, shown.image, shown.width, shown.height, false, kind, phase, vblank);
+}
+// Reading a picture back submits what is recorded so far, which can hide a fault. With PSPLLR_SHOWN_DIGESTS every
+// picture is hashed without that: OpenGL's window by the thread that shows it, right before it does, and on the
+// others the image that was shown, once it was, when nothing of the next frame is recorded.
+#if PSPLLR_REVIEW
+inline const bool tapped = std::getenv("PSPLLR_SHOWN_DIGESTS") != nullptr;
+#else
+inline constexpr bool tapped = false;
+#endif
+struct Label { char kind; u32 vblank; int width, height; };
+inline std::deque<Label> labels;
+inline void BeforePresent(Draw::DrawContext *draw, char kind, u32 vblank) {
+	if (!tapped) return;
+	PspllrFrameMotion::savePresented = &Save;
+#if PSPLLR_REVIEW && defined(_WIN32)
+	if (GetGPUBackend() != GPUBackend::OPENGL) return;
+	Label label{kind, vblank};
+	draw->GetFramebufferDimensions(draw->GetPrimarySwapchain(), &label.width, &label.height);
+	std::lock_guard<std::mutex> guard(digestLock);
+	labels.push_back(label);
+	PspllrBeforeSwap = [] {
+		Label next;
+		{
+			std::lock_guard<std::mutex> guard(digestLock);
+			if (labels.empty()) return;
+			next = labels.front();
+			labels.pop_front();
+		}
+		if (next.width <= 0 || next.height <= 0) return;
+		static std::vector<u32> pixels;
+		pixels.resize(size_t(next.width) * next.height);
+		GLint image = 0, buffer = 0, align = 4;
+		glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &image);
+		glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &buffer);
+		glGetIntegerv(GL_PACK_ALIGNMENT, &align);
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+		glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+		glPixelStorei(GL_PACK_ALIGNMENT, 4);
+		glReadPixels(0, 0, next.width, next.height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+		glPixelStorei(GL_PACK_ALIGNMENT, align);
+		glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer);
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, image);
+		AddDigest(next.vblank, next.kind, pixels.data(), next.width, next.height);
+	};
+#endif
+}
+// In the device's next frame, before anything is recorded in it.
+inline void AfterPresent(Draw::DrawContext *draw, char kind, u32 vblank) {
+#if defined(_WIN32)
+	if (GetGPUBackend() == GPUBackend::OPENGL) return;
+#endif
+	if (tapped) ReadSource(draw, kind, 1.0f, vblank);
 }
 // kind: B between two of the title's, T the title's, R the title's again, S the scene of a T before its 2D,
 // N a T drawn again as it is, O the title's own image where the two differ.
@@ -109,14 +181,8 @@ inline void Keep(Draw::DrawContext *draw, char kind, float phase, u32 vblank = 0
 	int width = 0, height = 0;
 	draw->GetFramebufferDimensions(draw->GetPrimarySwapchain(), &width, &height);
 	if (width <= 0 || height <= 0) return;
-	if (!Read(draw, draw->GetPrimarySwapchain(), width, height, GetGPUBackend() == GPUBackend::OPENGL, kind, phase, vblank)) {
-		// Vulkan gives nothing of its window back. What goes into it is the next best.
-		const auto *display = gpu->GetFramebufferManagerCommon()->GetDisplayVFB();
-		auto shown = PspllrFrameMotion::Shown();
-		if (!shown.image && display) shown.image = display->fbo;
-		if (shown.image && !shown.width) draw->GetFramebufferDimensions(shown.image, &shown.width, &shown.height);
-		if (shown.image) Read(draw, shown.image, shown.width, shown.height, false, kind, phase, vblank);
-	}
+	// Vulkan gives nothing of its window back. What goes into it is the next best.
+	if (!Read(draw, draw->GetPrimarySwapchain(), width, height, GetGPUBackend() == GPUBackend::OPENGL, kind, phase, vblank)) ReadSource(draw, kind, phase, vblank);
 	draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {Draw::RPAction::KEEP, Draw::RPAction::DONT_CARE, Draw::RPAction::DONT_CARE}, "PSPLLR window");
 }
 // The title's new picture: its scene, and the check that it can be drawn again to the last bit.
@@ -134,6 +200,14 @@ inline void KeepTitle(Draw::DrawContext *draw) {
 	PspllrFrameMotion::Compared(differ);
 }
 
+// A host frame of the renderer's has begun. Two in one frame of the device's: the second writes over what the first recorded.
+inline void Began(Draw::DrawContext *draw) {
+	static int last = -1;
+	if (!draw || !PspllrFrameMotion::watching) return;
+	PspllrFrameMotion::NoteHostFrame(draw->GetFrameCount() == last);
+	last = draw->GetFrameCount();
+}
+
 // Shows what the display copy takes at the moment, at its time. Within a host frame of the renderer, and leaves
 // another one open: a picture that is drawn again needs its buffers.
 inline void Put(Draw::DrawContext *draw, char kind, float phase, double at, u32 vblank) {
@@ -144,6 +218,7 @@ inline void Put(Draw::DrawContext *draw, char kind, float phase, double at, u32 
 	draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR between");
 	gpu->CopyDisplayToOutput(layout);
 	Keep(draw, kind, phase, vblank);
+	BeforePresent(draw, kind, vblank);
 	g_frameTiming.ComputePresentMode(draw, false);
 	gpu->EndHostFrame();
 	draw->EndFrame();
@@ -155,7 +230,9 @@ inline void Put(Draw::DrawContext *draw, char kind, float phase, double at, u32 
 		draw->Present(g_frameTiming.PresentMode());
 	}
 	draw->BeginFrame(Draw::DebugFlags::NONE);
+	AfterPresent(draw, kind, vblank);
 	gpu->BeginHostFrame(layout);
+	Began(draw);
 	gpu->SetCurFramebufferDirty(dirty);
 }
 // The title may be anywhere in its picture. Its list may have stopped in the middle of a batch: where a batch ends
@@ -230,7 +307,6 @@ inline bool ShowBetween(Draw::DrawContext *draw) {
 	// Without a delay nothing goes behind the title's own.
 	if (!held) while (PspllrFrameMotion::Next()) { PspllrFrameMotion::ShowHeld(); PspllrFrameMotion::Release(); }
 	gpu->SetCurFramebufferDirty(dirty);
-	if (held) PspllrFrameMotion::Displayed();
 	return held;
 }
 }  // namespace PspllrMotionHost

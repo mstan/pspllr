@@ -168,7 +168,7 @@
  int MIPSInterpret_RunUntil(MIPSState *mips, u64 globalTicks) {
  	NativeXmbProfile::InterpreterScope profileScope(mips);
  	while (coreState == CORE_RUNNING_CPU) {
-@@ -1367,8 +1369,21 @@
+@@ -1367,8 +1369,24 @@
  		ApplyHostRoundingMode(mips);
  
  		uint64_t ticksLeft = globalTicks - CoreTiming::GetTicks(mips);
@@ -180,7 +180,10 @@
 +		}
  		if (g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints() || ticksLeft <= mips->downcount) {
 -			RunUntilDowncountZeroWithChecks(mips, globalTicks);
-+			if (PspllrFrameMotion::stepping && !(g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints())) {
++			// From the last event before the end of the whole on, the title is looked at after every block, with steps as
++			// without them. The fast loop looks less often and could take it past where it stops otherwise.
++			const bool last = PspllrFrameMotion::stepUntil - CoreTiming::GetTicks(mips) <= (u64)mips->downcount;
++			if (PspllrFrameMotion::stepping && !last && !(g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints())) {
 +				// Many small steps for the host's sake: a short slice at full speed.
 +				CoreTiming::slicelength -= mips->downcount - (int)ticksLeft;
 +				mips->downcount = (int)ticksLeft;
@@ -191,7 +194,7 @@
  		} else {
  			RunUntilDowncountZeroFast(mips);
  		}
-@@ -1377,6 +1392,7 @@
+@@ -1377,6 +1395,7 @@
  
  		if (CoreTiming::GetTicks(mips) > globalTicks) {
  			// DEBUG_LOG(Log::CPU, "Hit the max ticks, bailing 1 : %llu, %llu", globalTicks, CoreTiming::GetTicks(mips));
@@ -320,7 +323,7 @@
  public:
  	DrawEngineCommon(const DrawEngineCommon &) = delete;
  	DrawEngineCommon &operator=(const DrawEngineCommon &) = delete;
-@@ -168,6 +171,20 @@
+@@ -168,6 +171,29 @@
  	void WaitForSubmittedDepth();
  	// Waits if depth rasterization in progress may write to these bytes.
  	void WaitForDepthWrites(u32 addr, u32 size);
@@ -338,10 +341,19 @@
 +		numDrawVerts_ = aside.verts;
 +		numDrawInds_ = aside.inds;
 +	}
++
++	// What stays from the last draw for the next one. A decoder that was let go of meanwhile is not taken back.
++	struct PspllrLast { const VertexDecoder *dec; u32 type; GEPrimitiveType prim; bool equalDepth, exactDepth; };
++	PspllrLast PspllrKeepLast() const { return {dec_, lastVType_, prevPrim_, everUsedEqualDepth_, everUsedExactEqualDepth_}; }
++	void PspllrRestoreLast(const PspllrLast &last) {
++		if (lastVType_ != (u32)-1) { dec_ = last.dec; lastVType_ = last.type; }
++		prevPrim_ = last.prim;
++		everUsedEqualDepth_ = last.equalDepth; everUsedExactEqualDepth_ = last.exactDepth;
++	}
  
  protected:
  	bool CheckClipFlags(bool useHwTransform) const;
-@@ -175,6 +192,7 @@
+@@ -175,6 +201,7 @@
  	void DecodeVerts(const VertexDecoder *dec, u8 *dest);
  	int DecodeInds();
  	void PspllrNoticeWideScene(int first);
@@ -349,7 +361,7 @@
  
  	// How many vertices software transform turns a prim into, for the prims it expands to quads.
  	static int ExpandedVertexCount(GEPrimitiveType prim, int vertexCount) {
-@@ -232,6 +250,7 @@
+@@ -232,6 +259,7 @@
  	}
  
  	inline void ResetAfterDrawInline() {
@@ -737,7 +749,29 @@
  #include "Core/Core.h"
  #include "Core/System.h"
  #include "Common/Data/Encoding/Utf8.h"
-@@ -486,6 +487,8 @@
+@@ -39,6 +40,9 @@
+ // Currently, just compile time for debugging.  May be NVIDIA only.
+ constexpr bool g_simulateGLES = false;
+ 
++// Developer builds look at the finished window here, on the thread that owns the context, after everything was submitted.
++void (*PspllrBeforeSwap)() = nullptr;
++
+ void WindowsGLContext::Poll() {
+ 	// We no longer call RenderManager::Swap here, it's handled by the render thread, which
+ 	// we're not on here.
+@@ -433,7 +437,10 @@
+ 	renderManager_ = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
+ 	renderManager_->SetInflightFrames(g_Config.iInflightFrames);
+ 	SetGPUBackend(GPUBackend::OPENGL);
+-	renderManager_->SetSwapFunction([&]() {::SwapBuffers(hDC); });
++	renderManager_->SetSwapFunction([&]() {
++		if (PspllrBeforeSwap) PspllrBeforeSwap();
++		::SwapBuffers(hDC);
++	});
+ 	if (wglSwapIntervalEXT) {
+ 		// glew loads wglSwapIntervalEXT if available
+ 		renderManager_->SetSwapIntervalFunction([&](int interval) {
+@@ -486,6 +493,8 @@
  }
  
  bool WindowsGLContext::ThreadFrame() {
@@ -791,7 +825,7 @@
  			// Close and reopen the frame, which is what the app does once per displayed frame.
  			// All the GPU's per-frame work hangs off BeginHostFrame - the texture cache's
  			// StartFrame and the framebuffer manager's DecimateFBOs - so with a single host frame
-@@ -848,27 +863,43 @@
+@@ -848,27 +863,54 @@
  			// nothing is ever reused and every allocation takes a fresh 8MB block - about 13MB a
  			// second, which runs a long test out of device memory. Draw frame outside, host frame
  			// inside, the way the app nests them.
@@ -823,28 +857,37 @@
  					draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR window");
  					gpu->CopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
 +					PspllrMotionHost::Keep(draw, newPicture ? 'T' : 'R', 1.0f);
+ 				}
++				if (held) {
++					// Its time comes while the title goes on. The host frame goes on too: what is recorded in it is not
++					// submitted yet, and a new one would write its vertices over those (OpenGL, Vulkan).
++					g_frameTiming.PostSubmit();
++					PspllrApplyFramePresentation(graphicsContext);
++					PspllrFrameMotion::TurnEnd();
++					PspllrFrameMotion::NoteTurn();
++					if (contentReport.Enabled()) contentReport.housekeepingNs+=NativeXmbContent::Ns()-housekeepingStart;
++					PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
++					continue;
 +				}
 +				if (gpu && motion) gpu->EndHostFrame();
-+				if (held) {
-+					// Its time comes while the title goes on.
-+					g_frameTiming.PostSubmit();
-+				} else {
-+					EndDrawFrame(draw);
-+					if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
-+					draw->BeginFrame(Draw::DebugFlags::NONE);
- 				}
--				EndDrawFrame(draw);
--				draw->BeginFrame(Draw::DebugFlags::NONE);
++				const char kind = newPicture ? 'T' : 'R';
++				const u32 vblank = (u32)__DisplayGetNumVblanks();
++				PspllrMotionHost::BeforePresent(draw, kind, vblank);
+ 				EndDrawFrame(draw);
++				if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
+ 				draw->BeginFrame(Draw::DebugFlags::NONE);
++				PspllrMotionHost::AfterPresent(draw, kind, vblank);
  			}
  			if (gpu) {
  				PspllrApplyFramePresentation(graphicsContext);
  				gpu->BeginHostFrame(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
 +				if (motion) PspllrFrameMotion::PaletteAgain();
++				PspllrMotionHost::Began(draw);
 +				PspllrFrameMotion::NoteTurn();
  			}
  			if (contentReport.Enabled()) contentReport.housekeepingNs+=NativeXmbContent::Ns()-housekeepingStart;
  			PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
-@@ -1088,6 +1119,7 @@
+@@ -1088,6 +1130,7 @@
  		return true;
  	}
  	void ShutdownGraphics(GraphicsContext *graphicsContext) override {
@@ -852,7 +895,7 @@
  		graphicsContext->NotifyEmuThreadExit();
  	}
  };
-@@ -1394,14 +1426,22 @@
+@@ -1394,14 +1437,22 @@
  		g_Config.iInternalResolution = PspllrMods::Get().internalResolution;
  	g_Config.iCpuCore = (int)CPUCore::INTERPRETER;
  
@@ -876,7 +919,7 @@
  
  	// pspautotests is plain homebrew PRXes so do not ship user libraries that a retail disc may carry. 
  	// So we must use HLE, unless we install firmware.
-@@ -1462,7 +1502,8 @@
+@@ -1462,7 +1513,8 @@
  		if (gpuCore == GPUCORE_VULKAN) {
  			// Vulkan renders into images of its own, with no window or swapchain.
  			VulkanGraphicsContext *vulkanContext = new VulkanGraphicsContext();
@@ -886,7 +929,7 @@
  			graphicsContext = vulkanContext;
  			deviceSetting = &g_Config.sVulkanDevice;
  #if PPSSPP_API(METAL)
-@@ -1949,7 +1990,12 @@
+@@ -1949,7 +2001,12 @@
          !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
          !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
      s.port = (int)port;
@@ -900,7 +943,7 @@
      // Positional content must never be interpreted as a donor CLI option.
      if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
      return true;
-@@ -2146,7 +2192,11 @@
+@@ -2146,7 +2203,11 @@
          (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
          std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
      }

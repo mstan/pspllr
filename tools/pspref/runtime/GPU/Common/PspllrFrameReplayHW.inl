@@ -172,6 +172,7 @@ void GPUCommonHW::PspllrAroundBatch(void (*run)(void *), void *with) {
 	textureCache_->PspllrKeepPalette(*palette);
 	const auto keptCache = std::make_unique<GPUStateCache>(gstate_c);
 	VirtualFramebuffer *const image = framebufferManager_->GetCurrentRenderVFB();
+	const int width = image ? image->renderWidth : 0, height = image ? image->renderHeight : 0;
 	const auto notes = framebufferManager_->PspllrKeepNotes();
 	PspllrFrameMotion::aside = true;
 	run(with);
@@ -180,11 +181,11 @@ void GPUCommonHW::PspllrAroundBatch(void (*run)(void *), void *with) {
 	textureCache_->PspllrRestorePalette(*palette);
 	// A new host frame applies the registers again, which overwrites some of what was worked out since. When the settings
 	// have changed with it, all of that is worked out anew.
-	const bool same = gstate_c.GetUseFlags() == keptCache->GetUseFlags();
-	if (same) gstate_c = *keptCache;
 	const bool there = framebufferManager_->PspllrResume(image, "after motion shown");
+	const bool same = gstate_c.GetUseFlags() == keptCache->GetUseFlags() && (!image || !there || (image->renderWidth == width && image->renderHeight == height));
+	if (same) gstate_c = *keptCache;
 	if (aside.verts || aside.inds) {
-		if (!there) {
+		if (!there || !same) {
 			bool changed;
 			framebufferManager_->SetRenderFrameBuffer(true, gstate_c.skipDrawReason, &changed);
 		}
@@ -224,7 +225,7 @@ struct PspllrFrameState {
 		put(Hash().Of(c.textureSyncTimeDomain));
 		const DrawEngineCommon &e = *gpu.drawEngineCommon_;
 		put(Hash().Of(e.numDrawVerts_, e.numDrawInds_, e.vertexCountInDrawCalls_, e.expandedVertsInDrawCalls_, e.numVertsToDecode_, e.decodeVertsCounter_, e.decodeIndsCounter_,
-			e.seenPrims_, e.anyCCWOrIndexed_, e.clipInfoFlags_, e.lastVType_, e.prevPrim_, e.numDecodedVerts_));
+			e.seenPrims_, e.anyCCWOrIndexed_, e.clipInfoFlags_, e.lastVType_, e.prevPrim_, e.numDecodedVerts_, e.everUsedEqualDepth_, e.everUsedExactEqualDepth_));
 		Hash draws;
 		for (int i = 0; i < e.numDrawVerts_; ++i) {
 			const auto &d = e.drawVerts_[i];
@@ -261,7 +262,8 @@ struct PspllrFrameState {
 		}
 		put(entries); put(all);
 		put(gpu.vertexCost_);
-		put(Hash().Of(gpu.cyclesExecuted, gpu.downcount, gpu.drawCompleteTicks, gpu.busyTicks));
+		// The first two are only set within a list.
+		put(Hash().Of(gpu.currentList ? gpu.cyclesExecuted : 0, gpu.currentList ? gpu.downcount : 0, gpu.drawCompleteTicks, gpu.busyTicks));
 		Hash lists;
 		for (int id : gpu.dlQueue) lists.Of(id, gpu.dls[id].pc, gpu.dls[id].stall, gpu.dls[id].state, gpu.dls[id].stackptr, gpu.dls[id].offsetAddr);
 		put(lists.Of(gpu.currentList ? gpu.currentList->pc : 0, gpu.immCount_));
@@ -306,6 +308,7 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 		const PspllrFrameReplay::Pairs &pairs, float phase) {
 	using namespace PspllrFrameReplay;
 	drawEngineCommon_->Flush();
+	const auto keptLast = drawEngineCommon_->PspllrKeepLast();
 	const auto keptState = std::make_unique<GEState>(gstate);
 	const auto keptCache = std::make_unique<GPUStateCache>(gstate_c);
 	const auto keptStats = std::make_unique<GPUStatistics>(gpuStats);
@@ -418,6 +421,7 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 	pspllrFollow_ = pspllrFollowEnd_ = nullptr;
 	drawEngineCommon_->Flush();
 	pspllrVertices_ = pspllrIndices_ = nullptr;
+	drawEngineCommon_->PspllrRestoreLast(keptLast);
 
 	PspllrFrameMotion::replaying = false;
 	PspllrFrameMotion::active = keptActive;

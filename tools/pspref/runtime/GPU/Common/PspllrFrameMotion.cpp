@@ -584,6 +584,7 @@ static bool Redraw(float phase) {
 	const auto &now = s.pictures[1];
 	struct Swap { VirtualFramebuffer *image, kept; size_t spare; int copy; };
 	std::vector<Swap> swaps;
+	const Aside aside;
 	const auto place = [](const Swap &w) -> Draw::Framebuffer *& { Spare &spare = s.spares[w.spare]; return w.copy < 0 ? spare.image : spare.copies[w.copy].image; };
 	const bool good = !ForImages(now, [&](VirtualFramebuffer *v, Spare &spare, const Use &use) -> const char * {
 		const size_t at = &spare - s.spares.data();
@@ -599,7 +600,6 @@ static bool Redraw(float phase) {
 		return nullptr;
 	});
 	s.redrawn = nullptr;
-	const Aside aside;
 	if (good) {
 		for (auto &w : swaps) w.image->fbo = place(w);
 		// Where the title drew last may be where this picture begins, and is not bound again then.
@@ -683,7 +683,7 @@ void AroundBatch(void (*run)(void *), void *with) {
 }
 
 const char *const Places[PlaceCount] = {"a held picture shown", "the scene copied", "an image copied", "a new picture decided on",
-	"one in between made", "the title's own held", "the title's own drawn again to compare"};
+	"one in between made", "the title's own held", "the title's own drawn again to compare", "a host frame begun, twice in one of the device's"};
 void Watch::Look(TitleState &out) {
 	out = {};
 	if (hardware) hardware->PspllrFingerprint(out);

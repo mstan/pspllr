@@ -19,7 +19,7 @@ to a shorter delay after 300 pictures that did not need it, and at once when the
 
 The title's own pictures are the ones it shows with the feature off, to the last bit. Where the draw engine is
 flushed decides how vertices are rounded, so no flush may hang on the time here: the steps lie inside the same
-sixtieths of a second that the title runs in without them, each of those ends with a flush whether a picture is shown
+sixtieths of a second that the title runs in without them and leave their ends where they are, each of those ends with a flush whether a picture is shown
 or not, and a held picture whose time comes in the middle of a batch is shown with that batch set aside.
 A new host frame also loads the palette again from the title's memory. That too happens where it does without the
 feature, and not when a held picture is shown.
@@ -30,6 +30,8 @@ own stay as they are without the feature.
 The same goes for what the renderer notes when a picture is shown and when a host frame begins: which image was on
 display, what was drawn since, how old images and textures are. It is noted at the end of each of those sixtieths, and
 not for a held picture (`PspllrTurnEnd`, `PspllrRestoreNotes`).
+A sixtieth that ends with the title's own picture held shows nothing, so the host frame goes on. A second one in the
+same frame of the device would write its vertices over those already recorded (OpenGL, Vulkan). `pspllr.motion.state` counts that too.
 
 The title's speed comes first. Only as many are made as nine in ten of the last pictures had time for, and as fit in
 before it has to go on. With everything shown later anyway that may be 0.4 of a field after its own was due. When
@@ -130,5 +132,8 @@ Developer builds started with `PSPLLR_PRESENTED_PICTURES=<n>` also keep the last
 window showed, and `save` writes them to a folder: `T` the title's, `B` one in between, `R` the title's again,
 `S` the scene of the `T` after it, without its 2D, `N` that `T` drawn again as it is. `N` has to be the title's own to
 the last bit; `differ` in the rows is the number of pixels that are not, and `O` is the title's own then.
+Reading them back submits what is recorded so far and can hide a fault that way. `PSPLLR_SHOWN_DIGESTS=1` only takes the
+hash of every picture that was shown, without that: from OpenGL's finished window on Windows, right before it is shown,
+otherwise from the image that was shown, once it was. `digests.csv` in the folder has them for the whole run.
 `PSPLLR_NO_REDRAW=1` leaves only the pictures that are worked out, `PSPLLR_DISPLAY_RATE=<n>` stands for a display that
 is not there.
