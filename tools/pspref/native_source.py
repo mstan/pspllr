@@ -165,7 +165,7 @@ SHARED_CORE_FILES = {
 PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch',
     '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
-    '0010-owned-save-dialog.patch')
+    '0010-owned-save-dialog.patch', '0012-review-listener.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
@@ -263,16 +263,16 @@ def owned_files(engine, cache):
     owned = engine / 'tools/pspref/runtime'
     sources = {relative: owned / relative for relative in (
         'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
-        *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
+        *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets', 'headless') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
     import osk_assets
     for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path
     from pspllr_shared_services import CORE_FILES
-    from pspllr_shared_diagnostics import FILES
+    from pspllr_shared_diagnostics import FILES, REVIEW_FILES
     mod_files = ('CMakeLists.txt', 'LICENSE', 'LICENSE-SCOPE.md', 'PROVENANCE.json', 'LICENSES/vbrecomp-MIT.txt',
         'cmake/RecompModHash.cmake', 'include/recomp_mod.h', 'include/recomp_mod/archive.hpp', 'include/recomp_mod/sha256.h',
         'src/runtime.cpp', 'src/legacy_runtime.h', 'src/mod_identity.inc', 'src/rmod_crc32.c', 'src/rmod_crc32.h', 'src/rmod_sha256.c', 'src/rmod_sha256.h')
     # Host image/input/audio/presentation services: only MIT sources, exported unchanged.
-    for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES),
+    for core, files in (('recomp-persistence-core', CORE_FILES), ('recomp-diagnostics-core', FILES + REVIEW_FILES),
                         ('recomp-mod-core', mod_files), *SHARED_CORE_FILES.items()):
         for name in files: sources['ext/' + core + '/' + name] = engine / 'external' / core / name
     sources['Core/PspllrPathReport.h'] = engine / 'runtime/src/runtime/path_report.h'

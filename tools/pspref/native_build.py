@@ -296,7 +296,9 @@ def build(args,cache):
     from pspllr_plans import emit_recipes
     plan_directory=phase('mod plan generation',emit_recipes,args.title,generation,cache,descriptor)
     # Identity contains source contents and commits, never build-machine paths.
-    fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+args.profile+sha(generated)).encode())
+    # The debug server is compiled into every build except a player package.
+    purpose='player' if args.package else 'developer'
+    fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+args.profile+purpose+sha(generated)).encode())
     compiler_identity={}
     for language,name in (('c','gcc'),('cxx','g++')):
         compiler=tool(name,args.toolchain)
@@ -353,6 +355,7 @@ def build(args,cache):
         '-DPSPLLR_BUILD_PROFILE='+args.profile,'-DPSPLLR_OPTIMIZATION='+('-O2' if args.profile=='release' else '-Og'),
         '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
         '-DPSPLLR_INPUT_SHA256='+descriptor['input']['sha256'],
+        '-DPSPLLR_REVIEW='+('OFF' if purpose=='player' else 'ON'),
         '-DPSPLLR_STOP_ON_MISS='+('1' if args.build=='qa-stop-on-miss' else '0'),
         '-DPSPLLR_HAS_TITLE_HOOKS='+('1' if headers else '0'),
         '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
@@ -362,7 +365,7 @@ def build(args,cache):
     phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
-        profile=args.profile,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
+        profile=args.profile,purpose=purpose,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
         title_commit=title_commit(args.title),
         guest_source_sha256=sha(generated),cache_key=key,generation={k:v for k,v in json.loads(generation.read_text()).items() if k!='input_record'},
         supersampling_supported=supersampling_supported)

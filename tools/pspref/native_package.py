@@ -254,6 +254,9 @@ def package(archive,output,runtime_build,engine,title,cache):
     record=json.loads((output/'build.json').read_text(encoding='utf-8'))
     if record.get('profile')!='release' or record.get('preset')!='native':
         raise ValueError('Refusing to package a quick or QA build')
+    if (record.get('purpose')!='player' or
+            not re.search(r'^PSPLLR_REVIEW:BOOL=OFF$',(Path(runtime_build)/'CMakeCache.txt').read_text(encoding='utf-8'),re.M)):
+        raise ValueError('Refusing to package a developer build: it contains the debug server')
     trees=[Path(runtime_build),Path(cache)/'ui/build-host-release']
     for tree in trees:
         contents=(tree/'CMakeCache.txt').read_text(encoding='utf-8')

@@ -1,0 +1,122 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1869,6 +1869,18 @@ if(PSPLLR_HAS_TITLE_HOOKS AND TARGET PPSSPPHeadless)
+   target_sources(PPSSPPHeadless PRIVATE Core/PspllrConsumerHooks.cpp)
+ endif()
+ 
++# The debug server of developer builds (TCP.md); a player package is built without it.
++option(PSPLLR_REVIEW "Compile the loopback debug server" OFF)
++if(PSPLLR_REVIEW AND TARGET PPSSPPHeadless)
++  target_sources(PPSSPPHeadless PRIVATE headless/PspllrDebugServer.cpp
++    ext/recomp-diagnostics-core/src/diagnostics_server.c)
++  target_compile_definitions(PPSSPPHeadless PRIVATE PSPLLR_REVIEW=1)
++  target_include_directories(PPSSPPHeadless PRIVATE ext/recomp-diagnostics-core/include ext/recomp-mod-core/include)
++  if(WIN32)
++    target_link_libraries(PPSSPPHeadless ws2_32)
++  endif()
++endif()
++
+ # Shared runtime plan transactions; pinned source exported without modification.
+ add_subdirectory(ext/recomp-mod-core)
+ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -578,6 +578,10 @@ static void PspllrApplyFramePresentation(GraphicsContext *graphicsContext) {
+ }
+ 
+ 
++#if PSPLLR_REVIEW
++#include "headless/PspllrReview.h"
++#endif
++
+ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &coreParameter, const AutoTestOptions &opt) {
+ 	if (!PspllrApplyInitialQuality(graphicsContext, coreParameter)) return false;
+ 	using namespace Draw;
+@@ -731,12 +735,32 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
+ 		return true;
+ 	};
+ 
++#if PSPLLR_REVIEW
++	PspllrReview::Session review(graphicsContext, draw, opt.presses, emulatedElapsed);
++	if (!review.Open()) {
++		passed = false;
++		Core_Stop();
++	}
++#endif
+ 	while (coreState == CORE_RUNNING_CPU || coreState == CORE_STEPPING_CPU || rebootIfRequested()) {
+ 		if (!PspllrPathReport::frameRecord.start) PspllrPathReport::frameRecord.Begin();
+ 		// Savestate loads/saves are queued and applied here, same as EmuScreen::render does in the
+ 		// app. Without this, --state silently did nothing at all.
+ 		if (!PspllrWindow::Poll()) { Core_Stop(); break; }
+ 		SaveState::Process();
++		bool scriptedInput = !opt.presses.empty();
++#if PSPLLR_REVIEW
++		const auto reviewed = review.Poll();
++		if (reviewed == PspllrDebug::Next::Quit) { Core_Stop(); break; }
++		if (reviewed == PspllrDebug::Next::Hold) {
++			if (time_now_d() > wallDeadline) {
++				passed = false;
++				Core_Stop();
++			}
++			continue;
++		}
++		if (review.InputReleased()) scriptedInput = false;
++#endif
+ 
+ 		if (opt.frameStats && !g_stateLoadPending) {
+ 			if (statsStart < 0.0) {
+@@ -766,7 +790,7 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
+ 		}
+ 
+ 		// Overlapping presses don't release each other's buttons.
+-		if (!opt.presses.empty()) {
++		if (scriptedInput) {
+ 			u32 held = 0, released = 0;
+ 			for (const auto &press : opt.presses) {
+ 				if (emulatedElapsed >= press.start && emulatedElapsed < press.start + press.duration) {
+@@ -2046,6 +2070,9 @@ static int Main(int argc, const char *argv[]) {
+             "\"presentation\":\"windowed-no-application-navigation\"}\n", PspllrCpuPolicy::name);
+         return 0;
+     }
++#if PSPLLR_REVIEW
++    if (argc == 2 && !std::strcmp(argv[1], "--review-controllers")) return PspllrReview::ListControllers();
++#endif
+     if (argc != 3 || std::strcmp(argv[1], "--session")) {
+         std::fprintf(stderr, "PSPLLR: use --session <session.json> or --describe\n");
+         return 2;
+@@ -2090,6 +2117,12 @@ static int Main(int argc, const char *argv[]) {
+         std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\n");
+         return 2;
+     }
++#if PSPLLR_REVIEW
++    if (!PspllrReview::SelectController()) {
++        std::fprintf(stderr, "PSPLLR: RECOMP_REVIEW_CONTROLLER names no controller of --review-controllers\n");
++        return 2;
++    }
++#endif
+     std::string titleAdmissionReason;
+ #if PSPLLR_HAS_TITLE_HOOKS
+     if (!PspllrTitleHooks::AdmitImage(s.image, titleAdmissionReason)) {
+--- a/headless/WindowsHeadlessHost.cpp
++++ b/headless/WindowsHeadlessHost.cpp
+@@ -76,8 +76,8 @@ static GetPad getPad = nullptr;
+ static HMODULE sdlModule = nullptr;
+ static SDLControllers sdlControllers;
+ static int sdlConnected = -1;
+-static bool InitSDLController() {
+-    if (PspllrMods::Get().inputSource != PspllrMods::InputSource::SDL) return true;
++static bool InitSDLController(bool listing = false) {
++    if (!listing && PspllrMods::Get().inputSource != PspllrMods::InputSource::SDL) return true;
+     // Only the already bundled private UI SDL2 or an explicitly staged
+     // standalone adjacent DLL. Never search the working directory or PATH.
+     wchar_t executable[32768];
+@@ -398,6 +398,9 @@ void Shutdown() {
+     UnregisterClassW(L"PSPLLR.Session", GetModuleHandle(nullptr));
+     if (comOwned) { CoUninitialize(); comOwned = false; }
+ }
++#if PSPLLR_REVIEW
++#include "headless/PspllrReviewInput.h"
++#endif
+ }
+ 
+ void *CreateHiddenWindow(int, int, GPUBackend, WindowDesc *desc) {
