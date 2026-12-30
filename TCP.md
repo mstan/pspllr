@@ -28,6 +28,54 @@ or file-dump commands rather than streaming multiple response lines.
 return structured errors. Numeric responses use JSON integers when exact and
 fixed-width hexadecimal strings where bit shape is the subject of inspection.
 
+## Review sessions
+
+A developer build of the player host (`PSPLLR`) carries this server together with the QA panel's
+protocol (recomp-qa-panel, PROTOCOL.md v1) on one socket. A player package contains neither.
+
+The server listens only when `RECOMP_REVIEW_ENDPOINT_FILE` is set. The system then chooses the port,
+and that file announces it: `{"protocol":1,"pid":N,"port":N,"session":"...","engine":"pspllr"}`.
+Without a review session this host listens nowhere; port 4390 stays the default of `psp-runtime`.
+Sockets are non-blocking and served between two slices of guest time, a few KiB per turn, on the
+emulation thread: a slow client cannot stall the guest, and a command never sees a half-done frame.
+
+The panel's commands (`hello status prepare pause resume capture quit`) take their parameters in
+`args` and answer as PROTOCOL.md says: fields beside `ok`, `error` as text. All others have the form
+of this document. `quit` belongs to both. An unknown command with `args` is answered the panel's way.
+
+`prepare` accepts these `args.args`, and refuses any other key:
+
+| `args.args` | Meaning |
+|---|---|
+| `{}` | fresh start; only before the title's first instruction, afterwards the panel has to relaunch |
+| `{"state": "<absolute path>"}` | load a state written by `save_state` |
+| `{"state": "...", "scene": "<name>"}` | the same, and the state must hold that scene |
+
+Before the title is touched, the state's identity file must name this build, this input, this
+selection (mod plans, widescreen, title switches) and the state's SHA-256. A loaded scene is shown for
+at least two pictures (at most 60 vertical blanks) without input, then stops: `ready`, `restored`.
+A load that fails is `failed` and stays paused.
+
+| Command | Parameters | Result |
+|---|---|---|
+| `ping` | | server and version |
+| `capabilities` | | protocols and commands of this build |
+| `runtime_identity` | | build, profile, upstream, target, input, selection, cpu_policy |
+| `screenshot` | `path` (absolute, `.png`) | the presented window: path, width, height, format, frame, cycle |
+| `save_state` | `path` (absolute, not there yet), `scene`; optional `at_frame` | queued; same data as `state_status` |
+| `state_status` | | the last state operation: operation, state (`scheduled pending done failed`), path, scene, frame, cycle, sha256, message |
+| `frame_ring` | none, or `sequence_start` with optional `sequence_end`, `limit` (1 to 1024) | one row per slice of guest time: sequence, cycle, vertical blank, pictures shown, digest of the CPU registers |
+
+`save_state` writes the state and `<path>.json`, `pspllr.prepared-state.v1`: build, input, selection,
+scene, frame, cycle, bytes, sha256. `at_frame` is the vertical blank to wait for. States belong to one
+build; after a rebuild they are made again. The ring records from the first instruction, keeps 16,384
+rows and reports `first`, `next`, `dropped`, `before_retention` and `truncated`.
+
+`PSPLLR --review-controllers` prints the panel's list, `[{"id","name"}]`. Ids are `keyboard`,
+`sdl:<GUID>|<device path>` and, without the bundled SDL2, `xinput:<0-3>`. `RECOMP_REVIEW_CONTROLLER`
+names one for this process; unset keeps the player's choice, an unusable id ends the session with
+exit code 2. Listing works on Windows only so far.
+
 ## Observation rules
 
 - Rings record from boot; query commands never begin capture.

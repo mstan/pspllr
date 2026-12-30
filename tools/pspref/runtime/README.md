@@ -31,6 +31,24 @@ that depended on the host stack.
 `0008-silent-debugger-server.patch` stops debugger sessions from announcing themselves. The
 donor's web server sent the machine's local address and port to `report.ppsspp.org` at start
 and every nine minutes, a helper for its remote disc sharing.
+`0012-review-listener.patch` connects the debug server described below to the main loop.
+
+## Debug server of developer builds
+
+`headless/PspllrDebugServer.*` is the one server inside the process ([TCP.md](../../../TCP.md), "Review
+sessions"). It carries the QA panel's protocol (recomp-qa-panel, PROTOCOL.md v1) and the engine's own
+commands, for every title. Listener, discovery file and JSON reader are the pinned
+recomp-diagnostics-core ones, compiled unchanged; that core has no hook for an engine's own commands
+yet, so `PspllrDebugServer.cpp` includes its `review_server.cpp` and takes over the one registration.
+`Server::Register` adds a further command or ring. `headless/PspllrReview.h` binds it to the session,
+`headless/PspllrReviewInput.h` lists controllers.
+
+`native_build.py` compiles it into every build except a player package (`--package`), and
+`native_package.py` refuses to package a build that has it. A build that has it opens no socket
+unless the panel's environment asks for a review session.
+
+`tools/pspref/debug_server_test.py` runs all of it around a small stand-in guest
+(`tests/pspref/debug_server_contract.cpp`), including the lines the patch adds to the main loop.
 
 ## System dialogs
 
