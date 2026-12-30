@@ -57,7 +57,7 @@
 -	default:
 -		snprintf(msgText, 512, "%s %08x", err->T_cstr("MsgErrorCode", "Error code:"), code);
 -	}
-+	truncate_cpy(msgText, PspllrDialog::Utf8(PspllrMessage::ErrorText(code, messageDialog.common.language)));
++	truncate_cpy(msgText, PspllrDialog::Utf8(PspllrMessage::ErrorText(code, PspllrDialog::Shown(messageDialog.common.language))));
  }
  
 -void PSPMsgDialog::DisplayMessage(const std::string &text, bool hasYesNo, bool hasOK) {
@@ -76,7 +76,7 @@
 +void PSPMsgDialog::DrawMessage() {
 +	const bool named = messageDialog.common.size == SCE_UTILITY_MSGDIALOG_SIZE_V3;
 +	PspllrMessage::View view;
-+	view.language = messageDialog.common.language;
++	view.language = PspllrDialog::Shown(messageDialog.common.language);
 +	view.crossConfirms = okButtonFlag == CTRL_CROSS;
 +	view.fade = fadeValue;
 +	view.shown = (flag & (DS_MSG | DS_ERRORMSG)) != 0;
@@ -419,7 +419,7 @@
 +	const SaveFileInfo &chosen = known ? param.GetFileInfo(currentSelectedSave) : nothing;
 +
 +	PspllrSave::View view;
-+	view.language = request.common.language;
++	view.language = PspllrDialog::Shown(request.common.language);
 +	view.crossConfirms = okButtonFlag == CTRL_CROSS;
 +	view.fade = fadeValue;
 +	view.frame = frame_;

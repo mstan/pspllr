@@ -34,7 +34,7 @@ IMAGE_FILES = ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt',
                'python/recomp_image/compressed_iso.py')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -412,6 +412,7 @@ def run(args):
     available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
     notices={f['id'] for f in plan_features if f.get('_notice')}
     state['mods']={k:v for k,v in state['mods'].items() if k in available and k not in notices}
+    packages.forget_missing_choices(state['mods'])
     outside_source_nand(profile,args.target,state)
     if type(state['audio_enabled']) is not bool or type(state['volume']) is not int or not 0<=state['volume']<=100: raise ValueError('Invalid persisted audio')
     # The input can change in the picker. Keep this transient exchange outside
