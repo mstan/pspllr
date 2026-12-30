@@ -6,6 +6,7 @@
 #include "Common/Serialize/Serializer.h"
 #include "Core/Core.h"
 #include "Core/Debugger/Breakpoints.h"
+#include "Core/Dialog/PspllrDialog.h"
 #include "Core/FileSystems/BlobFileSystem.h"
 #include "Core/FileSystems/MetaFileSystem.h"
 #include "Core/HLE/sceIo.h"
@@ -13,14 +14,22 @@
 #include "Core/MIPS/IR/IRInst.h"
 #include "Core/MIPS/MIPS.h"
 #include "Core/MemMap.h"
+#include "Core/PspllrArchive.h"
 #include "Core/PspllrBuildConfig.h"
 #include "Core/PspllrMods.h"
 #include "Core/PspllrPathReport.h"
 #include "Core/PspllrWideScene.h"
 #include "Core/System.h"
+#if __has_include("Core/PspllrDigest.h")
+#include "Core/PspllrDigest.h"
+#define PSPLLR_SYSTEM_DIGEST 1
+#endif
+#include "recomp_image/compressed_iso.hpp"
 #include "recomp_mod.h"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <array>
@@ -67,8 +76,14 @@ struct Condition {
   bool nonzero = false;
 };
 struct Overlay {
-  std::string path, expectedHash;
+  std::string path, source, expectedHash; // source keeps the spelling: disc names are case sensitive
   std::vector<u8> replacement;
+};
+// Edited members of an archive the title reads, on the disc and in the copies it installs.
+struct Archive {
+  std::string path, source, hash;
+  std::vector<std::string> copies;
+  std::shared_ptr<const PspllrArchive::Pack> pack;
 };
 struct Plan {
   std::string id, phase, status = "pending", reason, fingerprint;
@@ -76,6 +91,8 @@ struct Plan {
   std::vector<Condition> conditions;
   std::vector<std::string> hooks;
   std::vector<Overlay> overlays;
+  std::vector<Archive> archives;
+  int dialogLanguage = -1; // sceUtility number the system dialogs use, whatever the title asks for
   bool rollbackClean = true;
 };
 struct MemoryLoader final : FileLoader {
@@ -100,6 +117,14 @@ struct OverlayFile {
   std::unique_ptr<MemoryLoader> loader;
   std::unique_ptr<BlobFileSystem> file;
 };
+struct Mounted {
+  std::string source;
+  std::set<std::string> paths; // the archive's own and its copies', folded
+  std::vector<std::shared_ptr<const PspllrArchive::Pack>> packs;
+  std::unique_ptr<PspllrArchive::View> view;
+  u64 checkMs = 0;
+  std::atomic<u64> reads{0}, bytes{0}, readFaults{0}, restored{0}, dropped{0};
+};
 struct IRBlock {
   std::vector<IRInst> code;
   std::vector<u8> words;
@@ -113,6 +138,7 @@ std::map<std::string, Hook> &RegisteredHooks() {
 std::set<std::string> activeHooks, savedHooks;
 std::map<std::string, std::shared_ptr<OverlayFile>> overlays;
 std::map<std::string, std::shared_ptr<OverlayFile>> pendingOverlays;
+std::map<std::string, std::shared_ptr<Mounted>> archives, pendingArchives;
 std::vector<std::pair<u32, u32>> changedRanges;
 std::map<u32, IRBlock> blocks;
 std::string originalHash, binding;
@@ -203,22 +229,42 @@ std::vector<u8> ReadFile(const fs::path &p, size_t limit) {
   return b;
 }
 std::string ImageHash(const std::string &path) {
-  std::ifstream f(fs::u8path(path), std::ios::binary);
-  if (!f)
-    throw std::runtime_error("Original image unavailable");
+  // The logical image: a compressed copy is the same disc, as everywhere else.
+  recomp_image::IsoImage image(fs::u8path(path));
+  std::vector<u8> b(1024 * 1024);
+#ifdef PSPLLR_SYSTEM_DIGEST
+  PspllrDigest::Stream state(true);
+#else
   sha256_context state;
   sha256_starts(&state);
-  std::vector<u8> b(1024 * 1024);
-  while (f) {
-    f.read((char *)b.data(), b.size());
-    if (f.gcount())
-      sha256_update(&state, b.data(), (size_t)f.gcount());
+#endif
+  for (u64 at = 0; at < image.size(); at += b.size()) {
+    const size_t size = (size_t)std::min<u64>(b.size(), image.size() - at);
+    image.read_into(at, b.data(), size);
+#ifdef PSPLLR_SYSTEM_DIGEST
+    if (!state.update(b.data(), (u32)size))
+      throw std::runtime_error("Original image check failed");
+#else
+    sha256_update(&state, b.data(), size);
+#endif
   }
-  if (!f.eof())
-    throw std::runtime_error("Original image read failed");
-  u8 h[32];
-  sha256_finish(&state, h);
-  return Hex(h, 32);
+  std::array<u8, 32> h;
+#ifdef PSPLLR_SYSTEM_DIGEST
+  if (!state.finish(h))
+    throw std::runtime_error("Original image check failed");
+#else
+  sha256_finish(&state, h.data());
+#endif
+  return Hex(h.data(), h.size());
+}
+// A path as the title names it, for comparing: letter case and the memory stick's other names do not count.
+std::string Fold(std::string path) {
+  for (char &c : path)
+    c = (char)std::tolower((unsigned char)c);
+  for (const char *alias : {"fatms0:", "fatms:", "pfat0:", "memstick:"})
+    if (path.rfind(alias, 0) == 0)
+      return "ms0:" + path.substr(std::strlen(alias));
+  return path;
 }
 std::string VirtualPath(std::string path) {
   if (path.empty() || path.find(':') == std::string::npos ||
@@ -231,6 +277,24 @@ std::string VirtualPath(std::string path) {
     c = (char)std::tolower((unsigned char)c);
   }
   return path;
+}
+// A file named by a plan entry, inside the plan's own folder and with the bytes it was made from.
+std::vector<u8> Resource(const std::string &plan, const JsonValue &entry) {
+  const auto resource = fs::u8path(Text(entry, "file"));
+  if (resource.is_absolute())
+    throw std::runtime_error("Overlay resource must be package-relative");
+  for (const auto &part : resource)
+    if (part == "..")
+      throw std::runtime_error("Overlay resource escapes package");
+  const auto rootPath = fs::canonical(fs::u8path(plan).parent_path());
+  const auto resourcePath = fs::canonical(rootPath / resource);
+  const auto relativePath = resourcePath.lexically_relative(rootPath);
+  if (relativePath.empty() || *relativePath.begin() == "..")
+    throw std::runtime_error("Overlay resource escapes package");
+  auto data = ReadFile(resourcePath, MaxBytes);
+  if (Hash(data) != Text(entry, "sha256"))
+    throw std::runtime_error("Overlay payload hash mismatch");
+  return data;
 }
 Address ReadAddress(const JsonValue &v) {
   const auto *pointer = Member(v, "pointer");
@@ -301,9 +365,11 @@ void Finish(void *, int committed) {
     activeHooks.swap(savedHooks);
   else {
     overlays.swap(pendingOverlays);
+    archives.swap(pendingArchives);
     blocks.clear();
   }
   pendingOverlays.clear();
+  pendingArchives.clear();
 }
 bool Ready(const Plan &p) {
   for (const auto &c : p.conditions) {
@@ -337,6 +403,244 @@ bool WritesOverlap(const Write &a, const Write &b, bool resolve) {
   }
   return x < (u64)y + b.expected.size() && y < (u64)x + a.expected.size();
 }
+PspllrArchive::Digest ArchiveHash(const uint8_t *data, size_t size) {
+  PspllrArchive::Digest out;
+  rmod_sha256_bytes(data, size, out.data());
+  return out;
+}
+IFileSystem *SystemOf(const std::string &path) {
+  return pspFileSystem.GetSystem(std::string_view(path).substr(0, path.find(':') + 1));
+}
+// The archive on the disc, opened only while something is read from it.
+class DiscFile {
+public:
+  explicit DiscFile(const std::string &path) : system_(SystemOf(path)) {
+    const auto colon = path.find(':');
+    handle_ = system_ ? system_->OpenFile(path.substr(colon + 1), FILEACCESS_READ, path.substr(0, colon + 1).c_str()) : -1;
+    PspllrArchive::Need(handle_ >= 0, "The archive is not on the disc");
+  }
+  ~DiscFile() {
+    if (handle_ >= 0)
+      system_->CloseFile(handle_);
+  }
+  DiscFile(const DiscFile &) = delete;
+  DiscFile &operator=(const DiscFile &) = delete;
+  u64 Size() const { return system_->SeekFile(handle_, 0, FILEMOVE_END); }
+  size_t Read(u64 at, u8 *out, size_t size) const {
+    system_->SeekFile(handle_, (s32)at, FILEMOVE_BEGIN);
+    return system_->ReadFile(handle_, out, (s64)size);
+  }
+
+private:
+  IFileSystem *system_;
+  int handle_ = -1;
+};
+std::shared_ptr<Mounted> Mount(const std::string &source, std::set<std::string> paths,
+                               std::vector<std::shared_ptr<const PspllrArchive::Pack>> packs) {
+  auto mounted = std::make_shared<Mounted>();
+  const auto start = std::chrono::steady_clock::now();
+  mounted->source = source;
+  mounted->paths = std::move(paths);
+  mounted->packs = packs;
+  DiscFile disc(source);
+  mounted->view = std::make_unique<PspllrArchive::View>(
+      [&](u64 at, u8 *out, size_t size) { return disc.Read(at, out, size); }, disc.Size(), std::move(packs), ArchiveHash);
+  mounted->checkMs = (u64)std::chrono::duration_cast<std::chrono::milliseconds>(
+                         std::chrono::steady_clock::now() - start).count();
+  return mounted;
+}
+// Adds a plan's archives to those already served. Mods that change different members share an archive.
+void MountPlan(const Plan &p, std::map<std::string, std::shared_ptr<Mounted>> &into) {
+  for (const auto &a : p.archives) {
+    std::set<std::string> paths{a.path};
+    paths.insert(a.copies.begin(), a.copies.end());
+    std::vector<std::shared_ptr<const PspllrArchive::Pack>> packs;
+    const auto known = into.find(a.path);
+    if (known != into.end()) {
+      paths.insert(known->second->paths.begin(), known->second->paths.end());
+      packs = known->second->packs;
+    }
+    packs.push_back(a.pack);
+    into[a.path] = Mount(a.source, std::move(paths), std::move(packs));
+  }
+}
+std::shared_ptr<Mounted> FindArchive(const std::string &path) {
+  const std::string folded = Fold(path);
+  for (const auto &item : archives)
+    if (item.second->paths.count(folded))
+      return item.second;
+  return nullptr;
+}
+// Open files of served archives. Each keeps the handle its own file system gave it, which goes on
+// answering everything but the bytes, the size and the position.
+class ArchiveFiles final : public EmptyFileSystem {
+public:
+  int Open(IFileSystem *system, const std::string &path, int access, std::shared_ptr<Mounted> mounted) {
+    const auto colon = path.find(':');
+    const int handle = system->OpenFile(path.substr(colon + 1), (FileAccess)access, path.substr(0, colon + 1).c_str());
+    if (handle >= 0)
+      open_[handle] = {system, std::move(mounted), path, 0, (access & FILEACCESS_APPEND) != 0,
+                       (access & FILEACCESS_WRITE) != 0};
+    return handle;
+  }
+  void Clear() { open_.clear(); }
+  bool OwnsHandle(u32 handle) override { return open_.count(handle) != 0; }
+  void CloseFile(u32 handle) override {
+    const auto it = open_.find(handle);
+    if (it == open_.end())
+      return;
+    it->second.system->CloseFile(handle);
+    open_.erase(it);
+  }
+  size_t ReadFile(u32 handle, u8 *pointer, s64 size) override {
+    int ignored = 0;
+    return ReadFile(handle, pointer, size, ignored);
+  }
+  size_t ReadFile(u32 handle, u8 *pointer, s64 size, int &usec) override {
+    const auto it = open_.find(handle);
+    if (it == open_.end() || size < 0 || it->second.at < 0)
+      return 0;
+    File &file = it->second;
+    Mounted &mounted = *file.mounted;
+    try {
+      std::unique_ptr<DiscFile> disc; // opened by the first member that has to be made
+      const size_t count = PspllrArchive::ReadFile(*mounted.view, Below(handle, file, usec),
+          [&](u64 at, u8 *out, size_t length) {
+            if (!disc) disc = std::make_unique<DiscFile>(mounted.source);
+            return disc->Read(at, out, length);
+          }, (u64)file.at, pointer, (size_t)size);
+      file.at += (s64)count;
+      ++mounted.reads;
+      mounted.bytes += count;
+      return count;
+    } catch (const std::exception &e) {
+      // The index already names the edited member, so there is no original to give: a failed read, never half of one.
+      if (!mounted.readFaults++)
+        std::fprintf(stderr, "PSPLLR archive %s: %s\n", mounted.source.c_str(), e.what());
+      return 0;
+    }
+  }
+  size_t WriteFile(u32 handle, const u8 *pointer, s64 size) override {
+    int ignored = 0;
+    return WriteFile(handle, pointer, size, ignored);
+  }
+  size_t WriteFile(u32 handle, const u8 *pointer, s64 size, int &usec) override {
+    const auto it = open_.find(handle);
+    if (it == open_.end() || size < 0 || it->second.at < 0)
+      return 0;
+    File &file = it->second;
+    if (!file.writable) // its own file system refuses it
+      return file.system->WriteFile(handle, pointer, size, usec);
+    const auto below = Below(handle, file, usec);
+    if (file.append)
+      file.at = (s64)PspllrArchive::SeenSize(*file.mounted->view, below.size());
+    PspllrArchive::Counters counters;
+    const size_t count = PspllrArchive::WriteCopy(*file.mounted->view, below, (u64)file.at, pointer, (size_t)size, counters);
+    file.mounted->restored += counters.restored;
+    file.mounted->dropped += counters.dropped;
+    if ((s64)count >= 0)
+      file.at += (s64)count;
+    return count;
+  }
+  size_t SeekFile(u32 handle, s32 position, FileMove type) override {
+    const auto it = open_.find(handle);
+    if (it == open_.end())
+      return 0;
+    File &file = it->second;
+    int ignored = 0;
+    if (type == FILEMOVE_BEGIN)
+      file.at = position;
+    else if (type == FILEMOVE_CURRENT)
+      file.at += position;
+    else if (type == FILEMOVE_END)
+      file.at = (s64)PspllrArchive::SeenSize(*file.mounted->view, Below(handle, file, ignored).size()) + position;
+    return (size_t)file.at;
+  }
+  PSPFileInfo GetFileInfoByHandle(u32 handle) override {
+    const auto it = open_.find(handle);
+    if (it == open_.end())
+      return PSPFileInfo();
+    PSPFileInfo info = it->second.system->GetFileInfoByHandle(handle);
+    info.size = (s64)PspllrArchive::SeenSize(*it->second.mounted->view, (u64)info.size);
+    return info;
+  }
+  int Ioctl(u32 handle, u32 cmd, u32 in, u32 inSize, u32 out, u32 outSize, int &usec) override {
+    const auto it = open_.find(handle);
+    return it == open_.end() ? -1 : it->second.system->Ioctl(handle, cmd, in, inSize, out, outSize, usec);
+  }
+  PSPDevType DevType(u32 handle) override {
+    const auto it = open_.find(handle);
+    return it == open_.end() ? PSPDevType::INVALID : it->second.system->DevType(handle);
+  }
+  void Describe(char *buf, size_t size) const override { snprintf(buf, size, "%s", "Archive"); }
+  // The file systems below restore their own handles; this restores which of them are archives, and where they stand.
+  void DoState(PointerWrap &p) override {
+    u32 count = (u32)open_.size();
+    Do(p, count);
+    std::map<u32, File> restored;
+    auto it = open_.begin();
+    for (u32 i = 0; i < count && p.error != p.ERROR_FAILURE; ++i) {
+      u32 handle = 0;
+      File file{};
+      if (p.mode != p.MODE_READ) {
+        handle = it->first;
+        file = (it++)->second;
+      }
+      Do(p, handle);
+      Do(p, file.path);
+      Do(p, file.at);
+      Do(p, file.append);
+      Do(p, file.writable);
+      if (p.mode != p.MODE_READ)
+        continue;
+      file.mounted = FindArchive(file.path);
+      file.system = SystemOf(file.path);
+      if (!file.mounted || !file.system || !restored.emplace(handle, file).second) {
+        p.SetError(p.ERROR_FAILURE);
+        return;
+      }
+    }
+    if (p.mode == p.MODE_READ)
+      open_.swap(restored);
+  }
+
+private:
+  struct File {
+    IFileSystem *system = nullptr;
+    std::shared_ptr<Mounted> mounted;
+    std::string path;
+    s64 at = 0;
+    bool append = false, writable = false;
+  };
+  static PspllrArchive::Under Below(u32 handle, const File &file, int &usec) {
+    IFileSystem *system = file.system;
+    return {[=, &usec](u64 at, u8 *out, size_t size) {
+              system->SeekFile(handle, (s32)at, FILEMOVE_BEGIN);
+              return system->ReadFile(handle, out, (s64)size, usec);
+            },
+            [=, &usec](u64 at, const u8 *data, size_t size) {
+              system->SeekFile(handle, (s32)at, FILEMOVE_BEGIN);
+              return system->WriteFile(handle, data, (s64)size, usec);
+            },
+            [=] { return (u64)system->SeekFile(handle, 0, FILEMOVE_END); }};
+  }
+  std::map<u32, File> open_;
+};
+ArchiveFiles archiveFiles;
+bool ArchivesOverlap(const Archive &a, const Archive &b) {
+  if (a.path != b.path)
+    return std::any_of(a.copies.begin(), a.copies.end(), [&](const std::string &x) {
+      return x == b.path || std::find(b.copies.begin(), b.copies.end(), x) != b.copies.end();
+    }) || std::find(b.copies.begin(), b.copies.end(), a.path) != b.copies.end();
+  for (const auto &member : a.pack->members)
+    if (b.pack->members.count(member.first))
+      return true;
+  return false;
+}
+bool Covers(const Archive &a, const Overlay &o) {
+  const std::string path = Fold(o.path);
+  return path == a.path || std::find(a.copies.begin(), a.copies.end(), path) != a.copies.end();
+}
 void CheckConflicts(bool resolve) {
   for (size_t i = 0; i < plans.size(); ++i)
     for (size_t j = i + 1; j < plans.size(); ++j) {
@@ -348,9 +652,19 @@ void CheckConflicts(bool resolve) {
           overlap |= WritesOverlap(x, y, resolve);
       for (const auto &x : a.hooks)
         overlap |= std::find(b.hooks.begin(), b.hooks.end(), x) != b.hooks.end();
+      overlap |= a.dialogLanguage >= 0 && b.dialogLanguage >= 0;
       for (const auto &x : a.overlays)
         for (const auto &y : b.overlays)
           overlap |= x.path == y.path;
+      for (const auto &x : a.archives) {
+        for (const auto &y : b.archives)
+          overlap |= ArchivesOverlap(x, y);
+        for (const auto &y : b.overlays)
+          overlap |= Covers(x, y);
+      }
+      for (const auto &x : a.overlays)
+        for (const auto &y : b.archives)
+          overlap |= Covers(y, x);
       if (overlap) {
         a.status = b.status = "rejected";
         a.reason = "Conflicts with " + b.id;
@@ -395,7 +709,7 @@ void Apply(Plan &p) {
     if (overlays.count(o.path) || staged.count(o.path))
       throw std::runtime_error("Overlapping overlay claim");
     std::vector<u8> original;
-    const int result = pspFileSystem.ReadEntireFile(o.path, original, true);
+    const int result = pspFileSystem.ReadEntireFile(o.source, original, true);
     if (o.expectedHash == "absent"
             ? result >= 0
             : result < 0 || Hash(original) != o.expectedHash)
@@ -406,6 +720,16 @@ void Apply(Plan &p) {
                                                o.path);
     staged[o.path] = std::move(f);
   }
+  auto stagedArchives = archives;
+  MountPlan(p, stagedArchives);
+  for (const auto &a : p.archives) {
+    size_t kept = 0;
+    for (const auto &fault : stagedArchives.at(a.path)->view->faults)
+      kept += a.pack->members.count(fault.first);
+    if (kept)
+      p.reason += std::to_string(kept) + " of " + std::to_string(a.pack->members.size()) + " members of " + a.source + " kept original. ";
+  }
+  pendingArchives = std::move(stagedArchives);
   pendingOverlays = overlays;
   for (auto &item : staged)
     pendingOverlays.emplace(item.first, std::move(item.second));
@@ -447,6 +771,8 @@ void Apply(Plan &p) {
     p.fingerprint[i * 2 + 1] = "0123456789abcdef"[fingerprint[i] & 15];
   }
   p.status = "applied";
+  if (p.dialogLanguage >= 0)
+    PspllrDialog::shownLanguage = p.dialogLanguage;
   blocks.clear();
 }
 void Poll(const char *phase) {
@@ -478,6 +804,9 @@ bool Configure(const std::string &path, const std::string &image,
     blocks.clear();
     changedRanges.clear();
     overlays.clear();
+    archives.clear();
+    archiveFiles.Clear();
+    PspllrDialog::shownLanguage = -1;
     activeHooks.clear();
     loaded = false;
     hasChangedCode = false;
@@ -570,26 +899,54 @@ bool Configure(const std::string &path, const std::string &image,
           throw std::runtime_error("Invalid overlays");
         for (auto n : *a) {
           Overlay o;
-          o.path = VirtualPath(Text(n->value, "path"));
+          o.source = Text(n->value, "path");
+          o.path = VirtualPath(o.source);
           o.expectedHash = Text(n->value, "expected_sha256");
           if (o.expectedHash != "absent" && Hex(o.expectedHash).size() != 32)
             throw std::runtime_error("Invalid overlay guard");
-          const auto resource = fs::u8path(Text(n->value, "file"));
-          if (resource.is_absolute())
-            throw std::runtime_error(
-                "Overlay resource must be package-relative");
-          for (const auto &part : resource)
-            if (part == "..")
-              throw std::runtime_error("Overlay resource escapes package");
-          const auto rootPath = fs::canonical(fs::u8path(path).parent_path());
-          const auto resourcePath = fs::canonical(rootPath / resource);
-          const auto relativePath = resourcePath.lexically_relative(rootPath);
-          if (relativePath.empty() || *relativePath.begin() == "..")
-            throw std::runtime_error("Overlay resource escapes package");
-          o.replacement = ReadFile(resourcePath, MaxBytes);
-          if (Hash(o.replacement) != Text(n->value, "sha256"))
-            throw std::runtime_error("Overlay payload hash mismatch");
+          o.replacement = Resource(path, n->value);
           p.overlays.push_back(std::move(o));
+        }
+      }
+      if (Member(node->value, "dialog_language")) {
+        const u32 language = Number(node->value, "dialog_language");
+        if (language >= (u32)PspllrDialog::LANGUAGES)
+          throw std::runtime_error("Unknown dialog language");
+        p.dialogLanguage = (int)language;
+      }
+      if (const auto *a = Member(node->value, "archives")) {
+        // The title keeps the index it read first, so an archive cannot change under it later.
+        if (a->getTag() != JSON_ARRAY || p.phase != "boot")
+          throw std::runtime_error("Invalid archives");
+        for (auto n : *a) {
+          Archive archive;
+          archive.source = Text(n->value, "path");
+          archive.path = Fold(VirtualPath(archive.source));
+          if (Text(n->value, "format") != "cpk")
+            throw std::runtime_error("Unknown archive format");
+          if (const auto *copies = Member(n->value, "copies")) {
+            if (copies->getTag() != JSON_ARRAY)
+              throw std::runtime_error("Invalid archive copies");
+            for (auto copy : *copies) {
+              if (copy->value.getTag() != JSON_STRING)
+                throw std::runtime_error("Invalid archive copies");
+              archive.copies.push_back(Fold(VirtualPath(copy->value.toString())));
+            }
+          }
+          std::sort(archive.copies.begin(), archive.copies.end());
+          auto data = Resource(path, n->value);
+          archive.hash = Hash(data);
+          payloadBytes += data.size();
+          archive.pack = std::make_shared<const PspllrArchive::Pack>(std::move(data));
+          if (archive.pack->image != originalHash)
+            throw std::runtime_error("Archive pack is for another image");
+          for (const auto &other : p.archives)
+            if (other.path == archive.path || ArchivesOverlap(other, archive))
+              throw std::runtime_error("Archive named twice");
+          for (const auto &o : p.overlays)
+            if (Covers(archive, o))
+              throw std::runtime_error("Archive is also an overlay");
+          p.archives.push_back(std::move(archive));
         }
       }
       patchCount += p.writes.size();
@@ -618,6 +975,9 @@ bool Configure(const std::string &path, const std::string &image,
       std::sort(
           p.overlays.begin(), p.overlays.end(),
           [](const Overlay &a, const Overlay &b) { return a.path < b.path; });
+      std::sort(
+          p.archives.begin(), p.archives.end(),
+          [](const Archive &a, const Archive &b) { return a.path < b.path; });
     }
     CheckConflicts(false);
     std::ostringstream canonical;
@@ -641,6 +1001,13 @@ bool Configure(const std::string &path, const std::string &image,
         canonical << PspllrMods::JSONString(o.path)
                   << PspllrMods::JSONString(o.expectedHash)
                   << Hash(o.replacement);
+      if (p.dialogLanguage >= 0)
+        canonical << "dialogs" << p.dialogLanguage << ';';
+      for (const auto &a : p.archives) {
+        canonical << "archive" << PspllrMods::JSONString(a.path) << a.hash;
+        for (const auto &copy : a.copies)
+          canonical << PspllrMods::JSONString(copy);
+      }
     }
     const auto textBinding = canonical.str();
     binding = Hash(std::vector<u8>(textBinding.begin(), textBinding.end()));
@@ -656,6 +1023,9 @@ void BootLoaded() {
     blocks.clear();
     changedRanges.clear();
     overlays.clear();
+    archives.clear();
+    archiveFiles.Clear();
+    PspllrDialog::shownLanguage = -1;
     activeHooks.clear();
     hasChangedCode = false;
     for (auto &p : plans) {
@@ -769,6 +1139,29 @@ std::string ReportJSON() {
         << ",\"fingerprint\":" << PspllrMods::JSONString(p.fingerprint)
         << ",\"rollbackClean\":" << (p.rollbackClean ? "true" : "false") << '}';
   }
+  out << "],\"dialogLanguage\":" << PspllrDialog::shownLanguage << ",\"archives\":[";
+  comma = false;
+  for (const auto &item : archives) {
+    const auto &m = *item.second;
+    size_t members = 0;
+    for (const auto &pack : m.packs)
+      members += pack->members.size();
+    if (comma)
+      out << ',';
+    comma = true;
+    out << "{\"path\":" << PspllrMods::JSONString(m.source)
+        << ",\"members\":" << members << ",\"edited\":" << m.view->edited
+        << ",\"keptOriginal\":" << m.view->faults.size()
+        << ",\"originalBytes\":" << m.view->baseSize
+        << ",\"servedBytes\":" << m.view->size << ",\"checkMs\":" << m.checkMs
+        << ",\"reads\":" << m.reads << ",\"readBytes\":" << m.bytes
+        << ",\"readFaults\":" << m.readFaults
+        << ",\"copyIndexWritesRestored\":" << m.restored
+        << ",\"copyBytesDropped\":" << m.dropped << ",\"firstFaults\":[";
+    for (size_t i = 0; i < m.view->faults.size() && i < 8; ++i)
+      out << (i ? "," : "") << PspllrMods::JSONString(m.view->faults[i].first + ": " + m.view->faults[i].second);
+    out << "]}";
+  }
   out << "],\"fallbackAttemptsByPage\":[";
   comma = false;
   for (size_t i = 0; i < fallbackPages.size(); ++i)
@@ -784,6 +1177,14 @@ std::string ReportJSON() {
 }
 bool OpenOverlay(MetaFileSystem *allocator, const std::string &path, int access,
                  int &result) {
+  if (!archives.empty())
+    if (auto mounted = FindArchive(path)) {
+      auto *system = SystemOf(path);
+      if (!system)
+        return false;
+      result = archiveFiles.Open(system, path, access, std::move(mounted));
+      return true;
+    }
   if (overlays.empty())
     return false;
   const auto it = overlays.find(VirtualPath(path));
@@ -796,6 +1197,16 @@ bool OpenOverlay(MetaFileSystem *allocator, const std::string &path, int access,
   return true;
 }
 bool OverlayInfo(const std::string &path, PSPFileInfo &info) {
+  if (!archives.empty())
+    if (const auto mounted = FindArchive(path)) {
+      auto *system = SystemOf(path);
+      if (!system)
+        return false;
+      info = system->GetFileInfo(path.substr(path.find(':') + 1));
+      if (info.exists && info.type == FILETYPE_NORMAL)
+        info.size = (s64)PspllrArchive::SeenSize(*mounted->view, (u64)info.size);
+      return true;
+    }
   if (overlays.empty())
     return false;
   const auto it = overlays.find(VirtualPath(path));
@@ -810,6 +1221,8 @@ bool OverlayInfo(const std::string &path, PSPFileInfo &info) {
   return true;
 }
 IFileSystem *OverlayOwner(u32 handle) {
+  if (archiveFiles.OwnsHandle(handle))
+    return &archiveFiles;
   for (auto &item : overlays)
     if (item.second->file && item.second->file->OwnsHandle(handle))
       return item.second->file.get();
@@ -817,6 +1230,13 @@ IFileSystem *OverlayOwner(u32 handle) {
 }
 void OverlayListing(const std::string &path,
                     std::vector<PSPFileInfo> &entries) {
+  if (!archives.empty()) {
+    const std::string folder = path.back() == '/' ? path : path + '/';
+    for (auto &entry : entries)
+      if (entry.type == FILETYPE_NORMAL)
+        if (const auto mounted = FindArchive(folder + entry.name))
+          entry.size = (s64)PspllrArchive::SeenSize(*mounted->view, (u64)entry.size);
+  }
   if (overlays.empty())
     return;
   std::string prefix = VirtualPath(path);
@@ -853,7 +1273,9 @@ void DoState(PointerWrap &p) {
     changedRanges.clear();
     activeHooks.clear();
     overlays.clear();
+    PspllrDialog::shownLanguage = -1;
   }
+  bool hasArchives = false;
   for (auto &plan : plans) {
     Do(p, plan.status);
     Do(p, plan.reason);
@@ -877,6 +1299,8 @@ void DoState(PointerWrap &p) {
     if (plan.status == "applied") {
       if (p.mode == p.MODE_READ)
         activeHooks.insert(plan.hooks.begin(), plan.hooks.end());
+      if (p.mode == p.MODE_READ && plan.dialogLanguage >= 0)
+        PspllrDialog::shownLanguage = plan.dialogLanguage;
       for (const auto &o : plan.overlays) {
         if (p.mode == p.MODE_READ) {
           auto f = std::make_shared<OverlayFile>();
@@ -888,6 +1312,33 @@ void DoState(PointerWrap &p) {
         overlays.at(o.path)->file->DoState(p);
       }
     }
+    hasArchives |= !plan.archives.empty();
+  }
+  if (hasArchives) {
+    if (p.mode == p.MODE_READ) {
+      // The archives depend on the disc and the plans alone, both the same as when the state was
+      // written, so those of this run serve; only a run that never applied them makes them here.
+      std::map<std::string, std::shared_ptr<Mounted>> wanted;
+      try {
+        for (const auto &plan : plans)
+          if (plan.status == "applied")
+            for (const auto &a : plan.archives) {
+              const auto known = archives.find(a.path);
+              if (known != archives.end() && std::count(known->second->packs.begin(), known->second->packs.end(), a.pack))
+                wanted[a.path] = known->second;
+              else {
+                MountPlan(plan, archives);
+                wanted[a.path] = archives.at(a.path);
+              }
+            }
+      } catch (const std::exception &e) {
+        std::fprintf(stderr, "PSPLLR archive state: %s\n", e.what());
+        p.SetError(p.ERROR_FAILURE);
+        return;
+      }
+      archives.swap(wanted);
+    }
+    archiveFiles.DoState(p);
   }
   if (p.mode == p.MODE_READ) {
     blocks.clear();

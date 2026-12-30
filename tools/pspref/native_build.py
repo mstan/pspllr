@@ -297,6 +297,8 @@ def build(args,cache):
         title=args.title,image=args.image,nand=args.nand)
     from pspllr_plans import emit_recipes
     plan_directory=phase('mod plan generation',emit_recipes,args.title,generation,cache,descriptor)
+    from pspllr_localization import emit as emit_languages
+    language_directory=phase('language packs',emit_languages,args.title,args.image,cache,descriptor)
     # Identity contains source contents and commits, never build-machine paths.
     # The debug server is compiled into every build except a player package.
     purpose='player' if args.package else 'developer'
@@ -375,7 +377,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,profile=args.profile,icon_rc=icon_rc)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}

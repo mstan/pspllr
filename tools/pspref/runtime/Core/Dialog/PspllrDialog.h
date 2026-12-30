@@ -20,6 +20,10 @@ typedef std::vector<Text> Texts;
 
 // sceUtility language numbers.
 enum Language { JAPANESE, ENGLISH, FRENCH, SPANISH, GERMAN, ITALIAN, DUTCH, PORTUGUESE, RUSSIAN, KOREAN, CHINESE_T, CHINESE_S, LANGUAGES };
+// A language mod's choice for these dialogs, or -1. The title's request keeps the language it was
+// written for, and the title is not told: only the dialogs' own wording and keyboard pages follow.
+inline int shownLanguage = -1;
+inline int Shown(int requested) { return shownLanguage < 0 ? requested : shownLanguage; }
 // Languages without wording of their own, and unknown numbers, read English.
 template <class T> const T &InLanguage(const T (&words)[LANGUAGES], int language) { return words[language >= 0 && language < LANGUAGES ? language : (int)ENGLISH]; }
 

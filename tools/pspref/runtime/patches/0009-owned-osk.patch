@@ -599,7 +599,7 @@
 -	return -1;
 +void PSPOskDialog::BeginKeyboard(const std::u16string &text) {
 +	const SceUtilityOskData &field = oskParams->fields[0];
-+	keyboard_.Begin(oskParams->base.language, (int)field.language, field.inputtype, field.lines, (int)FieldMaxLength(), text);
++	keyboard_.Begin(PspllrDialog::Shown(oskParams->base.language), (int)field.language, field.inputtype, field.lines, (int)FieldMaxLength(), text);
 +	PrepareKeyboard();
 +	memset(held_, 0, sizeof(held_));
 +	frame_ = 0;

@@ -133,7 +133,7 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,profile='quick',icon_rc=''):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc=''):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
@@ -165,13 +165,17 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
     stage_imports([output/launcher_name,native/('PSPLLR'+suffix)],toolchain)
     host=output/'tools/pspref'
-    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_mods.py','pspllr_plans.py','pspllr_inputs.py','mods/catalog.json'):
+    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','pspllr_inputs.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
     # The bridge admits UMD images through the shared image core's Python reader.
     from image_source import FILES as IMAGE_READER
     for relative in IMAGE_READER:
         copy_file(engine/'external/recomp-image-core/python'/relative,host/relative)
     if plan_directory:shutil.copytree(plan_directory,output/'mods/plans',dirs_exist_ok=True,copy_function=copy_file)
+    shutil.rmtree(output/'mods/localization',ignore_errors=True) # a language that was taken out must not stay
+    if language_directory:
+        shutil.copytree(language_directory,output/'mods/localization',ignore=shutil.ignore_patterns('notices'),copy_function=copy_file)
+        if (Path(language_directory)/'notices').is_dir():shutil.copytree(Path(language_directory)/'notices',notices/'localization',dirs_exist_ok=True,copy_function=copy_file)
     if title and descriptor.get('cover'):
         copy_file(Path(title).parent/descriptor['cover']['path'],output/'assets/img/boxart.jpg')
         copy_file(Path(title).parent/descriptor['cover']['notice_path'],output/'assets/img/BOXART-NOTICE.md')
