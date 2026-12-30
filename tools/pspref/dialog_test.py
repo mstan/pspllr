@@ -190,9 +190,24 @@ class Dialog(DialogTest):
     def test_the_rest_of_the_dialogs_is_the_donors(self):
         self.contract()
         donor, ours = (self.sources[who]['PSPSaveDialog.cpp'] for who in ('donor', 'ours'))
-        for name in ('int PSPSaveDialog::Init(', 'std::string PSPSaveDialog::GetSelectedSaveDirName(', 'void PSPSaveDialog::ExecuteNotVisibleIOAction(', 'static u32 NoMemstickResult(', 'void PSPSaveDialog::StartIOThread(',
-                     'bool PSPSaveDialog::FinishIO(', 'int PSPSaveDialog::Shutdown(', 'void PSPSaveDialog::DoState('):
+        for name in ('std::string PSPSaveDialog::GetSelectedSaveDirName(', 'void PSPSaveDialog::ExecuteNotVisibleIOAction(', 'static u32 NoMemstickResult(', 'void PSPSaveDialog::StartIOThread(',
+                     'bool PSPSaveDialog::FinishIO(', 'int PSPSaveDialog::Shutdown('):
             self.assertEqual(function(donor, name), function(ours, name), name)
+        # Our own members start afresh with every dialog, and a state carries them.
+        members = lambda who: set(re.findall(r'^\t[\w:<>]+ (\w+)(?: = [^;]+)?;', self.sources[who]['PSPSaveDialog.h'], re.M))
+        added = members('ours') - members('donor')
+        self.assertEqual(added, {'ioError_', 'frame_'})
+        opened, stated = (function(ours, name) for name in ('int PSPSaveDialog::Init(', 'void PSPSaveDialog::DoState('))
+        for member in sorted(added):
+            self.assertEqual(opened.count(f'\t{member} = 0;\n'), 1, member)
+            opened = opened.replace(f'\t{member} = 0;\n', '')
+            self.assertEqual(stated.count(f'\t\tDo(p, {member});\n'), 1, member)
+            self.assertEqual(stated.count(f'\t\t{member} = 0;\n'), 1, member)
+        self.assertEqual(function(donor, 'int PSPSaveDialog::Init('), opened)
+        ending = stated.index('\tif (s >= 7) {')
+        kept = stated[:ending] + '}\n'
+        kept = kept.replace("\t// Version 7 keeps what our screens show besides: why a save failed, and the animation's place.\n", '').replace('"PSPSaveDialog", 1, 7)', '"PSPSaveDialog", 1, 6)')
+        self.assertEqual(function(donor, 'void PSPSaveDialog::DoState('), kept)
         kept = function(ours, 'void PSPSaveDialog::ExecuteIOAction(').replace('ioError_ = ioParam_.Save(&ioRequest_, ioSaveDirName_);\n\t\tioDisplay_ = ioError_ == 0 ?', 'ioDisplay_ = ioParam_.Save(&ioRequest_, ioSaveDirName_) == 0 ?')
         self.assertEqual(function(donor, 'void PSPSaveDialog::ExecuteIOAction('), kept)
         donor, ours = (self.sources[who]['PSPMsgDialog.cpp'] for who in ('donor', 'ours'))

@@ -251,7 +251,16 @@
  // These are rough, it seems to take at least 100ms or so to init, and shutdown depends on threads.
  // Some games seem to required slightly longer delays to work, so we try 200ms as a compromise.
  const static int SAVEDATA_INIT_DELAY_US = 200000;
-@@ -377,290 +375,107 @@ std::string PSPSaveDialog::GetSelectedSaveDirName() const
+@@ -125,6 +123,8 @@ int PSPSaveDialog::Init(int paramAddr) {
+ 	}
+ 
+ 	ioThreadStatus = SAVEIO_NONE;
++	ioError_ = 0;
++	frame_ = 0;
+ 
+ 	requestAddr = 0;
+ 	const int check = CheckRequest(paramAddr, { SAVEDATA_DIALOG_SIZE_V1, SAVEDATA_DIALOG_SIZE_V2, SAVEDATA_DIALOG_SIZE_V3 });
+@@ -377,290 +377,107 @@ std::string PSPSaveDialog::GetSelectedSaveDirName() const
  	}
  }
  
@@ -434,37 +443,8 @@
 -		snprintf(hour_time, sz, "%02d:%02d", hour, t.tm_min);
 -		break;
 -	}
-+		view.slots.push_back(slot);
-+	}
-+
-+	// What is about to be written, rather than what is on the memory stick.
-+	const bool writing = screen == Screen::SaveAsk || screen == Screen::Saving || screen == Screen::SaveFailed || (!listed && chosen.size == 0);
-+	tm when = chosen.modif_time;
-+	s64 bytes = chosen.size;
-+	if (writing) {
-+		time_t now;
-+		time(&now);
-+		localtime_r(&now, &when);
-+		bytes = request.dataSize;
-+	}
-+	view.title = PspllrDialog::FromTitle(chosen.title, sizeof(chosen.title));
-+	view.saveTitle = writing ? PspllrDialog::FromTitle(request.sfoParam.savedataTitle, sizeof(request.sfoParam.savedataTitle)) : PspllrDialog::FromTitle(chosen.saveTitle, sizeof(chosen.saveTitle));
-+	view.detail = PspllrDialog::FromTitle(chosen.saveDetail, sizeof(chosen.saveDetail));
-+	view.date = { when.tm_year + 1900, when.tm_mon + 1, when.tm_mday, when.tm_hour, when.tm_min };
-+	view.kilobytes = bytes / 1024;
-+	if (screen == Screen::SaveFailed)
-+		view.reason = PspllrSave::ReasonFor(ioError_);
-+	else if (screen == Screen::LoadFailed)
-+		view.reason = PspllrSave::ReasonFor(request.common.result);
-+
-+	PspllrSave::State state;
-+	state.screen = screen;
-+	state.selected = currentSelectedSave;
-+	state.yes = yesnoChoice;
-+	PspllrDialog::GeCanvas canvas;
-+	PspllrSave::Draw(canvas, PspllrDialog::DialogFonts(), state, view);
- }
- 
+-}
+-
 -static void FormatSaveDate(char *date, size_t sz, const tm &t) {
 -	int year = t.tm_year + 1900;
 -	int month = t.tm_mon + 1;
@@ -554,8 +534,37 @@
 -	std::string title = SanitizeUTF8(std::string(save_title, strnlen(save_title, 128)));
 -	std::string saveinfoTxt = StringFromFormat("%s\n%s  %s\n%lld KB", title.c_str(), date_year, hour_time, sizeK);
 -	PPGeDrawText(saveinfoTxt.c_str(), 8, 200, textStyle);
--}
--
++		view.slots.push_back(slot);
++	}
++
++	// What is about to be written, rather than what is on the memory stick.
++	const bool writing = screen == Screen::SaveAsk || screen == Screen::Saving || screen == Screen::SaveFailed || (!listed && chosen.size == 0);
++	tm when = chosen.modif_time;
++	s64 bytes = chosen.size;
++	if (writing) {
++		time_t now;
++		time(&now);
++		localtime_r(&now, &when);
++		bytes = request.dataSize;
++	}
++	view.title = PspllrDialog::FromTitle(chosen.title, sizeof(chosen.title));
++	view.saveTitle = writing ? PspllrDialog::FromTitle(request.sfoParam.savedataTitle, sizeof(request.sfoParam.savedataTitle)) : PspllrDialog::FromTitle(chosen.saveTitle, sizeof(chosen.saveTitle));
++	view.detail = PspllrDialog::FromTitle(chosen.saveDetail, sizeof(chosen.saveDetail));
++	view.date = { when.tm_year + 1900, when.tm_mon + 1, when.tm_mday, when.tm_hour, when.tm_min };
++	view.kilobytes = bytes / 1024;
++	if (screen == Screen::SaveFailed)
++		view.reason = PspllrSave::ReasonFor(ioError_);
++	else if (screen == Screen::LoadFailed)
++		view.reason = PspllrSave::ReasonFor(request.common.result);
++
++	PspllrSave::State state;
++	state.screen = screen;
++	state.selected = currentSelectedSave;
++	state.yes = yesnoChoice;
++	PspllrDialog::GeCanvas canvas;
++	PspllrSave::Draw(canvas, PspllrDialog::DialogFonts(), state, view);
+ }
+ 
 -void PSPSaveDialog::DisplayMessage(std::string_view text, bool hasYesNo)
 -{
 -	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_CENTER, FONT_SCALE);
@@ -634,7 +643,7 @@
  }
  
  int PSPSaveDialog::Update(int animSpeed) {
-@@ -696,381 +511,41 @@ int PSPSaveDialog::Update(int animSpeed) {
+@@ -696,381 +513,41 @@ int PSPSaveDialog::Update(int animSpeed) {
  
  	UpdateCommon();
  
@@ -698,10 +707,10 @@
 -			DisplaySaveDataInfo2();
 -
 -			DisplayMessage(di->T("Confirm Overwrite","Do you want to overwrite the data?"), true);
- 
+-
 -			DisplayButtons(DS_BUTTON_OK | DS_BUTTON_CANCEL);
 -			DisplayBanner(DB_SAVE);
--
+ 
 -			if (IsButtonPressed(cancelButtonFlag) || (IsButtonPressed(okButtonFlag) && yesnoChoice == 0)) {
 -				if (param.GetPspParam()->mode != SCE_UTILITY_SAVEDATA_TYPE_SAVE)
 -					display = DS_SAVE_LIST_CHOICE;
@@ -1034,7 +1043,7 @@
  
  	if (ReadStatus() == SCE_UTILITY_STATUS_FINISHED || pendingStatus == SCE_UTILITY_STATUS_FINISHED)
  		Memory::Memcpy(requestAddr, &request, request.common.size, "SaveDialogParam");
-@@ -1090,7 +565,8 @@ void PSPSaveDialog::ExecuteIOAction() {
+@@ -1090,7 +567,8 @@ void PSPSaveDialog::ExecuteIOAction() {
  		ioDisplay_ = result == 0 ? DS_LOAD_DONE : DS_LOAD_FAILED;
  		break;
  	case DS_SAVE_SAVING:
@@ -1044,6 +1053,30 @@
  		break;
  	case DS_DELETE_DELETING:
  		if (ioParam_.Delete(&ioRequest_, ioDeleteDir_)) {
+@@ -1408,7 +886,8 @@ void PSPSaveDialog::DoState(PointerWrap &p) {
+ 	// instead of resuming from its recorded status. Version 4 keeps the
+ 	// results of a finished operation that haven't been taken yet. Version 6 keeps originalRequest,
+ 	// or the first Update after a load would reload the request and lose results kept in request.
+-	auto s = p.Section("PSPSaveDialog", 1, 6);
++	// Version 7 keeps what our screens show besides: why a save failed, and the animation's place.
++	auto s = p.Section("PSPSaveDialog", 1, 7);
+ 	if (!s) {
+ 		return;
+ 	}
+@@ -1453,6 +932,13 @@ void PSPSaveDialog::DoState(PointerWrap &p) {
+ 			}
+ 		}
+ 	}
++	if (s >= 7) {
++		Do(p, ioError_);
++		Do(p, frame_);
++	} else if (p.mode == p.MODE_READ) {
++		ioError_ = 0;
++		frame_ = 0;
++	}
+ }
+ 
+ pspUtilityDialogCommon *PSPSaveDialog::GetCommonParam() {
 --- a/Core/Dialog/PSPSaveDialog.h
 +++ b/Core/Dialog/PSPSaveDialog.h
 @@ -23,6 +23,7 @@
