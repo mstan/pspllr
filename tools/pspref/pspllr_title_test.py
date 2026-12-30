@@ -27,7 +27,7 @@ class TitleTests(unittest.TestCase):
             self.assertEqual(load(p,value['target']),value)
             with self.assertRaises(ValueError):load(p,'different-title')
     def test_descriptor_rejections(self):
-        for key,bad in [('schema','other'),('target','../escape'),('save_namespace','other'),('boot_target','vsh'),('diagnostic_recording',1),('title','nul\0title'),('widescreen_feature','unknown')]:
+        for key,bad in [('schema','other'),('target','../escape'),('save_namespace','other'),('boot_target','vsh'),('diagnostic_recording',1),('frame_interpolation',1),('title','nul\0title'),('widescreen_feature','unknown')]:
             value=copy.deepcopy(TITLE);value[key]=bad
             with self.subTest(key=key),self.assertRaises(ValueError):validate(value)
         for bad in [dict(format='iso',byte_size=True,sha256='a'*64),dict(format='iso',byte_size=2**32,sha256='a'*64),dict(format='iso',byte_size=42,sha256='A'*64)]:

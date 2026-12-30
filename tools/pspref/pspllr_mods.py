@@ -24,7 +24,8 @@ def catalog(target, descriptor=None, extra_features=()):
     if len({f['id'] for f in value['features']})!=len(value['features']):raise ValueError('Duplicate mod feature identity')
     value['target'] = target
     value['features'] = [x for x in value['features']
-                         if (x['id']!='psp.diagnostics.recording' or descriptor['diagnostic_recording'])]
+                         if (x['id']!='psp.diagnostics.recording' or descriptor['diagnostic_recording'])
+                         and (x['id']!='psp.presentation.frame-interpolation' or descriptor['frame_interpolation'])]
     return value
 
 
@@ -103,7 +104,7 @@ def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_
                 input=native_input)
     if 'psp.diagnostics.recording' in active:
         result['diagnostic_recording'] = active['psp.diagnostics.recording'][0]
-    smooth, smooth_options = active['psp.presentation.frame-interpolation']
+    smooth, smooth_options = active.get('psp.presentation.frame-interpolation', (False, {}))
     if smooth:
         result['frame_interpolation'] = smooth_options['rate']
     toggles = title_toggles(title)

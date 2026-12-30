@@ -53,16 +53,23 @@ class ModSelectionTests(unittest.TestCase):
 
     def test_frame_interpolation_is_named_only_when_chosen(self):
         identity='psp.presentation.frame-interpolation'
+        title=dict(fixture_title(target='test-title'),frame_interpolation=True)
+        offered={f['id']:f for f in catalog('test-title',title)['features']}[identity]
+        self.assertFalse(offered['enabled_by_default'])
+        # The runtime also reads "display" (docs/FRAME-MOTION.md); it is offered once it is tried further.
+        self.assertEqual([c['value'] for c in offered['options'][0]['choices']],['60'])
+        def chosen(state=None):return resolve_selection('test-title',state,descriptor=title)
+        self.assertNotIn('frame_interpolation',chosen())
+        self.assertNotIn('frame_interpolation',chosen({identity:dict(enabled=False,options=dict(rate='60'))}))
+        self.assertEqual(chosen({identity:dict(enabled=True)})['frame_interpolation'],'60')
+        for rate in ('30','display'):
+            with self.assertRaises(ValueError):chosen({identity:dict(enabled=True,options=dict(rate=rate))})
+
+    def test_frame_interpolation_is_only_offered_by_a_title_that_declares_it(self):
         for target in ('xmb','test-title'):
-            offered={f['id']:f for f in catalog(target)['features']}[identity]
-            self.assertFalse(offered['enabled_by_default'])
-            # The runtime also reads "display" (docs/FRAME-MOTION.md); it is offered once it is tried further.
-            self.assertEqual([c['value'] for c in offered['options'][0]['choices']],['60'])
+            self.assertNotIn('interpolation',json.dumps(catalog(target)))
             self.assertNotIn('frame_interpolation',resolve_selection(target))
-            self.assertNotIn('frame_interpolation',resolve_selection(target,{identity:dict(enabled=False,options=dict(rate='60'))}))
-            self.assertEqual(resolve_selection(target,{identity:dict(enabled=True)})['frame_interpolation'],'60')
-            for rate in ('30','display'):
-                with self.assertRaises(ValueError):resolve_selection(target,{identity:dict(enabled=True,options=dict(rate=rate))})
+            with self.assertRaises(ValueError):resolve_selection(target,{'psp.presentation.frame-interpolation':dict(enabled=True)})
 
     def test_the_runtime_reads_the_same_selection(self):
         import os,shutil,subprocess,tempfile

@@ -3,7 +3,8 @@
 Shows pictures between a title's own. The title keeps its speed, its input timing and its picture
 rate; only what the window shows in between is new. Off by default. Off, no part of it runs.
 
-The Mods page offers it as "Frame interpolation" at 60 pictures a second. A selection file turns it on with
+A title offers it on its Mods page, as "Frame interpolation" at 60 pictures a second, with `frame_interpolation = true`
+under `[launcher]` in its `game.toml`. For a title without that line it does not appear. A selection file turns it on with
 `"frame_interpolation": "60"` or `"display"`; the display's own rate is not offered yet.
 
 ## When
