@@ -32,6 +32,11 @@ that depended on the host stack.
 donor's web server sent the machine's local address and port to `report.ppsspp.org` at start
 and every nine minutes, a helper for its remote disc sharing.
 `0012-review-listener.patch` connects the debug server described below to the main loop.
+`0013-closed-font-library-state.patch` lets a state load whatever a font library can look like when
+it is saved. One without memory (still opening, refused by the title's allocator, or closed) has no
+fonts yet, or none any more, whatever count the title asked for; the donor wrote that and then
+refused it, and with it the whole state. Any other disagreement is still refused
+(`tools/pspref/font_state_test.py`).
 
 ## Debug server of developer builds
 
@@ -65,7 +70,8 @@ console's firmware: shapes are computed, wording is our own, text is drawn from 
 `0010-owned-save-dialog.patch` replaces what the donor draws and asks in `PSPSaveDialog` and
 `PSPMsgDialog`. `Core/Dialog/PspllrSave.*` holds what each button does on each screen, the wording and
 the picture; `Core/Dialog/PspllrMessage.*` the message's wording and picture. Opening, reading and
-writing the memory stick, result codes, delays, fades and saved states stay the donor's code.
+writing the memory stick, result codes, delays and fades stay the donor's code. A saved state is the
+donor's plus our two members: why a save failed, and the animation's place.
 `tools/pspref/dialog_test.py` plays the donor's button handling and ours side by side and requires
 the same results, and checks that the rest of the save dialog is unchanged.
 

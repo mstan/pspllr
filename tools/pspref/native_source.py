@@ -165,7 +165,8 @@ SHARED_CORE_FILES = {
 PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch',
     '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
-    '0010-owned-save-dialog.patch', '0012-review-listener.patch')
+    '0010-owned-save-dialog.patch', '0012-review-listener.patch',
+    '0013-closed-font-library-state.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
