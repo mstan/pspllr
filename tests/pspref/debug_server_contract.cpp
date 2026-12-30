@@ -189,6 +189,7 @@ namespace PspllrCpuPolicy { static const char *const name = "contract"; }
 #define PSPLLR_BUILD_PROFILE "release"
 #define PSPLLR_INPUT_SHA256 "0123"
 static const char *PPSSPP_GIT_VERSION = "contract";
+namespace PspllrWideScene { constexpr bool Active = false; }
 namespace PspllrMods {
 enum class InputSource { Auto, Keyboard, Gamepad, Disabled, SDLController };
 struct Selection {

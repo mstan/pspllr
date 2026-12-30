@@ -117,10 +117,14 @@ struct Server::Impl {
 		const std::string text(arguments);
 		const Json request = Reader(text).parse();
 		for (const auto &member : request.members)
-			if (member.first != "state" && member.first != "scene") return "unknown prepare setting: " + member.first;
+			if (member.first != "state" && member.first != "states" && member.first != "scene") return "unknown prepare setting: " + member.first;
 		const bool named = request.members.count("scene") != 0;
 		const std::string wanted = named ? request.get("scene").string() : "";
-		if (!request.members.count("state")) {
+		// "states" holds the same scene once per selection, because the selection is the player's to change
+		// in the launcher: the one that was made with the selection of this run is taken.
+		const bool several = request.members.count("states") != 0;
+		if (several && request.members.count("state")) return "prepare takes state or states, not both";
+		if (!several && !request.members.count("state")) {
 			if (named) return "prepare.scene needs prepare.state";
 			if (ran) return "a fresh start needs a restart: the title has already run";
 			waiting = false;
@@ -129,8 +133,20 @@ struct Server::Impl {
 			Hold(true);
 			return "";
 		}
-		const std::string path = request.get("state").string();
-		if (!Absolute(path)) return "prepare.state must be an absolute path";
+		std::string path;
+		if (several) {
+			const Json &states = request.get("states");
+			if (states.kind != '[' || states.items.empty() || states.items.size() > 16) return "prepare.states must be a list of 1 to 16 paths";
+			for (const Json &item : states.items)
+				if (!Absolute(item.string())) return "prepare.states must hold absolute paths";
+			for (const Json &item : states.items)
+				if (path.empty() && Selection(item.string()) == host.identity.selection) path = item.string();
+			// None fits: the check of the first says what is wrong with it.
+			if (path.empty()) path = states.items[0].string();
+		} else {
+			path = request.get("state").string();
+			if (!Absolute(path)) return "prepare.state must be an absolute path";
+		}
 		Operation next;
 		next.name = "load";
 		next.state = "pending";
@@ -144,6 +160,20 @@ struct Server::Impl {
 		Hold(true);
 		host.loadState(path, [this](bool ok, const std::string &message) { Loaded(ok, message); });
 		return "";
+	}
+
+	// The selection a state was made with; empty when its identity file cannot be read.
+	static std::string Selection(const std::string &path) {
+		std::ifstream file(std::filesystem::u8path(IdentityPath(path)), std::ios::binary);
+		std::string text((size_t)65537, '\0');
+		if (!file) return "";
+		file.read(&text[0], (std::streamsize)text.size());
+		text.resize((size_t)file.gcount());
+		try {
+			return text.size() > 65536 ? "" : Reader(text).parse().get("selection").string();
+		} catch (const std::exception &) {
+			return "";
+		}
 	}
 
 	// Everything that can be known before the title is touched.
@@ -445,7 +475,7 @@ std::unique_ptr<Server> Server::Open(Host host, std::string &error) {
 			const Json request = Reader(value).parse();
 			const auto kind = request.members.find("kind");
 			impl->waiting = kind == request.members.end() || kind->second.string() == "gameplay";
-			state = impl->waiting && request.get("args").members.count("state") != 0;
+			state = impl->waiting && (request.get("args").members.count("state") != 0 || request.get("args").members.count("states") != 0);
 		}
 	} catch (const std::exception &fault) {
 		error = std::string("review case: ") + fault.what();

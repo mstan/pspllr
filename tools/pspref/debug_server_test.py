@@ -24,7 +24,7 @@ DIAGNOSTICS = ROOT / 'external/recomp-diagnostics-core'
 MODS = ROOT / 'external/recomp-mod-core'
 PATCH = HERE / 'runtime/patches/0012-review-listener.patch'
 # Headers whose contents the contract stands in for.
-STAND_INS = ('Core/HLE/sceDisplay.h', 'Core/HW/Display.h', 'Core/MIPS/MIPS.h', 'Core/MemMap.h', 'GPU/GPU.h')
+STAND_INS = ('Core/PspllrWideScene.h', 'Core/HLE/sceDisplay.h', 'Core/HW/Display.h', 'Core/MIPS/MIPS.h', 'Core/MemMap.h', 'GPU/GPU.h')
 GAMEPLAY = {'kind': 'gameplay', 'mode': 'default'}
 
 
@@ -181,11 +181,11 @@ class DebugServerTest(unittest.TestCase):
             time.sleep(.005)
         self.fail('nothing happened in time')
 
-    def make_state(self, name='door', frame=120, **settings):
+    def make_state(self, name='door', frame=120, scene=None, **settings):
         """A state written at a frame of an uninterrupted run, and that run's frames."""
         path = self.work / f'{name}.state'
         game = Game(self, f'make-{name}', **settings)
-        self.assertEqual(game.good(game.tool('save_state', path=str(path), scene=name, at_frame=frame))['data']['state'], 'scheduled')
+        self.assertEqual(game.good(game.tool('save_state', path=str(path), scene=scene or name, at_frame=frame))['data']['state'], 'scheduled')
         self.assertEqual(game.saved()['state'], 'done')
         self.until(lambda: game.good(game.panel('status'))['frame'] > frame + 200)
         rows = game.rows()
@@ -356,6 +356,25 @@ class DebugServerTest(unittest.TestCase):
             game.wait(phase='running')
             game.close()
             self.assertIn('no fresh picture', game.errors)
+
+    def test_the_state_of_the_current_selection_is_taken(self):
+        first, _ = self.make_state('first', scene='door')
+        second, _ = self.make_state('second', frame=140, scene='door', CONTRACT_PLANS='')
+        both = [str(first), str(second)]
+        for name, settings, frame in (('first', {}, 120), ('second', dict(CONTRACT_PLANS=''), 140)):
+            for order in (both, both[::-1]):
+                game = Game(self, f'take-{name}-{order is both}', case=dict(GAMEPLAY, case='scene', args={'states': order}), **settings)
+                game.good(game.prepare(states=order, scene='door'))
+                game.wait(phase='ready')
+                loaded = game.good(game.tool('state_status'))['data']
+                self.assertEqual(Path(loaded['path']), first if name == 'first' else second)
+                self.assertGreaterEqual(game.good(game.panel('status'))['frame'], frame)
+                game.close()
+        game = Game(self, 'take-none', case=dict(GAMEPLAY, case='scene', args={'states': both}), CONTRACT_PLANS='third')
+        for message, arguments in (('another selection', dict(states=both)), ('not both', dict(states=both, state=both[0])), ('a list of 1 to 16', dict(states=[])),
+                                   ('a list of 1 to 16', dict(states=both[0])), ('absolute paths', dict(states=[both[0], 'door.state'])), ('expected a string', dict(states=[7]))):
+            self.assertIn(message, game.prepare(**arguments)['error'])
+        game.close()
 
     def test_a_state_of_something_else_is_refused_before_loading(self):
         path, _ = self.make_state()
