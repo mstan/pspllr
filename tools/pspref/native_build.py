@@ -165,8 +165,23 @@ def main():
     p.add_argument('--package',type=Path,help='Release ZIP (Windows) or executable .run (Linux); refuses a quick build')
     p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
     p.add_argument('--jobs',type=int,default=2)
+    p.add_argument('--visual-remix',action='store_true',help='Build the optional Visual Remix adapter (docs/VISUAL_REMIX.md); links the public stub')
+    p.add_argument('--remix-sample-core',action='store_true',help='With --visual-remix: link the public sample core (tests only)')
+    p.add_argument('--remix-core-dir',type=Path,help='With --visual-remix: link the separately distributed core at this path')
     args=p.parse_args()
     if args.jobs<1:raise ValueError('jobs must be positive')
+    if (args.remix_sample_core or args.remix_core_dir) and not args.visual_remix:
+        raise ValueError('Remix core selections require --visual-remix')
+    if args.remix_sample_core and args.remix_core_dir:raise ValueError('Choose one remix core')
+    if args.visual_remix and args.build=='lle':raise ValueError('Visual Remix belongs to the native player build')
+    if args.remix_core_dir:
+        args.remix_core_dir=args.remix_core_dir.resolve()
+        if not (args.remix_core_dir/'CMakeLists.txt').is_file():
+            raise ValueError('--remix-core-dir does not contain CMakeLists.txt: '+str(args.remix_core_dir))
+        # The corresponding-source output is the prepared runtime and the engine;
+        # a core from elsewhere would be linked in without its source.
+        if args.package or args.source_archive:
+            raise ValueError('A package or source archive cannot include a remix core from --remix-core-dir')
     if args.package and (args.profile!='release' or args.build!='native'):
         raise ValueError('Player packages require --profile release --build native')
     if args.title:args.title=args.title.resolve()
@@ -269,6 +284,13 @@ def build(args,cache):
     engine_commit=subprocess.check_output(['git','-C',str(ENGINE),'rev-parse','HEAD'],text=True).strip()
     fingerprint.update(engine_commit.encode())
     fingerprint.update(toggle_entries.encode())
+    remix='off' if not args.visual_remix else 'core' if args.remix_core_dir else 'sample' if args.remix_sample_core else 'stub'
+    if args.visual_remix:
+        # Only a build that asks for the adapter reads its submodule.
+        from native_source import REMIX_API_FILES
+        fingerprint.update(('visual-remix:'+remix).encode())
+        for name in REMIX_API_FILES:
+            fingerprint.update(name.encode());fingerprint.update((ENGINE/'external/recomp-remix-api'/name).read_bytes())
     if icon is not None:fingerprint.update(icon)
     from native_source import SHARED_CORE_FILES
     for folder in (HERE,ENGINE/'external/recomp-persistence-core',ENGINE/'external/recomp-diagnostics-core',ENGINE/'external/recomp-mod-core',
@@ -281,7 +303,7 @@ def build(args,cache):
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
-    runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title))
+    runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title),visual_remix=args.visual_remix)
     # Bounded translation units: no compiler process holds the whole program.
     import aot_units
     phase('native unit split',aot_units.install,generated.read_bytes(),runtime)
@@ -328,6 +350,9 @@ def build(args,cache):
         '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
         '-DWIDESCREEN='+('true' if descriptor['widescreen_feature'] else 'false'),
         '-DTITLE_TOGGLES:STRING='+toggle_entries,
+        '-DPSPLLR_ENABLE_VISUAL_REMIX='+('ON' if args.visual_remix else 'OFF'),
+        '-DPSPLLR_REMIX_USE_SAMPLE_CORE='+('ON' if args.remix_sample_core else 'OFF'),
+        '-DRECOMP_REMIX_CORE_DIR:PATH='+(args.remix_core_dir.as_posix() if args.remix_core_dir else ''),
         '-DDIAGNOSTICS='+('true' if descriptor['diagnostic_recording'] else 'false')],env=env)
     phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
@@ -335,7 +360,7 @@ def build(args,cache):
         profile=args.profile,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
         title_commit=(subprocess.check_output(['git','-C',str(args.title.parent),'rev-parse','HEAD'],text=True).strip() if args.title else None),
         guest_source_sha256=sha(generated),cache_key=key,generation={k:v for k,v in json.loads(generation.read_text()).items() if k!='input_record'},
-        supersampling_supported=supersampling_supported)
+        supersampling_supported=supersampling_supported,visual_remix=remix)
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,

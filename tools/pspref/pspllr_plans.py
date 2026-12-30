@@ -4,6 +4,19 @@ from pathlib import Path
 import copy,hashlib,json,re,shutil,struct,tomllib
 from pspllr_title import source_file,token,text,sha
 
+# Trusted hooks that read their own data. Such a package keeps that data in a
+# folder beside its JSON file with the same stem; see docs/VISUAL_REMIX.md.
+HOOK_DATA={'pspllr.visual_remix':'remix.json'}
+
+
+def _hook_data(path,plan):
+    """Package data folder of a hook listed in HOOK_DATA, checked link-free."""
+    entries=[HOOK_DATA[hook] for hook in plan.get('hooks',[]) if hook in HOOK_DATA]
+    if not entries:return None
+    for entry in entries:source_file(path.parent,path.stem+'/'+entry,16*1024*1024)
+    return path.parent/path.stem
+
+
 def _object(pairs):
     result={}
     for key,value in pairs:
@@ -77,6 +90,8 @@ def read_package(path,descriptor):
         if set(patch)-{'space','address','offset','pointer','expected','replacement'}:raise ValueError('Unknown patch fields')
     claims=_claims(plan)
     if any(_overlap(a,b) for i,a in enumerate(claims) for b in claims[i+1:]):raise ValueError('Overlapping claims within package')
+    try:_hook_data(path,plan)
+    except OSError:raise ValueError('Missing trusted hook data folder: '+path.stem) from None
     resource_bytes=0
     for overlay in plan.get('overlays',[]):
         if set(overlay)!={'path','expected_sha256','file','sha256'}:raise ValueError('Invalid overlay fields')
@@ -164,6 +179,9 @@ def selected(packages,state,descriptor,destination):
             resource=Path(destination).parent/'resources'/digest
             resource.parent.mkdir(parents=True,exist_ok=True);resource.write_bytes(data)
             overlay['file']='resources/'+digest
+        root=_hook_data(path,plan)
+        # A host path for the runtime only; the plan identity leaves it out.
+        if root is not None:plan['package_root']=str(root.resolve())
         plans.append(plan)
     if not plans:return None
     result=dict(schema='pspllr.mod-plan.v1',target=descriptor['target'],original_sha256=descriptor['input']['sha256'],plans=plans)

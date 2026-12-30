@@ -19,6 +19,9 @@ void BootLoaded();
 void Frame();
 using Hook = void (*)();
 void RegisterHook(const std::string &id, Hook callback);
+// Data folder of the applied plan that names this active hook, as resolved by
+// the launcher ("package_root" in the selected plan); empty when it has none.
+const std::string &HookPackageRoot(const std::string &id);
 bool TryPatchedIR(MIPSState *mips);
 extern bool hasChangedCode;
 void Interpreted(u32 pc, bool fromIR);

@@ -162,7 +162,28 @@ SHARED_CORE_FILES = {
 }
 
 
-def materialize(engine, upstream, cache, work, *, game=False):
+# Optional Visual Remix adapter (docs/VISUAL_REMIX.md). Exported only for a
+# build that asks for it; MIT API sources, unchanged, from the pinned submodule.
+REMIX_API_FILES = ('CMakeLists.txt', 'LICENSE', 'include/recomp_remix_api.h', 'src/recomp_remix_stub.c',
+    'samples/sample_core/recomp_remix_sample_core.c')
+REMIX_OWNED_FILES = ('Core/PspllrRemix.h', 'Core/PspllrRemix.cpp', 'Core/PspllrRemixHost.h', 'Core/PspllrRemixHost.cpp')
+
+
+def install_visual_remix(engine, runtime, enabled):
+    """Export the adapter and its API, or leave none of either in the tree."""
+    api = Path(engine) / 'external/recomp-remix-api'
+    if enabled and not (api / 'CMakeLists.txt').is_file():
+        raise ValueError('Visual Remix needs its API submodule: run '
+                         '`git submodule update --init external/recomp-remix-api` in the engine checkout')
+    for name in REMIX_OWNED_FILES:
+        if enabled: copy_changed(Path(engine) / 'tools/pspref/runtime' / name, Path(runtime) / name)
+        else: (Path(runtime) / name).unlink(missing_ok=True)
+    for name in REMIX_API_FILES:
+        if enabled: copy_changed(api / name, Path(runtime) / 'ext/recomp-remix-api' / name)
+        else: (Path(runtime) / 'ext/recomp-remix-api' / name).unlink(missing_ok=True)
+
+
+def materialize(engine, upstream, cache, work, *, game=False, visual_remix=False):
     from native_build import run
     from upstream_source import RUNTIME_REVISION
     pristine = export(upstream, cache, RUNTIME_REVISION)
@@ -170,7 +191,8 @@ def materialize(engine, upstream, cache, work, *, game=False):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     patches = engine / 'tools/pspref/runtime/patches'
-    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch')
+    names = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch', '0004-runtime-mod-plans.patch',
+             '0005-visual-remix.patch')
     identity = hashlib.sha256((RUNTIME_REVISION+str(game)).encode())
     identity.update(b'lf-export-v2')
     prepared={name:(patches/name).read_bytes().replace(b'\r\n',b'\n') for name in names}
@@ -219,6 +241,7 @@ def materialize(engine, upstream, cache, work, *, game=False):
     for core,files in SHARED_CORE_FILES.items():
         for name in files:copy_changed(engine/'external'/core/name,runtime/'ext'/core/name)
     copy_changed(engine/'runtime/src/runtime/path_report.h',runtime/'Core/PspllrPathReport.h')
+    install_visual_remix(engine, runtime, visual_remix)
     return runtime
 
 

@@ -20,7 +20,10 @@ original image SHA-256, one feature, and one plan. Plans have a unique id and
 `boot` or `frame` phase. Conditions defer application until the required guest
 state exists. A patch names `ram` or `image`, a PSP address and optional offset
 or pointer dereference, equal-length expected and replacement hex bytes.
-Hooks name statically registered engine/title callbacks. Overlays name a guest
+Hooks name statically registered engine/title callbacks. A build with the
+optional Visual Remix adapter registers one more, `pspllr.visual_remix`, whose
+package keeps its data in a folder beside the JSON file; see
+[VISUAL_REMIX.md](VISUAL_REMIX.md). Overlays name a guest
 path, its expected SHA-256 (or `absent`), and a package-relative payload with
 its own SHA-256. Resources are validated and copied by the engine launcher.
 

@@ -1,0 +1,72 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1872,3 +1872,19 @@ endif()
+ add_subdirectory(ext/recomp-mod-core)
+ target_sources(Core PRIVATE Core/PspllrModPlan.cpp)
+ target_link_libraries(Core recomp-mod-core::core)
++
++# Optional Visual Remix presentation adapter. Off unless the engine build asks
++# for it; then it stays inert until a player enables a package that names the
++# trusted hook "pspllr.visual_remix". See the engine's docs/VISUAL_REMIX.md.
++option(PSPLLR_ENABLE_VISUAL_REMIX "Build the optional Visual Remix presentation adapter" OFF)
++if(PSPLLR_ENABLE_VISUAL_REMIX)
++  set(PSPLLR_REMIX_API_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-remix-api")
++  include("${PSPLLR_ENGINE_ROOT}/cmake/pspllr_visual_remix.cmake")
++  target_sources(Core PRIVATE Core/PspllrRemix.cpp Core/PspllrRemixHost.cpp)
++  target_link_libraries(Core pspllr_remix_impl)
++  foreach(_pspllr_remix_target IN ITEMS Core GPU PPSSPPHeadless)
++    if(TARGET ${_pspllr_remix_target})
++      target_compile_definitions(${_pspllr_remix_target} PRIVATE PSPLLR_ENABLE_VISUAL_REMIX=1)
++    endif()
++  endforeach()
++endif()
+--- a/GPU/Common/FramebufferManagerCommon.cpp
++++ b/GPU/Common/FramebufferManagerCommon.cpp
+@@ -29,6 +29,10 @@
+ #include "Common/StringUtils.h"
+ #include "Core/Config.h"
+ #include "Core/PspllrRenderQuality.h"
++#if PSPLLR_ENABLE_VISUAL_REMIX
++#include "Core/PspllrRemix.h"
++#include "Core/PspllrRemixHost.h"
++#endif
+ #include "Core/ConfigValues.h"
+ #include "Core/Core.h"
+ #include "Core/CoreParameter.h"
+@@ -51,6 +55,10 @@ FramebufferManagerCommon::FramebufferManagerCommon(Draw::DrawContext *draw)
+ }
+ 
+ FramebufferManagerCommon::~FramebufferManagerCommon() {
++#if PSPLLR_ENABLE_VISUAL_REMIX
++	// The remix goes away with the renderer, before its buffers and the device.
++	PspllrRemixHost::Shutdown();
++#endif
+ 	DeviceLost();
+ 
+ 	DecimateFBOs();
+@@ -1948,6 +1956,25 @@ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutCon
+ 		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
+ 		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
+ 		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
++#if PSPLLR_ENABLE_VISUAL_REMIX
++		// Optional Visual Remix, ahead of the post shaders: one null check
++		// unless a player enabled a remix package. Only the finished picture
++		// is read; the framebuffer and guest memory stay as they are.
++		if (PspllrRemix::Active()) {
++			const int remixX = (int)offsetX * actualWidth / vfb->bufferWidth;
++			const int remixY = (int)offsetY * actualHeight / vfb->bufferHeight;
++			const int remixW = 480 * actualWidth / vfb->bufferWidth;
++			const int remixH = 272 * actualHeight / vfb->bufferHeight;
++			int remixedW = 0, remixedH = 0;
++			Draw::Texture *remixed = PspllrRemixHost::Source(draw_, vfb->fbo, remixX, remixY, remixW, remixH, &remixedW, &remixedH);
++			if (remixed) {
++				presentation_->SourceTexture(remixed, remixedW, remixedH);
++				remixed->Release();
++				presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, 0.0f, 0.0f, 1.0f, 1.0f);
++				return;
++			}
++		}
++#endif
+ 		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
+ 		presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, u0, v0, u1, v1);
+ 	}
