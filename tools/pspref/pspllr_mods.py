@@ -103,6 +103,9 @@ def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_
                 input=native_input)
     if 'psp.diagnostics.recording' in active:
         result['diagnostic_recording'] = active['psp.diagnostics.recording'][0]
+    smooth, smooth_options = active['psp.presentation.frame-interpolation']
+    if smooth:
+        result['frame_interpolation'] = smooth_options['rate']
     toggles = title_toggles(title)
     if toggles:
         result['title_toggles'] = {name: active[name][0] for name in toggles}

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Finite catalog activation controls; native admission is in entry_test."""
 import copy
+import json
 import unittest
 import sys
 from pathlib import Path
@@ -49,6 +50,35 @@ class ModSelectionTests(unittest.TestCase):
                     value=resolve_selection(target,state)
                     self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
                     self.assertEqual(state,before)
+
+    def test_frame_interpolation_is_named_only_when_chosen(self):
+        identity='psp.presentation.frame-interpolation'
+        for target in ('xmb','test-title'):
+            self.assertNotIn('frame_interpolation',resolve_selection(target))
+            self.assertNotIn('frame_interpolation',resolve_selection(target,{identity:dict(enabled=False,options=dict(rate='display'))}))
+            self.assertEqual(resolve_selection(target,{identity:dict(enabled=True)})['frame_interpolation'],'60')
+            self.assertEqual(resolve_selection(target,{identity:dict(enabled=True,options=dict(rate='display'))})['frame_interpolation'],'display')
+            with self.assertRaises(ValueError):resolve_selection(target,{identity:dict(enabled=True,options=dict(rate='30'))})
+
+    def test_the_runtime_reads_the_same_selection(self):
+        import os,shutil,subprocess,tempfile
+        from pathlib import Path
+        from dialog_harness import runtime_source
+        import pspllr_mods
+        compiler=os.environ.get('PSPLLR_OSK_CXX') or shutil.which('g++') or 'C:/msys64/mingw64/bin/g++.exe'
+        environment=dict(os.environ,PATH=str(Path(compiler).parent)+os.pathsep+os.environ['PATH'])
+        donor=runtime_source();identity='psp.presentation.frame-interpolation'
+        with tempfile.TemporaryDirectory(prefix='pspllr-mods-') as folder:
+            folder=Path(folder);(folder/'Core').mkdir()
+            (folder/'Core/PspllrMods.h').write_bytes(pspllr_mods.apply({},None)['Core/PspllrMods.h'])
+            (folder/'main.cpp').write_text('#include "Core/PspllrMods.h"\n#include <iostream>\n#include <iterator>\nint main(){std::string text((std::istreambuf_iterator<char>(std::cin)),{});PspllrMods::Selection s;if(!PspllrMods::Parse(text,s))return 3;PspllrMods::selection=s;std::cout<<s.frameInterpolation<<" "<<PspllrMods::Identity();}\n')
+            subprocess.run([compiler,'-std=c++20','-w','-I',str(folder),'-I',str(donor),str(folder/'main.cpp'),str(donor/'ext/gason/gason.cpp'),'-o',str(folder/'mods.exe')],check=True,env=environment)
+            def read(value):return subprocess.run([str(folder/'mods.exe')],input=json.dumps(value),capture_output=True,text=True,env=environment)
+            plain=resolve_selection('xmb');self.assertTrue(read(plain).stdout.startswith('0 '));self.assertNotIn('frame_interpolation',read(plain).stdout)
+            for rate,number in (('60','60'),('display','-1')):
+                result=read(resolve_selection('xmb',{identity:dict(enabled=True,options=dict(rate=rate))}))
+                self.assertTrue(result.stdout.startswith(number+' '));self.assertIn('"frame_interpolation":"'+rate+'"',result.stdout)
+            for bad in ('off',60,True,''):self.assertEqual(read(dict(plain,frame_interpolation=bad)).returncode,3)
 
     def test_diagnostic_recording_default_legacy_and_saved_off(self):
         target='test-title';identity='psp.diagnostics.recording'

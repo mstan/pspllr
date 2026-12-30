@@ -157,7 +157,8 @@ SHARED_CORE_FILES = {
     'recomp-input-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_input.h', 'src/recomp_input.c'),
     'recomp-audio-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_audio.h', 'include/recomp_audio_drc.h',
         'src/recomp_audio.c'),
-    'recomp-presentation-core': ('LICENSE', 'PROVENANCE.json', 'include/retro_presentation/layout.hpp', 'include/retro_presentation/png.h'),
+    'recomp-presentation-core': ('LICENSE', 'PROVENANCE.json', 'include/retro_presentation/frame_motion.h',
+        'include/retro_presentation/layout.hpp', 'include/retro_presentation/png.h'),
 }
 
 
@@ -165,7 +166,7 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
     '0010-owned-save-dialog.patch', '0012-review-listener.patch',
-    '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch')
+    '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
@@ -264,7 +265,7 @@ def owned_files(engine, cache):
     sources = {relative: owned / relative for relative in (
         'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
         'GPU/Common/PspllrSpriteEdges.h', 'GPU/Common/PspllrSpriteTexels.h',
-        'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h',
+        'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h',
         *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets', 'headless') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
     import osk_assets
     for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path

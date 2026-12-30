@@ -1,0 +1,287 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1886,3 +1886,4 @@
+ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp
+ 	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
+ target_link_libraries(Core recomp-mod-core::core)
++target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp)
+--- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
++++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
+@@ -262,6 +262,41 @@
+         j.pop();
+     });
+ }
++#include "GPU/Common/PspllrFrameMotion.h"
++// What frame interpolation decided for every new picture of the title, always kept while it is on.
++// With `save`, developer builds also write the last presented pictures to that folder.
++static void PspllrMotionPictures(DebuggerRequest &req) {
++    u32 after = 0, count = 1024;
++    std::string folder;
++    if (!req.ParamU32("after", &after, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("count", &count, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamString("save", &folder, DebuggerParamType::OPTIONAL)) return;
++    if (count < 1 || count > 4096) return req.Fail("count must be 1..4096");
++    Core_RunOnCPUThread([&] {
++        const auto &ring = PspllrFrameMotion::ring;
++        const u64 oldest = ring.count > ring.rows.size() ? ring.count - ring.rows.size() + 1 : 1;
++        const u64 first = std::max<u64>(oldest, (u64)after + 1);
++        const int saved = folder.empty() || !PspllrFrameMotion::savePresented ? 0 : PspllrFrameMotion::savePresented(folder.c_str());
++        auto &j = req.Respond();
++        j.writeBool("active", PspllrFrameMotion::active);
++        if (PspllrFrameMotion::unavailable) j.writeString("unavailable", PspllrFrameMotion::unavailable);
++        j.writeInt("saved", saved);
++        j.writeFloat("pictures", (double)ring.count); j.writeFloat("first", (double)first);
++        j.pushArray("reasons");
++        for (int i = 0; i < PspllrFrameMotion::ReasonCount; ++i) j.writeString(PspllrFrameMotion::Reasons[i]);
++        j.pop();
++        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,lateNs");
++        j.pushArray("rows");
++        for (u64 n = first; n <= ring.count && n < first + count; ++n) {
++            const auto &r = ring.rows[(n - 1) % ring.rows.size()];
++            j.pushArray(); j.writeUint(r.vblank); j.writeFloat(r.due * 1e6); j.writeFloat(r.due > 0 ? (r.due - r.now) * 1e6 : 0.0);
++            for (u32 v : {(u32)r.fields, (u32)r.reason, (u32)r.planned, (u32)r.shown, (u32)r.scenes, (u32)r.split, r.makeNs}) j.writeUint(v);
++            j.writeInt(r.lateNs);
++            j.pop();
++        }
++        j.pop();
++    });
++}
+ static void PspllrCpuPolicyRead(DebuggerRequest &req) {
+     Core_RunOnCPUThread([&] {
+         auto &j=req.Respond();
+@@ -356,6 +391,7 @@
+ 	map["native.xmb.profile.start"] = &NativeXmbProfileStart;
+ 	map["pspllr.cpu.policy"] = &PspllrCpuPolicyRead;
+ 	map["pspllr.frame.times"] = &PspllrFrameTimes;
++	map["pspllr.motion.pictures"] = &PspllrMotionPictures;
+ 	map["native.xmb.profile.read"] = &NativeXmbProfileRead;
+ 	map["cpu.getAllRegs"] = &WebSocketCPUGetAllRegs;
+ 	map["cpu.getReg"] = &WebSocketCPUGetReg;
+--- a/Core/FrameTiming.h
++++ b/Core/FrameTiming.h
+@@ -12,6 +12,8 @@
+ public:
+ 	void DeferWaitUntil(double until, double *curTimePtr);
+ 	void PostSubmit();
++	// When the picture being finished is to be shown, 0 if at once.
++	double Due() const { return waitUntil_; }
+ 	void ComputePresentMode(Draw::DrawContext *draw, bool fastForward);
+ 
+ 	bool FastForwardNeedsSkipFlip() const {
+--- a/GPU/Common/DrawEngineCommon.cpp
++++ b/GPU/Common/DrawEngineCommon.cpp
+@@ -38,6 +38,7 @@
+ #include "GPU/Common/ShaderId.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
+ #include "GPU/Common/VertexReader.h"
++#include "GPU/Common/PspllrFrameMotion.h"
+ #include "GPU/Common/SoftwareTransformCommon.h"
+ #include "GPU/ge_constants.h"
+ #include "GPU/GPUState.h"
+@@ -1098,6 +1099,62 @@
+ 	}
+ }
+ 
++// Tells the title's 3D from the 2D it draws over it, for the pictures in between.
++void DrawEngineCommon::PspllrNoticeFrameMotion(int first) {
++	PspllrFrameMotion::Batch batch;
++	if (!dec_->throughmode) {
++		if (gstate.isModeClear()) return;
++		batch.perspective = gstate.projMatrix[15] == 0.0f && gstate.projMatrix[11] != 0.0f;
++		PspllrFrameMotion::Notice(batch);
++		return;
++	}
++	const bool clears = gstate.isModeClear();
++	if (clears && !gstate.isClearModeColorMask()) return;
++	// How much of the screen its triangles cover: a full picture may come in strips.
++	const float left = (float)std::max(0, gstate.getScissorX1()), top = (float)std::max(0, gstate.getScissorY1());
++	const float right = (float)std::min(480, gstate.getScissorX2() + 1), bottom = (float)std::min(272, gstate.getScissorY2() + 1);
++	VertexReader reader(decoded_, dec_->GetDecVtxFmt(), dec_->VertexType());
++	double area = 0;
++	for (int i = first; i < numDrawInds_; i++) {
++		const DeferredInds &di = drawInds_[i];
++		const int offset = drawVertexOffsets_[di.vertDecodeIndex] + di.offset;
++		auto place = [&](u32 n, float &x, float &y) {
++			int vertex = offset;
++			switch (di.indexType) {
++			case GE_VTYPE_IDX_8BIT >> GE_VTYPE_IDX_SHIFT: vertex += ((const u8 *)di.inds)[n]; break;
++			case GE_VTYPE_IDX_16BIT >> GE_VTYPE_IDX_SHIFT: vertex += ((const u16_le *)di.inds)[n]; break;
++			case GE_VTYPE_IDX_32BIT >> GE_VTYPE_IDX_SHIFT: vertex += (int)((const u32_le *)di.inds)[n]; break;
++			default: vertex += (int)n; break;
++			}
++			float pos[3];
++			reader.Goto(vertex);
++			reader.ReadPosThrough(pos);
++			x = std::clamp(pos[0], left, std::max(left, right));
++			y = std::clamp(pos[1], top, std::max(top, bottom));
++		};
++		float x[3], y[3];
++		if (di.prim == GE_PRIM_RECTANGLES) {
++			for (u32 v = 0; v + 1 < di.vertexCount; v += 2) {
++				place(v, x[0], y[0]);
++				place(v + 1, x[1], y[1]);
++				area += std::fabs((double)(x[1] - x[0]) * (y[1] - y[0]));
++			}
++		} else if (di.prim == GE_PRIM_TRIANGLES || di.prim == GE_PRIM_TRIANGLE_STRIP || di.prim == GE_PRIM_TRIANGLE_FAN) {
++			const bool fan = di.prim == GE_PRIM_TRIANGLE_FAN;
++			for (u32 v = 0; v + 2 < di.vertexCount; v += di.prim == GE_PRIM_TRIANGLES ? 3 : 1) {
++				for (u32 c = 0; c < 3; c++) place(fan && c == 0 ? 0 : v + c, x[c], y[c]);
++				area += std::fabs((double)(x[1] - x[0]) * (y[2] - y[0]) - (double)(x[2] - x[0]) * (y[1] - y[0])) * 0.5;
++			}
++		}
++	}
++	batch.covers = area >= 480.0 * 272.0 * 0.9;
++	batch.clears = clears && batch.covers;
++	if (clears && !batch.clears) return;
++	batch.opaque = !gstate.isAlphaBlendEnabled();
++	if (!clears && gstate.isTextureMapEnabled()) batch.texture = gstate.getTextureAddress(0);
++	PspllrFrameMotion::Notice(batch);
++}
++
+ int DrawEngineCommon::DecodeInds() {
+ 	// Note that this should be able to continue a partial decode - we don't necessarily start from zero here (although we do most of the time).
+ 
+@@ -1105,6 +1162,9 @@
+ 	if (PspllrWideScene::Active && PspllrMods::Get().widescreen) {
+ 		PspllrNoticeWideScene(i);
+ 	}
++	if (PspllrFrameMotion::active) {
++		PspllrNoticeFrameMotion(i);
++	}
+ 	for (; i < numDrawInds_; i++) {
+ 		const DeferredInds &di = drawInds_[i];
+ 
+--- a/GPU/Common/DrawEngineCommon.h
++++ b/GPU/Common/DrawEngineCommon.h
+@@ -175,6 +175,7 @@
+ 	void DecodeVerts(const VertexDecoder *dec, u8 *dest);
+ 	int DecodeInds();
+ 	void PspllrNoticeWideScene(int first);
++	void PspllrNoticeFrameMotion(int first);
+ 
+ 	// How many vertices software transform turns a prim into, for the prims it expands to quads.
+ 	static int ExpandedVertexCount(GEPrimitiveType prim, int vertexCount) {
+--- a/GPU/Common/FramebufferManagerCommon.cpp
++++ b/GPU/Common/FramebufferManagerCommon.cpp
+@@ -36,6 +36,7 @@
+ #include "GPU/Common/DrawEngineCommon.h"
+ #include "GPU/Common/FramebufferManagerCommon.h"
+ #include "GPU/Common/PresentationCommon.h"
++#include "GPU/Common/PspllrFrameMotion.h"
+ #include "GPU/Common/TextureCacheCommon.h"
+ #include "GPU/Common/ReinterpretFramebuffer.h"
+ #include "GPU/GPUCommon.h"
+@@ -1948,7 +1949,16 @@
+ 		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
+ 		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
+ 		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
+-		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
++		Draw::Framebuffer *source = vfb->fbo;
++		if (const auto between = PspllrFrameMotion::Shown(vfb); between.image) {
++			// Holds the visible part only.
++			source = between.image;
++			actualWidth = between.width;
++			actualHeight = between.height;
++			u0 = v0 = 0.0f;
++			u1 = v1 = 1.0f;
++		}
++		presentation_->SourceFramebuffer(source, actualWidth, actualHeight);
+ 		presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, u0, v0, u1, v1);
+ 	}
+ }
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -593,6 +593,7 @@
+ #if PSPLLR_REVIEW
+ #include "headless/PspllrReview.h"
+ #endif
++#include "headless/PspllrFrameMotionHost.h"
+ 
+ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &coreParameter, const AutoTestOptions &opt) {
+ 	if (!PspllrApplyInitialQuality(graphicsContext, coreParameter)) return false;
+@@ -838,6 +839,13 @@
+ 			const uint64_t housekeepingStart=contentReport.Enabled() ? NativeXmbContent::Ns() : 0;
+ 			// INFO_LOG(Log::System, "(frame)");
+ 			coreState = CORE_RUNNING_CPU;
++			const bool motion = gpu && PspllrFrameMotion::Active(draw);
++			const bool newPicture = motion && PspllrMotionHost::NewPicture();
++			if (motion && !newPicture && PspllrMotionHost::Repeats()) {
++				// The end of a time slice between two pictures.
++				PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
++				continue;
++			}
+ 			// Close and reopen the frame, which is what the app does once per displayed frame.
+ 			// All the GPU's per-frame work hangs off BeginHostFrame - the texture cache's
+ 			// StartFrame and the framebuffer manager's DecimateFBOs - so with a single host frame
+@@ -853,15 +861,17 @@
+ 			}
+ 			if (draw) {
+ 				if (gpu) {
+-					if (PspllrMods::Get().widescreen) {
++					if (PspllrMods::Get().widescreen || motion) {
+ 						// The title publishes its consumed GE scene aspect while decoding.
+ 						// Drain before layout: preparation caches the output/postshader rect.
+ 						gpu->FlushPendingDrawing();
+ 						gpu->Flush();
+ 					}
++					if (newPicture) PspllrMotionHost::ShowBetween(draw);
+ 					gpu->PrepareCopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
+ 					draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR window");
+ 					gpu->CopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
++					PspllrMotionHost::Keep(newPicture ? 'T' : 'R', 1.0f);
+ 				}
+ 				EndDrawFrame(draw);
+ 				draw->BeginFrame(Draw::DebugFlags::NONE);
+@@ -1777,6 +1787,7 @@
+ 		retval = 1;
+ 	}
+ 
++	PspllrFrameMotion::Shutdown();
+ 	graphicsContext->ShutdownAPI();
+ 
+ 	delete graphicsContext;
+--- a/headless/PspllrWindow.h
++++ b/headless/PspllrWindow.h
+@@ -11,6 +11,8 @@
+ bool Unattended();
+ bool TakeResize(int &width, int &height);
+ bool RequestResize(int width, int height);
++// Pictures a second of the display the window is on, 0 if unknown.
++double RefreshRate();
+ void Show();
+ void Shutdown();
+ void AudioSamples(const int32_t *samples, int frames, float volume);
+@@ -25,6 +27,7 @@
+ inline bool Unattended() { return false; }
+ inline bool TakeResize(int &, int &) { return false; }
+ inline bool RequestResize(int, int) { return false; }
++inline double RefreshRate() { return 0.0; }
+ inline void Show() {}
+ inline void Shutdown() {}
+ inline void AudioSamples(const int32_t *, int, float) {}
+--- a/headless/WindowsHeadlessHost.cpp
++++ b/headless/WindowsHeadlessHost.cpp
+@@ -54,6 +54,23 @@
+     return value && value[0] == '1' && value[1] == '\0';
+ }();
+ bool Unattended() { return unattended; }
++double RefreshRate() {
++    // Asked again only when the window is on another display.
++    static HMONITOR last = nullptr;
++    static double rate = 0.0;
++    const HMONITOR monitor = window ? MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) : nullptr;
++    if (!monitor || monitor == last) return monitor ? rate : 0.0;
++    last = monitor;
++    MONITORINFOEXW info{};
++    info.cbSize = sizeof(info);
++    DEVMODEW mode{};
++    mode.dmSize = sizeof(mode);
++    const bool known = GetMonitorInfoW(monitor, &info) && EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode);
++    // 0 and 1 stand for the hardware's default. The whole numbers below a multiple of 60 (or 24) are its NTSC rates.
++    rate = known && mode.dmDisplayFrequency > 1 ? mode.dmDisplayFrequency : 0.0;
++    if (int(rate) % 60 == 59 || int(rate) == 143) rate = (rate + 1.0) / 1.001;
++    return rate;
++}
+ // Window-message keyboard state, indexed by virtual-key code (backend state).
+ static bool focused = false;
+ static std::array<uint8_t, 256> keys{};
