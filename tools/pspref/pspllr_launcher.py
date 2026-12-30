@@ -14,9 +14,10 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zipfile
 
-REVISION = '69087f9fa99e89cc16bd2504e548afeae509943a'
+REVISION = 'a1129a3a34ec6e3de0e25950c1d850ed1037e06c'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -256,6 +257,11 @@ def unhex(value):
     return result
 
 
+# What a runtime can draw with, as --describe names it and as the player reads it. The Settings page offers those of the
+# runtime it starts, in the runtime's order; the first one is its default.
+RENDERERS={'d3d11':'Direct3D 11','vulkan':'Vulkan','opengl':'OpenGL'}
+
+
 def catalog_text(target, state, cover='', descriptor=None, extra_features=()):
     from pspllr_mods import catalog, resolve_selection, migrate_selection
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
@@ -271,6 +277,7 @@ def catalog_text(target, state, cover='', descriptor=None, extra_features=()):
           'input '+str(SOURCES.index(state['input']['source']))+' '+str(state['input']['gamepad_index']),
           'controller '+' '.join(hx(state['input'].get(k,'')) for k in ('controller_guid','controller_path','controller_name')),
           'cover '+hx(cover)]
+    rows+=['renderer '+hx(x)+' '+hx(RENDERERS[x])+' '+str(int(x==state['renderer'])) for x in state.get('renderers',())]
     conflict_rows=[]
     for feature in catalog(target,descriptor,extra_features)['features']:
         saved=state.get('mods',{}).get(feature['id'],{})
@@ -312,10 +319,11 @@ def read_result(path,target,descriptor=None,extra_features=()):
             elif kind=='paths' and len(fields)==3: state.update(memstick=unhex(fields[1]),nand_source=unhex(fields[2]))
             elif kind=='audio' and len(fields)==3 and fields[1] in ('0','1') and fields[2].isdecimal() and 0<=int(fields[2])<=100: state.update(audio_enabled=fields[1]=='1',volume=int(fields[2]))
             elif kind=='input' and len(fields)==3 and fields[1] in ('0','1','2','3','4') and fields[2] in ('0','1','2','3'): state['input']={'source':SOURCES[int(fields[1])],'gamepad_index':int(fields[2])}
+            elif kind=='renderer' and len(fields)==2: state['renderer']=unhex(fields[1])
             elif kind=='controller' and len(fields)==4: controller=dict(zip(('controller_guid','controller_path','controller_name'),map(unhex,fields[1:])))
             else: raise ValueError('Invalid result field')
         else: raise ValueError('Duplicate result field')
-    if seen-{'controller'}!={'action','image','paths','audio','input'} or set(state['mods'])!=set(features): raise ValueError('Incomplete launcher result')
+    if seen-{'controller','renderer'}!={'action','image','paths','audio','input'} or set(state['mods'])!=set(features): raise ValueError('Incomplete launcher result')
     if any(controller.values()):state['input'].update(controller)
     for identity,feature in features.items():
         if set(state['mods'][identity]['options'])!={x['id'] for x in feature['options']}: raise ValueError('Incomplete launcher options')
@@ -454,6 +462,32 @@ def adopt_saves(before, memstick, descriptor):
     except (OSError,ValueError) as error:return f'The saves in {old} could not be copied: {error}'
 
 
+def describe(runtime):
+    """What this runtime build is, in its own words."""
+    return json.loads(subprocess.check_output([str(Path(runtime).resolve()),'--describe'],text=True,
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0))
+
+
+def renderer_started(process,marker):
+    """Wait until the chosen renderer has shown a picture (runtime/headless/PspllrRenderers.h). False when the run
+    ended before, by an error or a crash of the driver."""
+    while True:
+        code=process.poll()
+        try:state=marker.read_text(encoding='utf-8')
+        except OSError:state=''
+        if state=='ready':return True
+        # Without the file the run was refused before any renderer was touched.
+        if code is not None:return code==0 or state!='starting'
+        time.sleep(.05)
+
+
+def tell(text,title,unattended):
+    print(text,file=sys.stderr,flush=True)
+    if os.name=='nt' and not unattended:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None,text,title,0x10040)  # Information, in front
+
+
 def run(args):
     from pspllr_mods import catalog, resolve_selection, migrate_selection, stick_camera
     from pspllr_inputs import recalled_image, unchanged_image
@@ -468,6 +502,8 @@ def run(args):
         args.press=getattr(args,'press',None) or os.environ.get('PSPLLR_REVIEW_PRESS')
         if not 0<=args.review_port<=65535:raise ValueError('Invalid review debugger port')
     profile=private_path(args.profile)
+    description=describe(args.runtime)
+    renderers=[x for x in description.get('renderers',()) if x in RENDERERS] or ['d3d11' if sys.platform=='win32' else 'opengl']
     from pspllr_plans import discover,selected
     package_root=Path(args.descriptor).absolute().parent if getattr(args,'descriptor',None) else Path(args.launcher).absolute().parent
     packages=discover(package_root,profile,descriptor)
@@ -475,9 +511,10 @@ def run(args):
     state_path=private_path(profile/'launcher-state.json')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
     if state_path.exists():
-        saved=read_json(state_path)
+        saved=read_json(state_path);chosen=saved.pop('renderer',None)
         if saved.pop('schema',None)!='pspllr.launcher-state.v1' or saved.pop('target',None)!=args.target or set(saved)!=set(state): raise ValueError('Invalid persisted launcher state')
         state.update(saved)
+        if chosen in renderers:state['renderer']=chosen
     else: preserve_audio_defaults(state,private_path(profile/'settings.ini'))
     if args.local_inputs:
         local=read_json(args.local_inputs)
@@ -508,7 +545,8 @@ def run(args):
     with tempfile.TemporaryDirectory(prefix='pspllr-launcher-') as folder:
         folder=Path(folder);catalog_file=folder/'catalog.txt';result_file=folder/'result.txt'
         cover='assets/img/boxart.jpg' if descriptor['cover'] and (Path(args.launcher).resolve().parent/'assets/img/boxart.jpg').is_file() else ''
-        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists()),cover,descriptor,plan_features),encoding='utf-8')
+        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists(),renderer=state.get('renderer',renderers[0]),
+            renderers=renderers if len(renderers)>1 else ()),cover,descriptor,plan_features),encoding='utf-8')
         env={k:v for k,v in os.environ.items() if not k.startswith(('PSPLLR_','PSPRECOMP_','RT_','PSPWEB_'))}
         if getattr(args,'review_port',0):env['PSPLLR_REVIEW_PAUSED']='1'
         for name in ('SDL_AUDIODRIVER','SDL_AUDIO_DRIVER','SDL_VIDEODRIVER'):env.pop(name,None)
@@ -522,14 +560,19 @@ def run(args):
         completed=run_menu([str(Path(args.launcher).resolve()),str(catalog_file),str(result_file),str(Path(args.launcher).resolve().parent/'assets')],cwd=folder,env=env,answer=answer)
         if completed.returncode: raise ValueError('Shared PSP launcher failed; native consumer was not started')
         state=read_result(result_file,args.target,descriptor,plan_features)
-    action=state.pop('action')
+    action=state.pop('action');graphics=state.pop('renderer',renderers[0])
+    if graphics not in renderers:raise ValueError('Invalid returned renderer')
+    # Only a choice is stored, so a profile without one is what it was before there was any.
+    if graphics!=renderers[0]:state['renderer']=graphics
     state['mods']={k:v for k,v in state['mods'].items() if k not in notices}
     if args.target!='xmb':state.update(memstick=str(profile/'memstick'),nand_source=str(profile/'nand'))
     outside_source_nand(profile,args.target,state)
     profile.mkdir(parents=True,exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=profile,prefix='launcher-state-',suffix='.tmp',delete=False) as stream:
-        stream.write(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**state),indent=2)+'\n');atomic=Path(stream.name)
-    os.replace(atomic,state_path)
+    def save_state():
+        with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=profile,prefix='launcher-state-',suffix='.tmp',delete=False) as stream:
+            stream.write(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**state),indent=2)+'\n');atomic=Path(stream.name)
+        os.replace(atomic,state_path)
+    save_state()
     if action!=0:return dict(status='settings-saved',launched=False)
     image=admitted(state['image']);expected=descriptor['input']['sha256']
     memstick=private_path(state['memstick']);memstick.mkdir(parents=True,exist_ok=True)
@@ -553,11 +596,10 @@ def run(args):
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
     # The executable owns the build selection. Player settings cannot enable
     # stop-on-miss or switch the linked execution implementation.
-    description=json.loads(subprocess.check_output([str(Path(args.runtime).resolve()),'--describe'],text=True))
     policy=description.get('cpuPolicy')
     if policy not in ('aot-with-residual','aot-only','reference'):
         raise ValueError('Unsupported runtime build selection')
-    session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
+    session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics=graphics,debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
     record=unchanged_image(image,descriptor) if args.target!='xmb' else None
     if record:session['image_record']=dict(size=str(record['size']),mtime_ns=str(record['mtime_ns']))
     plan_file=selected(packages,state['mods'],descriptor,launch/'mod-plan.json')
@@ -572,11 +614,19 @@ def run(args):
         if not unattended and not getattr(args,'review_port',0):
             raise ValueError('Scripted input requires an explicit unattended or review launch')
         session['press']=args.press
-    (launch/'session.json').write_text(json.dumps(session,indent=2)+'\n',encoding='utf-8')
-    with (launch/'native.log').open('wb') as log:
-        process=subprocess.Popen([str(Path(args.runtime).resolve()),'--session',str(launch/'session.json')],
-            cwd=Path(args.runtime).resolve().parent,env=env,stdout=log,stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    def start():
+        (launch/'session.json').write_text(json.dumps(session,indent=2)+'\n',encoding='utf-8')
+        with (launch/'native.log').open('ab') as log:
+            return subprocess.Popen([str(Path(args.runtime).resolve()),'--session',str(launch/'session.json')],
+                cwd=Path(args.runtime).resolve().parent,env=env,stdout=log,stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    process=start()
+    if graphics!=renderers[0] and not renderer_started(process,Path(session['entry_report']+'.renderer')):
+        # Never a dead launch: the default takes over, and stays chosen so that this is said once.
+        default=RENDERERS[renderers[0]]
+        tell(f"{RENDERERS[graphics]} could not start on this PC. The game starts with {default} instead, and the Renderer setting is back to {default}.",descriptor['title'],unattended)
+        del state['renderer'];save_state()
+        session['graphics']=renderers[0];process=start()
     return dict(status='started',launched=True,pid=process.pid,session=str(launch/'session.json'))
 
 

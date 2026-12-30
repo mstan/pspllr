@@ -41,6 +41,8 @@ class HostControls(unittest.TestCase):
         patcher=mock.patch.dict(os.environ,PSPLLR_INPUT_LIBRARY=str(Path(library.name)/'images.json'));patcher.start();self.addCleanup(patcher.stop)
         patcher=mock.patch.object(launcher,'admit_image',side_effect=lambda path,descriptor:Path(path).resolve(strict=True))
         patcher.start();self.addCleanup(patcher.stop)
+        patcher=mock.patch.object(launcher,'describe',return_value=dict(cpuPolicy='aot-only',renderers=['d3d11','vulkan','opengl']))
+        self.describe=patcher.start();self.addCleanup(patcher.stop)
         for module in (launcher,pspllr_mods):
             patcher=mock.patch.object(module,'load_title',side_effect=fixture_title)
             patcher.start();self.addCleanup(patcher.stop)
@@ -122,6 +124,43 @@ class HostControls(unittest.TestCase):
                 self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
             self.assertEqual(settings.read_bytes(),before)
             saved=json.loads((args.profile/'launcher-state.json').read_text());self.assertFalse(saved['audio_enabled']);self.assertEqual(saved['volume'],17)
+
+    def test_renderer_choice_is_offered_stored_and_gives_way_once_when_it_cannot_start(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);image=root/'owned.iso';image.write_bytes(b'explicit ISO input double')
+            args=self.args(folder,image=image);expected=(launcher.digest(image),image.stat().st_size,'explicit admitted-input double')
+            saved=lambda:json.loads((args.profile/'launcher-state.json').read_text()).get('renderer')
+            def play(pick,marker=None,code=None):
+                rows=[];started=[]
+                def ui(argv,**kwargs):
+                    rows.extend(x.split() for x in Path(argv[1]).read_text(encoding='utf-8').splitlines() if x.startswith('renderer '))
+                    text=result_text(args.target,action=0)
+                    for a,b in (('owned \u03a9.iso',image),('private/Memory Stick',args.profile/'memstick'),('private/nand',args.profile/'nand')):text=text.replace(launcher.hx(a),launcher.hx(str(b)))
+                    chosen=pick or next((x[1] for x in rows if x[3]=='1'),None)
+                    if chosen:text=text.replace('audio 1 73','audio 1 73\nrenderer '+(launcher.hx(pick) if pick else chosen))
+                    Path(argv[2]).write_text(text,encoding='utf-8');return SimpleNamespace(returncode=0)
+                def native(argv,**kwargs):
+                    session=json.loads(Path(argv[2]).read_text());started.append(session['graphics'])
+                    if marker and len(started)==1:Path(session['entry_report']+'.renderer').write_text(marker)
+                    return SimpleNamespace(pid=len(started),poll=lambda:code)
+                with mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen',side_effect=native),mock.patch.object(launcher,'tell') as tell:
+                    self.assertEqual(launcher.run(args)['pid'],len(started))
+                return [(launcher.unhex(x[1]),launcher.unhex(x[2]),x[3]) for x in rows],started,[x.args[0] for x in tell.call_args_list]
+            rows,started,told=play(None)
+            self.assertEqual(rows,[('d3d11','Direct3D 11','1'),('vulkan','Vulkan','0'),('opengl','OpenGL','0')])
+            self.assertEqual((started,told),(['d3d11'],[]));self.assertNotIn('renderer',json.loads((args.profile/'launcher-state.json').read_text()))
+            self.assertEqual(play('vulkan','ready')[1:],(['vulkan'],[]));self.assertEqual(saved(),'vulkan')
+            rows,started,told=play(None,'ready',1)  # It stays chosen, and a run that fails later is no fault of the renderer's.
+            self.assertEqual(([x[2] for x in rows],started,told,saved()),(['0','1','0'],['vulkan'],[],'vulkan'))
+            for code in (1,3221225477):
+                _,started,told=play('opengl','starting',code)
+                self.assertEqual((started,saved()),(['opengl','d3d11'],None));self.assertEqual(len(told),1)
+                self.assertIn('OpenGL could not start on this PC. The game starts with Direct3D 11 instead',told[0])
+            self.assertEqual(play('vulkan',None,2)[1:],(['vulkan'],[]))  # Refused before any renderer was touched.
+            # A runtime with one renderer has nothing to choose, and a choice from another build is not used.
+            self.describe.return_value=dict(cpuPolicy='aot-only',renderers=['opengl'])
+            self.assertEqual(play(None),([],['opengl'],[]))
+            with self.assertRaisesRegex(ValueError,'renderer'):play('d3d11')
 
     def test_unattended_play_is_finite_and_owner_play_stays_unbounded(self):
         # Explicit UI, native-process and admitted-image doubles. Exercise the

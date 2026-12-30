@@ -18,7 +18,7 @@ PspLauncherHost* pspllr_launcher_host=nullptr;
 struct Choice{std::string value,label;};
 struct Option{std::string id,label,value,initial;std::vector<Choice> choices;};
 struct Feature{std::string id,title,description;bool enabled=false;std::vector<Option> options;std::string status;bool notice=false;std::vector<std::string> conflicts;};
-struct Catalog{std::string target,title,image,plain,identity,error,cover,serial,region,boot;uint64_t image_bytes=0;PspLauncherHost host;RecompLauncherCSettings settings{};std::vector<Feature> features;};
+struct Catalog{std::string target,title,image,plain,identity,error,cover,serial,region,boot;uint64_t image_bytes=0;PspLauncherHost host;RecompLauncherCSettings settings{};std::vector<Feature> features;std::vector<Choice> renderers;};
 static Catalog* active=nullptr;
 template<size_t N>static void put(char (&out)[N],const std::string& value){if(value.size()>=N)throw std::runtime_error("Launcher field too long");std::memcpy(out,value.c_str(),value.size()+1);}
 static std::string unhex(const std::string& value){
@@ -51,6 +51,7 @@ static Catalog read_catalog(const std::filesystem::path& path){
         else if(t[0]=="audio"&&t.size()==3){c.settings.enable_audio=number(t[1],1);c.settings.volume=number(t[2],100);}
         else if(t[0]=="input"&&t.size()==3){c.host.input_source=number(t[1],4);c.host.gamepad_index=number(t[2],3);}
         else if(t[0]=="controller"&&t.size()==4){put(c.host.controller_guid,x(1));put(c.host.controller_path,x(2));put(c.host.controller_name,x(3));}
+        else if(t[0]=="renderer"&&t.size()==4&&c.renderers.size()<8&&(t[3]=="0"||t[3]=="1")){c.renderers.push_back({x(1),x(2)});if(t[3]=="1"){if(c.settings.renderer_id[0])throw std::runtime_error("Two renderers chosen");put(c.settings.renderer_id,x(1));}}
         else if(t[0]=="cover"&&t.size()==2){c.cover=x(1);if(!c.cover.empty()&&c.cover!="assets/img/boxart.jpg")throw std::runtime_error("Unsupported target cover path");}
         else if(t[0]=="feature"&&t.size()==5&&c.features.size()<1024){if(find(c,x(1).c_str())||(t[4]!="0"&&t[4]!="1"))throw std::runtime_error("Invalid feature");c.features.push_back({x(1),x(2),x(3),t[4]=="1",{}});}
         else if(t[0]=="status"&&t.size()==4){auto* f=find(c,x(1).c_str());if(!f||!f->status.empty()||(t[3]!="0"&&t[3]!="1"))throw std::runtime_error("Invalid mod status");f->status=x(2);f->notice=t[3]=="1";if(f->notice)f->enabled=false;}
@@ -160,6 +161,7 @@ static void save(const Catalog& c,const std::filesystem::path& output,int action
     out<<"pspllr-launcher-result 1\naction "<<action<<"\nimage "<<hex(image?image:c.image)<<"\npaths "<<hex(c.host.memstick)<<' '<<hex(c.host.nand)
        <<"\naudio "<<c.settings.enable_audio<<' '<<c.settings.volume<<"\ninput "<<c.host.input_source<<' '<<c.host.gamepad_index
        <<"\ncontroller "<<hex(c.host.controller_guid)<<' '<<hex(c.host.controller_path)<<' '<<hex(c.host.controller_name)<<'\n';
+    if(!c.renderers.empty())out<<"renderer "<<hex(c.settings.renderer_id)<<'\n';
     for(auto& f:c.features){out<<"feature "<<hex(f.id)<<' '<<f.enabled<<'\n';for(auto& o:f.options)out<<"option "<<hex(f.id)<<' '<<hex(o.id)<<' '<<hex(o.value)<<'\n';}
     out<<"end\n";out.close();if(!out)throw std::runtime_error("Cannot persist launcher result");
 }
@@ -181,6 +183,9 @@ int main(int argc,char** argv){try{
     static const char* const files[]={"*.iso","*.cso","*.zso","*.chd","*.zip"};
     if(!c.host.xmb){game.rom_noun="Game";game.rom_patterns=files;game.num_rom_patterns=5;game.rom_filter_desc="PSP disc image (ISO, CSO, ZSO, CHD, ZIP)";}
     game.boxart_path=c.cover.empty()?nullptr:c.cover.c_str();
+    std::vector<const char*> renderer_ids,renderer_labels;
+    for(const auto& r:c.renderers){renderer_ids.push_back(r.value.c_str());renderer_labels.push_back(r.label.c_str());}
+    if(!renderer_ids.empty()){game.has_renderer=1;game.renderer_ids=renderer_ids.data();game.renderer_labels=renderer_labels.data();game.num_renderers=int(renderer_ids.size());game.renderer_note="Applies the next time the game starts.";}
     RecompLauncherCHostField fields[]={
         {"Memory Stick","Native saves remain in this folder. Existing saves are retained.",c.host.memstick,sizeof(c.host.memstick),0},
         {"Initial NAND source","NAND is copied into the private profile on first play. An initialized profile is retained.",c.host.nand,sizeof(c.host.nand),c.host.nand_locked?1:0}};

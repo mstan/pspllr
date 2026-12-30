@@ -104,6 +104,7 @@ bool TakeResize(int &width,int &height) {
     if (!resizePending) return false;
     width=physicalWidth;height=physicalHeight;resizePending=false;return true;
 }
+void KeepResize() { std::lock_guard<std::mutex> lock(snapshotMutex);resizePending=true; }
 // Backend: open every attached standard gamepad and publish SDL-standard
 // snapshots; recomp-input-core chooses the configured one.
 static std::vector<ri_device> SnapshotDevices() {
@@ -320,16 +321,8 @@ def apply(files, root):
     files[name] = text.encode()
     name = 'headless/Headless.cpp'
     text = source(name)
-    text = replace(text, 'if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;',
-        'if (s.graphics != "opengl" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;')
-    text = replace(text, 'if (s.graphics != "d3d11" && (', 'if (s.graphics != "opengl" && (')
-    text = replace(text,
-        '(!NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11)',
-        '(!NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::OPENGL)')
     text = text.replace('this window host requires Windows', 'this window host requires Linux SDL3')
     text = text.replace('owned-win32-window', 'owned-sdl3-linux-window')
-    text = text.replace('presentation mods require the supported D3D11 window',
-        'presentation mods require the supported OpenGL window')
     text = replace(text, '    PspllrMods::BeginFrame(width, height);',
         '    // The owned host has no application ScreenManager to size the GL swapchain.\n'
         '    graphicsContext->GetDrawContext()->SetTargetSize(width, height);\n'
