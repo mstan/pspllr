@@ -35,10 +35,10 @@ wide_scene = "mods/wide-scene.json"
 - `rules`: where 2D belongs. One draw of the title is one unit. The first rule that fits decides:
   `box` holds all corners in console pixels (left, top, right, bottom), `textures` lists sizes (`none`
   is untextured, `any` is the default), `uv` holds all texels, `whole_pixels` asks for corners on whole
-  pixels, `note` is for the reader.
+  pixels, `covers` names an area inside `box` that the draw has to fill, `note` is for the reader.
   Anchors are `left`, `right`, `center`, `stretch`, and `native` for art made for the whole native
   screen: while it is drawn, the camera goes back to the console's shape as well.
-  Without a rule, 2D over the whole width is stretched (fades, flashes, glows) and everything else
+  Without a rule, 2D as wide as the screen, moved by at most 8 pixels, is stretched (fades, flashes, glows) and everything else
   keeps its size about the middle.
 
 ## What it does not touch

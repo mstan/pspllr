@@ -15,7 +15,7 @@
 #include "Core/PspllrWideRules.h"
 namespace PspllrWideScene {
 inline constexpr double Native = 480.0 / 272.0, Widest = 32.0 / 9.0, Tolerance = 1e-4;
-inline constexpr float Columns = 480.0f, Rows = 272.0f, Middle = 240.0f;
+inline constexpr float Columns = 480.0f, Rows = 272.0f, Middle = 240.0f, Shift = 8.0f;
 // The shape of the image being drawn into, and of the rendered one at an address, which may be a
 // texture. The owned host answers from its framebuffers.
 struct Images {
@@ -77,6 +77,8 @@ struct Extent {
         whole = whole && x == std::floor(x) && y == std::floor(y);
     }
     bool Across() const { return left <= 0 && right >= Columns; }
+    // The whole width, or as wide as that and moved a little: the layers of a glow, a shaken picture.
+    bool FullWidth() const { return Across() || (right - left >= Columns && std::fabs(left) <= Shift && std::fabs(right - Columns) <= Shift); }
     bool Covers() const { return Across() && top <= 0 && bottom >= Rows; }
 };
 inline Anchor Find(const Extent &draw, int texture, const Rule *rules, int count) {
@@ -84,10 +86,11 @@ inline Anchor Find(const Extent &draw, int texture, const Rule *rules, int count
         const auto &r = rules[i];
         if ((r.texture == -2 || r.texture == texture) && (draw.whole || !r.whole) &&
                 draw.left >= r.box[0] && draw.top >= r.box[1] && draw.right <= r.box[2] && draw.bottom <= r.box[3] &&
+                draw.left <= r.covers[0] && draw.top <= r.covers[1] && draw.right >= r.covers[2] && draw.bottom >= r.covers[3] &&
                 (texture < 0 || (draw.u0 >= r.uv[0] && draw.v0 >= r.uv[1] && draw.u1 <= r.uv[2] && draw.v1 <= r.uv[3]))) return r.anchor;
     }
     // Fades, flashes, glows and bars over the whole width fill the wide picture too.
-    return draw.Across() ? Anchor::Stretch : Anchor::Center;
+    return draw.FullWidth() ? Anchor::Stretch : Anchor::Center;
 }
 inline float Place(float column, Anchor anchor, double aspect) {
     const float scale = float(Native / aspect);

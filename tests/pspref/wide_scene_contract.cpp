@@ -14,8 +14,9 @@ const Rule rules[] = {
     {{-64, -64, 544, 336}, 0x907, ANY, false, Anchor::Native},
     {{-512, 0, 116, 272}, 0x808, ANY, true, Anchor::Left},
     {{376, -8, 486, 104}, 0x605, {0, 0, 32, 34}, false, Anchor::Right},
-    {{-512, 46, 70, 75}, -1, ANY, false, Anchor::Left}};
-constexpr int Count = 4;
+    {{-512, 46, 70, 75}, -1, ANY, false, Anchor::Left},
+    {{376, -8, 486, 104}, -2, ANY, false, Anchor::Right, {390, 8, 472, 90}}};
+constexpr int Count = 5;
 
 struct Point { float x, y, u, v; };
 static double image = Native, texture = Native;
@@ -88,8 +89,13 @@ int main() {
     CHECK(Find(Box(384.3f, 2.3f, 431, 49, 0, 1, 32, 33), 0x605, rules, Count) == Anchor::Right);
     CHECK(Find(Box(384, 2, 395, 23, 20, 20, 31, 41), 0x605, rules, Count) == Anchor::Center);  // A bubble there.
     CHECK(Find(Box(17, 48, 60.5f, 58), -1, rules, Count) == Anchor::Left);
+    CHECK(Find(Box(384.3f, 2.3f, 477.7f, 95.7f, -80, -1, 146, 225), 0x706, rules, Count) == Anchor::Right);  // A map, whatever its sheet.
+    CHECK(Find(Box(384.3f, 20, 477.7f, 60), 0x808, rules, Count) == Anchor::Center);  // Not one: a damage number there.
     CHECK(Find(Box(0, 0, 480, 272), -1, rules, Count) == Anchor::Stretch);
-    CHECK(Find(Box(1, 1, 481, 273), 0x405, rules, Count) == Anchor::Center);
+    CHECK(Find(Box(1, 1, 481, 273), 0x405, rules, Count) == Anchor::Stretch);  // One of a glow's four layers.
+    CHECK(Find(Box(-7, 0, 473, 272), 0x405, rules, Count) == Anchor::Stretch);
+    CHECK(Find(Box(20, 0, 500, 272), 0x405, rules, Count) == Anchor::Center);  // A picture that slides in.
+    CHECK(Find(Box(1, 0, 479, 272), 0x405, rules, Count) == Anchor::Center);
     CHECK(Find(Box(0, 1, 480, 273), 0x405, rules, Count) == Anchor::Stretch);
     CHECK(Find(Box(-28, 0, 482, 39), 0x907, rules, Count) == Anchor::Native);
 

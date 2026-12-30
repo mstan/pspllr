@@ -6,8 +6,9 @@
 namespace PspllrWideScene {
 enum class Anchor : std::uint8_t { Center, Left, Right, Stretch, Native, Unset = 0xff };
 // 2D whose corners lie inside `box` and whose texels lie inside `uv`. texture is the PSP's size code,
-// -1 for untextured and -2 for any. whole: only when every corner is a whole pixel.
-struct Rule { int box[4]; int texture; int uv[4]; bool whole; Anchor anchor; };
+// -1 for untextured and -2 for any. whole: only when every corner is a whole pixel. covers: an area
+// the 2D has to fill; as it stands here every draw does.
+struct Rule { int box[4]; int texture; int uv[4]; bool whole; Anchor anchor; int covers[4] = {4096, 4096, -4096, -4096}; };
 }
 namespace PspllrWideScene {
 inline constexpr bool Active = false;

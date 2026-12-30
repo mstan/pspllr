@@ -14,6 +14,7 @@ SCHEMA = 'pspllr.wide-scene.v1'
 NATIVE = 480 / 272
 ANCHORS = dict(left='Left', center='Center', right='Right', stretch='Stretch', native='Native')
 WHOLE_TEXTURE = (-4096, -4096, 4096, 4096)
+NOTHING = (4096, 4096, -4096, -4096)  # An area every draw covers.
 SIZES = {2 ** n: n for n in range(10)}
 
 
@@ -74,18 +75,21 @@ def validate(value):
         raise ValueError('Duplicate wide scene address')
     rules = []
     for row in lists['rules']:
-        _row(row, ('anchor', 'box'), ('textures', 'uv', 'whole_pixels', 'note'))
+        _row(row, ('anchor', 'box'), ('textures', 'uv', 'whole_pixels', 'covers', 'note'))
         if type(row['anchor']) is not str or row['anchor'] not in ANCHORS or type(row.get('note', '')) is not str:
             raise ValueError('Invalid wide scene rule')
         box, uv = _area(row['box'], -512, 1024), _area(row.get('uv', list(WHOLE_TEXTURE)), -4096, 4096)
         whole = row.get('whole_pixels', False)
         if type(whole) is not bool:
             raise ValueError('Invalid wide scene rule')
+        covers = _area(row['covers'], -512, 1024) if 'covers' in row else NOTHING
+        if covers != NOTHING and (covers[0] < box[0] or covers[1] < box[1] or covers[2] > box[2] or covers[3] > box[3]):
+            raise ValueError('Wide scene rule covers more than its box')
         textures = row.get('textures', ['any'])
         if type(textures) is not list or not 0 < len(textures) <= 16:
             raise ValueError('Invalid wide scene textures')
         for texture in textures:
-            rules.append((box, -2 if texture == 'any' else _texture(texture), uv, whole, row['anchor']))
+            rules.append((box, -2 if texture == 'any' else _texture(texture), uv, whole, row['anchor'], covers))
     return dict(aspect=aspect, screen_matrix=matrix, rules=rules)
 
 
@@ -109,8 +113,9 @@ def rules_header(scene):
     plain = (Path(__file__).parent / 'runtime/Core/PspllrWideRules.h').read_text(encoding='utf-8')
     head, marker, _ = plain.partition('namespace PspllrWideScene {\ninline constexpr bool Active')
     area = lambda values: '{%d, %d, %d, %d}' % values
-    rows = ['{%s, %d, %s, %s, Anchor::%s},' % (area(box), texture, area(uv), str(whole).lower(), ANCHORS[anchor])
-            for box, texture, uv, whole, anchor in scene['rules']]
+    rows = ['{%s, %d, %s, %s, Anchor::%s%s},' % (area(box), texture, area(uv), str(whole).lower(), ANCHORS[anchor],
+                                                ', ' + area(covers) if covers != NOTHING else '')
+            for box, texture, uv, whole, anchor, covers in scene['rules']]
     if not marker:
         raise ValueError('Unexpected PspllrWideRules.h')
     return (head + 'namespace PspllrWideScene {\ninline constexpr bool Active = true;\ninline constexpr Rule Rules[] = {\n\t' +

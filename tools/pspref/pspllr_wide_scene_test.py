@@ -16,7 +16,8 @@ ENGINE = Path(__file__).resolve().parents[2]
 SCENE = dict(schema=wide.SCHEMA, aspect=[dict(pc='0x08801004', register=2)],
              screen_matrix=[dict(pc='0x0880100c', register=16, offset=256)],
              rules=[dict(anchor='left', box=[-8, 0, 130, 272], textures=['256x128', 'none']),
-                    dict(anchor='right', box=[380, 0, 488, 94], uv=[0, 0, 32, 34], whole_pixels=True, note='Map.')])
+                    dict(anchor='right', box=[380, 0, 488, 94], uv=[0, 0, 32, 34], whole_pixels=True, note='Map.'),
+                    dict(anchor='right', box=[376, -8, 486, 104], covers=[390, 8, 472, 90])])
 
 
 def instruction(pc, word, effect, number):
@@ -68,6 +69,7 @@ class WideSceneTests(unittest.TestCase):
                dict(rules=[dict(anchor='left', box=[5, 0, 5, 1])]), dict(rules=[dict(anchor='left', box=[0, 0, 1, 1], textures=['100x1'])]),
                dict(rules=[dict(anchor='left', box=[0, 0, 1, 1], textures=[])]),
                dict(rules=[dict(anchor='left', box=[0, 0, 1, 1], uv=[0, 0, 1])]), dict(rules=[dict(anchor='left', box=[0, 0, 1, 1], whole_pixels=1)]),
+               dict(rules=[dict(anchor='left', box=[0, 0, 9, 9], covers=[0, 0, 10, 9])]), dict(rules=[dict(anchor='left', box=[0, 0, 9, 9], covers=[4, 4, 4, 5])]),
                dict(screen_matrix=[dict(pc='0x0880100c', register=16, offset=258)])]
         for change in bad:
             with self.subTest(change=change), self.assertRaises(ValueError): self.scene(**change)
@@ -76,7 +78,8 @@ class WideSceneTests(unittest.TestCase):
         header = wide.rules_header(self.scene()).decode()
         for row in ('{{-8, 0, 130, 272}, 1800, {-4096, -4096, 4096, 4096}, false, Anchor::Left},',
                     '{{-8, 0, 130, 272}, -1, {-4096, -4096, 4096, 4096}, false, Anchor::Left},',
-                    '{{380, 0, 488, 94}, -2, {0, 0, 32, 34}, true, Anchor::Right},', 'Active = true;', 'RuleCount = 3;'):
+                    '{{380, 0, 488, 94}, -2, {0, 0, 32, 34}, true, Anchor::Right},', 'Active = true;', 'RuleCount = 4;',
+                    '{{376, -8, 486, 104}, -2, {-4096, -4096, 4096, 4096}, false, Anchor::Right, {390, 8, 472, 90}},'):
             self.assertEqual(header.count(row), 1, row)
         self.assertEqual(header.count('Active'), 1)
 
