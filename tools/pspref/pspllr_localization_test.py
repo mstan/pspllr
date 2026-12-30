@@ -84,6 +84,7 @@ class CompilerTests(unittest.TestCase):
         self.refused({'0':'x'*21},'1 over the limit');self.refused({'0':'\t'},'empty');self.refused({'0':'a\tb'},'control character')
         self.refused({'9':'No such line'},'no such text')
         self.refused({'0':'\nHello'},'start or end');self.refused({'2':'One\nTwo\n'},'start or end')
+        rule=dict(separator='\0',cells=9);self.assertEqual(localization.check('One\n','A\n\u3000',rule,set()),[])   # a last row of spaces only
         self.refused({'0':'a\nb'},'2 rows for 1',rule=dict(rows=1))
         self.refused({'2':'a\nb\nc'},'3 rows for 2',rule=dict(rows=1))
         self.refused({'3':'<color000000>x\ny<color000000>'+'z'*12},'over the limit',rule=dict(styles=[dict(starts='<color000000>',cells=10)]))

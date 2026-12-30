@@ -122,7 +122,7 @@ def check(text,original,rule,characters,key=''):
     # Values are filled in by position. A percent sign and one digit is a picture and can stand anywhere.
     codes=lambda s:[c for c in CODE.findall(s) if not c[-1].isdigit()]+sorted(c for c in CODE.findall(s) if c[-1].isdigit())
     if codes(text)!=codes(original):problems.append(f'codes {CODE.findall(text)} for {CODE.findall(original)}')
-    edge=lambda s:(len(s)-len(s.lstrip('\n')),len(s)-len(s.rstrip('\n')))
+    blank=lambda rows:next((n for n,row in enumerate(rows) if TAG.sub('',row).strip()),0);edge=lambda s:(blank(s.split('\n')),blank(s.split('\n')[::-1]))
     closed=text
     if rule.get('still') and text.endswith('\n') and not original.endswith('\n'):closed=text[:-1]
     if edge(closed)!=edge(original):problems.append('other line breaks at its start or end; the game may join it to another text')
