@@ -143,11 +143,11 @@ void NoticeDraw(Visit &&visit, Read &&read, const DrawState &state,
             batch.aspect = CurrentAspect();
         }
     }
-    const Anchor anchor = Find(draw, state.texture, rules, count);
+    Anchor anchor = Find(draw, state.texture, rules, count);
     if (anchor == Anchor::Native) {
         nativeHold = HoldUpdates;
-        PspllrMods::SetSceneAspect(Native, true);
-        batch.aspect = CurrentAspect();
+        // The first picture of such a scene may have wide 3D in it already, and keeps its shape.
+        if (Wider(batch.aspect)) anchor = Anchor::Center;
     }
     visit([&](int vertex) {
         auto &place = batch.anchors[std::size_t(vertex)];

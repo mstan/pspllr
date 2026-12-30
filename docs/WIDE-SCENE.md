@@ -6,7 +6,7 @@ title's program or memory image.
 The 3D gets a wider camera. The PSP's 480 columns then stand for a wider picture, so 2D would be
 stretched over it; the engine draws it narrower, about the place it belongs to. Pictures without wide
 3D (menus, movies, the engine's keyboard and save dialogs) keep the console's shape and are shown with
-bars. Off, and in a window of the console's own shape or narrower, every value is the title's own.
+bars. The scene decides, not what lies over it: a dialog or a page over live 3D leaves the picture wide. Off, and in a window of the console's own shape or narrower, every value is the title's own.
 
 ## The file
 

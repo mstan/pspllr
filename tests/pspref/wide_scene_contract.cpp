@@ -130,6 +130,11 @@ int main() {
 
     // A native scene holds the camera, for a few updates after its last picture.
     const std::vector<Point> frame{{-28, 0, 88, 1}, {482, 39, 127, 511}};
+    // The picture it starts in may be wide already: it stays so, with the art about the middle.
+    BeginBatch(2, true); Notice(frame, {0, 1}, 0x907);
+    const auto *placed = TakeAnchors(2, taken);
+    CHECK(image == aspect && nativeHold == HoldUpdates && placed && placed[0] == std::uint8_t(Anchor::Center));
+    image = Native;
     BeginBatch(2, true); Notice(frame, {0, 1}, 0x907);
     CHECK(image == Native && nativeHold == HoldUpdates && !TakeAnchors(2, taken));
     view.aspect = aspect;
