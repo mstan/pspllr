@@ -16,7 +16,7 @@ import tempfile
 import threading
 import zipfile
 
-REVISION = '3135ff9ac692a34ce1ecbf8bb5d91d6f63c77208'
+REVISION = '9280e628829b714ac0b4aff8150ec45434971703'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -483,6 +483,7 @@ def run(args):
         local=read_json(args.local_inputs)
         if set(local)-{'image','nand'}: raise ValueError('Unknown local input prefill')
         if not state_path.exists():state.update(image=local.get('image',''),nand_source=local.get('nand',state['nand_source']))
+    said=''
     if args.target!='xmb':
         # A game takes no firmware, and its saves are in one place. Older menus let the player set both folders:
         # the two fields stay in the file for them, and saves from another folder are copied over.
@@ -490,7 +491,6 @@ def run(args):
         said=adopt_saves(state['memstick'],profile/'memstick',descriptor);state['memstick']=str(profile/'memstick')
     if args.nand: state['nand_source']=str(Path(args.nand).resolve())
     if args.image: state['image']=str(Path(args.image).resolve())
-    said=''
     if args.target!='xmb' and not (state['image'] and Path(state['image']).is_file()):
         from pspllr_image import copy_path
         own=copy_path(profile/'Image',descriptor)  # a UserData folder that was moved brings its uncompressed disc along

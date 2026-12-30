@@ -280,6 +280,20 @@ class HostControls(unittest.TestCase):
                         with self.subTest(bad=bad),self.assertRaises(ValueError):launcher.catalog_text(args.target,value)
                 native.assert_not_called()
 
+    def test_saves_in_a_folder_an_older_menu_was_set_to_are_copied_once(self):
+        from pspllr_saves_test import sfo
+        with tempfile.TemporaryDirectory() as folder:
+            args=self.args(folder);args.profile.mkdir();old=Path(folder)/'stick';made=old/'PSP/SAVEDATA/TEST00001A';made.mkdir(parents=True)
+            (made/'PARAM.SFO').write_bytes(sfo(CATEGORY='MS',SAVEDATA_DIRECTORY='TEST00001A'));(made/'DATA.BIN').write_bytes(b'progress')
+            saved=state();saved.update(memstick=str(old),nand_source=str(Path(folder)/'firmware'));rows=[]
+            (args.profile/'launcher-state.json').write_text(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**saved)),encoding='utf-8')
+            def ui(argv,answer,**kwargs):
+                rows.append(answer('saves','',None)[0]);text=Path(argv[1]).read_text(encoding='utf-8')
+                self.assertIn(launcher.hx(str(args.profile/'memstick')),text);self.assertNotIn(launcher.hx(str(Path(folder)/'firmware')),text)
+                Path(argv[2]).write_text(result_text(args.target),encoding='utf-8');return SimpleNamespace(returncode=0)
+            with mock.patch.object(launcher,'run_menu',side_effect=ui):launcher.run(args);launcher.run(args)
+            self.assertEqual(rows,[f'1 save\nImported TEST00001A. Copied from {old}, which stays as it is.','1 save\n'])
+            self.assertEqual((args.profile/'memstick/PSP/SAVEDATA/TEST00001A/DATA.BIN').read_bytes(),b'progress');self.assertTrue((made/'DATA.BIN').is_file())
     def test_saved_resize_retirement_and_sdl_device_survive_quit(self):
         selected={'psp.presentation.resizable':{'enabled':False,'options':{}},
                   'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
