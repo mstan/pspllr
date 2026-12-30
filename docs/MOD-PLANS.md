@@ -13,7 +13,7 @@ cache. The title contains authored replacement values and addresses, never
 original game bytes. Generated packages go in the output's `mods/plans`.
 Users may also install packages in their profile's `mods/plans`; a matching
 feature id replaces its bundled example. All plan features are listed in the
-shared Mods page and are off by default. Their saved selections are preserved.
+shared Mods page and are off by default, except a title's Language. Their saved selections are preserved.
 
 The generated `pspllr.mod-package.v1` package identifies the exact target and
 original image SHA-256, one feature, and one plan. Plans have a unique id and
@@ -26,6 +26,90 @@ package keeps its data in a folder beside the JSON file; see
 [VISUAL_REMIX.md](VISUAL_REMIX.md). Overlays name a guest
 path, its expected SHA-256 (or `absent`), and a package-relative payload with
 its own SHA-256. Resources are validated and copied by the engine launcher.
+
+## Edited archive members
+
+`archives` changes members of a CPK archive on the disc without storing any of
+the original. An entry names the archive's guest path, the `copies` a title may
+install of it on the memory stick, `format` (`cpk`), and a pack with its
+SHA-256. A pack (`pspllr_archive.py`, magic `PSPARC01`) names the original
+image, and for each member the size and SHA-256 of its stored bytes, the byte
+ranges to replace in its unpacked form, and the size and SHA-256 of the result.
+Archive plans apply in the `boot` phase only, because a title keeps the index it
+read first.
+
+The title reads a view of the same archive. Every original byte keeps its place;
+the index rows of edited members point past the original's end, where the edited
+bytes stand unpacked. Row sums and the index sum are recomputed. Nothing has to
+fit its old place and no compressor is needed. The view stays below 2 GiB.
+`Core/PspllrArchive.h` makes it and `pspllr_archive.py` is the reference; both
+give the same bytes.
+
+At apply time every member is checked: stored bytes, unpacked size, result. A
+member that fails keeps its original row, is named in the report, and the others
+still apply. An archive whose index cannot be read rejects the plan and is served
+unchanged. A member is made again when it is read, from the disc, behind the same
+guard, with at most 32 MiB kept. If the disc fails then, the read returns
+nothing and is counted; half-edited bytes are never returned.
+
+An installed copy always holds the original archive. Index bytes a title copied
+from the view are stored as the original's, and bytes past the original's end are
+not stored. A copy of exactly the original's size reads as the view; any other
+size is unfinished or not this archive and reads as it is. Turning a mod off or
+changing it therefore needs no new installation. `ms0:`, `fatms0:`, `fatms:`,
+`pfat0:` and `memstick:` name the same file, in any letter case. Guest memory
+ownership is unchanged: reads fill the title's buffer through the usual file
+calls. Mods may still write guest RAM, including anything read from an archive.
+
+Mods that change different members share an archive. The same member twice, or a
+whole-file overlay on an edited archive, is a conflict. The report's `archives`
+lists members, edited members, members kept original, check time, reads, failed
+reads, and what copies did not store. Open handles and positions are part of a
+save state.
+
+`dialog_language` (a sceUtility language number) sets the language of the
+engine's own system dialogs while the plan is applied. The title is not told, and
+its requests keep the language they were written for.
+
+## Language
+
+A title with translations names their folder in game.toml:
+`[launcher] localization = "translations"`. The folder holds `catalog.json`
+(schema `pspllr.localization.v1`: image, archive, languages), `fields.json`
+(where text stands: offsets, sizes and hashes, never original text), one JSON
+file per language with the layers it includes, and optional `notices/*.txt`,
+which go into the package's notices. The build compiles every language against
+the player's image; a broken rule (codes, commands, balloon counts, separators,
+missing letters, line width, rows, stale guards, a picture that does not come out as
+drawn) refuses the build and names every line.
+
+A table's rule in `fields.json` gives its box: `cells` (half-width letters a
+row) and `rows`, never fewer than the original text has. Where one table feeds
+different boxes, `styles` lists the exceptions by how the original text starts:
+`{"starts": "<colorFFFFFF>", "cells": 74, "rows": 2}`, or by `keys`. A box that
+scrolls long texts and draws a fixed number of letters at a time sets `still` to
+that number: a longer text must fit the box and end in a line break, which such a
+box shows without scrolling. `icon` is the width of a button picture (4 cells).
+Line breaks at the start and end of a text have to match the original, because
+games join texts.
+
+A game can also show one text in parts, each found by its own byte length and
+place. A file's `parts` names those numbers for a text: `[length offset, place
+offset, start, stop]` for every part, in order, covering the whole text. Each part
+starts with a command (`<color000000>`), the translation keeps the same commands
+in the same order, and the compiler writes the new lengths and places. Numbers
+that do not match the original, or other commands, refuse the build.
+
+Mods then lists one feature, Language, on by default, with one choice per catalog
+entry. Off plays the original. Adding a language is one catalog entry and its
+files. A package whose language data is damaged shows a notice and plays the
+original.
+
+Tests: `tools/pspref/pspllr_archive_test.py` (with
+`tests/pspref/archive_contract.cpp`), `pspllr_localization_test.py` and
+`pspllr_language_test.py`, all on made-up archives.
+
+## Applying plans
 
 Before mutation the engine validates identity, resources, expected bytes and
 claims. recomp-mod-core applies the writes and hooks as one transaction per

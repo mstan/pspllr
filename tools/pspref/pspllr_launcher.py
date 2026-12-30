@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-REVISION = '15c5e8fa0cd8500ecb712755f9d496e718f3efd4'
+REVISION = '53e3e22a7c1f718a79a349331fcd1e54fbd36252'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -34,7 +34,7 @@ IMAGE_FILES = ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt',
                'python/recomp_image/compressed_iso.py')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -344,6 +344,14 @@ def ini_value(text,section,key,value):
     lines.insert(end,key+'='+value+'\n');return ''.join(lines)
 
 
+def system_defaults(text,system):
+    """Apply a title's declared console settings to a newly created profile."""
+    from pspllr_title import SYSTEM
+    for key,name in (('language','GameLanguage'),('confirm_button','ButtonPreference')):
+        if key in system:text=ini_value(text,'SystemParam',name,str(SYSTEM[key][system[key]]))
+    return text
+
+
 def preserve_audio_defaults(state, settings):
     """Import supported existing ordinary audio choices once, before UI edits."""
     if not settings.exists(): return
@@ -369,7 +377,7 @@ def outside_source_nand(profile, target, state):
 
 
 def run(args):
-    from pspllr_mods import catalog, resolve_selection, migrate_selection
+    from pspllr_mods import catalog, resolve_selection, migrate_selection, stick_camera
     from pspllr_inputs import recalled_image, remember_image
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     unattended=getattr(args,'unattended',False)
@@ -404,6 +412,7 @@ def run(args):
     available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
     notices={f['id'] for f in plan_features if f.get('_notice')}
     state['mods']={k:v for k,v in state['mods'].items() if k in available and k not in notices}
+    packages.forget_missing_choices(state['mods'])
     outside_source_nand(profile,args.target,state)
     if type(state['audio_enabled']) is not bool or type(state['volume']) is not int or not 0<=state['volume']<=100: raise ValueError('Invalid persisted audio')
     # The input can change in the picker. Keep this transient exchange outside
@@ -450,7 +459,7 @@ def run(args):
         image=nand/'flash0/vsh/module/vshmain.prx'
         if not image.is_file() or digest(image)!=expected or not all((nand/n).is_file() for n in ('flash1/registry/system.ireg','flash1/registry/system.dreg')):raise ValueError('Private NAND profile is incomplete; preserve it and choose a fresh profile')
     resolved=resolve_selection(args.target,state['mods'],input=state['input'],descriptor=descriptor,extra_features=plan_features);config=private_path(profile/'mod-selection.json');config.write_text(json.dumps(resolved,indent=2)+'\n',encoding='utf-8')
-    settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else '[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n'
+    settings=private_path(profile/'settings.ini');text=settings.read_text(encoding='utf-8') if settings.exists() else system_defaults('[CPU]\nFunctionReplacements=False\n[Graphics]\nInternalResolution=1\nMultiSampleLevel=0\nVertexDecoderJit=False\nFullScreen=False\n[SystemParam]\nPSPModel=0\n',descriptor['system'])
     text=ini_value(text,'Sound','Enable','True' if state['audio_enabled'] else 'False');text=ini_value(text,'Sound','GameVolume',str(0 if unattended else state['volume']));settings.write_text(text,encoding='utf-8')
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
     # The executable owns the build selection. Player settings cannot enable
@@ -462,6 +471,8 @@ def run(args):
     session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
     plan_file=selected(packages,state['mods'],descriptor,launch/'mod-plan.json')
     if plan_file:session['mod_plan']=str(plan_file.resolve())
+    camera=stick_camera(args.target,state['mods'],descriptor=descriptor,extra_features=plan_features)
+    if camera:session['stick_camera']=camera
     if descriptor['diagnostic_recording']:
         # AppImages are read-only. Keep recordings with writable player data,
         # including on Windows, instead of beside the installed executable.

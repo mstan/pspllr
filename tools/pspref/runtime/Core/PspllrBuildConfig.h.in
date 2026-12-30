@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #define PSPLLR_HAS_TITLE_HOOKS @PSPLLR_HAS_TITLE_HOOKS@
-#define PSPLLR_BUILD_ID "@PSPLLR_BUILD_ID@"
+// Changes with every engine commit, so its text is in git-version.cpp and not in the units that include this.
+extern const char PspllrBuildId[];
+#define PSPLLR_BUILD_ID PspllrBuildId
 #define PSPLLR_BUILD_PROFILE "@PSPLLR_BUILD_PROFILE@"
 #define PSPLLR_OPTIMIZATION "@PSPLLR_OPTIMIZATION@"
 #define PSPLLR_STOP_ON_MISS @PSPLLR_STOP_ON_MISS@

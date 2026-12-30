@@ -1,0 +1,39 @@
+--- a/GPU/Common/SoftwareTransformCommon.cpp
++++ b/GPU/Common/SoftwareTransformCommon.cpp
+@@ -32,6 +32,7 @@
+ #include "GPU/Common/GPUStateUtils.h"
+ #include "GPU/Common/SoftwareTransformCommon.h"
+ #include "GPU/Common/ShaderUniforms.h"
++#include "GPU/Common/PspllrSpriteTexels.h"
+ #include "GPU/Common/TransformCommon.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
+ #include "GPU/Common/VertexReader.h"
+@@ -756,6 +757,7 @@
+ 
+ 	// Step 2: expand and process primitives.
+ 	int drawIndexCount = 0;
++	const u16 *firstIndex = inds;
+ 
+ 	// NOTE: ExpandRectanges/lines/etc should do clipping while they're at it.
+ 	if (prim == GE_PRIM_RECTANGLES) {
+@@ -1004,6 +1006,20 @@
+ 		gpuStats.perFrame.numClears++;
+ 	}
+ 
++	// Above the console's resolution only: 2D pictures keep to their own texels at the edges. Rendered
++	// images have real detail there and stay as they are, and so do indices that the shader looks up.
++	if (throughmode && (prim == GE_PRIM_RECTANGLES || prim == GE_PRIM_TRIANGLES) && gstate_c.curRTRenderWidth > gstate_c.curRTWidth &&
++			gstate.isTextureMapEnabled() && !gstate.isModeClear() && !gstate_c.textureIsFramebuffer && gstate_c.shaderDepalMode == ShaderDepalMode::OFF &&
++			(gstate.isMagnifyFilteringEnabled() || gstate_c.textureIsVideo || g_Config.iTexFiltering == TEX_FILTER_FORCE_LINEAR)) {
++		u16 *heldInds = inds + drawIndexCount;
++		const int held = PspllrSpriteEdges::Hold(result->drawBuffer, numDecodedVerts, vertsSize, inds, drawIndexCount, heldInds,
++			indsSize - (int)(heldInds - firstIndex), gstate_c.curTextureWidth, gstate_c.curTextureHeight, gstate.getShadeMode() == GE_SHADE_FLAT, PspllrSpriteEdges::Texels());
++		if (held > 0) {
++			inds = heldInds;
++			drawIndexCount = held;
++		}
++	}
++
+ 	result->drawIndexCount = drawIndexCount;
+ 	result->drawVertexCount = numDecodedVerts;
+ 	return SW_DRAW_INDEXED;

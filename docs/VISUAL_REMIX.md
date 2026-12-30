@@ -31,7 +31,7 @@ git submodule update --init external/recomp-remix-api
 
 A build without the option contains none of the adapter: the adapter sources
 and the API are not exported into the prepared runtime, and the few hook lines
-that `patches/0005-visual-remix.patch` adds to the runtime are compiled out.
+that `patches/0021-visual-remix.patch` adds to the runtime are compiled out.
 With the option, one of three implementations is linked at build time:
 
 | Setting | Linked | Effect |
@@ -110,7 +110,7 @@ packages that name the same hook conflict. On top of them:
   folder. A failure prints one line and the game runs normally.
 - At present time (`FramebufferManagerCommon::PrepareCopyDisplayToOutput`,
   where the displayed framebuffer becomes the source of the post-shader chain
-  and before that chain runs) the displayed 480x272 part of the finished
+  and before that chain runs) the visible part of the finished
   framebuffer is read back at its render resolution, handed to the core as an
   opaque ARGB8888 picture (`RECOMP_REMIX_MODE_3D`, with the picture size and an
   empty draw list every frame), and the core's picture becomes the source

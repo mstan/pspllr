@@ -2,7 +2,11 @@
 """Shared PSP plan-package adapter; byte guards are generated from original inputs."""
 from pathlib import Path
 import copy,hashlib,json,re,shutil,struct,tomllib
-from pspllr_title import source_file,token,text,sha
+from pspllr_title import SYSTEM,source_file,token,text,sha
+
+LANGUAGE='psp.language'
+PACKED='pspllr.localization-packs.v1'
+RESOURCES=256*1024*1024
 
 # Trusted hooks that read their own data. Such a package keeps that data in a
 # folder beside its JSON file with the same stem; see docs/VISUAL_REMIX.md.
@@ -39,7 +43,32 @@ def _address(value):
     return pointer,address,offset
 
 
-def _claims(plan):
+def _path(value):
+    if not text(value,4095) or ':' not in value or '\\' in value or '..' in value:raise ValueError('Invalid overlay path')
+    return value.translate(str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'))
+
+
+def _same_device(path):
+    # The memory stick answers to several names; the runtime folds them the same way.
+    for alias in ('fatms0:','fatms:','pfat0:','memstick:'):
+        if path.startswith(alias):return 'ms0:'+path[len(alias):]
+    return path
+
+
+def _pack(root,archive,image):
+    if set(archive)!={'path','copies','format','file','sha256'} or archive['format']!='cpk' or not sha(archive['sha256']):raise ValueError('Invalid archive fields')
+    if type(archive['copies']) is not list or len(archive['copies'])>16:raise ValueError('Invalid archive copies')
+    for path in (archive['path'],*archive['copies']):_path(path)
+    data=source_file(root,archive['file'],RESOURCES)
+    if hashlib.sha256(data).hexdigest()!=archive['sha256']:raise ValueError('Changed mod resource')
+    from pspllr_archive import read_pack
+    made_for,members=read_pack(data)
+    if made_for!=image:raise ValueError('Archive pack is for another image')
+    return data,sorted(members)
+
+
+def _claims(plan,members=()):
+    """members: for every archive of the plan, the names its pack changes."""
     claims=[]
     for patch in plan.get('patches',[]):
         pointer,address,offset=_address(patch)
@@ -53,14 +82,18 @@ def _claims(plan):
         if not token(hook):raise ValueError('Invalid trusted mod hook identity')
         claims.append(('hook',hook,0,1))
     for overlay in plan.get('overlays',[]):
-        path=overlay.get('path')
-        if not text(path,4095) or ':' not in path or '\\' in path or '..' in path:raise ValueError('Invalid overlay path')
-        folded=path.translate(str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'))
-        claims.append(('overlay',folded,0,1))
+        claims.append(('overlay',_same_device(_path(overlay.get('path'))),0,1))
+    for archive,names in zip(plan.get('archives',[]),members,strict=True):
+        path=_same_device(_path(archive['path']))
+        claims+=[('archive',p,0,1) for p in (path,*(_same_device(_path(c)) for c in archive['copies']))]
+        claims+=[('member',(path,name),0,1) for name in names]
+    if 'dialog_language' in plan:claims.append(('dialogs',None,0,1))
     return claims
 
 
 def _overlap(a,b):
+    # Mods may share an archive as long as they change different members; a whole-file overlay may not.
+    if a[0]=='archive' or b[0]=='archive':return {a[0],b[0]}=={'archive','overlay'} and a[1]==b[1]
     return a[:2]==b[:2] and a[2]<b[3] and b[2]<a[3]
 
 
@@ -76,8 +109,8 @@ def read_package(path,descriptor):
         feature.get('enabled_by_default') is not False or feature.get('options')!=[] or plan.get('id')!=feature['id']):
         raise ValueError('Invalid runtime-plan feature')
     if plan.get('phase') not in ('boot','frame'):raise ValueError('Invalid plan phase')
-    if set(plan)-{'id','phase','conditions','patches','hooks','overlays'}:raise ValueError('Unknown plan fields')
-    for kind in ('conditions','patches','hooks','overlays'):
+    if set(plan)-{'id','phase','conditions','patches','hooks','overlays','archives','dialog_language'}:raise ValueError('Unknown plan fields')
+    for kind in ('conditions','patches','hooks','overlays','archives'):
         if type(plan.get(kind,[])) is not list or len(plan.get(kind,[]))>4096:raise ValueError('Invalid '+kind)
     for condition in plan.get('conditions',[]):
         if type(condition) is not dict:raise ValueError('Invalid condition')
@@ -85,23 +118,45 @@ def read_package(path,descriptor):
         _address(condition)
         if type(condition.get('nonzero',False)) is not bool:raise ValueError('Invalid condition guard')
         if not condition.get('nonzero',False):_hex(condition.get('expected'))
-    if any(type(p) is not dict for p in plan.get('patches',[])+plan.get('overlays',[])):raise ValueError('Invalid mod operation')
+    if any(type(p) is not dict for p in plan.get('patches',[])+plan.get('overlays',[])+plan.get('archives',[])):raise ValueError('Invalid mod operation')
     for patch in plan.get('patches',[]):
         if set(patch)-{'space','address','offset','pointer','expected','replacement'}:raise ValueError('Unknown patch fields')
-    claims=_claims(plan)
+    if 'dialog_language' in plan and (type(plan['dialog_language']) is not int or not 0<=plan['dialog_language']<=11):raise ValueError('Unknown dialog language')
+    if plan.get('archives') and plan['phase']!='boot':raise ValueError('An archive can only be edited from the start')
+    resource_bytes=0;members=[]
+    for archive in plan.get('archives',[]):
+        data,names=_pack(path.parent,archive,descriptor['input']['sha256']);members.append(names);resource_bytes+=len(data)
+    claims=_claims(plan,members)
     if any(_overlap(a,b) for i,a in enumerate(claims) for b in claims[i+1:]):raise ValueError('Overlapping claims within package')
     try:_hook_data(path,plan)
     except OSError:raise ValueError('Missing trusted hook data folder: '+path.stem) from None
-    resource_bytes=0
     for overlay in plan.get('overlays',[]):
         if set(overlay)!={'path','expected_sha256','file','sha256'}:raise ValueError('Invalid overlay fields')
         if overlay.get('expected_sha256')!='absent' and not sha(overlay.get('expected_sha256')):raise ValueError('Invalid overlay guard')
         if not sha(overlay.get('sha256')):raise ValueError('Invalid overlay digest')
         data=source_file(path.parent,overlay.get('file'),256*1024*1024)
         resource_bytes+=len(data)
-        if resource_bytes>256*1024*1024:raise ValueError('Package resource limit')
         if hashlib.sha256(data).hexdigest()!=overlay['sha256']:raise ValueError('Changed mod resource')
+    if resource_bytes>RESOURCES:raise ValueError('Package resource limit')
     return value
+
+
+def read_languages(path,descriptor):
+    """The title's localization as one more feature: on by default, one choice, a pack behind each."""
+    value=json.loads(source_file(path.parent,path.name,1024*1024),object_pairs_hook=_object)
+    if type(value) is not dict or set(value)!={'schema','target','image','archive','languages'} or value['schema']!=PACKED:raise ValueError('Invalid localization package')
+    if value['target']!=descriptor['target'] or value['image']!=descriptor['input']['sha256']:raise ValueError('Localization is for another game')
+    if type(value['languages']) is not list or not 0<len(value['languages'])<=8:raise ValueError('Invalid localization languages')
+    plans={};members={}
+    for row in value['languages']:
+        if set(row)!={'id','label','system_language','credit','sha256','members'} or not token(row['id']) or row['id'] in plans or not text(row['label'],63) or not text(row['credit'],200):raise ValueError('Invalid localization language')
+        archive=dict(value['archive'],format='cpk',file=row['id']+'.pack',sha256=row['sha256']);_,names=_pack(path.parent,archive,value['image'])
+        plans[row['id']]=dict(id=LANGUAGE,phase='boot',archives=[archive]);members.setdefault('all',set()).update(names)
+        if row['system_language'] is not None:plans[row['id']]['dialog_language']=SYSTEM['language'][row['system_language']]
+    first=value['languages'][0]['id']
+    feature=dict(id=LANGUAGE,title='Language',description=_display('Play in the language chosen here. Off plays the original Japanese. '+' '.join(row['label']+': '+row['credit'] for row in value['languages']),511),
+        enabled_by_default=True,options=[dict(id='language',label='Language',type='choice',default=first,choices=[dict(value=row['id'],label=row['label']) for row in value['languages']])])
+    return dict(schema='pspllr.mod-package.v1',target=value['target'],original_sha256=value['image'],feature=feature,plan=plans[first],_plans=plans),[sorted(members['all'])]
 
 
 def _display(value,limit):
@@ -120,13 +175,22 @@ class Packages(dict):
             title=_display(title,127),description=_display(str(error),511),
             enabled_by_default=False,options=[],_notice=True,_status=status))
 
+    def forget_missing_choices(self,saved):
+        """A choice a later package no longer has, such as a removed language, falls back to the default."""
+        for identity,(_,value) in self.items():
+            options=saved.get(identity,{}).get('options') if type(saved.get(identity,{})) is dict else None
+            if type(options) is not dict:continue
+            known={o['id']:[c['value'] for c in o['choices']] for o in value['feature']['options']}
+            for name in [n for n,choice in options.items() if choice not in known.get(n,())]:del options[name]
+
     def features(self):
         result=[]
         for identity,(_,value) in self.items():
             feature=copy.deepcopy(value['feature'])
             others=self.conflicts.get(identity,[])
             names=[self[other][1]['feature']['title'] for other in others]
-            feature.update(_status=_display('Conflicts with '+', '.join(names),255) if names else 'Runtime plan',_conflicts=others)
+            feature['_conflicts']=others
+            if names or identity!=LANGUAGE:feature['_status']=_display('Conflicts with '+', '.join(names),255) if names else 'Runtime plan'
             result.append(feature)
         notices=list(self.notices)
         if self.extra_notices:
@@ -138,7 +202,11 @@ class Packages(dict):
 
 def discover(package_root,profile,descriptor):
     from pspllr_mods import catalog
-    result=Packages();reserved={f['id'] for f in catalog(descriptor['target'],descriptor)['features']}
+    result=Packages();reserved={LANGUAGE,*(f['id'] for f in catalog(descriptor['target'],descriptor)['features'])};members={}
+    languages=Path(package_root)/'mods/localization/catalog.json'
+    if languages.exists():
+        try:value,members[LANGUAGE]=read_languages(languages,descriptor);result[LANGUAGE]=(languages,value)
+        except (OSError,ValueError,TypeError,KeyError,AttributeError) as error:result.add_notice(languages,'Language not available',error,'Original language only')
     # A user's installed copy replaces a bundled example with the same id.
     # Its actual operations/resources, rather than its path, enter identity.
     for root in (Path(package_root)/'mods/plans',Path(profile)/'mods/plans'):
@@ -154,25 +222,35 @@ def discover(package_root,profile,descriptor):
                 value=read_package(path,descriptor);identity=value['feature']['id']
                 if identity in reserved or identity.startswith('psp.mod-error.'):raise ValueError('Package uses a built-in feature identity')
                 if identity not in result and len(result)>=512:raise ValueError('Runtime mod package limit reached')
+                members[identity]=[_pack(path.parent,archive,descriptor['input']['sha256'])[1] for archive in value['plan'].get('archives',[])]
                 result[identity]=(path,value)
             except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,RecursionError) as error:
                 result.add_notice(path,'Skipped: '+path.name,error,'Invalid package; skipped')
-    claims={identity:_claims(value['plan']) for identity,(_,value) in result.items()}
+    claims={identity:_claims(value['plan'],members[identity]) for identity,(_,value) in result.items()}
     for i,left in enumerate(result):
         for right in list(result)[i+1:]:
             if any(_overlap(a,b) for a in claims[left] for b in claims[right]):
                 result.conflicts.setdefault(left,[]).append(right);result.conflicts.setdefault(right,[]).append(left)
     return result
 
+def _enabled(packages,state,identity):
+    return state.get(identity,{}).get('enabled',packages[identity][1]['feature']['enabled_by_default'])
+
+
 def selected(packages,state,descriptor,destination):
     plans=[]
-    enabled={identity for identity in packages if state.get(identity,{}).get('enabled',False)}
+    enabled={identity for identity in packages if _enabled(packages,state,identity)}
     for identity in enabled:
         if enabled.intersection(packages.conflicts.get(identity,[])):raise ValueError('Conflicting selected plans: '+identity)
     for identity,(path,value) in sorted(packages.items()):
-        if not state.get(identity,{}).get('enabled',False):continue
-        plan=copy.deepcopy(value['plan'])
-        for overlay in plan.get('overlays',[]):
+        if identity not in enabled:continue
+        plan=value['plan']
+        if '_plans' in value:
+            choice=state.get(identity,{}).get('options',{}).get('language',value['feature']['options'][0]['default'])
+            if choice not in value['_plans']:raise ValueError('Unknown language: '+str(choice))
+            plan=value['_plans'][choice]
+        plan=copy.deepcopy(plan)
+        for overlay in plan.get('overlays',[])+plan.get('archives',[]):
             relative=overlay['file'];data=source_file(path.parent,relative,256*1024*1024)
             digest=hashlib.sha256(data).hexdigest()
             if digest!=overlay['sha256']:raise ValueError('Changed mod resource')

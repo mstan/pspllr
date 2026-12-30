@@ -19,7 +19,9 @@ class TitleTests(unittest.TestCase):
         self.assertEqual(value['input'],{k:game['input'][k] for k in ('format','byte_size','sha256')})
         self.assertEqual(value['title'],game['game']['title'])
         self.assertEqual(value['save_namespace'],game['launcher']['save_namespace'])
-        self.assertEqual(value['hook_producer']['sha256'],hashlib.sha256((Path(path).parent/game['launcher']['hook_producer']).read_bytes()).hexdigest())
+        producer=game['launcher'].get('hook_producer')
+        self.assertEqual(value['hook_producer'],producer and dict(path=producer,sha256=hashlib.sha256((Path(path).parent/producer).read_bytes()).hexdigest()))
+        self.assertEqual(value['system'],game['launcher'].get('system',{}))
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'title.json';p.write_text(json.dumps(value),encoding='utf-8')
             self.assertEqual(load(p,value['target']),value)
@@ -38,6 +40,17 @@ class TitleTests(unittest.TestCase):
         with self.assertRaises(ValueError):load(target='unregistered-title')
         value=copy.deepcopy(XMB);value['input']['sha256']='a'*64
         with self.assertRaises(ValueError):validate(value)
+    def test_system_defaults_are_declared_values_for_new_profiles_only(self):
+        from pspllr_launcher import system_defaults
+        value=dict(copy.deepcopy(XMB),target='game',save_namespace='game',boot_target='image',
+                   input=dict(format='iso',byte_size=1,sha256='a'*64),system=dict(language='ja',confirm_button='circle'))
+        self.assertEqual(validate(value)['system'],dict(language='ja',confirm_button='circle'))
+        for bad in (None,dict(language='jp'),dict(language=0),dict(nickname='x')):
+            with self.assertRaises(ValueError):validate(dict(value,system=bad))
+        text='[SystemParam]\nPSPModel=0\n'
+        self.assertEqual(system_defaults(text,{}),text)
+        self.assertEqual(system_defaults(text,value['system']),text+'GameLanguage=0\nButtonPreference=0\n')
+
     def test_original_image_whole_file_size_digest_and_mutation(self):
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'owned.iso';raw=b'authored original input';p.write_bytes(raw)

@@ -376,6 +376,16 @@ AudioPesResult AtracPrivatePesParser::finish() {
   return result(AudioPesStatus::finished);
 }
 
+std::size_t AtracPrivatePesParser::discard_partial() {
+  const std::size_t bytes = pending_bytes();
+  drop_input(input_.size());
+  audio_buffer_offset_ += audio_buffer_.size();
+  audio_buffer_.clear();
+  audio_sources_.Clear();
+  pts_by_offset_.clear();
+  return bytes;
+}
+
 bool AtracPrivatePesParser::oldest_source(std::uint64_t &position) const {
  const std::uint64_t frontier=input_origin_+input_.size();position=frontier;
  if(!source_valid_ || !audio_sources_.Matches(audio_buffer_.size()) ||

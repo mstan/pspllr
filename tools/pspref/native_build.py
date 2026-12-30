@@ -19,6 +19,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+if sys.version_info < (3, 11): sys.exit('PSPLLR needs Python 3.11 or newer; ' + sys.executable + ' is ' + sys.version.split()[0])
 import tomllib
 import time
 import zipfile
@@ -62,10 +63,60 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def shared_root():
+    """One folder for all build caches and worktrees of this machine: the pinned
+    donor, FFmpeg, other downloads and compiled objects, each stored by content.
+    PSPLLR_SHARED_CACHE names it (--shared-cache sets that); otherwise it is in
+    the user's own cache directory. No drive is ever guessed."""
+    return Path(os.environ.get('PSPLLR_SHARED_CACHE') or Path.home()/'.cache/pspllr').resolve()
+
+
+WINDOWS_PATH=259    # characters in a whole path, for the compiler and for a Windows without long paths
+LONGEST_OUTPUT=119  # below the output folder: a notice of OpenXR-SDK
+
+
+def too_long(cache,shared,output,preset):
+    """What to tell the user when a build folder leaves no room for the names below it, or ''."""
+    from native_source import LONGEST_NAME
+    from upstream_source import RUNTIME_REVISION
+    for option,folder,below in (
+            ('-SharedCache (or PSPLLR_SHARED_CACHE)',shared,len('/upstream-exports/'+RUNTIME_REVISION+'/')+LONGEST_NAME),
+            ('-Cache (or PSPLLR_BUILD_CACHE)',cache,len('/engine/'+preset+'/Source/runtime/')+LONGEST_NAME),
+            ('-Output',output,1+LONGEST_OUTPUT)):
+        most=WINDOWS_PATH-below
+        if len(str(folder))>most:
+            return (f'This folder is too long for Windows: {folder}\n'
+                f'It has {len(str(folder))} characters and at most {most} fit: Windows allows {WINDOWS_PATH} for a whole path, '
+                f'and the files below it need the rest.\nName a shorter folder with {option}.')
+    return ''
+
+
+def donor_source():
+    """The pristine donor export; its checkout is needed only to make it, once per revision."""
+    from native_source import export
+    from upstream_source import checkout, RUNTIME_REVISION
+    shared=shared_root();shared.mkdir(parents=True,exist_ok=True)
+    ready=shared/'upstream-exports'/RUNTIME_REVISION
+    if (ready/'pspllr-export.json').is_file():return ready
+    with cache_lock(shared,'shared.lock'):
+        return export(checkout(shared/'upstream/ppsspp'),shared,RUNTIME_REVISION)
+
+
+def compiler_cache(work):
+    """ccache settings with which any build folder reuses the objects of any other.
+
+    Paths below the build's own folder become relative, and the prefix maps stay
+    out of the key: they map every machine path to a constant, so they name the
+    folder but cannot change the object."""
+    return dict(CCACHE_BASEDIR=work.as_posix(),CCACHE_IGNOREOPTIONS='-ffile-prefix-map=*',
+        CCACHE_DIR=os.environ.get('CCACHE_DIR',str(shared_root()/'objects')),
+        CCACHE_MAXSIZE=os.environ.get('CCACHE_MAXSIZE','20G'))
+
+
 @contextmanager
-def cache_lock(cache):
+def cache_lock(cache,name='build.lock'):
     """Keep consumer source swaps and builds in one shared cache serial."""
-    with (cache/'build.lock').open('a+b') as stream:
+    with (cache/name).open('a+b') as stream:
         if os.name=='nt':
             import msvcrt
             stream.seek(0,2)
@@ -156,8 +207,8 @@ def main():
     p.add_argument('--title',type=Path,help='Game-owned game.toml; omit for PSP Menu')
     p.add_argument('--image',type=Path,help='Original external ISO, read-only')
     p.add_argument('--nand',type=Path,help='Original player NAND/firmware directory, read-only')
-    default_cache='G:/Caches/pspllr' if os.name=='nt' and Path('G:/').is_dir() else Path.home()/'.cache/pspllr'
-    p.add_argument('--cache',type=Path,default=Path(os.environ.get('PSPLLR_BUILD_CACHE',default_cache)))
+    p.add_argument('--cache',type=Path,help='Folder for this source tree and its build (PSPLLR_BUILD_CACHE; default: the shared cache)')
+    p.add_argument('--shared-cache',type=Path,help='Folder for what all builds have in common: donor, FFmpeg, downloads, compiled objects (PSPLLR_SHARED_CACHE; default: ~/.cache/pspllr)')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
@@ -187,10 +238,16 @@ def main():
     if args.title:args.title=args.title.resolve()
     if args.image:args.image=args.image.resolve()
     if args.nand:args.nand=args.nand.resolve()
-    cache=args.cache.resolve();cache.mkdir(parents=True,exist_ok=True)
+    if args.shared_cache:os.environ['PSPLLR_SHARED_CACHE']=str(args.shared_cache.resolve())
+    shared=shared_root()
+    print('Shared build cache:',shared,'' if (shared/'upstream-exports').is_dir() else '(new: the first build downloads the sources and compiles everything)',flush=True)
+    cache=Path(args.cache or os.environ.get('PSPLLR_BUILD_CACHE') or shared).resolve()
+    if os.name=='nt' and args.build!='lle':
+        problem=too_long(cache,shared,args.output.resolve(),args.build+('' if args.profile=='quick' else '-'+args.profile))
+        if problem:sys.exit(problem)
+    cache.mkdir(parents=True,exist_ok=True)
     temporary=cache/'tmp';temporary.mkdir(exist_ok=True)
     os.environ.update(TEMP=str(temporary),TMP=str(temporary))
-    os.environ.setdefault('CCACHE_DIR',str(cache/'objects'))
     (cache/'logs').mkdir(exist_ok=True)
     os.environ['PSPLLR_BUILD_LOG']=str(cache/'logs'/'build.log')
     started=time.perf_counter();started_utc=datetime.now(timezone.utc).isoformat();success=False
@@ -202,6 +259,15 @@ def main():
         receipt=dict(schema='pspllr.build-timings.v1',started_utc=started_utc,
             seconds=time.perf_counter()-started,success=success,phases=PHASE_TIMINGS)
         (output/'build-timings.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+
+
+def title_commit(title):
+    """The title's commit; None for the menu or a title repository without commits."""
+    if not title:return None
+    result=subprocess.run(['git','-C',str(title.parent),'rev-parse','--verify','--quiet','HEAD^{commit}'],
+        capture_output=True,text=True)
+    if result.returncode not in (0,1):raise ValueError('Cannot read the title repository: '+result.stderr.strip())
+    return result.stdout.strip() or None
 
 
 def windows_icon_resource(cache,icon):
@@ -242,7 +308,7 @@ def build(args,cache):
         stage_imports([output/('psp-runtime-lle'+suffix)],args.toolchain)
         return
     from pspllr_title import load, admit_image, source_file
-    from upstream_source import checkout, RUNTIME_REVISION
+    from upstream_source import RUNTIME_REVISION
     from native_source import materialize
     from guest_generate import generate
     from pspllr_mods import catalog, title_toggles
@@ -250,6 +316,8 @@ def build(args,cache):
     # IDs are restricted to tokens by pspllr_title. Compile the allowlist and
     # defaults so direct launches and older selections use the same settings.
     toggles=title_toggles(descriptor)
+    from pspllr_wide_scene import load as load_wide_scene, rules_header
+    scene=load_wide_scene(args.title) if args.title else None
     toggle_entries=','.join('{' + json.dumps(k) + ',' + json.dumps(v) + '}' for k,v in toggles.items())
     supersampling_supported=any(feature['id']=='psp.rendering.supersampling'
         for feature in catalog(descriptor['target'],descriptor)['features'])
@@ -267,13 +335,18 @@ def build(args,cache):
         if not args.nand:raise ValueError('Supply the player NAND directory with --nand (PowerShell: -Nand)')
         phase('input admission',admit_image,args.nand/'flash0/vsh/module/vshmain.prx',descriptor)
         coverage=HERE/'coverage/psp-menu.json'
-    upstream=phase('upstream checkout',checkout,cache/'upstream/ppsspp')
+    shared=shared_root()
+    upstream=phase('donor source',donor_source)
     generated,headers,generation=phase('input extraction and guest generation',generate,ENGINE,upstream,cache,args.toolchain,args.jobs,coverage,
         title=args.title,image=args.image,nand=args.nand)
     from pspllr_plans import emit_recipes
     plan_directory=phase('mod plan generation',emit_recipes,args.title,generation,cache,descriptor)
+    from pspllr_localization import emit as emit_languages
+    language_directory=phase('language packs',emit_languages,args.title,args.image,cache,descriptor)
     # Identity contains source contents and commits, never build-machine paths.
-    fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+args.profile+sha(generated)).encode())
+    # The debug server is compiled into every build except a player package.
+    purpose='player' if args.package else 'developer'
+    fingerprint=hashlib.sha256((RUNTIME_REVISION+args.build+args.profile+purpose+sha(generated)).encode())
     compiler_identity={}
     for language,name in (('c','gcc'),('cxx','g++')):
         compiler=tool(name,args.toolchain)
@@ -303,31 +376,22 @@ def build(args,cache):
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
-    runtime=phase('host export and patches',materialize,ENGINE,upstream,cache,work,game=bool(args.title),visual_remix=args.visual_remix)
+    runtime=phase('host source',materialize,ENGINE,upstream,shared,work,game=bool(args.title),visual_remix=args.visual_remix,
+        headers={**headers,'Core/PspllrWideRules.h':rules_header(scene)} if scene else headers)
     # Bounded translation units: no compiler process holds the whole program.
     import aot_units
-    phase('native unit split',aot_units.install,generated.read_bytes(),runtime)
-    header_marker=work/'title-headers.json'
-    previous=json.loads(header_marker.read_text()) if header_marker.is_file() else []
-    for relative in set(previous)-set(headers):
-        target=runtime/relative
-        if not target.resolve().is_relative_to(runtime.resolve()):raise ValueError('Unsafe old title header')
-        target.unlink(missing_ok=True)
-    for relative,data in headers.items():
-        target=runtime/relative
-        if target.is_absolute() and not target.resolve().is_relative_to(runtime.resolve()):raise ValueError('Unsafe title header')
-        if not target.is_file() or target.read_bytes()!=data:
-            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
-    header_marker.write_text(json.dumps(sorted(headers))+'\n')
-    from native_source import install_owned_sources
-    install_owned_sources(ENGINE,runtime,game=bool(args.title))
-    ffmpeg=phase('FFmpeg',quick_ffmpeg,work/'Source',cache,args.toolchain,args.jobs,args.profile) if os.name=='nt' else None
+    phase('native unit split',aot_units.install_file,generated,runtime,work/'native-units.json')
+    def dependencies():
+        with cache_lock(shared,'shared.lock'):return quick_ffmpeg(work/'Source',shared,args.toolchain,args.jobs,args.profile)
+    ffmpeg=phase('FFmpeg',dependencies) if os.name=='nt' else None
     build=work/'build';cmake=tool('cmake',args.toolchain)
-    flags=optimization+' -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source'
-    flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
+    # ccache names sources relative to the build folder, so map that spelling too. On Windows it
+    # writes backslashes; without a leading slash the donor still finds a file's own name in it.
+    flags=optimization+' -ffile-prefix-map='+runtime.parent.as_posix()+'=/pspllr-source -ffile-prefix-map=../Source=pspllr-source'
+    flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache -ffile-prefix-map='+shared.as_posix()+'=/pspllr-cache'
     flags+=' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
-    env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'])
+    env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(work))
     icon_rc=windows_icon_resource(cache,icon)
     phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
         '-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
@@ -338,6 +402,8 @@ def build(args,cache):
         '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain)),
         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
+        # Two donor libraries would put a second ccache in front of this one.
+        '-DUSE_CCACHE=OFF','-DCCACHE_FOUND=OFF',
         '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
         *(['-DFFMPEG_DIR='+str(ffmpeg)] if ffmpeg else []),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
         '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
@@ -345,6 +411,7 @@ def build(args,cache):
         '-DPSPLLR_BUILD_PROFILE='+args.profile,'-DPSPLLR_OPTIMIZATION='+('-O2' if args.profile=='release' else '-Og'),
         '-DPSPLLR_UPSTREAM_REVISION='+RUNTIME_REVISION,
         '-DPSPLLR_INPUT_SHA256='+descriptor['input']['sha256'],
+        '-DPSPLLR_REVIEW='+('OFF' if purpose=='player' else 'ON'),
         '-DPSPLLR_STOP_ON_MISS='+('1' if args.build=='qa-stop-on-miss' else '0'),
         '-DPSPLLR_HAS_TITLE_HOOKS='+('1' if headers else '0'),
         '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
@@ -357,14 +424,14 @@ def build(args,cache):
     phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
-        profile=args.profile,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
-        title_commit=(subprocess.check_output(['git','-C',str(args.title.parent),'rev-parse','HEAD'],text=True).strip() if args.title else None),
+        profile=args.profile,purpose=purpose,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
+        title_commit=title_commit(args.title),
         guest_source_sha256=sha(generated),cache_key=key,generation={k:v for k,v in json.loads(generation.read_text()).items() if k!='input_record'},
         supersampling_supported=supersampling_supported,visual_remix=remix)
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,profile=args.profile,icon_rc=icon_rc)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}

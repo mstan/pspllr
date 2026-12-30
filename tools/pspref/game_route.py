@@ -62,18 +62,22 @@ def input_schedule(script, last_checkpoint):
     return states
 
 
+# A route always states its own finite limits; this only rejects typing errors.
+LONGEST_ROUTE_SECONDS = 24 * 60 * 60
+
+
 def route_limits(checkpoint_text, wall_seconds):
-    """Bound longer active routes while rejecting invalid or unbounded jobs."""
+    """Accept any stated finite length while rejecting invalid or unbounded jobs."""
     checkpoints = [float(v) for v in checkpoint_text.split(',')]
     if (not checkpoints or not all(math.isfinite(v) for v in checkpoints) or
             checkpoints != sorted(set(checkpoints)) or
-            not 0 < checkpoints[0] <= checkpoints[-1] <= 660):
-        raise ValueError('Use increasing checkpoints within 660 guest seconds')
+            not 0 < checkpoints[0] <= checkpoints[-1] <= LONGEST_ROUTE_SECONDS):
+        raise ValueError('Use increasing checkpoints within 24 guest hours')
     if (round(checkpoints[0] * 1000000) <= 0 or
             len({round(t * 1000000) for t in checkpoints}) != len(checkpoints)):
         raise ValueError('Checkpoints require distinct positive guest microseconds')
-    if not 30 <= wall_seconds <= 1800:
-        raise ValueError('Use a wall limit between 30 and 1800 seconds')
+    if not 30 <= wall_seconds <= LONGEST_ROUTE_SECONDS:
+        raise ValueError('Use a wall limit between 30 seconds and 24 hours')
     return checkpoints
 
 

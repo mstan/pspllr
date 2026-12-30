@@ -178,32 +178,44 @@ class RemixExportTests(unittest.TestCase):
     def exported(self):
         return sorted(path.relative_to(self.runtime).as_posix() for path in self.runtime.rglob('*') if path.is_file())
 
+    def stage(self, enabled, previous):
+        """What the build does with the adapter's files: install the set, drop what left it."""
+        import native_source
+        sources = native_source.visual_remix_files(ENGINE) if enabled else {}
+        files = {name: path.read_bytes() for name, path in sources.items()}
+        native_source.install_files(self.runtime / 'donor', self.runtime / 'tree', files, previous)
+        return dict(files=sorted(files))
+
     def test_export_follows_the_option(self):
         import native_source
-        native_source.install_visual_remix(ENGINE, self.runtime, False)
-        self.assertEqual(self.exported(), [])
-        native_source.install_visual_remix(ENGINE, self.runtime, True)
-        expected = sorted(list(native_source.REMIX_OWNED_FILES) +
-                          ['ext/recomp-remix-api/' + name for name in native_source.REMIX_API_FILES])
+        tree = self.runtime / 'tree'
+        tree.mkdir()
+        (self.runtime / 'donor').mkdir()
+        marker = self.stage(True, dict(files=[]))
+        expected = sorted(['tree/' + name for name in native_source.REMIX_OWNED_FILES] +
+                          ['tree/ext/recomp-remix-api/' + name for name in native_source.REMIX_API_FILES])
         self.assertEqual(self.exported(), expected)
         for name in native_source.REMIX_API_FILES:
-            self.assertEqual((self.runtime / 'ext/recomp-remix-api' / name).read_bytes(),
+            self.assertEqual((tree / 'ext/recomp-remix-api' / name).read_bytes(),
                              (ENGINE / 'external/recomp-remix-api' / name).read_bytes())
         # Turned off again: a tree prepared earlier keeps none of it.
-        native_source.install_visual_remix(ENGINE, self.runtime, False)
+        self.stage(False, marker)
         self.assertEqual(self.exported(), [])
+
+    def test_player_sources_carry_the_adapter_only_when_asked(self):
+        import inspect, native_source
+        self.assertIs(inspect.signature(native_source.materialize).parameters['visual_remix'].default, False)
+        self.assertIs(inspect.signature(native_source.owned_files).parameters['visual_remix'].default, False)
 
     def test_missing_submodule_names_the_command(self):
         import native_source
-        engine = self.runtime / 'engine'
-        engine.mkdir()
         with self.assertRaisesRegex(ValueError, 'git submodule update --init external/recomp-remix-api'):
-            native_source.install_visual_remix(engine, self.runtime / 'runtime', True)
-        # Without the option the submodule is not needed at all.
-        native_source.install_visual_remix(engine, self.runtime / 'runtime', False)
+            native_source.visual_remix_files(self.runtime)
 
     def test_patch_series_ends_with_the_adapter_hooks(self):
-        patch = (ENGINE / 'tools/pspref/runtime/patches/0005-visual-remix.patch').read_text(encoding='utf-8')
+        import native_source
+        self.assertEqual(native_source.PATCHES[-1], '0021-visual-remix.patch')
+        patch = (ENGINE / 'tools/pspref/runtime/patches/0021-visual-remix.patch').read_text(encoding='utf-8')
         added = [line[1:] for line in patch.splitlines() if line.startswith('+') and not line.startswith('+++')]
         # Every added C++ line sits inside the option's guard.
         depth, unguarded = 0, []

@@ -1,9 +1,9 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1872,3 +1872,19 @@ endif()
- add_subdirectory(ext/recomp-mod-core)
- target_sources(Core PRIVATE Core/PspllrModPlan.cpp)
+@@ -1887,3 +1887,19 @@ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp
+ 	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
  target_link_libraries(Core recomp-mod-core::core)
+ target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp)
 +
 +# Optional Visual Remix presentation adapter. Off unless the engine build asks
 +# for it; then it stays inert until a player enables a package that names the
@@ -33,7 +33,7 @@
  #include "Core/ConfigValues.h"
  #include "Core/Core.h"
  #include "Core/CoreParameter.h"
-@@ -51,6 +55,10 @@ FramebufferManagerCommon::FramebufferManagerCommon(Draw::DrawContext *draw)
+@@ -52,6 +56,10 @@ FramebufferManagerCommon::FramebufferManagerCommon(Draw::DrawContext *draw)
  }
  
  FramebufferManagerCommon::~FramebufferManagerCommon() {
@@ -44,21 +44,22 @@
  	DeviceLost();
  
  	DecimateFBOs();
-@@ -1948,6 +1956,25 @@ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutCon
- 		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
- 		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
- 		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
+@@ -1958,6 +1966,26 @@ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutCon
+ 			u0 = v0 = 0.0f;
+ 			u1 = v1 = 1.0f;
+ 		}
 +#if PSPLLR_ENABLE_VISUAL_REMIX
 +		// Optional Visual Remix, ahead of the post shaders: one null check
-+		// unless a player enabled a remix package. Only the finished picture
-+		// is read; the framebuffer and guest memory stay as they are.
++		// unless a player enabled a remix package. Only the visible part of the
++		// picture about to be shown is read; the framebuffer and guest memory
++		// stay as they are.
 +		if (PspllrRemix::Active()) {
-+			const int remixX = (int)offsetX * actualWidth / vfb->bufferWidth;
-+			const int remixY = (int)offsetY * actualHeight / vfb->bufferHeight;
-+			const int remixW = 480 * actualWidth / vfb->bufferWidth;
-+			const int remixH = 272 * actualHeight / vfb->bufferHeight;
++			const int remixX = (int)(u0 * actualWidth + 0.5f);
++			const int remixY = (int)(v0 * actualHeight + 0.5f);
++			const int remixW = (int)((u1 - u0) * actualWidth + 0.5f);
++			const int remixH = (int)((v1 - v0) * actualHeight + 0.5f);
 +			int remixedW = 0, remixedH = 0;
-+			Draw::Texture *remixed = PspllrRemixHost::Source(draw_, vfb->fbo, remixX, remixY, remixW, remixH, &remixedW, &remixedH);
++			Draw::Texture *remixed = PspllrRemixHost::Source(draw_, source, remixX, remixY, remixW, remixH, &remixedW, &remixedH);
 +			if (remixed) {
 +				presentation_->SourceTexture(remixed, remixedW, remixedH);
 +				remixed->Release();
@@ -67,6 +68,6 @@
 +			}
 +		}
 +#endif
- 		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
+ 		presentation_->SourceFramebuffer(source, actualWidth, actualHeight);
  		presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, u0, v0, u1, v1);
  	}

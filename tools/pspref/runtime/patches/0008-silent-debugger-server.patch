@@ -1,0 +1,14 @@
+--- a/Core/WebServer.cpp
++++ b/Core/WebServer.cpp
+@@ -828,6 +828,11 @@
+ 
+ // Called from the server thread.
+ static void StartRegisterServer(int port) {
++	// The announcement sends this machine's local address to an outside host, so that another
++	// device can find the discs shared here. A debugger session shares none and stays silent.
++	if (!(serverFlags & WebServerFlags::DISCS)) {
++		return;
++	}
+ 	if (registerRunning) {
+ 		// The previous attempt is still stuck. Try again next time.
+ 		return;

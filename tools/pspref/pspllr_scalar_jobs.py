@@ -22,7 +22,7 @@ static bool ScalarJobReady(MIPSState *mips, IRBlockState &block, bool checks,
     // Exact original code, in main ordinary RAM. No source writes, memory
     // operations, traps, callbacks or control boundaries occur inside a job.
     const u32 physical = pc & 0x3fffffffu;
-    if (mips->space->edramSize != 0 || (pc & 3) || count < 6 || count > 16 ||
+    if ((pc & 3) || count < 6 || count > 16 ||
             physical < 0x08000000u || physical > 0x0a000000u - count * 4)
         return false;
 #ifndef COMMON_BIG_ENDIAN

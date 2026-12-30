@@ -49,12 +49,25 @@ shipped in releases. Players supply their own original images.
 ## Building
 
 Game repositories build through this engine; see their READMEs for the exact
-command. In short, with Python 3.11+, Git, and MSYS2 (MinGW x64 GCC, CMake,
-Ninja, ccache, SDL2):
+command. In short, with Python 3.11 or newer from python.org (`-Python <path>`
+names one that is not on PATH), Git, and MSYS2 (make, diffutils, and MinGW x64
+GCC, CMake, Ninja, ccache, SDL2, GLEW, libpng):
 
 ```powershell
 ./build.ps1 -Title path/to/game.toml -Image D:/Games/original.iso -Output ./build/app
 ```
+
+Builds share what they have in common in one folder, `~/.cache/pspllr` unless
+`-SharedCache` or `PSPLLR_SHARED_CACHE` names another: the pinned donor, FFmpeg,
+and every compiled object (ccache). Two builds can run at the same time
+when each has its own `-Cache` folder for its source tree and build tree; a new
+checkout then compiles only what no other build compiled before. Keep the
+`-Cache` folder between builds: only files whose content changes are written.
+
+On Windows a whole path may have 259 characters, and the longest file names below
+these folders need most of them. The shared folder may have up to 80 characters,
+`-Cache` up to 100 and `-Output` up to 139. The build stops at once, and says
+which folder is too long, when one is longer.
 
 Developer documentation is in [docs/](docs/), starting with
 [TOOLKIT.md](docs/TOOLKIT.md). The implementation queue is [PLAN.md](PLAN.md).

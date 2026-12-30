@@ -2,3 +2,5 @@
 // Version of the pinned runtime export; upstream's generator honors this lock.
 const char *PPSSPP_GIT_VERSION = "@PSPLLR_UPSTREAM_SHORT@";
 #define PPSSPP_GIT_VERSION_NO_UPDATE 1
+extern const char PspllrBuildId[];
+const char PspllrBuildId[] = "@PSPLLR_BUILD_ID@";

@@ -59,7 +59,7 @@ def stage_imports(binaries,toolchain):
 
 
 def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
-    from native_build import run,tool,profile_settings
+    from native_build import run,tool,profile_settings,compiler_cache
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
     git=shutil.which('git')
@@ -109,10 +109,11 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     selected.write_text(name+'\n')
     cmake=tool('cmake',toolchain)
     configuration,optimization=profile_settings(profile)
-    flags=optimization+' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
+    # ccache names sources relative to the build folder, so map that spelling too.
+    flags=optimization+' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache -ffile-prefix-map=../=pspllr-cache/ui/'
     flags+=' -ffile-prefix-map='+engine.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+toolchain.as_posix()+'=/mingw'
-    env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'])
+    env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(ui_root))
     run([cmake,'-S',host,'-B',build,'-G','Ninja',
          '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
          '-DPSPLLR_ENGINE_ROOT='+str(engine),
@@ -120,6 +121,8 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
          '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
          '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
+         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),
+         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),
          '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
@@ -130,7 +133,7 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,profile='quick',icon_rc=''):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc=''):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
@@ -147,9 +150,8 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     for directory in ('assets','third_party'):
         if (build/directory).is_dir():shutil.copytree(build/directory,output/directory,dirs_exist_ok=True,copy_function=copy_file)
     notices=output/'notices';notices.mkdir(exist_ok=True)
-    for path in Path(runtime_source).rglob('*'):
-        if path.is_file() and (path.name.upper().startswith(('LICENSE','COPYING','NOTICE')) or path.name=='copyright'):
-            copy_file(path,notices/'runtime'/path.relative_to(runtime_source))
+    for name in json.loads((Path(runtime_source).parents[1]/'notices.json').read_text()):
+        copy_file(Path(runtime_source)/name,notices/'runtime'/name)
     copy_file(engine/'tools/pspref/runtime/README.md',notices/'PSPLLR-SOURCE-PROVENANCE.md')
     copy_file(engine/'tools/pspref/third_party/allegrex-compiler/LICENSE',notices/'allegrex-compiler/LICENSE')
     for core in ('recomp-persistence-core','recomp-diagnostics-core','recomp-mod-core','recomp-input-core',
@@ -163,21 +165,28 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
     stage_imports([output/launcher_name,native/('PSPLLR'+suffix)],toolchain)
     host=output/'tools/pspref'
-    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_mods.py','pspllr_plans.py','pspllr_inputs.py','mods/catalog.json'):
+    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','pspllr_inputs.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
     # The bridge admits UMD images through the shared image core's Python reader.
     from image_source import FILES as IMAGE_READER
     for relative in IMAGE_READER:
         copy_file(engine/'external/recomp-image-core/python'/relative,host/relative)
     if plan_directory:shutil.copytree(plan_directory,output/'mods/plans',dirs_exist_ok=True,copy_function=copy_file)
+    shutil.rmtree(output/'mods/localization',ignore_errors=True) # a language that was taken out must not stay
+    if language_directory:
+        shutil.copytree(language_directory,output/'mods/localization',ignore=shutil.ignore_patterns('notices'),copy_function=copy_file)
+        if (Path(language_directory)/'notices').is_dir():shutil.copytree(Path(language_directory)/'notices',notices/'localization',dirs_exist_ok=True,copy_function=copy_file)
     if title and descriptor.get('cover'):
         copy_file(Path(title).parent/descriptor['cover']['path'],output/'assets/img/boxart.jpg')
         copy_file(Path(title).parent/descriptor['cover']['notice_path'],output/'assets/img/BOXART-NOTICE.md')
+    if title:player_readme(title,output)
     (output/'title.json').write_text(json.dumps(descriptor,indent=2)+'\n',encoding='utf-8')
     (output/'launcher-target.txt').write_text(descriptor['target']+'\n',encoding='utf-8')
     if os.name=='nt':
-        archive=cache/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
+        from native_build import shared_root
+        archive=shared_root()/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
         if not archive.is_file():
+            archive.parent.mkdir(parents=True,exist_ok=True)
             urllib.request.urlretrieve(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',archive)
         if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
         if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
@@ -190,6 +199,17 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
         if (output/name).is_dir():shutil.copytree(output/name,licenses/name,dirs_exist_ok=True,copy_function=copy_file)
     if (output/'python/LICENSE.txt').is_file():copy_file(output/'python/LICENSE.txt',licenses/'python/LICENSE.txt')
     return output/launcher_name
+
+
+def player_readme(title,output):
+    """What a title tells its players, beside the executable: [release] player_readme in game.toml."""
+    import tomllib
+    title=Path(title);name=tomllib.loads(title.read_text(encoding='utf-8')).get('release',{}).get('player_readme')
+    if name is None:return None
+    source=(title.parent/name).resolve() if type(name) is str else None
+    if not source or not source.is_relative_to(title.parent.resolve()) or source.suffix!='.txt' or not source.is_file():
+        raise ValueError('A player readme is a text file inside the title')
+    return copy_file(source,Path(output)/'README.txt')
 
 
 def _default_commit(repository):
@@ -257,6 +277,9 @@ def package(archive,output,runtime_build,engine,title,cache):
     record=json.loads((output/'build.json').read_text(encoding='utf-8'))
     if record.get('profile')!='release' or record.get('preset')!='native':
         raise ValueError('Refusing to package a quick or QA build')
+    if (record.get('purpose')!='player' or
+            not re.search(r'^PSPLLR_REVIEW:BOOL=OFF$',(Path(runtime_build)/'CMakeCache.txt').read_text(encoding='utf-8'),re.M)):
+        raise ValueError('Refusing to package a developer build: it contains the debug server')
     trees=[Path(runtime_build),Path(cache)/'ui/build-host-release']
     for tree in trees:
         contents=(tree/'CMakeCache.txt').read_text(encoding='utf-8')

@@ -8,10 +8,13 @@ from pathlib import Path
 import hashlib
 import re
 
-REVISION = '7ffe0fb430004d3e25e84440cc2198543b3842cf'
+REVISION = 'd68c0783fa2b0c262ef36323b6abb54ce6417211'
 PREFIX = 'ext/recomp-diagnostics-core/'
 FILES = ('include/recomp_diagnostics/opaque_writer.hpp', 'src/opaque_writer.cpp',
          'LICENSE', 'LICENSE-SCOPE.md', 'PROVENANCE.md')
+# The loopback listener of developer builds. headless/PspllrDebugServer.cpp compiles the .cpp.
+REVIEW_FILES = ('include/diagnostics_server.h', 'include/recomp_diagnostics/review_server.h',
+                'src/diagnostics_server.c', 'src/debug_stream.h', 'src/review_server.cpp', 'LICENSES/vbrecomp.txt')
 
 
 def apply(files, root, core=None):

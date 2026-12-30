@@ -1,0 +1,218 @@
+--- a/GPU/Common/DrawEngineCommon.cpp
++++ b/GPU/Common/DrawEngineCommon.cpp
+@@ -29,6 +29,7 @@
+ #include "Core/System.h"
+ #include "Core/Config.h"
+ #include "Core/PspllrTitleHooks.h"
++#include "Core/PspllrWideScene.h"
+ #include "GPU/GPUCommon.h"
+ #include "GPU/Common/DrawEngineCommon.h"
+ #include "GPU/GPUStateSIMDUtil.h"
+@@ -36,6 +37,7 @@
+ #include "GPU/Common/DepthRaster.h"
+ #include "GPU/Common/ShaderId.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
++#include "GPU/Common/VertexReader.h"
+ #include "GPU/Common/SoftwareTransformCommon.h"
+ #include "GPU/ge_constants.h"
+ #include "GPU/GPUState.h"
+@@ -1055,10 +1057,54 @@
+ 	decodeVertsCounter_ = i;
+ }
+ 
++// Notices the title's wide 3D, and where the 2D drawn over it belongs. State changes flush, so the
++// current state is that of the whole batch, but the batch can hold many of the title's draws.
++void DrawEngineCommon::PspllrNoticeWideScene(int first) {
++	if (!dec_->throughmode) {
++		PspllrWideScene::NoticeProjection(gstate.projMatrix);
++		return;
++	}
++	PspllrWideScene::BeginBatch(numDecodedVerts_, first == 0);
++	PspllrWideScene::DrawState state;
++	state.clears = gstate.isModeClear();
++	state.clearsColor = state.clears && gstate.isClearModeColorMask();
++	state.allVisible = gstate.getScissorX1() <= 0 && gstate.getScissorY1() <= 0 && gstate.getScissorX2() >= 479 && gstate.getScissorY2() >= 271;
++	if (!state.clears && gstate.isTextureMapEnabled()) {
++		state.texture = gstate.texsize[0] & 0xf0f;
++		state.textureAddress = gstate.getTextureAddress(0);
++	}
++	VertexReader reader(decoded_, dec_->GetDecVtxFmt(), dec_->VertexType());
++	const bool hasUV = reader.hasUV();
++	auto read = [&](int vertex, float &x, float &y, float &u, float &v) {
++		float pos[3], uv[2]{};
++		reader.Goto(vertex);
++		reader.ReadPosThrough(pos);
++		if (hasUV) reader.ReadUV(uv);
++		x = pos[0]; y = pos[1]; u = uv[0]; v = uv[1];
++	};
++	for (int i = first; i < numDrawInds_; i++) {
++		const DeferredInds &di = drawInds_[i];
++		const int offset = drawVertexOffsets_[di.vertDecodeIndex] + di.offset;
++		PspllrWideScene::NoticeDraw([&](auto &&vertex) {
++			for (u32 n = 0; n < di.vertexCount; n++) {
++				switch (di.indexType) {
++				case GE_VTYPE_IDX_8BIT >> GE_VTYPE_IDX_SHIFT: vertex(offset + ((const u8 *)di.inds)[n]); break;
++				case GE_VTYPE_IDX_16BIT >> GE_VTYPE_IDX_SHIFT: vertex(offset + ((const u16_le *)di.inds)[n]); break;
++				case GE_VTYPE_IDX_32BIT >> GE_VTYPE_IDX_SHIFT: vertex(offset + (int)((const u32_le *)di.inds)[n]); break;
++				default: vertex(offset + (int)n); break;
++				}
++			}
++		}, read, state);
++	}
++}
++
+ int DrawEngineCommon::DecodeInds() {
+ 	// Note that this should be able to continue a partial decode - we don't necessarily start from zero here (although we do most of the time).
+ 
+ 	int i = decodeIndsCounter_;
++	if (PspllrWideScene::Active && PspllrMods::Get().widescreen) {
++		PspllrNoticeWideScene(i);
++	}
+ 	for (; i < numDrawInds_; i++) {
+ 		const DeferredInds &di = drawInds_[i];
+ 
+--- a/GPU/Common/DrawEngineCommon.h
++++ b/GPU/Common/DrawEngineCommon.h
+@@ -174,6 +174,7 @@
+ 
+ 	void DecodeVerts(const VertexDecoder *dec, u8 *dest);
+ 	int DecodeInds();
++	void PspllrNoticeWideScene(int first);
+ 
+ 	// How many vertices software transform turns a prim into, for the prims it expands to quads.
+ 	static int ExpandedVertexCount(GEPrimitiveType prim, int vertexCount) {
+--- a/GPU/Common/GPUStateUtils.cpp
++++ b/GPU/Common/GPUStateUtils.cpp
+@@ -23,6 +23,7 @@
+ #include "Core/ConfigValues.h"
+ #include "Core/System.h"
+ #include "Core/Config.h"
++#include "Core/PspllrWideScene.h"
+ #include "Core/Reporting.h"
+ 
+ #include "GPU/ge_constants.h"
+@@ -574,9 +575,15 @@
+ 			out.scissorW = 0;
+ 			out.scissorH = 0;
+ 		} else {
+-			out.scissorX = (scissorX1 + gstate_c.curRTOffsetX) * renderWidthFactor;
++			float left = (float)scissorX1, width = (float)scissorW;
++			if (PspllrWideScene::Active && PspllrMods::Get().widescreen && gstate.isModeThrough() && !gstate.isModeClear()) {
++				const double aspect = PspllrWideScene::CurrentAspect();
++				if (PspllrWideScene::Wider(aspect))
++					PspllrWideScene::PlaceScissor(left, width, (float)scissorY1, (float)scissorH, aspect);
++			}
++			out.scissorX = (left + gstate_c.curRTOffsetX) * renderWidthFactor;
+ 			out.scissorY = (scissorY1 + gstate_c.curRTOffsetY) * renderHeightFactor;
+-			out.scissorW = scissorW * renderWidthFactor;
++			out.scissorW = width * renderWidthFactor;
+ 			out.scissorH = scissorH * renderHeightFactor;
+ 		}
+ 		out.viewportX = 0.0f;
+--- a/GPU/Common/SoftwareTransformCommon.cpp
++++ b/GPU/Common/SoftwareTransformCommon.cpp
+@@ -33,6 +33,7 @@
+ #include "GPU/Common/SoftwareTransformCommon.h"
+ #include "GPU/Common/ShaderUniforms.h"
+ #include "GPU/Common/PspllrSpriteTexels.h"
++#include "Core/PspllrWideScene.h"
+ #include "GPU/Common/TransformCommon.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
+ #include "GPU/Common/VertexReader.h"
+@@ -43,7 +44,7 @@
+ static bool ExpandRectangles(int vertexCount, int &numDecodedVerts, int vertsSize, u16 *&inds, int indsSize, const TransformedVertex *transformed, TransformedVertex *transformedExpanded, int *drawIndexCount, bool throughmode, bool *pixelMappedExactly);
+ static bool ExpandLines(int vertexCount, int &numDecodedVerts, int vertsSize, u16 *&inds, int indsSize, const TransformedVertex *transformed, TransformedVertex *transformedExpanded, int *drawIndexCount, bool throughmode);
+ static bool ExpandPoints(int vertexCount, int &maxIndex, int vertsSize, u16 *&inds, int indsSize, const TransformedVertex *transformed, TransformedVertex *transformedExpanded, int *drawIndexCount, bool throughmode, float pointScale);
+-static SoftwareTransformAction ProjectClipAndExpand(SoftwareTransformParams &params, int prim, int vertexCount, u32 vertType, u16 *&inds, int indsSize, int numDecodedVerts, int vertsSize, SoftwareTransformResult *result);
++static SoftwareTransformAction ProjectClipAndExpand(SoftwareTransformParams &params, int prim, int vertexCount, u32 vertType, u16 *&inds, int indsSize, int numDecodedVerts, int vertsSize, SoftwareTransformResult *result, double wideAspect = 0.0);
+ 
+ // This is the software transform pipeline, which is necessary for supporting RECT
+ // primitives correctly without geometry shaders, and may be easier to use for
+@@ -148,7 +149,11 @@
+ 
+ 	TransformedVertex *transformed = params.transformed;
+ 	VertexReader reader(params.decoded, decVtxFormat, vertType);
++	double wideAspect = 0.0;
+ 	if (throughmode) {
++		// Set only while 2D is drawn over a wide 3D scene.
++		const uint8_t *wideAnchors = PspllrWideScene::Active && PspllrMods::Get().widescreen ? PspllrWideScene::TakeAnchors(numDecodedVerts, wideAspect) : nullptr;
++		if (!wideAnchors) wideAspect = 0.0;
+ 		const u32 materialAmbientRGBA = gstate.getMaterialAmbientRGBA();
+ 		const bool hasColor = reader.hasColor0();
+ 		const bool hasUV = reader.hasUV();
+@@ -185,7 +190,9 @@
+ 			}
+ 			vert.uv_w = 1.0f;
+ 
+-			// Ignore color1 and fog, never used in throughmode anyway.
++			// Ignore color1 and fog, never used in throughmode anyway. The fog carries the place of 2D
++			// in a wide scene until the end of the transform.
++			if (wideAnchors) vert.fog = wideAnchors[index];
+ 			// The w of uv is also never used (hardcoded to 1.0.)
+ 		}
+ 
+@@ -418,7 +425,7 @@
+ 		}
+ 	}
+ 
+-	return ProjectClipAndExpand(params, prim, vertexCount, vertType, inds, indsSize, numDecodedVerts, vertsSize, result);
++	return ProjectClipAndExpand(params, prim, vertexCount, vertType, inds, indsSize, numDecodedVerts, vertsSize, result, wideAspect);
+ }
+ 
+ // Modifies the vertices in-place. Applies viewport and projection.
+@@ -750,7 +757,7 @@
+ 	}
+ }
+ 
+-static SoftwareTransformAction ProjectClipAndExpand(SoftwareTransformParams &params, int prim, int vertexCount, u32 vertType, u16 *&inds, int indsSize, int numDecodedVerts, int vertsSize, SoftwareTransformResult *result) {
++static SoftwareTransformAction ProjectClipAndExpand(SoftwareTransformParams &params, int prim, int vertexCount, u32 vertType, u16 *&inds, int indsSize, int numDecodedVerts, int vertsSize, SoftwareTransformResult *result, double wideAspect) {
+ 	TransformedVertex *transformed = params.transformed;
+ 	TransformedVertex *transformedExpanded = params.transformedExpanded;
+ 	bool throughmode = (vertType & GE_VTYPE_THROUGH_MASK) != 0;
+@@ -1020,6 +1027,14 @@
+ 		}
+ 	}
+ 
++	if (wideAspect > 0.0) {
++		for (int i = 0; i < numDecodedVerts; i++) {
++			TransformedVertex &vert = result->drawBuffer[i];
++			vert.x = PspllrWideScene::Place(vert.x, (PspllrWideScene::Anchor)(int)vert.fog, wideAspect);
++			vert.fog = 0.0f;
++		}
++	}
++
+ 	result->drawIndexCount = drawIndexCount;
+ 	result->drawVertexCount = numDecodedVerts;
+ 	return SW_DRAW_INDEXED;
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -526,10 +526,21 @@
+ 
+ 
+ #include "GPU/Common/FramebufferManagerCommon.h"
++#include "Core/PspllrWideScene.h"
+ static void PspllrRecordImageSceneAspect(double aspect, bool fullScene) {
+     auto *manager = gpu ? gpu->GetFramebufferManagerCommon() : nullptr;
+     if (manager) manager->SetRenderSceneAspect(aspect, fullScene);
+ }
++static double PspllrRenderImageAspect() {
++    auto *manager = gpu ? gpu->GetFramebufferManagerCommon() : nullptr;
++    const auto *image = manager ? manager->GetCurrentRenderVFB() : nullptr;
++    return image ? image->pspllrSceneAspect : 480.0 / 272.0;
++}
++static double PspllrImageAspectAt(std::uint32_t address) {
++    auto *manager = gpu ? gpu->GetFramebufferManagerCommon() : nullptr;
++    const auto *image = manager ? manager->GetVFBAt(address) : nullptr;
++    return image ? image->pspllrSceneAspect : 480.0 / 272.0;
++}
+ static bool PspllrValidateRenderSize(GraphicsContext *graphicsContext, int width, int height, int &scale) {
+     auto *draw = graphicsContext ? graphicsContext->GetDrawContext() : nullptr;
+     if (!draw || !PspllrRenderQuality::ScaleFor(width, height, draw->GetDeviceCaps().maxTextureSize, scale)) {
+@@ -541,6 +552,7 @@
+ }
+ static bool PspllrApplyInitialQuality(GraphicsContext *graphicsContext, CoreParameter &core) {
+     PspllrMods::SetSceneAspectSink(&PspllrRecordImageSceneAspect);
++    PspllrWideScene::images = {&PspllrRenderImageAspect, &PspllrImageAspectAt};
+     int scale = 0;
+     if (!PspllrValidateRenderSize(graphicsContext, core.pixelWidth, core.pixelHeight, scale)) return false;
+     core.renderScaleFactor = scale;
