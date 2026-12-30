@@ -37,6 +37,11 @@ it is saved. One without memory (still opening, refused by the title's allocator
 fonts yet, or none any more, whatever count the title asked for; the donor wrote that and then
 refused it, and with it the whole state. Any other disagreement is still refused
 (`tools/pspref/font_state_test.py`).
+`0014-sprite-edges.patch` keeps 2D pictures to their own texels when they are rendered above the
+console's resolution. A sprite drawn texel for pixel reads nothing else on the console; larger, its
+outer half texel blended with whatever lies next to it in the texture, a line along every picture cut
+from an atlas. The rule is on the vertices (`GPU/Common/PspllrSpriteEdges.h`), so all backends show the
+same, and off at 1x (`tools/pspref/sprite_edges_test.py`).
 
 ## Debug server of developer builds
 
