@@ -48,10 +48,11 @@ void Step(MIPSState *mips,u32 pc,u32 word){using NativeXmbAot::observing;
 @@CALL@@
 }
 void Reset(bool enabled,bool observing,u32 pc,u32 initial){
+ if(!NativeXmbProfile::Allocate())throw std::runtime_error("profile storage");
  NativeXmbProfile::enabled=enabled;NativeXmbAot::observing=observing;
  NativeXmbProfile::total=NativeXmbProfile::outside=NativeXmbProfile::saturated=0;
  NativeXmbProfile::opCounts.fill(0);NativeXmbProfile::edges.clear();
- if(pc>=0x08000000u&&pc<0x0a000000u&&!(pc&3))NativeXmbProfile::pcCounts[(pc-0x08000000u)>>2]=initial;
+ if(pc>=0x08000000u&&pc<0x0a000000u&&!(pc&3))(*NativeXmbProfile::pcCounts)[(pc-0x08000000u)>>2]=initial;
  instructions=std::numeric_limits<u64>::max()-1;trace.clear();
 }
 '''
@@ -75,7 +76,7 @@ int main(){try{
    Require(a.me==b.me&&a.meReads==b.meReads&&a.r[1]==b.r[1],"ME/input effects mismatch");
    Require(Original::NativeXmbProfile::total==Candidate::NativeXmbProfile::total&&Original::NativeXmbProfile::outside==Candidate::NativeXmbProfile::outside&&Original::NativeXmbProfile::saturated==Candidate::NativeXmbProfile::saturated,"profile total/saturation mismatch");
    Require(Original::NativeXmbProfile::opCounts==Candidate::NativeXmbProfile::opCounts&&Original::NativeXmbProfile::edges==Candidate::NativeXmbProfile::edges,"op/edge profile mismatch");
-   if(pc>=0x08000000u&&pc<0x0a000000u&&!(pc&3))Require(Original::NativeXmbProfile::pcCounts[(pc-0x08000000u)>>2]==Candidate::NativeXmbProfile::pcCounts[(pc-0x08000000u)>>2],"PC profile mismatch");
+   if(pc>=0x08000000u&&pc<0x0a000000u&&!(pc&3))Require((*Original::NativeXmbProfile::pcCounts)[(pc-0x08000000u)>>2]==(*Candidate::NativeXmbProfile::pcCounts)[(pc-0x08000000u)>>2],"PC profile mismatch");
   }
   ++cases;
  }

@@ -3660,9 +3660,25 @@ void test_negative_mutations() {
                         "overlapping PT_LOAD ranges");
   }
   {
-    auto bytes = make_prx({{0x50U, 2U}});
+    auto bytes = make_prx({{0x7eU, 2U}});
     expect_format_error([&bytes] { static_cast<void>(PrxImage::parse(bytes)); },
-                        "relocation target section bounds");
+                        "relocation segment bounds");
+  }
+  {
+    // sh_info is not a destination bound: a word of the segment outside the
+    // named allocated section still relocates.
+    const auto image = PrxImage::parse(make_prx({{0x50U, 2U}}));
+    check(get32(image.load(0x08804000U).segments.front().bytes, 0x50U) == 0x08804000U,
+          "segment-bound relocation outside its named section was not applied");
+  }
+  {
+    // A relocation section for unallocated (debug) data never touches segments.
+    auto bytes = make_prx({{0U, 2U}});
+    put32(bytes, 0x200U + 80U + 28U, 3U);
+    const auto image = PrxImage::parse(std::move(bytes));
+    check(image.relocations().empty() &&
+              get32(image.load(0x08804000U).segments.front().bytes, 0U) == 0U,
+          "relocations of an unallocated section reached a loaded segment");
   }
   {
     auto bytes = make_prx({{0U, 2U}});

@@ -399,7 +399,8 @@ public:
  // state commands, not diagnostics: retain AU acquisition/discard and picture
  // delivery order, including a currently acquired but unsubmitted AU.
  enum class StateOp : u32 {Append,VideoAcquire,VideoSubmit,VideoDiscard,
-  AudioAcquire,AudioSubmit,AudioDiscard,Take,FlushTail,Stop,DrainDecoder};
+  AudioAcquire,AudioSubmit,AudioDiscard,Take,FlushTail,Stop,DrainDecoder,
+  Declare,EndSource};
  struct ReplayOp {StateOp kind;u32 a=0,b=0;};
  static constexpr size_t kMaxReplayOps=262144;
  struct Snapshot {std::vector<u8> history;std::vector<ReplayOp> replay;
@@ -410,12 +411,27 @@ public:
  int pixelMode=3;
  size_t bytes=0, units=0, outputs=0, epochUnits=0;
  bool stateReplayable=true;
+ // Program stream size from the PSMF header; zero when the header names none.
+ u32 declared=0;
+ bool sourceEnded=false;
  std::optional<psp_native_mpeg::AccessUnit> active;
  u32 activeAddress=0,activeEs=0;
  bool failed=false;
  void Record(StateOp kind,u32 a=0,u32 b=0) {
   if(replay.size()==kMaxReplayOps) {stateReplayable=false;return;}
   replay.push_back({kind,a,b});
+ }
+ void Declare(u32 size) {declared=size;Record(StateOp::Declare,size);}
+ // The header names the last byte of the stream, so accepting that byte ends the
+ // source. An empty ring alone never does. Nothing can follow to delimit the last
+ // picture or complete a partial audio unit, and keeping either would hold ring
+ // packets for good: titles wait for the ring to drain before they stop.
+ void EndDeclaredSource() {
+  if(sourceEnded || finished || failed || !declared || bytes!=declared) return;
+  sourceEnded=true;parser.flush_pending();
+  if(const size_t partial=audioParser.discard_partial())
+   WARN_LOG(Log::ME,"PSPLLR movie: declared end leaves %d bytes of an audio unit",(int)partial);
+  Record(StateOp::EndSource);
  }
  bool Append(const std::vector<u8> &data) {
 
@@ -563,6 +579,8 @@ public:
     if(op.a || next->finished) return nullptr;
     next->decoder.StopPictures();next->CopyPictures();next->finished=true;next->Record(op.kind);break;
    case StateOp::DrainDecoder:if(op.a || !next->DrainDecoder()) return nullptr;break;
+   case StateOp::Declare:if(next->declared || next->bytes) return nullptr;next->Declare(op.a);break;
+   case StateOp::EndSource:if(op.a) return nullptr;next->EndDeclaredSource();if(!next->sourceEnded) return nullptr;break;
    default:return nullptr;
    }
    if(next->failed || !next->stateReplayable) return nullptr;

@@ -29,6 +29,21 @@ Encrypted EBOOT/PBP inputs require their own supported preparation; `discover`
 does not decrypt or unwrap them. Missing or zero-sized symbols do not authorize
 guessed extents. Relocation pointers inside a function remain block evidence.
 
+`tools/pspref/discover_coverage.py` derives a title's `recompile-coverage.json`
+from its original modules when no captured route exists yet. Roots are module
+entries, exports and relocation-backed code pointers; register-indirect targets
+without relocation evidence stay uncovered and remain counted interpreter work.
+The guide carries addresses and extents only. It is a compilation guide, not
+evidence that the code was reached or is correct.
+
+A title manifest may omit `hook_producer`; its original code then compiles
+without title hooks. Its repository may have no commit yet; the build record then
+stores no title commit.
+
+An optional `[launcher.system]` table declares the console `language` and
+`confirm_button` a new player profile starts with. Existing profiles keep their
+settings.
+
 `compile` verifies the exact ELF/profile and compiler source identity, freezes
 the inputs and invokes the pinned compiler through the corrected decoder.
 It requires file-backed PSP module information in addition to sized symbols;

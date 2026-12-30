@@ -15,7 +15,10 @@ XMB = dict(schema=SCHEMA, target='xmb', title='PSP XMB', disc_id='PSP VSH',
            input=dict(format='prx', byte_size=397158,
                       sha256='dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f'),
            diagnostic_recording=False, widescreen_feature='', mod_features=[],
-           hook_producer=None, cover=None)
+           hook_producer=None, cover=None, system={})
+# Console settings a title can declare as first-run defaults, by their PSP values.
+SYSTEM = dict(language=dict(ja=0, en=1, fr=2, es=3, de=4, it=5, nl=6, pt=7, ru=8, ko=9),
+              confirm_button=dict(circle=0, cross=1))
 
 def token(value):
     return type(value) is str and re.fullmatch(r'[a-z0-9][a-z0-9_.-]{0,63}',value) is not None
@@ -64,6 +67,9 @@ def validate(value):
             if key.endswith('sha256'):
                 if not sha(item):raise ValueError('Invalid title source digest')
             elif type(item) is not str or not item or '\\' in item or ':' in item or PurePosixPath(item).is_absolute() or any(x in ('','.','..') for x in item.split('/')):raise ValueError('Unsafe title source path')
+    system=value['system']
+    if type(system) is not dict or any(key not in SYSTEM or type(item) is not str or item not in SYSTEM[key] for key,item in system.items()):
+        raise ValueError('Invalid title system defaults')
     if value['target']=='xmb' and value!=XMB:raise ValueError('Changed engine XMB descriptor')
     return copy.deepcopy(value)
 
@@ -89,7 +95,7 @@ def load(path=None,target=None):
         if meta['schema']!=SCHEMA or game['game']['platform']!='psp':raise ValueError('Unsupported game launcher manifest')
         features=json.loads(source_file(root,meta['mod_catalog'],65536))
         if features.get('schema')!='pspllr.mod-catalog.v1' or set(features)!={'schema','features'}:raise ValueError('Invalid title catalog')
-        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],widescreen_feature=meta.get('widescreen_feature',''),mod_features=features['features'],hook_producer=None,cover=None)
+        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],widescreen_feature=meta.get('widescreen_feature',''),mod_features=features['features'],hook_producer=None,cover=None,system=meta.get('system',{}))
         producer=meta.get('hook_producer')
         if producer:value['hook_producer']=dict(path=producer,sha256=hashlib.sha256(source_file(root,producer,262144)).hexdigest())
         if meta.get('cover'):

@@ -1,0 +1,20 @@
+--- a/Core/HLE/sceFont.cpp
++++ b/Core/HLE/sceFont.cpp
+@@ -736,11 +736,14 @@ public:
+ 			Do(p, openAllocatedAddresses_);
+ 			Do(p, charInfoBitmapAddress_);
+ 		} else {
+-			openAllocatedAddresses_.resize(params_.numFonts);
++			openAllocatedAddresses_.resize(fonts_.size());
+ 			charInfoBitmapAddress_ = 0;
+ 		}
+-		// They're all indexed by font number.
+-		const size_t numFonts = (size_t)params_.numFonts;
++		// They're all indexed by font number. AllocDone sizes them once the game's memory arrives and
++		// Done empties them, so a library without memory has none, whatever count the game asked for:
++		// handle -1 while the allocation runs or after it failed, 0 once closed.
++		const bool noMemory = (handle_ == -1 || handle_ == 0) && fonts_.empty() && fontRefCount_.empty() && openAllocatedAddresses_.empty();
++		const size_t numFonts = noMemory ? 0 : (size_t)params_.numFonts;
+ 		if (p.mode == p.MODE_READ && (fonts_.size() != numFonts || fontRefCount_.size() != numFonts || openAllocatedAddresses_.size() != numFonts)) {
+ 			ERROR_LOG(Log::SaveState, "FontLib: font counts in savestate don't match (%d)", (int)params_.numFonts);
+ 			p.SetError(p.ERROR_FAILURE);

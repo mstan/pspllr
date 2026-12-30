@@ -4058,7 +4058,7 @@
 +
      double port = 0;
      if (!Number(root, "debugger_port", port) || port < 0 || port > 65535 || std::floor(port) != port ||
-         !Number(root, "wall_seconds", s.wall) || s.wall < 0 || s.wall > 900 ||
+         !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
 @@ -1901,8 +1919,7 @@
  static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
      std::vector<ResolvedPath> inputs;

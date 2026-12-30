@@ -50,3 +50,12 @@ The runtime Take counter includes discarded pictures and is not proof of returne
 status, output-array contents or displayed final-frame parity. Immediate HLE
 timing, YCbCr and full natural EOS/drain remain unqualified. These bounded gaps
 do not hold independent eligible optimization work.
+
+Source23 ends a stream at the size its PSMF header declares (offset12). Once every
+declared byte is accepted, the last picture is released and an audio unit that can
+no longer complete is dropped with a warning, so the ring drains and a title that
+waits for `sceMpegRingbufferAvailableSize` to equal the ring size stops by itself.
+An empty ring before that byte is still only a producer drain. Movie section7
+rejects older states. The rule rests on that title contract, not on a hardware
+trace; a stream entered part-way, or one whose header declares the wrong size, is
+not covered. `movie_tail_test.py` compiles the shipped parser and state replay.

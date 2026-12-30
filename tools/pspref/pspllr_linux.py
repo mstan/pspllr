@@ -39,6 +39,7 @@ namespace PspllrWindow {
 static SDL_Window *window = nullptr;
 static std::map<SDL_JoystickID, SDL_Gamepad *> pads;
 static PspllrInput::Profile profile;
+static PspllrInput::ScriptedPad scriptedPad;
 static SDL_AudioStream *audio = nullptr;
 // Native 44.1 kHz stereo PCM into the shared clock bridge; the stream pulls 44.1 kHz.
 static recomp_audio *bridge = nullptr;
@@ -170,12 +171,22 @@ bool Events() {
     }
     RefreshSize();SnapshotInput();return !closing.load() && !audioFailed.load();
 }
+static void Deliver(const PspllrInput::Sample &value) {
+    __CtrlUpdateButtons(value.buttons,previous&~value.buttons);__CtrlSetAnalogXY(CTRL_STICK_LEFT,value.x,value.y);previous=value.buttons;
+}
+bool SendPad(uint32_t pad,int16_t x,int16_t y) {
+    if (unattended) scriptedPad.Send(pad,x,y);
+    return unattended;
+}
 bool Poll() {
     if (!Events()) return false;
-    if (unattended) return true;  // Script/replay owns guest input.
-    u32 mapped;float x,y;
-    { std::lock_guard<std::mutex> lock(snapshotMutex);mapped=buttons;x=analogX;y=analogY; }
-    __CtrlUpdateButtons(mapped,previous&~mapped);__CtrlSetAnalogXY(CTRL_STICK_LEFT,x,y);previous=mapped;return true;
+    PspllrInput::Sample value;
+    if (unattended) {  // Script/replay owns guest input.
+        if (scriptedPad.Read(value)) Deliver(value);
+        return true;
+    }
+    { std::lock_guard<std::mutex> lock(snapshotMutex);value.buttons=buttons;value.x=analogX;value.y=analogY; }
+    Deliver(value);return true;
 }
 static void SDLCALL Mix(void *,SDL_AudioStream *stream,int additional,int) {
     if (additional<=0) return;

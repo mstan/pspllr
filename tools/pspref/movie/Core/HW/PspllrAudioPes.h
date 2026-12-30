@@ -61,6 +61,8 @@ class AtracPrivatePesParser final {
   [[nodiscard]] AudioPesResult append(const std::uint8_t* bytes,
                                       std::size_t size);
   [[nodiscard]] AudioPesResult finish();
+  // At a declared source end: drop the bytes of a unit that cannot complete.
+  std::size_t discard_partial();
 
   [[nodiscard]] bool failed() const noexcept { return failed_; }
   [[nodiscard]] bool finished() const noexcept { return finished_; }

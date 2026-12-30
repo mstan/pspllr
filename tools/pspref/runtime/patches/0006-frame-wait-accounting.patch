@@ -1,0 +1,96 @@
+--- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
++++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
+@@ -237,6 +237,31 @@
+         j.pop();
+     });
+ }
++#include "Core/PspllrPathReport.h"
++// Host time of every finished frame, from process start. seq counts from 1; ask
++// for the rows after the last one seen. Evicted rows show as first > after + 1.
++static void PspllrFrameTimes(DebuggerRequest &req) {
++    u32 after = 0, count = 1024;
++    if (!req.ParamU32("after", &after, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("count", &count, false, DebuggerParamType::OPTIONAL)) return;
++    if (count < 1 || count > 4096) return req.Fail("count must be 1..4096");
++    Core_RunOnCPUThread([&] {
++        const auto &record = PspllrPathReport::frameRecord;
++        const u64 oldest = record.frames > record.ring.size() ? record.frames - record.ring.size() + 1 : 1;
++        const u64 first = std::max<u64>(oldest, (u64)after + 1);
++        auto &j = req.Respond();
++        j.writeFloat("frames", (double)record.frames); j.writeFloat("first", (double)first);
++        j.writeString("columns", "guestUs,wallNs,controlNs,guestNs,renderNs,pacedNs,presentNs; paced and present are waits inside the partitions");
++        j.pushArray("rows");
++        for (u64 n = first; n <= record.frames && n < first + count; ++n) {
++            const auto &f = record.ring[(n - 1) % record.ring.size()];
++            j.pushArray(); j.writeFloat((double)f.guestUs);
++            for (u32 v : {f.wallNs, f.controlNs, f.guestNs, f.renderNs, f.pacedNs, f.presentNs}) j.writeUint(v);
++            j.pop();
++        }
++        j.pop();
++    });
++}
+ static void PspllrCpuPolicyRead(DebuggerRequest &req) {
+     Core_RunOnCPUThread([&] {
+         auto &j=req.Respond();
+@@ -330,6 +355,7 @@
+ 	map["native.xmb.witness.finish"] = &NativeXmbWitnessFinish;
+ 	map["native.xmb.profile.start"] = &NativeXmbProfileStart;
+ 	map["pspllr.cpu.policy"] = &PspllrCpuPolicyRead;
++	map["pspllr.frame.times"] = &PspllrFrameTimes;
+ 	map["native.xmb.profile.read"] = &NativeXmbProfileRead;
+ 	map["cpu.getAllRegs"] = &WebSocketCPUGetAllRegs;
+ 	map["cpu.getReg"] = &WebSocketCPUGetReg;
+--- a/Core/FrameTiming.cpp
++++ b/Core/FrameTiming.cpp
+@@ -34,6 +34,7 @@
+ #include "Core/HW/Display.h"
+ #include "Core/HLE/sceNet.h"
+ #include "Core/FrameTiming.h"
++#include "Core/PspllrPathReport.h"
+ 
+ FrameTiming g_frameTiming;
+ 
+@@ -41,6 +42,7 @@
+ 
+ // Note: To avoid hang bugs, this has a maximum of 0.5 second wait time.
+ void WaitUntil(double now, double timestamp, const char *reason) {
++	PspllrPathReport::Wait waiting(PspllrPathReport::frameRecord.paced);
+ #if 1
+ 	// Use precise timing.
+ 	sleep_precise(std::min(timestamp - now, g_MaxSleepTime), reason);
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -40,5 +40,6 @@
+ #include "Core/CoreTiming.h"
+ #include "Core/CoreParameter.h"
+ #include "Core/FrameTiming.h"
++#include "Core/PspllrPathReport.h"
+ #include "Core/Reporting.h"
+ #include "Core/Core.h"
+@@ -547,6 +548,7 @@
+ 	// Give a little extra wiggle room in case the next vblank does more work.
+ 	const double goal = lastFrameTime + (numVBlanksSinceFlip - 1) * scaledVblank - 0.001;
+ 	if (numVBlanksSinceFlip >= 2 && before < goal) {
++		PspllrPathReport::Wait waiting(PspllrPathReport::frameRecord.paced);
+ 		double cur_time;
+ 		while ((cur_time = time_now_d()) < goal) {
+ #ifdef _WIN32
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -519,6 +519,7 @@
+ 	draw->EndFrame();
+ 	g_frameTiming.PostSubmit();
+ 	if (GetGPUBackend() == GPUBackend::DIRECT3D11 || GetGPUBackend() == GPUBackend::VULKAN || GetGPUBackend() == GPUBackend::OPENGL || GetGPUBackend() == GPUBackend::METAL) {
++		PspllrPathReport::Wait waiting(PspllrPathReport::frameRecord.present);
+ 		draw->Present(g_frameTiming.PresentMode());
+ 	}
+ }
+@@ -834,7 +835,7 @@
+ 				gpu->BeginHostFrame(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
+ 			}
+ 			if (contentReport.Enabled()) contentReport.housekeepingNs+=NativeXmbContent::Ns()-housekeepingStart;
+-			PspllrPathReport::frameRecord.End();
++			PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
+ 		}
+ 		// Without a debugger nothing can resume a stop, so it ends the run.
+ 		if (coreState == CORE_STEPPING_CPU && !opt.debugger) {

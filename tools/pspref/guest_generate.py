@@ -13,12 +13,19 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
     compiler = Path(__file__).resolve().parent / 'third_party/allegrex-compiler'
     xmb_aot.compiler_files(compiler)
     identity=hashlib.sha256(input_record.read_bytes())
-    import subprocess
-    identity.update(subprocess.check_output(['git','-C',str(engine),'rev-parse','HEAD']))
-    for name in sorted((engine/'tools/pspref').glob('*.py')):
-        identity.update(name.name.encode());identity.update(name.read_bytes())
+    # Everything of the engine that this reads, by content: a commit elsewhere
+    # leaves the program, and with it every compiled object, as it is.
+    from upstream_source import RUNTIME_REVISION
+    identity.update(RUNTIME_REVISION.encode())
+    tools=engine/'tools/pspref'
+    for name in (*sorted(x for x in tools.glob('*.py') if not x.name.endswith('_test.py')),*sorted(x for x in compiler.rglob('*') if x.is_file() and '__pycache__' not in x.parts),
+                 tools/'runtime/Core/MIPS/NativeXmbProfile.h'):
+        identity.update(name.relative_to(tools).as_posix().encode());identity.update(name.read_bytes())
     if title:
         identity.update(Path(title).read_bytes())
+        from pspllr_wide_scene import apply as wide_scene, load as load_wide_scene
+        scene=load_wide_scene(title)
+        identity.update(repr(scene).encode())
         for folder in (Path(title).parent/'tools',Path(title).parent/'src/mods'):
             for name in sorted(folder.glob('*')):
                 if name.is_file():identity.update(name.name.encode());identity.update(name.read_bytes())
@@ -51,15 +58,23 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         from game_overlay import title_module
         import tomllib
         metadata = tomllib.loads(Path(title).read_text(encoding='utf-8'))
-        producer = title_module(Path(title).parent / metadata['launcher']['hook_producer'])
+        hooks = metadata['launcher'].get('hook_producer')
         files = code_guard({xmb_aot.HEADER: generated}, upstream)
         files['Core/MIPS/NativeXmbProfile.h'] = (
             engine / 'tools/pspref/runtime/Core/MIPS/NativeXmbProfile.h').read_bytes()
         files = apply_instruction_calls(files, summary['compiled_instructions'])
-        files = producer.apply_guest(files[xmb_aot.HEADER])
-        generated = files.pop(xmb_aot.HEADER)
+        if hooks:
+            files = title_module(Path(title).parent / hooks).apply_guest(files[xmb_aot.HEADER])
+            generated = files.pop(xmb_aot.HEADER)
+        else:
+            # A title without declared hooks runs its original code unchanged.
+            generated, files = files[xmb_aot.HEADER], {}
+        generated = wide_scene(generated, scene)
     else:
         files = {}
+    import pspllr_outline
+    generated = pspllr_outline.apply(generated)
+    dispatch['rare_paths'] = pspllr_outline.POLICY
     key = hashlib.sha256(generated).hexdigest()
     # Hook bodies may change while the generated instruction source stays
     # identical. Keep their files under the full input identity as well.

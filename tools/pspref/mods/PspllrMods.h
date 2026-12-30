@@ -28,6 +28,9 @@ struct PresentationSelection {
     int internalResolution = 1, supersampling = 1;
     bool widescreen = false;
     Aspect aspect = Aspect::Adaptive;
+    // Pictures shown between the title's own: 0 none, 60 a second, or as many as the display can.
+    static constexpr int DisplayRate = -1;
+    int frameInterpolation = 0;
 };
 struct Selection : PresentationSelection {
     std::map<std::string, bool, std::less<>> titleToggles = {@TITLE_TOGGLES@};
@@ -239,13 +242,14 @@ inline std::string GetConfigJSON() {
     }
     // Preserve the canonical legacy/default-on bytes used by existing tapes.
     if (DiagnosticRecordingSupported && !s.diagnosticRecording) out << ",\"diagnostic_recording\":false";
+    if (s.frameInterpolation) out << ",\"frame_interpolation\":\"" << (s.frameInterpolation > 0 ? std::to_string(s.frameInterpolation) : "display") << "\"";
     if (!runtimePlanIdentity.empty()) out << ",\"runtime_plan\":" << JSONString(runtimePlanIdentity);
     out << "}";
     return out.str();
 }
 inline std::string Identity() {
     const auto &s = Get();
-    if (s.titleToggles.empty() && s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen &&
+    if (s.titleToggles.empty() && s.internalResolution == 1 && s.supersampling == 1 && !s.widescreen && !s.frameInterpolation &&
         s.inputSource == InputSource::Auto && s.gamepadIndex == 0 &&
         (!DiagnosticRecordingSupported || s.diagnosticRecording) && runtimePlanIdentity.empty()) return "pspllr.mods.native.v1";
     return GetConfigJSON();
@@ -277,7 +281,13 @@ inline bool Parse(std::string input, Selection &out) {
         const std::string key=node->key;
         const auto &v=node->value;
         if (!seen.insert(key).second) return false;
-        if (key=="schema" || key=="target" || key=="aspect") {
+        if (key=="frame_interpolation") {
+            if (v.getTag()!=JSON_STRING) return false;
+            const std::string text=v.toString();
+            if (text=="60") candidate.frameInterpolation=60;
+            else if (text=="display") candidate.frameInterpolation=PresentationSelection::DisplayRate;
+            else return false;
+        } else if (key=="schema" || key=="target" || key=="aspect") {
             if (v.getTag()!=JSON_STRING) return false;
             const std::string text=v.toString();
             if (key=="schema" && text!="pspllr.mod-selection.v1") return false;
