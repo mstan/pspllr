@@ -97,7 +97,7 @@ struct Input {
                                    : float(v + dead) / (32768 - dead);
         return scaled;
     }
-    struct Sample { u32 buttons; float x, y; };
+    struct Sample { u32 buttons; float x, y; };  // Positive Y is up, as in __CtrlSetAnalogXY.
     static Sample GameController(const unsigned char *buttons, SHORT x, SHORT y) {
         Sample out{};
         // SDL2's standardized GameController buttons, including DualSense's
@@ -108,7 +108,7 @@ struct Input {
             CTRL_CROSS,CTRL_CIRCLE,CTRL_SQUARE,CTRL_TRIANGLE,
             CTRL_LTRIGGER,CTRL_RTRIGGER,CTRL_START,CTRL_SELECT};
         for (unsigned i=0;i<12;++i) if (buttons[indices[i]]) out.buttons |= bits[i];
-        out.x=Axis(x); out.y=Axis(y); // SDL positive Y is down, like PSP.
+        out.x=Axis(x); out.y=-Axis(y); // SDL: positive Y is down.
         return out;
     }
     Sample ReadMapped(const Sample *pad, bool keyboard = true) const {
@@ -126,12 +126,12 @@ struct Input {
             out.y = pad->y;
         }
         if (keyboard && (keys['J'] || keys['L'])) out.x = float(keys['L']) - float(keys['J']);
-        if (keyboard && (keys['I'] || keys['K'])) out.y = float(keys['K']) - float(keys['I']);
+        if (keyboard && (keys['I'] || keys['K'])) out.y = float(keys['I']) - float(keys['K']);
         return out;
     }
     Sample Read(const XINPUT_STATE *pad, bool keyboard = true) const {
         Sample mapped{};
-        if (pad) mapped={PadButtons(pad->Gamepad.wButtons),Axis(pad->Gamepad.sThumbLX),-Axis(pad->Gamepad.sThumbLY)};
+        if (pad) mapped={PadButtons(pad->Gamepad.wButtons),Axis(pad->Gamepad.sThumbLX),Axis(pad->Gamepad.sThumbLY)};
         return ReadMapped(pad ? &mapped : nullptr,keyboard);
     }
 };

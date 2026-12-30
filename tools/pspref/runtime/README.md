@@ -45,6 +45,16 @@ same, and off at 1x (`tools/pspref/sprite_edges_test.py`).
 `0015-wide-scene.patch` places 2D over a widened 3D scene, draw by draw, for titles that describe
 their screen in a data file (`docs/WIDE-SCENE.md`, `Core/PspllrWideScene.h`).
 
+## Pads and keys
+
+`PspllrInput.h` (in patch 0001) turns SDL pads, XInput pads and the keyboard into what the console
+reads. Device snapshots keep SDL's sign, positive Y is down; `__CtrlSetAnalogXY` takes positive Y as up.
+The title then reads 0 for full up and left, 255 for full down and right, 128 at rest.
+The debugger event `pspllr.pad.send` (`buttons`: SDL button bits, `x`, `y`: SDL axis values) gives an
+unattended session a pad that takes the same route; other sessions refuse it. `input.analog.send` sets the
+console's stick directly and says nothing about this route. `tools/pspref/host_pad_test.py` plays all of
+them to the byte a title reads.
+
 ## Debug server of developer builds
 
 `headless/PspllrDebugServer.*` is the one server inside the process ([TCP.md](../../../TCP.md), "Review

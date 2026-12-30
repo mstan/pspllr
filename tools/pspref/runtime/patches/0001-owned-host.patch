@@ -669,11 +669,22 @@
  #include "Core/Core.h"
  #include "Core/CoreParameter.h"
  #include "Core/Debugger/WebSocket/GameSubscriber.h"
-@@ -49,6 +51,38 @@
+@@ -49,6 +51,49 @@
  // through proAdhoc.h - and that redefines the OPTIONAL macro that collides with
  // DebuggerParamType::OPTIONAL, exactly the problem the note above is avoiding.
  bool NetworkAllowSpeedControl();
 +
++
++// A standard pad for an unattended session, in SDL's button bits and axis signs
++// (positive Y is down). Unlike input.*, it goes through the controller profile.
++static void PspllrPadSend(DebuggerRequest &req) {
++    uint32_t buttons = 0, x = 0, y = 0;
++    if (!req.ParamU32("buttons", &buttons, false, DebuggerParamType::OPTIONAL) ||
++            !req.ParamU32("x", &x, false, DebuggerParamType::OPTIONAL) ||
++            !req.ParamU32("y", &y, false, DebuggerParamType::OPTIONAL)) return;
++    if (!PspllrWindow::SendPad(buttons, (int16_t)x, (int16_t)y)) { req.Fail("Only an unattended session takes a scripted pad"); return; }
++    req.Respond();
++}
 +
 +// Requests are consumed by the owned window thread through normal WM_SIZE.
 +// The reply reports the last consumed frame snapshot, not requested dimensions.
@@ -708,10 +719,11 @@
  
  namespace {
  
-@@ -244,6 +278,7 @@
+@@ -244,6 +289,8 @@
  	map["game.state.save"] = [p](DebuggerRequest &req) { p->StateOperation(req, StateOp::SAVE); };
  	map["game.state.rewind"] = [p](DebuggerRequest &req) { p->StateOperation(req, StateOp::REWIND); };
  	map["game.state.verify"] = [p](DebuggerRequest &req) { p->StateOperation(req, StateOp::VERIFY); };
++	map["pspllr.pad.send"] = &PspllrPadSend;
 +	map["pspllr.presentation"] = &PspllrPresentation;
  	map["game.speed.get"] = &WebSocketGameSpeedGet;
  	map["game.speed.set"] = &WebSocketGameSpeedSet;
@@ -5758,7 +5770,7 @@
 +</Project>
 --- /dev/null
 +++ b/headless/PspllrWindow.h
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,39 @@
 +
 +// SPDX-License-Identifier: GPL-3.0-only
 +#pragma once
@@ -5779,6 +5791,8 @@
 +void AudioStats(char *buffer, size_t size);
 +int AudioRate();
 +int AudioPeriod();
++// A standard pad for an unattended session: SDL button bits and axes. False in any other session.
++bool SendPad(uint32_t buttons, int16_t x, int16_t y);
 +#else
 +inline bool Supported() { return false; }
 +inline bool Events() { return false; }
@@ -5793,6 +5807,7 @@
 +inline void AudioStats(char *buffer, size_t size) { if (buffer && size) buffer[0] = 0; }
 +inline int AudioRate() { return -1; }
 +inline int AudioPeriod() { return -1; }
++inline bool SendPad(uint32_t, int16_t, int16_t) { return false; }
 +#endif
 +}
 --- /dev/null
@@ -5908,7 +5923,7 @@
 +#undef PSPLLR_SDL_CALL
 --- a/headless/WindowsHeadlessHost.cpp
 +++ b/headless/WindowsHeadlessHost.cpp
-@@ -15,47 +15,441 @@
+@@ -15,47 +15,452 @@
  // Official git repository and contact information can be found at
  // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
  
@@ -5967,7 +5982,17 @@
 +static constexpr uint16_t kKeys[PspllrInput::ActionCount] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT,
 +    'X', 'A', 'Z', 'S', 'Q', 'W', VK_RETURN, VK_RSHIFT, 'J', 'L', 'I', 'K'};
 +static PspllrInput::Profile profile;
++static PspllrInput::ScriptedPad scriptedPad;
 +static u32 previous = 0;
++static void Deliver(const PspllrInput::Sample &value) {
++    __CtrlUpdateButtons(value.buttons, previous & ~value.buttons);
++    __CtrlSetAnalogXY(CTRL_STICK_LEFT, value.x, value.y);
++    previous = value.buttons;
++}
++bool SendPad(uint32_t buttons, int16_t x, int16_t y) {
++    if (unattended) scriptedPad.Send(buttons, x, y);
++    return unattended;
++}
 +static HMODULE xinput = nullptr;
 +using GetPad = DWORD (WINAPI *)(DWORD, XINPUT_STATE *);
 +static GetPad getPad = nullptr;
@@ -6047,7 +6072,7 @@
 +        XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_DPAD_UP,
 +        XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT};
 +    for (unsigned i = 0; i < 15; ++i) if (masks[i] && (state.Gamepad.wButtons & masks[i])) out.buttons |= 1u << i;
-+    const auto flip = [](SHORT v) { return int16_t(v == -32768 ? 32767 : -v); };
++    const auto flip = [](SHORT v) { return int16_t(~v); };  // Full up stays full: 32767 becomes -32768.
 +    out.axes[0] = state.Gamepad.sThumbLX; out.axes[1] = flip(state.Gamepad.sThumbLY);
 +    out.axes[2] = state.Gamepad.sThumbRX; out.axes[3] = flip(state.Gamepad.sThumbRY);
 +    out.axes[4] = int16_t(state.Gamepad.bLeftTrigger * 32767 / 255);
@@ -6246,8 +6271,11 @@
 +    if (!Events()) return false;
 +    if (unattended) {
 +        Focus(false);
++        // Script/replay owns guest input; never poll physical devices.
++        PspllrInput::Sample sent;
++        if (scriptedPad.Read(sent)) Deliver(sent);
 +        if (audio) audio->FrameUpdate(true);
-+        return true; // Script/replay owns guest input; never poll physical devices.
++        return true;
 +    }
 +    Focus(GetForegroundWindow() == window && !IsIconic(window));
 +    const auto &selection = PspllrMods::Get();
@@ -6264,9 +6292,7 @@
 +            profile.Connected() ? "connected" : "unavailable/disconnected",selection.controllerGuid.c_str());
 +        sdlConnected = int(profile.Connected());
 +    }
-+    __CtrlUpdateButtons(value.buttons, previous & ~value.buttons);
-+    __CtrlSetAnalogXY(CTRL_STICK_LEFT, value.x, value.y);
-+    previous = value.buttons;
++    Deliver(value);
 +    if (audio) audio->FrameUpdate(true);
 +    return true;
 +}
@@ -6725,7 +6751,7 @@
 +};
 --- /dev/null
 +++ b/headless/PspllrInput.h
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,143 @@
 +
 +// SPDX-License-Identifier: GPL-3.0-only
 +// PSP controller profile on the shared recomp-input-core. The platform hosts
@@ -6735,6 +6761,7 @@
 +#pragma once
 +#include <cstdint>
 +#include <cstring>
++#include <mutex>
 +#include <string>
 +#include "recomp_input.h"
 +#include "Core/HLE/sceCtrl.h"
@@ -6769,6 +6796,7 @@
 +    out[n] = 0;
 +}
 +
++// The stick as __CtrlSetAnalogXY takes it: positive X is right, positive Y is up.
 +struct Sample { u32 buttons = 0; float x = 0.0f, y = 0.0f; };
 +
 +class Profile {
@@ -6811,8 +6839,8 @@
 +        if (ri_player_device_id(context_, 0, &id)) {
 +            for (size_t i = 0; i < count; ++i) {
 +                if (devices[i].id != id) continue;
-+                out.x = Axis(devices[i].axes[0]);  // SDL convention: positive Y is down, like PSP.
-+                out.y = Axis(devices[i].axes[1]);
++                out.x = Axis(devices[i].axes[0]);
++                out.y = -Axis(devices[i].axes[1]);  // A device snapshot keeps SDL's sign: positive Y is down.
 +                break;
 +            }
 +        }
@@ -6820,12 +6848,41 @@
 +        const bool left = actions & (1u << StickLeft), right = actions & (1u << StickRight);
 +        const bool up = actions & (1u << StickUp), down = actions & (1u << StickDown);
 +        if (left || right) out.x = float(right) - float(left);
-+        if (up || down) out.y = float(down) - float(up);
++        if (up || down) out.y = float(up) - float(down);
 +        return out;
 +    }
 +    bool Connected() const {
 +        uint32_t id = 0;
 +        return context_ && ri_player_device_id(context_, 0, &id);
++    }
++};
++
++// A standard pad sent through the debugger. It takes a physical pad's route, for
++// unattended sessions, which read no device and have no focus.
++class ScriptedPad {
++    std::mutex mutex_;
++    Profile profile_;
++    ri_device device_{};
++    bool sent_ = false;
++public:
++    void Send(uint32_t buttons, int16_t x, int16_t y) {
++        std::lock_guard<std::mutex> lock(mutex_);
++        device_ = {};
++        device_.id = 1;
++        device_.buttons = buttons;
++        device_.axes[0] = x; device_.axes[1] = y;
++        Text(device_.guid, sizeof(device_.guid), "scripted");
++        Text(device_.physical_key, sizeof(device_.physical_key), "scripted");
++        sent_ = true;
++    }
++    // False until a pad was sent; a press script or a replay then keeps the input.
++    bool Read(Sample &out) {
++        std::lock_guard<std::mutex> lock(mutex_);
++        if (!sent_) return false;
++        static constexpr uint16_t none[ActionCount]{};
++        if (!profile_.Active() && !profile_.Init(none, false, true, "scripted", "scripted")) return false;
++        out = profile_.Read(&device_, 1, nullptr, 0, true);
++        return true;
 +    }
 +};
 +
