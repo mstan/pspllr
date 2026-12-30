@@ -51,10 +51,18 @@ class ModSelectionTests(unittest.TestCase):
                     self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
                     self.assertEqual(state,before)
 
-    def test_frame_interpolation_is_not_offered_yet(self):
-        # The runtime reads it (docs/FRAME-MOTION.md); the Mods page offers it once it is proven.
-        self.assertNotIn('interpolation',json.dumps(catalog("test-title")))
-        self.assertNotIn('frame_interpolation',resolve_selection('test-title'))
+    def test_frame_interpolation_is_named_only_when_chosen(self):
+        identity='psp.presentation.frame-interpolation'
+        for target in ('xmb','test-title'):
+            offered={f['id']:f for f in catalog(target)['features']}[identity]
+            self.assertFalse(offered['enabled_by_default'])
+            # The runtime also reads "display" (docs/FRAME-MOTION.md); it is offered once it is tried further.
+            self.assertEqual([c['value'] for c in offered['options'][0]['choices']],['60'])
+            self.assertNotIn('frame_interpolation',resolve_selection(target))
+            self.assertNotIn('frame_interpolation',resolve_selection(target,{identity:dict(enabled=False,options=dict(rate='60'))}))
+            self.assertEqual(resolve_selection(target,{identity:dict(enabled=True)})['frame_interpolation'],'60')
+            for rate in ('30','display'):
+                with self.assertRaises(ValueError):resolve_selection(target,{identity:dict(enabled=True,options=dict(rate=rate))})
 
     def test_the_runtime_reads_the_same_selection(self):
         import os,shutil,subprocess,tempfile

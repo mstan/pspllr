@@ -53,6 +53,25 @@
           ]
         }
       ]
+    },
+    {
+      "id": "psp.presentation.frame-interpolation",
+      "title": "Frame interpolation",
+      "description": "Smoother 3D movement: pictures are added between the game's own. The game keeps its speed. Movies, menus and cuts stay as they are.",
+      "enabled_by_default": false,
+      "options": [
+        {
+          "id": "rate",
+          "type": "choice",
+          "default": "60",
+          "choices": [
+            {
+              "value": "60",
+              "label": "60 pictures a second"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
