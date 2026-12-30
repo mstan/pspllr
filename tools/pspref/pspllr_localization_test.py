@@ -72,6 +72,11 @@ class CompilerTests(unittest.TestCase):
         self.refused({'5':'OK'},'pictures or commands');self.refused({'0':'Hello \u4e16'},'no letter in the font')
         self.refused({'0':'x'*21},'1 over the limit');self.refused({'0':'\t'},'empty');self.refused({'0':'a\tb'},'control character')
         self.refused({'9':'No such line'},'no such text')
+        self.refused({'0':'a\nb'},'2 rows for 1',rule=dict(rows=1))
+        self.refused({'2':'a\nb\nc'},'3 rows for 2',rule=dict(rows=1))
+        self.refused({'3':'<color000000>x\ny<color000000>'+'z'*12},'over the limit',rule=dict(styles=[dict(starts='<color000000>',cells=10)]))
+        self.refused({'3':'<color000000>x\ny<color000000>z'},'2 rows for 1',rule=dict(rows=4,styles=[dict(starts='<color000000>',rows=1)]))
+        self.game({'2':'One\nTwo','0':'x\ny'},rule=dict(rows=2,styles=[dict(starts='<color000000>',rows=1)])).pack()
         self.refused({'3':'<color000000>One'},'1 balloons for 2',rule=dict(balloons=True))
         self.refused({'0':'a,b'},"separator ','",rule=dict(separator=','))
         self.game({'2':'x'*20+'   \n'+'y'*20}).pack() # spaces at the end are cut, not counted
