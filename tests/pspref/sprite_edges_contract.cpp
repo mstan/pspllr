@@ -20,8 +20,8 @@ static void Sprite(Draw &d, float x0, float y0, float x1, float y1, float u0, fl
     if (strip) d.index.insert(d.index.end(), {n, uint16_t(n + 1), uint16_t(n + 2), uint16_t(n + 2), uint16_t(n + 1), uint16_t(n + 3)});
     else d.index.insert(d.index.end(), {uint16_t(n + 3), uint16_t(n + 2), n, uint16_t(n + 1), uint16_t(n + 3), n});
 }
-static bool Everything(int, int) { return true; }
-template <class Shown = bool (*)(int, int)>
+static Seen Everything(int, int) { return Seen::Solid; }
+template <class Shown = Seen (*)(int, int)>
 static bool Run(Draw &d, int maxVertices = 65536, int maxOut = 1 << 16, bool flat = false, Shown shown = &Everything) {
     int count = int(d.verts.size());
     d.verts.resize(65536);
@@ -150,7 +150,7 @@ int main() {
         const int u0 = int(std::min(c.u0, c.u1)), u1 = int(std::max(c.u0, c.u1)), v0 = int(std::min(c.v0, c.v1)), v1 = int(std::max(c.v0, c.v1));
         // One texel in the middle of that side, and one off each corner, which no side is responsible for.
         const int x = side == 0 ? u0 - 1 : side == 1 ? u1 : (u0 + u1) / 2, y = side == 2 ? v0 - 1 : side == 3 ? v1 : (v0 + v1) / 2;
-        auto shown = [&](int u, int v) { return (u == x && v == y) || ((u == u0 - 1 || u == u1) && (v == v0 - 1 || v == v1)); };
+        auto shown = [&](int u, int v) { return (u == x && v == y) || ((u == u0 - 1 || u == u1) && (v == v0 - 1 || v == v1)) ? Seen::Some : Seen::Nothing; };
         before = {};
         Sprite(before, c.x0, c.y0, c.x1, c.y1, c.u0, c.v0, c.u1, c.v1);
         after = before;
@@ -164,7 +164,24 @@ int main() {
             CHECK(Close(s.v, side == 2 ? std::max(was.v, v0 + 0.5f) : side == 3 ? std::min(was.v, v1 - 0.5f) : was.v));
         }
         after = before;
-        CHECK(!Run(after, 65536, 1 << 16, false, [&](int u, int v) { return u >= u0 && u < u1 && v >= v0 && v < v1; }));
+        if (u1 - u0 < 4) continue;  // Too small for a side unlike the others.
+        // All of it can be seen, nothing around it, and no side is solid from end to end.
+        CHECK(!Run(after, 65536, 1 << 16, false, [&](int u, int v) {
+            if (u < u0 || u >= u1 || v < v0 || v >= v1) return Seen::Nothing;
+            return u == u0 + 1 || u == u1 - 2 || v == v0 + 1 || v == v1 - 2 ? Seen::Some : Seen::Solid;
+        }));
+        // A tile: solid along that side, with nothing next to it. It must not let the picture behind through.
+        const auto tile = [&](int u, int v) {
+            if (u < u0 || u >= u1 || v < v0 || v >= v1) return Seen::Nothing;
+            return (side == 0 ? u == u0 : side == 1 ? u == u1 - 1 : side == 2 ? v == v0 : v == v1 - 1) ? Seen::Solid : Seen::Some;
+        };
+        after = before;
+        CHECK(Run(after, 65536, 1 << 16, false, tile));
+        for (const auto &[at, s] : Raster(after, 4)) {
+            const auto was = old.at(at);
+            CHECK(Close(s.u, side == 0 ? std::max(was.u, u0 + 0.5f) : side == 1 ? std::min(was.u, u1 - 0.5f) : was.u));
+            CHECK(Close(s.v, side == 2 ? std::max(was.v, v0 + 0.5f) : side == 3 ? std::min(was.v, v1 - 0.5f) : was.v));
+        }
     }
 
     // Too little room: whatever fits is done, the rest is drawn as it was, nothing is lost.

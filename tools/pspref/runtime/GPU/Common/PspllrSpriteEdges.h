@@ -4,8 +4,9 @@
 // texels on the console, even with linear filtering. Rendered larger, the outer half texel of the
 // same sprite would blend in whatever lies next to it in the texture. Here the outermost texel the
 // console shows is held up to the sprite's edge, on the vertices, so every backend shows the same.
-// Only where something visible lies next to it: a letter that ends at its sprite's edge and has nothing
-// beside it keeps the soft outline it has everywhere else.
+// Not for a letter that ends at its sprite's edge and has nothing beside it: that keeps the soft
+// outline it has everywhere else. A side that is solid from end to end is one of a tile, whatever lies
+// next to it, and would let the picture behind show between two of them.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,8 @@
 namespace PspllrSpriteEdges {
 constexpr float kNear = 1.0f / 64.0f;  // The GE keeps 2D positions in 1/16 pixel.
 inline bool Near(float a, float b) { return std::fabs(a - b) <= kNear; }
+
+enum class Seen : uint8_t { Nothing, Some, Solid };
 
 struct Rect {
 	float at[2][2];   // x or y: low, high
@@ -85,7 +88,8 @@ bool Read(const Vertex *verts, const uint16_t *index, const float size[2], bool 
 	return any;
 }
 
-// A side with nothing to be seen just outside of it needs no holding. shown(x, y) tells of one texel.
+// A side with nothing to be seen just outside of it needs no holding, unless it is solid itself.
+// shown(x, y) tells of one texel.
 template <class Shown>
 void SpareClearSides(Rect &r, Shown &&shown) {
 	for (int axis = 0; axis < 2; axis++) for (int high = 0; high < 2; high++) {
@@ -93,11 +97,13 @@ void SpareClearSides(Rect &r, Shown &&shown) {
 		const float *at = r.at[axis], *tex = r.tex[axis], *along = r.tex[1 - axis];
 		const int sign = tex[1] > tex[0] ? 1 : -1;
 		const float own = tex[0] + sign * ((high ? Last(at[1]) : First(at[0])) - at[0]);
-		const int outside = int(std::floor(own)) + (high ? sign : -sign);
+		const int inside = int(std::floor(own)), outside = inside + (high ? sign : -sign);
 		const int from = int(std::floor(std::min(along[0], along[1]) + kNear)), to = int(std::ceil(std::max(along[0], along[1]) - kNear));
-		bool seen = false;
-		for (int n = from; n < to && !seen; n++) seen = axis ? shown(n, outside) : shown(outside, n);
-		r.held[axis][high] = seen;
+		auto level = [&](int line, int n) { return axis ? shown(n, line) : shown(line, n); };
+		bool seen = false, solid = to > from;
+		for (int n = from; n < to && !seen; n++) seen = level(outside, n) != Seen::Nothing;
+		for (int n = from; n < to && !seen && solid; n++) solid = level(inside, n) == Seen::Solid;
+		r.held[axis][high] = seen || solid;
 	}
 }
 

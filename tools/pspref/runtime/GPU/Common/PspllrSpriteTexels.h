@@ -19,14 +19,15 @@ class Texels {
 	GETextureFormat format_;
 	GPUDebugBuffer clut_;
 
-	static bool AlphaOf(GEPaletteFormat format, const uint8_t *entry) {
+	static Seen Level(uint32_t alpha, uint32_t full) { return alpha == 0 ? Seen::Nothing : alpha == full ? Seen::Solid : Seen::Some; }
+	static Seen AlphaOf(GEPaletteFormat format, const uint8_t *entry) {
 		uint32_t value = 0;
 		memcpy(&value, entry, format == GE_CMODE_32BIT_ABGR8888 ? 4 : 2);
 		switch (format) {
-		case GE_CMODE_16BIT_BGR5650: return true;
-		case GE_CMODE_16BIT_ABGR5551: return (value & 0x8000) != 0;
-		case GE_CMODE_16BIT_ABGR4444: return (value & 0xF000) != 0;
-		default: return (value & 0xFF000000) != 0;
+		case GE_CMODE_16BIT_BGR5650: return Seen::Solid;
+		case GE_CMODE_16BIT_ABGR5551: return Level(value >> 15 & 1, 1);
+		case GE_CMODE_16BIT_ABGR4444: return Level(value >> 12 & 15, 15);
+		default: return Level(value >> 24, 255);
 		}
 	}
 
@@ -54,15 +55,15 @@ public:
 		if (gstate.isTextureFormatIndexed() && !(gpu && gpu->GetCurrentClut(clut_))) return;
 		data_ = Memory::GetPointerUnchecked(address);
 	}
-	// Whether anything of texel (x, y) can be seen where a sprite's edge blends it in. One the title's
-	// memory does not tell about counts as not: the edge then stays as it always was.
-	bool operator()(int x, int y) const {
-		if (everything_) return true;
-		if (!data_) return false;
+	// What of texel (x, y) can be seen where a sprite's edge blends it in. One the title's memory does
+	// not tell about counts as nothing: the edge then stays as it always was.
+	Seen operator()(int x, int y) const {
+		if (everything_) return Seen::Solid;
+		if (!data_) return Seen::Nothing;
 		int at[2] = {x, y};
 		for (int axis = 0; axis < 2; axis++) {
 			if (at[axis] >= 0 && at[axis] < size_[axis]) continue;
-			if (clamp_[axis]) return false;  // The edge's own texel once more.
+			if (clamp_[axis]) return Seen::Nothing;  // The edge's own texel once more.
 			at[axis] &= size_[axis] - 1;
 		}
 		x = at[0]; y = at[1];
@@ -72,7 +73,7 @@ public:
 			const uint32_t texel = format_ == GE_TFMT_DXT1 ? GetDXT1Texel((const DXT1Block *)block, x & 3, y & 3)
 				: format_ == GE_TFMT_DXT3 ? GetDXT3Texel((const DXT3Block *)block, x & 3, y & 3)
 				: GetDXT5Texel((const DXT5Block *)block, x & 3, y & 3);
-			return (texel >> 24) != 0;
+			return Level(texel >> 24, 255);
 		}
 		const int across = x * bits_ / 8;
 		const uint8_t *texel = data_ + (gstate.isTextureSwizzled()
