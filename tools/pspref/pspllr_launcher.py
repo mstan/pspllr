@@ -16,7 +16,7 @@ import tempfile
 import threading
 import zipfile
 
-REVISION = '4b2e15d288b673e638c54c3f4c6a54ddfbbdf857'
+REVISION = '3135ff9ac692a34ce1ecbf8bb5d91d6f63c77208'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
