@@ -1,0 +1,168 @@
+--- a/Core/Debugger/WebSocket/GameSubscriber.cpp
++++ b/Core/Debugger/WebSocket/GameSubscriber.cpp
+@@ -58,9 +58,11 @@ bool NetworkAllowSpeedControl();
+ // (positive Y is down). Unlike input.*, it goes through the controller profile.
+ static void PspllrPadSend(DebuggerRequest &req) {
+-    uint32_t buttons = 0, x = 0, y = 0;
++    uint32_t buttons = 0, x = 0, y = 0, secondX = 0, secondY = 0;
+     if (!req.ParamU32("buttons", &buttons, false, DebuggerParamType::OPTIONAL) ||
+             !req.ParamU32("x", &x, false, DebuggerParamType::OPTIONAL) ||
+-            !req.ParamU32("y", &y, false, DebuggerParamType::OPTIONAL)) return;
+-    if (!PspllrWindow::SendPad(buttons, (int16_t)x, (int16_t)y)) { req.Fail("Only an unattended session takes a scripted pad"); return; }
++            !req.ParamU32("y", &y, false, DebuggerParamType::OPTIONAL) ||
++            !req.ParamU32("second_x", &secondX, false, DebuggerParamType::OPTIONAL) ||
++            !req.ParamU32("second_y", &secondY, false, DebuggerParamType::OPTIONAL)) return;
++    if (!PspllrWindow::SendPad(buttons, (int16_t)x, (int16_t)y, (int16_t)secondX, (int16_t)secondY)) { req.Fail("Only an unattended session takes a scripted pad"); return; }
+     req.Respond();
+ }
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -134,4 +134,5 @@ static bool PspllrWriteCpuReport(const char *phase = "exit") {
+ #include "Core/FrameTiming.h"
+ #include "Core/PspllrRenderQuality.h"
++#include "Core/PspllrStickCamera.h"
+ #include "Common/System/Display.h"
+ #include "headless/PspllrWindow.h"
+@@ -1881,4 +1882,28 @@ static bool Text(const JsonValue &root, const char *key, std::string &out, bool
+     return !required;
+ }
++// The stick camera of a title that has one; without it the second stick is never delivered.
++static bool StickCamera(const JsonValue &root) {
++    PspllrStickCamera::Settings chosen;
++    for (auto node : root) {
++        if (std::strcmp(node->key, "stick_camera")) continue;
++        if (node->value.getTag() != JSON_OBJECT) return false;
++        double speed = 0;
++        bool invert[2]{};
++        std::set<std::string> seen;
++        for (auto item : node->value) {
++            const std::string key = item->key;
++            const auto &value = item->value;
++            if (!seen.insert(key).second) return false;
++            if (key == "speed" && value.getTag() == JSON_NUMBER) speed = value.toNumber();
++            else if ((key == "invert_x" || key == "invert_y") && (value.getTag() == JSON_TRUE || value.getTag() == JSON_FALSE))
++                invert[key == "invert_y"] = value.getTag() == JSON_TRUE;
++            else return false;
++        }
++        if (seen.size() != 3 || !(speed >= 10 && speed <= 400)) return false;
++        chosen = {true, float(invert[0] ? -speed : speed) / 100.0f, float(invert[1] ? -speed : speed) / 100.0f};
++    }
++    PspllrStickCamera::settings = chosen;
++    return true;
++}
+ static bool Number(const JsonValue &root, const char *key, double &out) {
+     for (auto node : root) {
+@@ -1926,5 +1951,5 @@ static bool Parse(std::string input, Session &s) {
+     std::set<std::string> seen;
+     for (auto node : root) {
+-        if ((std::strcmp(node->key,"mod_plan") && !allowed.count(node->key)) || !seen.insert(node->key).second) return false;
++        if ((std::strcmp(node->key,"mod_plan") && std::strcmp(node->key,"stick_camera") && !allowed.count(node->key)) || !seen.insert(node->key).second) return false;
+     }
+     std::string schema, policy, services = "native-adopted";
+@@ -1946,5 +1971,5 @@ static bool Parse(std::string input, Session &s) {
+         !Text(root, "dump_audio", s.dumpAudio, false) ||
+         !Text(root, "mod_config", s.modConfig, false) ||
+-        !Text(root, "mod_plan", s.modPlan, false) ||
++        !Text(root, "mod_plan", s.modPlan, false) || !StickCamera(root) ||
+         !Text(root, "boot_target", s.bootTarget, false)) return false;
+     if (seen.count("mod_config") && s.modConfig.empty()) return false;
+--- a/headless/PspllrInput.h
++++ b/headless/PspllrInput.h
+@@ -16,5 +16,6 @@ namespace PspllrInput {
+ enum Action : unsigned {
+     Up, Down, Left, Right, Cross, Circle, Square, Triangle, LTrigger, RTrigger, Start, Select,
+-    StickLeft, StickRight, StickUp, StickDown, ActionCount
++    StickLeft, StickRight, StickUp, StickDown,
++    SecondLeft, SecondRight, SecondUp, SecondDown, ActionCount
+ };
+ // SDL standard game-controller indices, shared by SDL2/SDL3 and the XInput adapter.
+@@ -43,6 +44,7 @@ inline void Text(char *out, size_t capacity, const std::string &value) {
+ }
+ 
+-// The stick as __CtrlSetAnalogXY takes it: positive X is right, positive Y is up.
+-struct Sample { u32 buttons = 0; float x = 0.0f, y = 0.0f; };
++// The sticks as __CtrlSetAnalogXY takes them: positive X is right, positive Y is up.
++// The second one is for titles with a stick camera; the PSP has one stick.
++struct Sample { u32 buttons = 0; float x = 0.0f, y = 0.0f, secondX = 0.0f, secondY = 0.0f; };
+ 
+ class Profile {
+@@ -88,12 +90,18 @@ public:
+                 out.x = Axis(devices[i].axes[0]);
+                 out.y = -Axis(devices[i].axes[1]);  // A device snapshot keeps SDL's sign: positive Y is down.
++                out.secondX = Axis(devices[i].axes[2]);
++                out.secondY = -Axis(devices[i].axes[3]);
+                 break;
+             }
+         }
+         // Held keyboard stick keys take precedence over the pad stick.
+-        const bool left = actions & (1u << StickLeft), right = actions & (1u << StickRight);
+-        const bool up = actions & (1u << StickUp), down = actions & (1u << StickDown);
+-        if (left || right) out.x = float(right) - float(left);
+-        if (up || down) out.y = float(up) - float(down);
++        const auto held = [&](Action less, Action more, float &value) {
++            const bool a = actions & (1u << less), b = actions & (1u << more);
++            if (a || b) value = float(b) - float(a);
++        };
++        held(StickLeft, StickRight, out.x);
++        held(StickDown, StickUp, out.y);
++        held(SecondLeft, SecondRight, out.secondX);
++        held(SecondDown, SecondUp, out.secondY);
+         return out;
+     }
+@@ -112,5 +120,5 @@ class ScriptedPad {
+     bool sent_ = false;
+ public:
+-    void Send(uint32_t buttons, int16_t x, int16_t y) {
++    void Send(uint32_t buttons, int16_t x, int16_t y, int16_t secondX, int16_t secondY) {
+         std::lock_guard<std::mutex> lock(mutex_);
+         device_ = {};
+@@ -118,4 +126,5 @@ public:
+         device_.buttons = buttons;
+         device_.axes[0] = x; device_.axes[1] = y;
++        device_.axes[2] = secondX; device_.axes[3] = secondY;
+         Text(device_.guid, sizeof(device_.guid), "scripted");
+         Text(device_.physical_key, sizeof(device_.physical_key), "scripted");
+--- a/headless/PspllrWindow.h
++++ b/headless/PspllrWindow.h
+@@ -22,5 +22,5 @@ int AudioRate();
+ int AudioPeriod();
+ // A standard pad for an unattended session: SDL button bits and axes. False in any other session.
+-bool SendPad(uint32_t buttons, int16_t x, int16_t y);
++bool SendPad(uint32_t buttons, int16_t x, int16_t y, int16_t secondX, int16_t secondY);
+ #else
+ inline bool Supported() { return false; }
+@@ -38,5 +38,5 @@ inline void AudioStats(char *buffer, size_t size) { if (buffer && size) buffer[0
+ inline int AudioRate() { return -1; }
+ inline int AudioPeriod() { return -1; }
+-inline bool SendPad(uint32_t, int16_t, int16_t) { return false; }
++inline bool SendPad(uint32_t, int16_t, int16_t, int16_t, int16_t) { return false; }
+ #endif
+ }
+--- a/headless/WindowsHeadlessHost.cpp
++++ b/headless/WindowsHeadlessHost.cpp
+@@ -27,4 +27,5 @@
+ #include "headless/PspllrWindow.h"
+ #include "headless/PspllrInput.h"
++#include "Core/PspllrStickCamera.h"
+ #include "headless/PspllrWindowSDL.h"
+ #include "Core/PspllrMods.h"
+@@ -85,5 +86,6 @@ static void Key(unsigned key, bool down, unsigned scan) {
+ // PSP keyboard profile in virtual-key codes, in PspllrInput::Action order.
+ static constexpr uint16_t kKeys[PspllrInput::ActionCount] = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT,
+-    'X', 'A', 'Z', 'S', 'Q', 'W', VK_RETURN, VK_RSHIFT, 'J', 'L', 'I', 'K'};
++    'X', 'A', 'Z', 'S', 'Q', 'W', VK_RETURN, VK_RSHIFT, 'J', 'L', 'I', 'K',
++    VK_NUMPAD4, VK_NUMPAD6, VK_NUMPAD8, VK_NUMPAD2};
+ static PspllrInput::Profile profile;
+ static PspllrInput::ScriptedPad scriptedPad;
+@@ -92,8 +94,9 @@ static void Deliver(const PspllrInput::Sample &value) {
+     __CtrlUpdateButtons(value.buttons, previous & ~value.buttons);
+     __CtrlSetAnalogXY(CTRL_STICK_LEFT, value.x, value.y);
++    if (PspllrStickCamera::settings.on) __CtrlSetAnalogXY(CTRL_STICK_RIGHT, value.secondX, value.secondY);
+     previous = value.buttons;
+ }
+-bool SendPad(uint32_t buttons, int16_t x, int16_t y) {
+-    if (unattended) scriptedPad.Send(buttons, x, y);
++bool SendPad(uint32_t buttons, int16_t x, int16_t y, int16_t secondX, int16_t secondY) {
++    if (unattended) scriptedPad.Send(buttons, x, y, secondX, secondY);
+     return unattended;
+ }

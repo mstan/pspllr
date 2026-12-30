@@ -377,7 +377,7 @@ def outside_source_nand(profile, target, state):
 
 
 def run(args):
-    from pspllr_mods import catalog, resolve_selection, migrate_selection
+    from pspllr_mods import catalog, resolve_selection, migrate_selection, stick_camera
     from pspllr_inputs import recalled_image, remember_image
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     unattended=getattr(args,'unattended',False)
@@ -471,6 +471,8 @@ def run(args):
     session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
     plan_file=selected(packages,state['mods'],descriptor,launch/'mod-plan.json')
     if plan_file:session['mod_plan']=str(plan_file.resolve())
+    camera=stick_camera(args.target,state['mods'],descriptor=descriptor,extra_features=plan_features)
+    if camera:session['stick_camera']=camera
     if descriptor['diagnostic_recording']:
         # AppImages are read-only. Keep recordings with writable player data,
         # including on Windows, instead of beside the installed executable.
