@@ -77,8 +77,13 @@ A title with translations names their folder in game.toml:
 file per language with the layers it includes, and optional `notices/*.txt`,
 which go into the package's notices. The build compiles every language against
 the player's image; a broken rule (codes, commands, balloon counts, separators,
-missing letters, line width, stale guards, a picture that does not come out as
+missing letters, line width, rows, stale guards, a picture that does not come out as
 drawn) refuses the build and names every line.
+
+A table's rule in `fields.json` gives its box: `cells` (half-width letters a
+row) and `rows`, never fewer than the original text has. Where one table feeds
+different boxes, `styles` lists the exceptions by how the original text starts:
+`{"starts": "<colorFFFFFF>", "cells": 74, "rows": 2}`.
 
 Mods then lists one feature, Language, on by default, with one choice per catalog
 entry. Off plays the original. Adding a language is one catalog entry and its

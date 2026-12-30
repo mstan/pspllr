@@ -105,9 +105,14 @@ def cells(line):
     return sum(1 if ord(c)<128 or 0xff61<=ord(c)<=0xff9f else 2 for c in line)
 
 
+def box(rule,text):
+    """The limits for one text. A table can hold texts for different boxes, told apart by how they start."""
+    return {**rule,**next((style for style in rule.get('styles',()) if text.startswith(style['starts'])),{})}
+
+
 def check(text,original,rule,characters):
     """Why the game could not show this text in place of the original, if so."""
-    problems=[]
+    problems=[];rule=box(rule,original)
     if not text.strip():problems.append('empty')
     if '\0' in text or any(ord(c)<32 and c!='\n' for c in text):problems.append('control character')
     if rule['separator']!='\0' and rule['separator'] in text and rule['separator'] not in original:
@@ -127,6 +132,9 @@ def check(text,original,rule,characters):
         parts=re.sub('<color[0-9A-Fa-f]{6}>','\n',text) if rule.get('balloons') else text
         wide=max(cells(line) for line in parts.replace('\\n','\n').split('\n'))
         if wide>rule['cells']:problems.append(f"{wide} cells, {wide-rule['cells']} over the limit")
+    if rule.get('rows'):
+        rows=lambda s:s.replace('\\n','\n').rstrip('\n').count('\n')+1;room=max(rule['rows'],rows(original))
+        if rows(text)>room:problems.append(f'{rows(text)} rows for {room}')
     return problems
 
 
