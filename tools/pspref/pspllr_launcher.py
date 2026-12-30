@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-REVISION = '0bdbd9735d47689959b886708fa91191128e8c1c'
+REVISION = '53e3e22a7c1f718a79a349331fcd1e54fbd36252'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
