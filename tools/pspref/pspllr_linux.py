@@ -91,6 +91,14 @@ static void RefreshSize() {
         physicalWidth=width;physicalHeight=height;
     }
 }
+double RefreshRate() {
+    const SDL_DisplayID display=window ? SDL_GetDisplayForWindow(window) : 0;
+    const SDL_DisplayMode *mode=display ? SDL_GetCurrentDisplayMode(display) : nullptr;
+    if (!mode) return 0.0;
+    if (mode->refresh_rate_numerator>0 && mode->refresh_rate_denominator>0)
+        return double(mode->refresh_rate_numerator)/mode->refresh_rate_denominator;
+    return mode->refresh_rate>1.0f ? mode->refresh_rate : 0.0;
+}
 bool RequestResize(int width,int height) {
     if (width<=0 || height<=0 || width>8192 || height>8192) return false;
     std::lock_guard<std::mutex> lock(snapshotMutex);
@@ -305,12 +313,12 @@ def apply(files, root):
     files[name] = text.encode()
     name = 'headless/Headless.cpp'
     text = source(name)
-    text = replace(text, 'if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;',
-        'if (s.graphics != "opengl" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;')
-    text = replace(text, 'if (s.graphics != "d3d11" && (', 'if (s.graphics != "opengl" && (')
+    text = replace(text, 'if (graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;',
+        'if (graphics != "opengl" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;')
+    text = replace(text, 'if (mods && s.graphics != "d3d11" && (', 'if (mods && s.graphics != "opengl" && (')
     text = replace(text,
-        '(!NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11)',
-        '(!NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::OPENGL)')
+        '(!developerRenderer && !NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11)',
+        '(!developerRenderer && !NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::OPENGL)')
     text = text.replace('this window host requires Windows', 'this window host requires Linux SDL3')
     text = text.replace('owned-win32-window', 'owned-sdl3-linux-window')
     text = text.replace('presentation mods require the supported D3D11 window',
