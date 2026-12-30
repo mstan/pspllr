@@ -157,8 +157,7 @@ SHARED_CORE_FILES = {
     'recomp-input-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_input.h', 'src/recomp_input.c'),
     'recomp-audio-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_audio.h', 'include/recomp_audio_drc.h',
         'src/recomp_audio.c'),
-    'recomp-presentation-core': ('LICENSE', 'PROVENANCE.json', 'include/retro_presentation/layout.hpp',
-        'include/retro_presentation/png.h'),
+    'recomp-presentation-core': ('LICENSE', 'PROVENANCE.json', 'include/retro_presentation/layout.hpp', 'include/retro_presentation/png.h'),
 }
 
 
@@ -264,7 +263,8 @@ def owned_files(engine, cache):
     owned = engine / 'tools/pspref/runtime'
     sources = {relative: owned / relative for relative in (
         'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp',
-        'GPU/Common/PspllrSpriteEdges.h', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h',
+        'GPU/Common/PspllrSpriteEdges.h', 'GPU/Common/PspllrSpriteTexels.h',
+        'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h',
         *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets', 'headless') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
     import osk_assets
     for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path

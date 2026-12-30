@@ -4,7 +4,7 @@
  #include "GPU/Common/GPUStateUtils.h"
  #include "GPU/Common/SoftwareTransformCommon.h"
  #include "GPU/Common/ShaderUniforms.h"
-+#include "GPU/Common/PspllrSpriteEdges.h"
++#include "GPU/Common/PspllrSpriteTexels.h"
  #include "GPU/Common/TransformCommon.h"
  #include "GPU/Common/VertexDecoderCommon.h"
  #include "GPU/Common/VertexReader.h"
@@ -27,7 +27,7 @@
 +			(gstate.isMagnifyFilteringEnabled() || gstate_c.textureIsVideo || g_Config.iTexFiltering == TEX_FILTER_FORCE_LINEAR)) {
 +		u16 *heldInds = inds + drawIndexCount;
 +		const int held = PspllrSpriteEdges::Hold(result->drawBuffer, numDecodedVerts, vertsSize, inds, drawIndexCount, heldInds,
-+			indsSize - (int)(heldInds - firstIndex), gstate_c.curTextureWidth, gstate_c.curTextureHeight, gstate.getShadeMode() == GE_SHADE_FLAT);
++			indsSize - (int)(heldInds - firstIndex), gstate_c.curTextureWidth, gstate_c.curTextureHeight, gstate.getShadeMode() == GE_SHADE_FLAT, PspllrSpriteEdges::Texels());
 +		if (held > 0) {
 +			inds = heldInds;
 +			drawIndexCount = held;

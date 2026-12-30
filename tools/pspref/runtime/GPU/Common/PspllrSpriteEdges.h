@@ -4,6 +4,8 @@
 // texels on the console, even with linear filtering. Rendered larger, the outer half texel of the
 // same sprite would blend in whatever lies next to it in the texture. Here the outermost texel the
 // console shows is held up to the sprite's edge, on the vertices, so every backend shows the same.
+// Only where something visible lies next to it: a letter that ends at its sprite's edge and has nothing
+// beside it keeps the soft outline it has everywhere else.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -83,6 +85,22 @@ bool Read(const Vertex *verts, const uint16_t *index, const float size[2], bool 
 	return any;
 }
 
+// A side with nothing to be seen just outside of it needs no holding. shown(x, y) tells of one texel.
+template <class Shown>
+void SpareClearSides(Rect &r, Shown &&shown) {
+	for (int axis = 0; axis < 2; axis++) for (int high = 0; high < 2; high++) {
+		if (!r.held[axis][high]) continue;
+		const float *at = r.at[axis], *tex = r.tex[axis], *along = r.tex[1 - axis];
+		const int sign = tex[1] > tex[0] ? 1 : -1;
+		const float own = tex[0] + sign * ((high ? Last(at[1]) : First(at[0])) - at[0]);
+		const int outside = int(std::floor(own)) + (high ? sign : -sign);
+		const int from = int(std::floor(std::min(along[0], along[1]) + kNear)), to = int(std::ceil(std::max(along[0], along[1]) - kNear));
+		bool seen = false;
+		for (int n = from; n < to && !seen; n++) seen = axis ? shown(n, outside) : shown(outside, n);
+		r.held[axis][high] = seen;
+	}
+}
+
 // A side where another sprite goes on with the same texture is no edge of the picture.
 inline void JoinNeighbours(std::vector<Rect> &rects) {
 	struct Side { float key[6]; int rect; uint8_t axis, high; };
@@ -129,9 +147,9 @@ inline uint32_t Mix(const uint32_t color[4], float x, float y) {
 
 // Reads `count` indices of 2D triangles and writes the replacement list to `out`. New vertices go
 // behind the old ones. Returns the new number of indices, or 0 when the draw stays as it is.
-template <class Vertex>
+template <class Vertex, class Shown>
 int Hold(Vertex *verts, int &vertexCount, int maxVertices, const uint16_t *index, int count, uint16_t *out, int maxOut,
-		float texWidth, float texHeight, bool flatShaded) {
+		float texWidth, float texHeight, bool flatShaded, Shown &&shown) {
 	const float size[2] = {texWidth, texHeight};
 	std::vector<Rect> rects;
 	std::vector<int> start;
@@ -147,6 +165,7 @@ int Hold(Vertex *verts, int &vertexCount, int maxVertices, const uint16_t *index
 	}
 	if (rects.empty()) return 0;
 	JoinNeighbours(rects);
+	for (Rect &r : rects) SpareClearSides(r, shown);
 	maxVertices = std::min(maxVertices, 65536);
 	int written = 0, read = 0;
 	bool changed = false;
