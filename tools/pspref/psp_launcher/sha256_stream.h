@@ -7,9 +7,6 @@
 #include <stdexcept>
 #include <string>
 #include <recomp_mod/sha256.h>
-#include <recomp_image/compressed_iso.hpp>
-#include <algorithm>
-#include <vector>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -64,32 +61,6 @@ static std::string psp_file_sha256(const std::filesystem::path &path) {
     if (file.bad() || count != length ||
         std::filesystem::file_size(path) != length ||
         std::filesystem::last_write_time(path) != stamp)
-        throw std::runtime_error("PSP input changed while reading");
-    std::uint8_t digest[32];
-    rmod_sha256_final(&state, digest);
-    return psp_hex(digest);
-}
-
-// UMD identity: the logical ISO bytes read through the shared image core, so a
-// plain ISO and its CISO/ZISO container are the same admitted disc.
-static std::string psp_image_sha256(const std::filesystem::path &path, std::uint64_t &logical) {
-    psp_admitted_path(path);
-    const auto length = std::filesystem::file_size(path);
-    const auto stamp = std::filesystem::last_write_time(path);
-    recomp_image::IsoImage image(path);
-    logical = image.size();
-    if (logical > 2147483648ull)
-        throw std::runtime_error("PSP image exceeds the admitted disc bound");
-    rmod_sha256_state state;
-    rmod_sha256_init(&state);
-    std::vector<std::uint8_t> block(1u << 20);
-    for (std::uint64_t at = 0; at < logical;) {
-        const auto bytes = static_cast<std::size_t>(std::min<std::uint64_t>(block.size(), logical - at));
-        image.read_into(at, block.data(), bytes);
-        rmod_sha256_update(&state, block.data(), bytes);
-        at += bytes;
-    }
-    if (std::filesystem::file_size(path) != length || std::filesystem::last_write_time(path) != stamp)
         throw std::runtime_error("PSP input changed while reading");
     std::uint8_t digest[32];
     rmod_sha256_final(&state, digest);

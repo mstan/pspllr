@@ -10,7 +10,6 @@ A build has the player's image, so every rule that compares a translation with
 the original string is checked here. Any broken rule refuses the whole pack.
 """
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import contextmanager
 from pathlib import Path
 import argparse
 import hashlib
@@ -210,26 +209,9 @@ def settle(original,edits,lengths):
     return sorted(edits+result,key=lambda e:e[:2])
 
 
-@contextmanager
-def _disc(path):
-    """The image as a stream; a compressed copy is the same disc."""
-    with open(path,'rb') as stream:
-        if stream.read(4) not in (b'CISO',b'ZISO'):
-            yield stream;return
-    from image_source import open_image
-    with open_image(path) as image:yield _Logical(image)
-
-
-class _Logical:
-    def __init__(self,image):self.image,self.at=image,0
-    def seek(self,at):self.at=at
-    def read(self,size):
-        size=max(0,min(size,self.image.size-self.at));data=self.image.read(self.at,size);self.at+=size;return data
-
-
 def _one(job):
     image,path,name,source,rows,asset,language=job
-    with _disc(image) as stream:
+    with open(image,'rb') as stream:
         reader,size=disc_reader(stream,path);archive=Cpk(reader,size)
         if name not in archive.members:return name,None,[(name,'not in the archive')]
         original=unpack(archive.stored(name))

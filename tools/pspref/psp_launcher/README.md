@@ -6,6 +6,14 @@ generic keyboard/install behavior. Its optional host-controls interface edits
 PSP-owned storage and input selections; the engine owns persistence and session
 translation. Other console profiles retain their existing behavior.
 
+The menu program reads no disc image itself. It asks the Python host that started
+it, over its standard streams (`run_menu` in `pspllr_launcher.py`): `check` for a
+file the player picks, `prepare` on Play. For an ISO, `check` compares the whole
+image once and remembers it. For a CSO, ZSO, CHD or a ZIP with one disc image it
+compares the size and the disc id, and `prepare` makes the plain ISO in
+`UserData/Image` with a progress bar and Cancel (`pspllr_image.py`). The copy is
+kept only when its SHA-256 matches the title. The picked file is never changed.
+
 Prepare/build (external output directories, SDL2 SDK, C/C++17 toolchain):
 
 ```text

@@ -297,6 +297,8 @@ def build(args,cache):
     from native_source import materialize
     from guest_generate import generate
     from pspllr_mods import catalog, title_toggles
+    from native_package import build_chd_reader
+    chd_reader=None
     descriptor=load(args.title) if args.title else load(target='xmb')
     # IDs are restricted to tokens by pspllr_title. Compile the allowlist and
     # defaults so direct launches and older selections use the same settings.
@@ -312,6 +314,10 @@ def build(args,cache):
         if os.name=='nt' and 'windows_icon' in metadata['build']:
             icon=source_file(args.title.parent,metadata['build']['windows_icon'],4*1024*1024)
         if not args.image:raise ValueError('Supply the original ISO with --image (PowerShell: -Image)')
+        from pspllr_image import plain_image
+        chd_reader=phase('CHD reader',build_chd_reader,ENGINE,cache,args.toolchain,args.profile,phase('donor source',donor_source)/'ext/libchdr')
+        os.environ['PSPLLR_CHD_READER']=str(chd_reader)
+        args.image=phase('plain disc image',plain_image,args.image,cache/'image',descriptor)
         phase('input admission',admit_image,args.image,descriptor)
         relative=metadata['build']['coverage']
         source_file(args.title.parent,relative,4*1024*1024)
@@ -406,7 +412,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc,chd_reader=chd_reader)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}
