@@ -51,14 +51,10 @@ class ModSelectionTests(unittest.TestCase):
                     self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
                     self.assertEqual(state,before)
 
-    def test_frame_interpolation_is_named_only_when_chosen(self):
-        identity='psp.presentation.frame-interpolation'
-        for target in ('xmb','test-title'):
-            self.assertNotIn('frame_interpolation',resolve_selection(target))
-            self.assertNotIn('frame_interpolation',resolve_selection(target,{identity:dict(enabled=False,options=dict(rate='display'))}))
-            self.assertEqual(resolve_selection(target,{identity:dict(enabled=True)})['frame_interpolation'],'60')
-            self.assertEqual(resolve_selection(target,{identity:dict(enabled=True,options=dict(rate='display'))})['frame_interpolation'],'display')
-            with self.assertRaises(ValueError):resolve_selection(target,{identity:dict(enabled=True,options=dict(rate='30'))})
+    def test_frame_interpolation_is_not_offered_yet(self):
+        # The runtime reads it (docs/FRAME-MOTION.md); the Mods page offers it once it is proven.
+        self.assertNotIn('interpolation',json.dumps(catalog("test-title")))
+        self.assertNotIn('frame_interpolation',resolve_selection('test-title'))
 
     def test_the_runtime_reads_the_same_selection(self):
         import os,shutil,subprocess,tempfile
@@ -67,7 +63,7 @@ class ModSelectionTests(unittest.TestCase):
         import pspllr_mods
         compiler=os.environ.get('PSPLLR_OSK_CXX') or shutil.which('g++') or 'C:/msys64/mingw64/bin/g++.exe'
         environment=dict(os.environ,PATH=str(Path(compiler).parent)+os.pathsep+os.environ['PATH'])
-        donor=runtime_source();identity='psp.presentation.frame-interpolation'
+        donor=runtime_source()
         with tempfile.TemporaryDirectory(prefix='pspllr-mods-') as folder:
             folder=Path(folder);(folder/'Core').mkdir()
             (folder/'Core/PspllrMods.h').write_bytes(pspllr_mods.apply({},None)['Core/PspllrMods.h'])
@@ -76,7 +72,7 @@ class ModSelectionTests(unittest.TestCase):
             def read(value):return subprocess.run([str(folder/'mods.exe')],input=json.dumps(value),capture_output=True,text=True,env=environment)
             plain=resolve_selection('xmb');self.assertTrue(read(plain).stdout.startswith('0 '));self.assertNotIn('frame_interpolation',read(plain).stdout)
             for rate,number in (('60','60'),('display','-1')):
-                result=read(resolve_selection('xmb',{identity:dict(enabled=True,options=dict(rate=rate))}))
+                result=read(dict(plain,frame_interpolation=rate))
                 self.assertTrue(result.stdout.startswith(number+' '));self.assertIn('"frame_interpolation":"'+rate+'"',result.stdout)
             for bad in ('off',60,True,''):self.assertEqual(read(dict(plain,frame_interpolation=bad)).returncode,3)
 

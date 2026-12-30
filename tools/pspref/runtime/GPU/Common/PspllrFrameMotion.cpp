@@ -244,6 +244,8 @@ void Notice(const Batch &batch) {
 		return;
 	}
 	if (batch.covers) {
+		// A fade over the 2D: the scene below it is still the one that was kept.
+		if (!batch.texture && !batch.opaque && t.copied && !t.open) return;
 		const auto *source = batch.texture ? manager->GetVFBAt(batch.texture) : nullptr;
 		const Target *from = source && source->fb_address != image->fb_address ? Find(source->fb_address, false) : nullptr;
 		const bool brings = from && from->scene;

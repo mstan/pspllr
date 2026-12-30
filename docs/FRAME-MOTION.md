@@ -3,8 +3,8 @@
 Shows pictures between a title's own. The title keeps its speed, its input timing and its picture
 rate; only what the window shows in between is new. Off by default. Off, no part of it runs.
 
-`mods/catalog.json` offers it to every title as `psp.presentation.frame-interpolation` with the rates
-`60` and `display`. A selection file carries `"frame_interpolation": "60"` or `"display"`.
+It is not finished and no Mods page offers it. A selection file turns it on with
+`"frame_interpolation": "60"` or `"display"`.
 
 ## When
 
@@ -28,7 +28,9 @@ The step that works out the motion sees the scene without the title's 2D. While 
 draw engine tells the two apart: a perspective projection is 3D; 2D over nine tenths of the screen is a
 fade, a glow or a picture drawn back, and belongs to the scene; the first other 2D after either makes a
 copy of the scene as it is. Wherever the finished picture differs from that copy, the finished picture
-is shown: HUD and text are the newer picture's, to the last bit.
+is shown: HUD and text are the newer picture's, to the last bit. A fade drawn over the 2D as well makes
+everything differ, so the title's own pictures are shown until it ends; one that changes nothing yet
+does no harm.
 
 If the title goes back to 3D after some of its 2D, the scene is copied again, up to six times a
 picture. After that, and when something of the scene comes last, the finished picture stands for the
