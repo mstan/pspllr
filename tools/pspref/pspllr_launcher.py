@@ -16,7 +16,7 @@ import tempfile
 import threading
 import zipfile
 
-REVISION = '53e3e22a7c1f718a79a349331fcd1e54fbd36252'
+REVISION = '4b2e15d288b673e638c54c3f4c6a54ddfbbdf857'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -34,7 +34,7 @@ IMAGE_FILES = ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt',
                'python/recomp_image/__init__.py', 'python/recomp_image/compressed_iso.py')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_image.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_image.py','pspllr_saves.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -363,15 +363,11 @@ def preserve_audio_defaults(state, settings):
 
 
 def outside_source_nand(profile, target, state):
-    """A private destination must never be a descendant of its copied input."""
-    if target=='xmb':
-        if not state['image'] or not Path(state['image']).is_absolute(): return
-        image=Path(state['image']).resolve()
-        if len(image.parents)<4: return  # File selection/admission will reject it.
-        source=image.parents[3]
-    else:
-        source=Path(state['nand_source']).resolve()
-        if not source.exists() or (profile/'nand').exists(): return
+    """A private destination must never be a descendant of its copied input. Only the system menu copies one."""
+    if target!='xmb' or not state['image'] or not Path(state['image']).is_absolute(): return
+    image=Path(state['image']).resolve()
+    if len(image.parents)<4: return  # File selection/admission will reject it.
+    source=image.parents[3]
     if profile==source or profile.is_relative_to(source):
         raise ValueError('Keep the launcher profile outside the source NAND folder')
 
@@ -381,10 +377,10 @@ class MenuGone(Exception):
 
 
 def run_menu(command, cwd, env, answer):
-    """The menu program, with this process answering what it asks about a disc image.
+    """The menu program, with this process answering what it asks about disc images and saves.
 
-    The menu writes `pspllr-ask check|prepare <hex path>` and, to stop, `pspllr-cancel`. It reads any number of
-    `progress <per mille> <hex text>` lines, then `ready <hex path> <kind>` or `refused <hex text>`."""
+    The menu writes `pspllr-ask <question> <hex path>` and, to stop, `pspllr-cancel`. It reads any number of
+    `progress <per mille> <hex text>` lines, then `ready <hex text> <kind>` or `refused <hex text>`."""
     menu=subprocess.Popen(command,cwd=cwd,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',errors='replace')
     lines=queue.SimpleQueue()
     def read():
@@ -422,15 +418,20 @@ def run_menu(command, cwd, env, answer):
     return menu
 
 
-def disc_answers(descriptor, profile):
-    """(answer, admitted): what the menu asks about a chosen file, and the admission of a plain image."""
+def menu_answers(descriptor, profile, said=''):
+    """(answer, admitted): what the menu asks about discs and saves, and the admission of a plain image."""
     from pspllr_image import inspect, make_plain
     from pspllr_inputs import remember_image, unchanged_image
+    from pspllr_saves import Saves
+    saves=Saves(profile/'memstick',[descriptor.get('disc_id','')])
     def admitted(path):
         if unchanged_image(path,descriptor):return Path(path).resolve(strict=True)
         image=admit_image(path,descriptor);remember_image(image,descriptor)
         return image
     def answer(question, image, progress):
+        if question=='saves':return saves.shown()+'\n'+said,'-'
+        if question=='import-save':return saves.take(image),'-'
+        if question=='clear-saves':return saves.clear(),'-'
         if question not in ('check','prepare') or not image:raise ValueError('Choose a disc image.')
         kind=inspect(image,descriptor)
         if kind=='iso':return admitted(image),kind
@@ -442,10 +443,22 @@ def disc_answers(descriptor, profile):
     return answer,admitted
 
 
+def adopt_saves(before, memstick, descriptor):
+    """Copy the title's saves out of a Memory Stick folder that an older menu was set to. What it says goes on the Save row."""
+    from pspllr_saves import Saves
+    old=Path(before or memstick)
+    if not old.is_absolute() or old.resolve()==memstick.resolve():return ''
+    source,saves=Saves(old,[descriptor['disc_id']]),Saves(memstick,[descriptor['disc_id']])
+    if not {folder.name for folder in source.own()}-{folder.name for folder in saves.own()}:return ''
+    try:return saves.take(source.root,only_new=True)+f' Copied from {old}, which stays as it is.'
+    except (OSError,ValueError) as error:return f'The saves in {old} could not be copied: {error}'
+
+
 def run(args):
     from pspllr_mods import catalog, resolve_selection, migrate_selection, stick_camera
     from pspllr_inputs import recalled_image, unchanged_image
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
+    if args.nand and args.target!='xmb':raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
     unattended=getattr(args,'unattended',False)
     if unattended:
         # The standalone QA entry still opens the real menu and requires Play.
@@ -470,8 +483,14 @@ def run(args):
         local=read_json(args.local_inputs)
         if set(local)-{'image','nand'}: raise ValueError('Unknown local input prefill')
         if not state_path.exists():state.update(image=local.get('image',''),nand_source=local.get('nand',state['nand_source']))
+    if args.target!='xmb':
+        # A game takes no firmware, and its saves are in one place. Older menus let the player set both folders:
+        # the two fields stay in the file for them, and saves from another folder are copied over.
+        state['nand_source']=str(profile/'nand')
+        said=adopt_saves(state['memstick'],profile/'memstick',descriptor);state['memstick']=str(profile/'memstick')
     if args.nand: state['nand_source']=str(Path(args.nand).resolve())
     if args.image: state['image']=str(Path(args.image).resolve())
+    said=''
     if args.target!='xmb' and not (state['image'] and Path(state['image']).is_file()):
         from pspllr_image import copy_path
         own=copy_path(profile/'Image',descriptor)  # a UserData folder that was moved brings its uncompressed disc along
@@ -499,12 +518,13 @@ def run(args):
         if unattended:
             if not env.get('LNG_SCRIPT'):raise ValueError('Unattended UI requires an existing shared UI script')
             env.update(LNG_TEST_HIDDEN='1',PSPLLR_UNATTENDED='1',SDL_AUDIODRIVER='dummy')
-        answer,admitted=disc_answers(descriptor,profile)
+        answer,admitted=menu_answers(descriptor,profile,said)
         completed=run_menu([str(Path(args.launcher).resolve()),str(catalog_file),str(result_file),str(Path(args.launcher).resolve().parent/'assets')],cwd=folder,env=env,answer=answer)
         if completed.returncode: raise ValueError('Shared PSP launcher failed; native consumer was not started')
         state=read_result(result_file,args.target,descriptor,plan_features)
     action=state.pop('action')
     state['mods']={k:v for k,v in state['mods'].items() if k not in notices}
+    if args.target!='xmb':state.update(memstick=str(profile/'memstick'),nand_source=str(profile/'nand'))
     outside_source_nand(profile,args.target,state)
     profile.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=profile,prefix='launcher-state-',suffix='.tmp',delete=False) as stream:
@@ -513,17 +533,17 @@ def run(args):
     if action!=0:return dict(status='settings-saved',launched=False)
     image=admitted(state['image']);expected=descriptor['input']['sha256']
     memstick=private_path(state['memstick']);memstick.mkdir(parents=True,exist_ok=True)
-    nand=private_path(profile/'nand')
-    if not nand.exists():
-        source=image.parents[3] if args.target=='xmb' else Path(state['nand_source']).resolve()
-        if args.target=='xmb' or source.exists():
-            source=source.resolve()
-            if profile==source or profile.is_relative_to(source):raise ValueError('Keep the launcher profile outside the source NAND folder')
-            for item in ('flash0','flash1'):
-                if not (source/item).is_dir():raise ValueError('Selected VSH has no complete NAND input')
-            nand.mkdir()
-            for item in ('flash0','flash1'):shutil.copytree(source/item,nand/item)
-        else:nand.mkdir()
+    # The runtime needs a folder to mount as the console's flash memory. A game's is empty and stays so; what an older
+    # menu copied into UserData/nand is left alone and no longer read.
+    nand=private_path(profile/('nand' if args.target=='xmb' else 'flash'))
+    if args.target!='xmb':nand.mkdir(exist_ok=True)
+    elif not nand.exists():
+        source=image.parents[3].resolve()
+        if profile==source or profile.is_relative_to(source):raise ValueError('Keep the launcher profile outside the source NAND folder')
+        for item in ('flash0','flash1'):
+            if not (source/item).is_dir():raise ValueError('Selected VSH has no complete NAND input')
+        nand.mkdir()
+        for item in ('flash0','flash1'):shutil.copytree(source/item,nand/item)
     if args.target=='xmb':
         image=nand/'flash0/vsh/module/vshmain.prx'
         if not image.is_file() or digest(image)!=expected or not all((nand/n).is_file() for n in ('flash1/registry/system.ireg','flash1/registry/system.dreg')):raise ValueError('Private NAND profile is incomplete; preserve it and choose a fresh profile')

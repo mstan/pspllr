@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Uncompress-first: what comes out is the plain ISO or nothing, and the given file is never touched."""
+from binascii import crc_hqx
 import hashlib
 import json
 import os
@@ -42,17 +43,9 @@ def cso(data, magic=b'CISO', version=1, block=2048):
     return struct.pack('<4sIQIBB2x', magic, 24, len(data), block, version, 0) + struct.pack(f'<{count + 1}I', *index) + body
 
 
-def crc16(data):
-    value = 0xffff
-    for byte in data:
-        value ^= byte << 8
-        for _ in range(8): value = (value << 1 ^ (0x1021 if value & 0x8000 else 0)) & 0xffff
-    return value
-
-
 def chd(data, unit, metadata, codec, hunk):
     """A version 5 CHD as chdman writes it: each block deflated, a Huffman-coded map, one metadata entry."""
-    data += bytes(-len(data) % hunk); blocks, body = [], b''
+    data += bytes(-len(data) % hunk); blocks = []
     for at in range(0, len(data), hunk):
         raw = data[at:at + hunk]; pack = lambda value: (p := zlib.compressobj(9, zlib.DEFLATED, -15)).compress(value) + p.flush()
         if codec == b'cdzl':  # sector bytes and subcode bytes apart, after a bitmap of rebuilt sectors and the first length
@@ -60,18 +53,18 @@ def chd(data, unit, metadata, codec, hunk):
             packed = bytes((len(frames) + 7) // 8) + struct.pack('>H', len(base)) + base + pack(b''.join(raw[f + 2352:f + 2448] for f in frames))
         else: packed = pack(raw)
         kind = 4 if len(packed) >= hunk else 0
-        blocks.append((kind, raw if kind else packed, crc16(raw)))
+        blocks.append((kind, raw if kind else packed, crc_hqx(raw, 0xffff)))
     text = metadata[1] + b'\0'; first = 124 + 16 + len(text)
-    bits = '0100' * 16  # sixteen codes of four bits each: every code is its own number
-    bits += ''.join(f'{kind:04b}' for kind, _, _ in blocks); table = b''; offset = first
+    bits = ['0100' * 16]  # sixteen codes of four bits each: every code is its own number
+    bits += [f'{kind:04b}' for kind, _, _ in blocks]; table = bytearray(); offset = first
     for kind, packed, crc in blocks:
-        bits += (f'{len(packed):024b}' if kind == 0 else '') + f'{crc:016b}'
+        bits.append((f'{len(packed):024b}' if kind == 0 else '') + f'{crc:016b}')
         table += struct.pack('>B', kind) + len(packed).to_bytes(3, 'big') + offset.to_bytes(6, 'big') + struct.pack('>H', crc)
-        offset += len(packed); body += packed
-    bits += '0' * (-len(bits) % 8); packed_map = int(bits, 2).to_bytes(len(bits) // 8, 'big')
+        offset += len(packed)
+    bits = ''.join(bits); bits += '0' * (-len(bits) % 8); packed_map = bytes(int(bits[at:at + 8], 2) for at in range(0, len(bits), 8))
     header = struct.pack('>8sII4s12xQQQII60x', b'MComprHD', 124, 5, codec, len(data), offset, 124, hunk, unit)
     entry = metadata[0] + struct.pack('>I', 1 << 24 | len(text)) + bytes(8) + text
-    return header + entry + body + struct.pack('>I', len(packed_map)) + first.to_bytes(6, 'big') + struct.pack('>HBBBx', crc16(table), 24, 0, 0) + packed_map + b'\0'
+    return header + entry + b''.join(packed for _, packed, _ in blocks) + struct.pack('>I', len(packed_map)) + first.to_bytes(6, 'big') + struct.pack('>HBBBx', crc_hqx(table, 0xffff), 24, 0, 0) + packed_map + b'\0'
 
 
 def cd(type, offset):
@@ -158,7 +151,7 @@ class PlainImage(unittest.TestCase):
         with mock.patch.object(images.shutil, 'disk_usage', return_value=mock.Mock(free=5)): self.refused(path, r'GB needed, 0\.0 GB free in .*Image')
 
     def test_an_unchanged_image_is_not_read_again(self):
-        path = self.file('plain.iso', DISC); answer, admitted = launcher.disc_answers(TITLE, self.root / 'profile')
+        path = self.file('plain.iso', DISC); answer, admitted = launcher.menu_answers(TITLE, self.root / 'profile')
         self.assertIsNone(pspllr_inputs.unchanged_image(path, TITLE))
         self.assertEqual(answer('check', str(path), None), (path.resolve(), 'iso'))
         record = pspllr_inputs.unchanged_image(path, TITLE); self.assertEqual(record['size'], len(DISC))
@@ -172,7 +165,7 @@ class PlainImage(unittest.TestCase):
     def menu(self, script):
         """run_menu with a stand-in for the menu program."""
         program = self.file('menu.py', b"import sys\nask=lambda *a:print(*a,flush=True)\nhear=lambda:sys.stdin.readline().split()\n" + script.encode())
-        answer, _ = launcher.disc_answers(TITLE, self.root / 'profile')
+        answer, _ = launcher.menu_answers(TITLE, self.root / 'profile')
         return launcher.run_menu([sys.executable, '-B', str(program)], cwd=self.root, env=dict(os.environ), answer=answer)
 
     def test_the_menu_talks_to_its_host(self):

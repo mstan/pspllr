@@ -135,7 +135,7 @@ class HostControls(unittest.TestCase):
                     for name in ('system.ireg','system.dreg'):(registry/name).write_bytes(b'explicit registry double')
                     image=module if target=='xmb' else root/'owned.iso'
                     if target!='xmb':image.write_bytes(b'explicit ISO input double')
-                    args=self.args(folder,target=target,image=image,nand=source,unattended=unattended)
+                    args=self.args(folder,target=target,image=image,nand=source if target=='xmb' else None,unattended=unattended)
                     progress=args.profile/'memstick/PSP/SAVEDATA/progress.bin';progress.parent.mkdir(parents=True);progress.write_bytes(b'preserve progress')
                     def ui(argv,**kwargs):
                         for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
@@ -166,6 +166,9 @@ class HostControls(unittest.TestCase):
                     saved=json.loads((args.profile/'launcher-state.json').read_text())
                     self.assertTrue(saved['audio_enabled']);self.assertEqual(saved['volume'],73)
                     self.assertEqual(progress.read_bytes(),b'preserve progress')
+                    if target!='xmb':  # the menu above answered with an existing NAND folder; a game takes nothing from it
+                        self.assertEqual((Path(session['nand']).name,list(Path(session['nand']).iterdir())),('flash',[]));self.assertFalse((args.profile/'nand').exists())
+                        with self.assertRaisesRegex(ValueError,'only its disc image'):launcher.run(self.args(folder,image=image,nand=source))
                     self.assertEqual(module.read_bytes(),b'explicit VSH input double')
 
     def test_catalog_fresh_fit_defaults_and_mod_owned_choices(self):

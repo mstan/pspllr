@@ -181,7 +181,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
     stage_imports([output/launcher_name,native/('PSPLLR'+suffix)],toolchain)
     host=output/'tools/pspref'
-    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_image.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','pspllr_inputs.py','mods/catalog.json'):
+    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_image.py','pspllr_saves.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','pspllr_inputs.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
     # pspllr_image.py uncompresses a CSO or ZSO with the shared image core's Python reader.
     from image_source import FILES as IMAGE_READER

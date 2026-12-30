@@ -92,22 +92,39 @@ static Answer ask_host(const char* question,const std::string& image,Report repo
     }
     return {false,"The game's own files are incomplete: the menu got no answer about the disc image.",{}};
 }
-// Why a file the player just chose is refused. The menu itself only shows that it is.
-static void tell(const std::string& image,const std::string& reason){
-    static bool first=true;static std::string said;static Uint32 until=0;
-    const bool remembered=first&&image==active->image;first=false;
-    if(remembered||(said==image+reason&&!SDL_TICKS_PASSED(SDL_GetTicks(),until)))return;
-    if(SDL_getenv("PSPLLR_UNATTENDED")||SDL_getenv("LNG_TEST_HIDDEN"))std::fprintf(stderr,"[PSPLLR launcher] %s\n",reason.c_str());
-    else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,"This file cannot be used",reason.c_str(),nullptr);
-    said=image+reason;until=SDL_GetTicks()+1000;
+// The answer about the picked file, for the two calls the shared launcher makes on one pick.
+static const Answer& check_image(const std::string& image,bool again){
+    static Answer answer;static std::string asked;
+    if(again||asked!=image){answer=ask_host("check",image);asked=image;}
+    return answer;
 }
+static int identify(void*,const char* image,RecompLauncherCRomIdentity* out){
+    if(!image||!*image)return 0;
+    const auto& answer=check_image(image,true);
+    if(!answer.ok){put(out->headline,"This file cannot be used");put(out->detail,answer.text);return 0;}
+    if(answer.kind!="iso"){put(out->headline,"Compressed disc image");put(out->detail,"Play uncompresses it once, into UserData/Image, and checks it. Your file stays as it is.");}
+    return 1;
+}
+// The Save row of the Game card. A PSP save is a folder, and the host keeps the title's (pspllr_saves.py).
+struct SaveRow{std::string folder,shown,said;};
+static SaveRow save_row;
+static void read_saves(){
+    const auto text=ask_host("saves","").text;const auto line=text.find('\n');
+    save_row.shown=text.substr(0,line);save_row.said=line==std::string::npos?"":text.substr(line+1);
+}
+static int change_saves(const char* question,const char* source,char* message,size_t size){
+    const auto answer=ask_host(question,source);std::snprintf(message,size,"%s",answer.text.c_str());read_saves();return answer.ok?0:1;
+}
+static int import_save(void*,const char* source,char* message,size_t size){return change_saves("import-save",source,message,size);}
+static int clear_saves(void*,char* message,size_t size){return change_saves("clear-saves","",message,size);}
+static const char* shown_saves(void*){return save_row.shown.c_str();}
 static int verify(const char* image,RecompLauncherCDiscVerify* out){
     if(!out||!active)return 0;*out={};out->verdict=3;
     try{if(!image)return 1;
         if(!active->host.xmb){
             // 1: the whole image matches. 2: a compressed one whose size and disc id match; Play uncompresses and checks it.
-            const auto answer=ask_host("check",image);
-            if(!answer.ok){tell(image,answer.text);return 1;}
+            const auto& answer=check_image(image,false);
+            if(!answer.ok)return 1;
             out->iso_ok=1;out->verdict=answer.kind=="iso"?1:2;put(out->serial,active->serial);put(out->region,active->region);return 1;
         }
         const auto path=std::filesystem::u8path(image);const auto bytes=std::filesystem::file_size(path);const auto digest=psp_file_sha256(path);
@@ -115,7 +132,7 @@ static int verify(const char* image,RecompLauncherCDiscVerify* out){
 }
 static int commit_with_progress(void* p,const char* image,Report report,void* context){auto& c=*(Catalog*)p;c.error.clear();c.plain.clear();RecompLauncherCDiscVerify checked{};
     for(const auto& f:c.features)if(f.enabled)for(const auto& id:f.conflicts){auto* other=find(c,id.c_str());if(other&&other->enabled){c.error=f.title+" conflicts with "+other->title+". Turn one off.";return 0;}}
-    if(!c.host.memstick[0]||!c.host.nand[0]){c.error="Choose native Memory Stick and NAND profile folders.";return 0;}
+    if(c.host.xmb&&(!c.host.memstick[0]||!c.host.nand[0])){c.error="Choose native Memory Stick and NAND profile folders.";return 0;}
     if(c.host.xmb){if(!verify(image,&checked)||checked.verdict!=1){c.error="Choose the matching VSH module.";return 0;}return 1;}
     const auto answer=ask_host("prepare",image?image:"",report,context);
     (answer.ok?c.plain:c.error)=answer.text;return answer.ok;
@@ -158,14 +175,23 @@ int main(int argc,char** argv){try{
     if(argc==5){if(std::strcmp(argv[4],"--validate"))throw std::runtime_error("Unknown launcher check");save(c,std::filesystem::u8path(argv[2]),1,c.image.c_str());return 0;}
     RecompLauncherCModProvider mods{};mods.ctx=&c;mods.package_count=count;mods.package_get=package_get;mods.set_enabled=package_enable;mods.feature_count=count;mods.feature_get=feature_get;mods.feature_option_get=option_get;mods.feature_choice_get=choice_get;mods.feature_enable=enable;mods.feature_set_option=option_set;mods.commit=commit;mods.commit_worker_safe=1;mods.commit_with_progress=commit_with_progress;mods.last_error=last_error;
     RecompLauncherCGameInfo game{};launcher_profile_apply("psp",&game);game.name=c.title.c_str();game.region="PSP-1000";game.mods=&mods;game.disc_verify=verify;game.num_players=1;game.lock_device=0;game.hide_rebind=1;game.host_persists_paths=1;
-    static const char* const files[]={"*.iso","*.cso","*.zso","*.chd","*.zip","*.prx"};
-    if(!c.host.xmb){game.rom_patterns=files;game.num_rom_patterns=6;game.rom_filter_desc="PSP disc image (ISO, CSO, ZSO, CHD, ZIP)";}
+    // Only the system menu, which is firmware itself, starts from a module and a NAND folder (its [input] and boot target
+    // say so). A game needs its disc and nothing else, so nothing here may name firmware for one,
+    // and its saves are in one place, behind the Save row.
+    static const char* const files[]={"*.iso","*.cso","*.zso","*.chd","*.zip"};
+    if(!c.host.xmb){game.rom_noun="Game";game.rom_patterns=files;game.num_rom_patterns=5;game.rom_filter_desc="PSP disc image (ISO, CSO, ZSO, CHD, ZIP)";}
     game.boxart_path=c.cover.empty()?nullptr:c.cover.c_str();
     RecompLauncherCHostField fields[]={
         {"Memory Stick","Native saves remain in this folder. Existing saves are retained.",c.host.memstick,sizeof(c.host.memstick),0},
         {"Initial NAND source","NAND is copied into the private profile on first play. An initialized profile is retained.",c.host.nand,sizeof(c.host.nand),c.host.nand_locked?1:0}};
+    RecompLauncherCNativeSaveHost saves{};saves.import_file=import_save;saves.clear=clear_saves;saves.shown=shown_saves;
+    if(!c.host.xmb){
+        read_saves();saves.said=save_row.said.empty()?nullptr:save_row.said.c_str();
+        save_row.folder=(std::filesystem::u8path(c.host.memstick)/"PSP"/"SAVEDATA").u8string();game.sram_path=save_row.folder.c_str();game.native_save_host=&saves;
+        game.rom_identify=identify;
+    }
     RecompLauncherCHostControls controls{};controls.ctx=&c.host;controls.system_title="PSP storage and controls";
-    controls.fields=fields;controls.field_count=2;controls.field_changed=field_changed;controls.get_input=get_input;controls.set_input=set_input;
+    controls.fields=fields;controls.field_count=c.host.xmb?2:0;controls.field_changed=field_changed;controls.get_input=get_input;controls.set_input=set_input;
     controls.input_help="Keyboard: arrows, Cross X, Circle A, Square Z, Triangle S, L/R Q/W, Start Enter, Select right Shift. Focus controls gameplay input.";
     controls.show_audio_enable=1;controls.hide_skip_launcher=1;
     recomp_launcher_set_host_controls(&controls);

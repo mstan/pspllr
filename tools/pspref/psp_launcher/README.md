@@ -14,6 +14,13 @@ compares the size and the disc id, and `prepare` makes the plain ISO in
 `UserData/Image` with a progress bar and Cancel (`pspllr_image.py`). The copy is
 kept only when its SHA-256 matches the title. The picked file is never changed.
 
+A game's saves are in one place, `UserData/memstick/PSP/SAVEDATA`, behind the Save
+row of the Game card (`pspllr_saves.py`). Import takes a save folder, a folder with
+several, or a copied memory stick, and only saves whose name begins with the
+title's disc id. A replaced save, and what Clear takes away, moves to
+`PSP/SAVEDATA-backup/<date>`; nothing is deleted. A Memory Stick folder set in an
+older version has the title's saves copied over on the next start and is left as it is.
+
 Prepare/build (external output directories, SDL2 SDK, C/C++17 toolchain):
 
 ```text
@@ -65,9 +72,9 @@ Known local inputs may be prefilled with `--local-inputs <private.json>` holding
 only optional `image`/`nand` paths. Machine paths are never committed. The exact
 admitted ISO/VSH fingerprint gates PLAY and is checked again before the native
 entry. XMB copies flash0/flash1 into the new private NAND only on initial play;
-an existing private NAND is preserved. MHX can use an empty native NAND or copy
-an explicitly chosen initial source. A selected Memory Stick folder is native
-persistent storage; no import/clear/erase control is offered.
+an existing private NAND is preserved. That title is the console's firmware; a
+game takes its disc image and nothing else, and the menu shows it no firmware,
+NAND or Memory Stick entry. Its flash0 and flash1 are empty folders of the profile.
 
 Player choices live in `launcher-state.json` outside Git, including mod enable
 states, explicit option values, input source/XInput index, exact SDL device

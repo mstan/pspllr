@@ -313,6 +313,7 @@ def build(args,cache):
     if args.title:
         if os.name=='nt' and 'windows_icon' in metadata['build']:
             icon=source_file(args.title.parent,metadata['build']['windows_icon'],4*1024*1024)
+        if args.nand:raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
         if not args.image:raise ValueError('Supply the original ISO with --image (PowerShell: -Image)')
         from pspllr_image import plain_image
         chd_reader=phase('CHD reader',build_chd_reader,ENGINE,cache,args.toolchain,args.profile,phase('donor source',donor_source)/'ext/libchdr')
