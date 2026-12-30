@@ -71,6 +71,26 @@ def shared_root():
     return Path(os.environ.get('PSPLLR_SHARED_CACHE') or Path.home()/'.cache/pspllr').resolve()
 
 
+WINDOWS_PATH=259    # characters in a whole path, for the compiler and for a Windows without long paths
+LONGEST_OUTPUT=119  # below the output folder: a notice of OpenXR-SDK
+
+
+def too_long(cache,shared,output,preset):
+    """What to tell the user when a build folder leaves no room for the names below it, or ''."""
+    from native_source import LONGEST_NAME
+    from upstream_source import RUNTIME_REVISION
+    for option,folder,below in (
+            ('-SharedCache (or PSPLLR_SHARED_CACHE)',shared,len('/upstream-exports/'+RUNTIME_REVISION+'/')+LONGEST_NAME),
+            ('-Cache (or PSPLLR_BUILD_CACHE)',cache,len('/engine/'+preset+'/Source/runtime/')+LONGEST_NAME),
+            ('-Output',output,1+LONGEST_OUTPUT)):
+        most=WINDOWS_PATH-below
+        if len(str(folder))>most:
+            return (f'This folder is too long for Windows: {folder}\n'
+                f'It has {len(str(folder))} characters and at most {most} fit: Windows allows {WINDOWS_PATH} for a whole path, '
+                f'and the files below it need the rest.\nName a shorter folder with {option}.')
+    return ''
+
+
 def donor_source():
     """The pristine donor export; its checkout is needed only to make it, once per revision."""
     from native_source import export
@@ -206,7 +226,11 @@ def main():
     if args.shared_cache:os.environ['PSPLLR_SHARED_CACHE']=str(args.shared_cache.resolve())
     shared=shared_root()
     print('Shared build cache:',shared,'' if (shared/'upstream-exports').is_dir() else '(new: the first build downloads the sources and compiles everything)',flush=True)
-    cache=Path(args.cache or os.environ.get('PSPLLR_BUILD_CACHE') or shared).resolve();cache.mkdir(parents=True,exist_ok=True)
+    cache=Path(args.cache or os.environ.get('PSPLLR_BUILD_CACHE') or shared).resolve()
+    if os.name=='nt' and args.build!='lle':
+        problem=too_long(cache,shared,args.output.resolve(),args.build+('' if args.profile=='quick' else '-'+args.profile))
+        if problem:sys.exit(problem)
+    cache.mkdir(parents=True,exist_ok=True)
     temporary=cache/'tmp';temporary.mkdir(exist_ok=True)
     os.environ.update(TEMP=str(temporary),TMP=str(temporary))
     (cache/'logs').mkdir(exist_ok=True)

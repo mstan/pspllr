@@ -64,6 +64,11 @@ when each has its own `-Cache` folder for its source tree and build tree; a new
 checkout then compiles only what no other build compiled before. Keep the
 `-Cache` folder between builds: only files whose content changes are written.
 
+On Windows a whole path may have 259 characters, and the longest file names below
+these folders need most of them. The shared folder may have up to 80 characters,
+`-Cache` up to 100 and `-Output` up to 139. The build stops at once, and says
+which folder is too long, when one is longer.
+
 Developer documentation is in [docs/](docs/), starting with
 [TOOLKIT.md](docs/TOOLKIT.md). The implementation queue is [PLAN.md](PLAN.md).
 
