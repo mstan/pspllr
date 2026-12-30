@@ -19,6 +19,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+if sys.version_info < (3, 11): sys.exit('PSPLLR needs Python 3.11 or newer; ' + sys.executable + ' is ' + sys.version.split()[0])
 import tomllib
 import time
 import zipfile

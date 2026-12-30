@@ -49,8 +49,9 @@ shipped in releases. Players supply their own original images.
 ## Building
 
 Game repositories build through this engine; see their READMEs for the exact
-command. In short, with Python 3.11+, Git, and MSYS2 (MinGW x64 GCC, CMake,
-Ninja, ccache, SDL2):
+command. In short, with Python 3.11 or newer from python.org (`-Python <path>`
+names one that is not on PATH), Git, and MSYS2 (make, diffutils, and MinGW x64
+GCC, CMake, Ninja, ccache, SDL2, GLEW, libpng):
 
 ```powershell
 ./build.ps1 -Title path/to/game.toml -Image D:/Games/original.iso -Output ./build/app
