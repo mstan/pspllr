@@ -8,7 +8,15 @@
  #include "GPU/GPUCommon.h"
  #include "GPU/Common/DrawEngineCommon.h"
  #include "GPU/GPUStateSIMDUtil.h"
-@@ -1055,10 +1056,54 @@
+@@ -36,6 +37,7 @@
+ #include "GPU/Common/DepthRaster.h"
+ #include "GPU/Common/ShaderId.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
++#include "GPU/Common/VertexReader.h"
+ #include "GPU/Common/SoftwareTransformCommon.h"
+ #include "GPU/ge_constants.h"
+ #include "GPU/GPUState.h"
+@@ -1055,10 +1057,54 @@
  	decodeVertsCounter_ = i;
  }
  
