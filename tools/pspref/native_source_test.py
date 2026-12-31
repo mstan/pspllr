@@ -141,6 +141,17 @@ class InstallTests(unittest.TestCase):
             self.install({'../outside.cpp': b''}, {})
 
 
+class DonorCopyTests(unittest.TestCase):
+    def test_the_font_atlases_stay_out_of_the_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            donor, runtime = Path(folder) / 'donor', Path(folder) / 'runtime'
+            for root, names in ((donor, ('ppge_atlas.zim', 'font_atlas.meta', 'asciifont_atlas.zim', 'compat.ini')), (runtime, ('ppge_atlas.meta', 'own.ini'))):
+                (root / 'assets').mkdir(parents=True)
+                for name in names: (root / 'assets' / name).write_text('x')
+            native_source.copy_donor(donor, runtime)
+            self.assertEqual({path.name for path in (runtime / 'assets').iterdir()}, {'compat.ini', 'own.ini'})
+
+
 class SharedCacheTests(unittest.TestCase):
     def test_a_second_clone_can_use_the_cache(self):
         """CMake refuses a build folder made from another source path, so the CHD reader's is below the cache."""

@@ -21,7 +21,10 @@ def copy_changed(source, target):
 
 # Donor folders that no PSPLLR build reads: the shader translator's test corpora, whose names are the
 # donor's longest (167 characters), and the iOS front end. Without them the longest is LONGEST_NAME.
-UNUSED = ('ext/SPIRV-Cross/reference/', 'ext/SPIRV-Cross/shaders', 'ios/')
+# And the font atlases, which 0022-owned-system-dialogs.patch leaves without a reader: they must not
+# reach a package or its source archive.
+ATLASES = ('assets/font_atlas.', 'assets/asciifont_atlas.', 'assets/ppge_atlas.')
+UNUSED = ('ext/SPIRV-Cross/reference/', 'ext/SPIRV-Cross/shaders', 'ios/', *ATLASES)
 LONGEST_NAME = 120
 
 
@@ -36,6 +39,8 @@ def copy_donor(pristine, runtime, copy=copy_changed):
         relative = Path(folder).relative_to(pristine)
         return {name for name in names if unused((relative / name).as_posix() + '/')}
     shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy, ignore=skipped)
+    for path in (Path(runtime) / 'assets').glob('*_atlas.*'):   # from a build before that rule
+        if ('assets/' + path.name).startswith(ATLASES): path.unlink()
 
 
 def export(upstream, cache, revision):
