@@ -94,8 +94,9 @@ def stick_camera(target, state=None, *, descriptor=None, extra_features=()):
     """The session's stick camera, or None for a title without one and for a player who has it off."""
     title = load_title(target=target) if descriptor is None else validate_title(descriptor)
     enabled, options = _active(target, title, state, extra_features).get(title['stick_camera_feature'], (False, {}))
-    return dict(speed=options['speed'], invert_x=options['horizontal'] == 'inverted',
-                invert_y=options['vertical'] == 'inverted') if enabled else None
+    if not enabled: return None
+    chosen = dict(speed=options['speed'], invert_x=options['horizontal'] == 'inverted', invert_y=options['vertical'] == 'inverted')
+    return {**chosen, 'mouse': True} if options.get('mouse') == 'on' else chosen
 
 
 def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_features=()):

@@ -191,6 +191,8 @@ bool SendPad(uint32_t pad,int16_t x,int16_t y,int16_t secondX,int16_t secondY) {
     if (unattended) scriptedPad.Send(pad,x,y,secondX,secondY);
     return unattended;
 }
+// The mouse turns a camera on Windows only so far.
+bool SendMouse(int,int) { return false; }
 bool Poll() {
     if (!Events()) return false;
     PspllrInput::Sample value;

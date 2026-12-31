@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The second stick on a title's camera: the title's own step, limits, wrap and reverse options.
+// The second stick and the mouse on a title's camera: the title's own step, limits, wrap and reverse options.
 #include "Core/PspllrStickCamera.h"
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +49,18 @@ int main() {
     // While the title swings the camera round by itself the turn is its own.
     g = New(); g.bytes[Busy] = 1;
     CHECK(Turn(g, Camera, rule, 1, 1) && g.floats[Turned] == 1.0f && Near(g.floats[Tilted], 0.09f));
+    // The mouse says how far: its angle is not the title's step, but turns the same way, with the stick or alone.
+    g = New();
+    CHECK(Turn(g, Camera, rule, 0, 0, 0.2f, 0.05f) && Near(g.floats[Turned], 0.8f) && Near(g.floats[Tilted], 0.07f));
+    g = New();
+    CHECK(Turn(g, Camera, rule, 1, 0, 0.2f, 0) && Near(g.floats[Turned], 0.73f) && Near(g.floats[Tilted], 0.12f));
+    g = New(); g.bytes[0x30] = g.bytes[0x31] = 1;
+    CHECK(Turn(g, Camera, rule, 0, 0, 0.2f, 0.05f) && Near(g.floats[Turned], 1.2f) && Near(g.floats[Tilted], 0.17f));
+    g = New(); g.bytes[Busy] = 1;
+    CHECK(Turn(g, Camera, rule, 0, 0, 0.2f, 0.05f) && g.floats[Turned] == 1.0f && Near(g.floats[Tilted], 0.07f));
+    // More than a full circle in one update still ends inside it.
+    g = New(0);
+    CHECK(Turn(g, Camera, rule, 0, 0, 65.0f, 9.0f) && std::fabs(g.floats[Turned]) <= 3.1415927f && g.floats[Tilted] == -0.13f);
     // Nothing is written through a pointer or a step that is not there.
     g = New();
     CHECK(!Turn(g, Camera + 4, rule, 1, 1) && !Turn(g, Camera + 1, rule, 1, 1) && !g.writes);

@@ -3124,7 +3124,7 @@
 +}
 --- a/Core/Replay.cpp
 +++ b/Core/Replay.cpp
-@@ -18,6 +18,10 @@
+@@ -18,6 +18,11 @@
  #include <cstring>
  #include <ctime>
  #include <vector>
@@ -3132,10 +3132,11 @@
 +#include <atomic>
 +#include "Common/Crypto/sha256.h"
 +#include "Core/PspllrPlaytest.h"
++#include "Core/PspllrStickCamera.h"
  
  #include "Common/CommonTypes.h"
  #include "Common/Log.h"
-@@ -52,7 +56,7 @@
+@@ -52,7 +57,7 @@
  
  static const char * const REPLAY_MAGIC = "PPREPLAY";
  static const int REPLAY_VERSION_MIN = 1;
@@ -3144,7 +3145,7 @@
  
  struct ReplayFileHeader {
  	char magic[8];
-@@ -74,6 +78,7 @@
+@@ -74,6 +79,7 @@
  	};
  
  	ReplayItemHeader(ReplayAction a, uint64_t t) {
@@ -3152,7 +3153,7 @@
  		action = a;
  		timestamp = t;
  	}
-@@ -119,62 +124,105 @@
+@@ -119,62 +125,108 @@
  // One more than the last executed item.
  static size_t replayExecPos = 0;
  static bool replaySaveWroteHeader = false;
@@ -3174,6 +3175,7 @@
 +static int replayExecutingVersion=0;
 +static size_t replayEntropyPos=0;
 +static size_t replayDrawablePos=0;
++static size_t replayLookPos=0;
 +static std::recursive_mutex replayMutex;
 +static bool ReplayDiagnosticRoom(size_t bytes) {
 + if(bytes>ReplayMaxSide || replayBufferedBytes>ReplayMaxSide-bytes || replayItems.size()>=8192) {
@@ -3198,6 +3200,8 @@
 + std::lock_guard<std::recursive_mutex> lock(replayMutex);
 + for(size_t i=replayCtrlPos;i<replayItems.size();++i)
 +  if(replayItems[i].info.action==ReplayAction::BUTTONS || replayItems[i].info.action==ReplayAction::ANALOG)return false;
++ for(size_t i=replayLookPos;i<replayItems.size();++i)
++  if(replayItems[i].info.action==ReplayAction::LOOK)return false;
 + for(size_t i=replayDiskPos;i<replayItems.size();++i)
 +  if((int)replayItems[i].info.action&(int)ReplayAction::MASK_FILE)return false;
 + for(size_t i=replayEntropyPos;i<replayItems.size();++i)
@@ -3264,7 +3268,7 @@
 +  case ReplayAction::FILE_REMOVE:case ReplayAction::FILE_READ:case ReplayAction::FILE_OPEN:
 +  case ReplayAction::FILE_SEEK:case ReplayAction::FILE_INFO:case ReplayAction::FILE_LISTING:
 +  case ReplayAction::MKDIR:case ReplayAction::RMDIR:case ReplayAction::FREESPACE:break;
-+  case ReplayAction::FILE_WRITE:case ReplayAction::FILE_READ_REQUEST:case ReplayAction::CHNNLSV_CMD14:case ReplayAction::DRAWABLE:if(version<2)return false;break;
++  case ReplayAction::FILE_WRITE:case ReplayAction::FILE_READ_REQUEST:case ReplayAction::CHNNLSV_CMD14:case ReplayAction::DRAWABLE:case ReplayAction::LOOK:if(version<2)return false;break;
 +  default:return false;
 +  }
 +  ReplayItem item(info);
@@ -3301,7 +3305,7 @@
  	ReplayAbort();
  
  	FILE *fp = File::OpenCFile(filename, "rb");
-@@ -184,11 +232,12 @@
+@@ -184,11 +236,12 @@
  	}
  
  	int version = -1;
@@ -3315,7 +3319,7 @@
  			ERROR_LOG(Log::System, "Empty replay data");
  			return false;
  		}
-@@ -205,14 +254,9 @@
+@@ -205,14 +258,9 @@
  			return false;
  		}
  
@@ -3333,7 +3337,7 @@
  		version = fh.version;
  
  		data.resize(sz);
-@@ -227,8 +271,9 @@
+@@ -227,8 +275,9 @@
  
  	if (loadData()) {
  		fclose(fp);
@@ -3345,7 +3349,7 @@
  	}
  
  	fclose(fp);
-@@ -236,10 +281,12 @@
+@@ -236,10 +285,12 @@
  }
  
  bool ReplayHasMoreEvents() {
@@ -3358,7 +3362,7 @@
  	if (replayState != ReplayState::EXECUTE) {
  		// Restart any save operation.
  		ReplayAbort();
-@@ -253,6 +300,7 @@
+@@ -253,6 +304,7 @@
  }
  
  void ReplayFlushBlob(std::vector<uint8_t> *data) {
@@ -3366,7 +3370,7 @@
  	size_t sz = replayItems.size() * sizeof(ReplayItemHeader);
  	// Add in any side data.
  	for (const auto &item : replayItems) {
-@@ -269,13 +317,14 @@
+@@ -269,13 +321,14 @@
  		pos += sizeof(item.info);
  
  		if ((int)item.info.action & (int)ReplayAction::MASK_SIDEDATA) {
@@ -3382,7 +3386,7 @@
  }
  
  bool ReplayFlushFile(const Path &filename) {
-@@ -318,6 +367,11 @@
+@@ -318,6 +371,12 @@
  }
  
  void ReplayAbort() {
@@ -3391,10 +3395,11 @@
 +	replayExecutingVersion=0;
 +	replayEntropyPos=0;
 +	replayDrawablePos=0;
++	replayLookPos=0;
  	replayItems.clear();
  	replayExecPos = 0;
  	replaySaveWroteHeader = false;
-@@ -326,6 +380,7 @@
+@@ -326,6 +385,7 @@
  
  	replayCtrlPos = 0;
  	lastButtons = 0;
@@ -3402,7 +3407,7 @@
  	memset(lastAnalog, 0, sizeof(lastAnalog));
  
  	replayDiskPos = 0;
-@@ -333,27 +388,30 @@
+@@ -333,27 +393,30 @@
  }
  
  bool ReplayIsExecuting() {
@@ -3438,7 +3443,7 @@
  		return;
  	}
  
-@@ -384,13 +442,17 @@
+@@ -384,13 +447,17 @@
  }
  
  void ReplayApplyCtrl(uint32_t &buttons, uint8_t analog[2][2], uint64_t t) {
@@ -3456,7 +3461,7 @@
  		break;
  
  	case ReplayState::IDLE:
-@@ -421,6 +483,7 @@
+@@ -421,6 +488,7 @@
  	if (!item || item->info.action != action) {
  		// If we got the wrong thing, or if there weren't any disk items then stop trying.
  		diskFailed = true;
@@ -3464,7 +3469,7 @@
  		return nullptr;
  	}
  
-@@ -432,6 +495,8 @@
+@@ -432,6 +500,8 @@
  }
  
  uint32_t ReplayApplyDisk(ReplayAction action, uint32_t result, uint64_t t) {
@@ -3473,7 +3478,7 @@
  	switch (replayState) {
  	case ReplayState::EXECUTE:
  	{
-@@ -442,7 +507,7 @@
+@@ -442,7 +512,7 @@
  	}
  
  	case ReplayState::SAVE:
@@ -3482,7 +3487,7 @@
  		return result;
  
  	case ReplayState::IDLE:
-@@ -452,6 +517,8 @@
+@@ -452,6 +522,8 @@
  }
  
  uint64_t ReplayApplyDisk64(ReplayAction action, uint64_t result, uint64_t t) {
@@ -3491,7 +3496,7 @@
  	switch (replayState) {
  	case ReplayState::EXECUTE:
  	{
-@@ -462,7 +529,7 @@
+@@ -462,7 +534,7 @@
  	}
  
  	case ReplayState::SAVE:
@@ -3500,7 +3505,7 @@
  		return result;
  
  	case ReplayState::IDLE:
-@@ -472,52 +539,56 @@
+@@ -472,52 +544,56 @@
  }
  
  uint32_t ReplayApplyDiskRead(void *data, uint32_t readSize, uint32_t dataSize, bool inGameDir, uint64_t t) {
@@ -3600,7 +3605,7 @@
  }
  
  static int64_t ConvertFromTm(const struct tm *t) {
-@@ -565,6 +636,8 @@
+@@ -565,6 +641,8 @@
  }
  
  PSPFileInfo ReplayApplyDiskFileInfo(const PSPFileInfo &data, uint64_t t) {
@@ -3609,7 +3614,7 @@
  	switch (replayState) {
  	case ReplayState::EXECUTE:
  	{
-@@ -581,9 +654,9 @@
+@@ -581,9 +659,9 @@
  	{
  		ReplayFileInfo info = ConvertFileInfo(data);
  		ReplayItem item = ReplayItemHeader(ReplayAction::FILE_INFO, t, (uint32_t)sizeof(info));
@@ -3621,7 +3626,7 @@
  		return data;
  	}
  
-@@ -594,6 +667,8 @@
+@@ -594,6 +672,8 @@
  }
  
  std::vector<PSPFileInfo> ReplayApplyDiskListing(const std::vector<PSPFileInfo> &data, uint64_t t) {
@@ -3630,7 +3635,7 @@
  	switch (replayState) {
  	case ReplayState::EXECUTE:
  	{
-@@ -613,14 +688,16 @@
+@@ -613,14 +693,16 @@
  
  	case ReplayState::SAVE:
  	{
@@ -3649,7 +3654,7 @@
  		return data;
  	}
  
-@@ -629,3 +706,77 @@
+@@ -629,3 +711,94 @@
  		return data;
  	}
  }
@@ -3726,10 +3731,35 @@
 + width=(int)w;height=(int)h;if(consume)++replayDrawablePos;return 1;
 +}
 +
++// The mouse's share of one controller sample, right and up in counts. An event stands for its own
++// sample only; without one the mouse rested. A replay takes no movement from the host.
++static void ReplayLook(int16_t (&part)[2],uint64_t t) {
++ if(replayState.load(std::memory_order_relaxed)==ReplayState::IDLE)return;
++ std::lock_guard<std::recursive_mutex> lock(replayMutex);
++ if(replayState==ReplayState::SAVE) {
++  if(part[0]||part[1])ReplayDiagnosticAdd(ReplayItemHeader(ReplayAction::LOOK,t,uint32_t(uint16_t(part[0]))|uint32_t(uint16_t(part[1]))<<16));
++  return;
++ }
++ part[0]=part[1]=0;
++ for(;replayLookPos<replayItems.size()&&replayItems[replayLookPos].info.timestamp<=t;++replayLookPos) {
++  const auto &item=replayItems[replayLookPos];if(item.info.action!=ReplayAction::LOOK)continue;
++  const uint32_t both=item.info.result;part[0]=int16_t(uint16_t(both));part[1]=int16_t(uint16_t(both>>16));
++ }
++}
++static const bool replayLookSet=(PspllrStickCamera::look.recorder=&ReplayLook,true);
++
 +#include "Core/PspllrPlaytest.inl"
 --- a/Core/Replay.h
 +++ b/Core/Replay.h
-@@ -40,6 +40,10 @@
+@@ -26,6 +26,7 @@
+ enum class ReplayAction : uint8_t {
+ 	BUTTONS = 0x00,
+ 	ANALOG = 0x01,
++	LOOK = 0x02, // v2: one sample of mouse movement for a stick camera, two s16
+ 
+ 	// All of these are just save results of memory stick operations, e.g. if mkdir succeeded, etc.
+ 	// We assume the game will generate the same data and syscalls.
+@@ -40,6 +41,10 @@
  	MKDIR = 0x47,
  	RMDIR = 0x48,
  	FREESPACE = 0x49,
@@ -3740,7 +3770,7 @@
  
  	MASK_FILE = 0x40,
  	MASK_SIDEDATA = 0x80,
-@@ -79,3 +83,6 @@
+@@ -79,3 +84,6 @@
  uint64_t ReplayApplyDiskWrite(const void *data, uint64_t writeSize, uint64_t dataSize, bool *diskFull, bool inGameDir, uint64_t t);
  PSPFileInfo ReplayApplyDiskFileInfo(const PSPFileInfo &data, uint64_t t);
  std::vector<PSPFileInfo> ReplayApplyDiskListing(const std::vector<PSPFileInfo> &data, uint64_t t);

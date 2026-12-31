@@ -58,9 +58,12 @@ bool StickCamera(u32 camera, u32 busy, u32 turn, u32 turnStep, u32 turnReverse, 
   if (!settings.on) return false;
   float right = 0, up = 0;
   __CtrlPeekAnalog(CTRL_STICK_RIGHT, &right, &up);
+  int x = 0, y = 0;
+  if (settings.mouse) PspllrStickCamera::look.Take(x, y);
   return PspllrStickCamera::Turn(GuestValues{}, camera,
       {busy, {turn, turnStep, turnReverse, float(turnDirection)}, {tilt, tiltStep, tiltReverse, float(tiltDirection)}, low, high},
-      PspllrStickCamera::Deflection(right) * settings.right, PspllrStickCamera::Deflection(up) * settings.up);
+      PspllrStickCamera::Deflection(right) * settings.right, PspllrStickCamera::Deflection(up) * settings.up,
+      float(x) * PspllrStickCamera::kMouseTurn * settings.right, float(y) * PspllrStickCamera::kMouseTurn * settings.up);
 }
 u32 WideAspect(u32 native) { return PspllrWideScene::AspectBits(native, PspllrMods::FrameView()); }
 void WideScreenMatrix(u32 address) {
