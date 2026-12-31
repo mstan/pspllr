@@ -12,6 +12,8 @@
 #include "GPU/Common/PspllrFrameMotion.h"
 #include "retro_presentation/png.h"
 #if PSPLLR_REVIEW && defined(_WIN32)
+#include <d3d11.h>
+#include <wrl/client.h>
 #include "Common/GPU/OpenGL/GLCommon.h"
 extern void (*PspllrBeforeSwap)();
 #endif
@@ -74,6 +76,87 @@ inline size_t Capacity() {
 	return 0;
 #endif
 }
+inline bool Write(const char *folder, std::ofstream &index, int n, const Kept &picture) {
+	char name[64];
+	std::snprintf(name, sizeof(name), "%04d-%u-%c.png", n, picture.vblank, picture.kind);
+	FILE *file = File::OpenCFile(Path(std::string(folder)) / name, "wb");
+	if (!file) return false;
+	const auto sink = [](void *user, const void *data, size_t bytes) { return int(std::fwrite(data, 1, bytes, (FILE *)user) == bytes); };
+	const bool encoded = rp_png_write_pixels_sink(sink, file, picture.pixels.data(), (int)picture.width, (int)picture.height, picture.width, 0) == 0;
+	if ((std::fclose(file) != 0) | !encoded) return false;
+	char row[200];
+	const auto &veil = picture.veil;  // Of the scene, for the picture after it.
+	std::snprintf(row, sizeof(row), "%s,%c,%.4f,%u,%.6f,%.5f,%.5f,%.5f,%.5f\n", name, picture.kind, picture.phase, picture.vblank, picture.at,
+		veil.color[0], veil.color[1], veil.color[2], veil.left);
+	index << row;
+	return true;
+}
+#if PSPLLR_REVIEW && defined(_WIN32)
+// The same without waiting for the graphics card: with PSPLLR_PRESENTED_RING the window's last pictures stay on it,
+// each copied right before it is shown, and are read only when they are saved. Direct3D 11.
+struct Shown { Microsoft::WRL::ComPtr<ID3D11Texture2D> image; Kept picture; };
+inline auto &ring = *new std::vector<Shown>;  // Not taken down at exit, when the device is gone.
+inline size_t shownCount = 0;
+inline const size_t ringSize = [] { const char *text = std::getenv("PSPLLR_PRESENTED_RING"); return text ? (size_t)std::clamp(std::atoi(text), 0, 2000) : 0; }();
+inline ID3D11DeviceContext *ringContext = nullptr;
+inline bool KeepShown(Draw::DrawContext *draw, char kind, float phase, u32 vblank) {
+	if (!ringSize || GetGPUBackend() != GPUBackend::DIRECT3D11) return false;
+	auto *window = (ID3D11Texture2D *)draw->GetNativeObject(Draw::NativeObject::BACKBUFFER_COLOR_TEX);
+	auto *device = (ID3D11Device *)draw->GetNativeObject(Draw::NativeObject::DEVICE);
+	ringContext = (ID3D11DeviceContext *)draw->GetNativeObject(Draw::NativeObject::CONTEXT);
+	if (!window || !device || !ringContext) return false;
+	if (ring.empty()) ring.resize(ringSize);
+	auto &next = ring[shownCount % ringSize];
+	D3D11_TEXTURE2D_DESC wanted, has{};
+	window->GetDesc(&wanted);
+	wanted.Usage = D3D11_USAGE_DEFAULT;
+	wanted.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+	wanted.CPUAccessFlags = wanted.MiscFlags = 0;
+	if (next.image) next.image->GetDesc(&has);
+	if ((has.Width != wanted.Width || has.Height != wanted.Height || has.Format != wanted.Format) &&
+		FAILED(device->CreateTexture2D(&wanted, nullptr, next.image.ReleaseAndGetAddressOf()))) return false;
+	ringContext->CopyResource(next.image.Get(), window);
+	next.picture = {kind, phase, vblank ? vblank : (u32)__DisplayGetNumVblanks(), time_now_d(), wanted.Width, wanted.Height, {}, PspllrFrameMotion::Veil()};
+	++shownCount;
+	return true;
+}
+inline int SaveShown(const char *folder) {
+	std::ofstream index(std::string(folder) + "/presented.csv", std::ios::binary);
+	index << "file,kind,phase,vblank,at,red,green,blue,left\n";
+	int n = 0;
+	for (size_t i = shownCount > ringSize ? shownCount - ringSize : 0; i < shownCount; ++i) {
+		auto &shown = ring[i % ringSize];
+		D3D11_TEXTURE2D_DESC desc;
+		shown.image->GetDesc(&desc);
+		desc.Usage = D3D11_USAGE_STAGING;
+		desc.BindFlags = 0;
+		desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+		Microsoft::WRL::ComPtr<ID3D11Device> device;
+		Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
+		D3D11_MAPPED_SUBRESOURCE map;
+		ringContext->GetDevice(device.GetAddressOf());
+		if (FAILED(device->CreateTexture2D(&desc, nullptr, staging.GetAddressOf()))) return n;
+		ringContext->CopyResource(staging.Get(), shown.image.Get());
+		if (FAILED(ringContext->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &map))) return n;
+		Kept picture = shown.picture;
+		const bool rgba = desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM;
+		picture.pixels.resize(size_t(desc.Width) * desc.Height);
+		for (u32 y = 0; y < desc.Height; ++y) {
+			const u32 *from = (const u32 *)((const u8 *)map.pData + size_t(y) * map.RowPitch);
+			for (u32 x = 0; x < desc.Width; ++x) {
+				const u32 c = from[x];
+				picture.pixels[size_t(y) * desc.Width + x] = 0xFF000000 | (rgba ? (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF) : c & 0xFFFFFF);
+			}
+		}
+		ringContext->Unmap(staging.Get(), 0);
+		if (!Write(folder, index, n, picture)) return n;
+		++n;
+	}
+	return n;
+}
+#else
+inline constexpr size_t ringSize = 0;
+#endif
 inline int Save(const char *folder) {
 	std::ofstream index(std::string(folder) + "/presented.csv", std::ios::binary);
 	index << "file,kind,phase,vblank,at,red,green,blue,left\n";
@@ -82,18 +165,7 @@ inline int Save(const char *folder) {
 	for (const auto &d : digests) all << d.vblank << ',' << d.kind << ',' << d.hash << ',' << d.width << ',' << d.height << '\n';
 	int n = 0;
 	for (const auto &picture : kept) {
-		char name[64];
-		std::snprintf(name, sizeof(name), "%04d-%u-%c.png", n, picture.vblank, picture.kind);
-		FILE *file = File::OpenCFile(Path(std::string(folder)) / name, "wb");
-		if (!file) return n;
-		const auto sink = [](void *user, const void *data, size_t bytes) { return int(std::fwrite(data, 1, bytes, (FILE *)user) == bytes); };
-		const bool encoded = rp_png_write_pixels_sink(sink, file, picture.pixels.data(), (int)picture.width, (int)picture.height, picture.width, 0) == 0;
-		if ((std::fclose(file) != 0) | !encoded) return n;
-		char row[200];
-		const auto &veil = picture.veil;  // Of the scene, for the picture after it.
-		std::snprintf(row, sizeof(row), "%s,%c,%.4f,%u,%.6f,%.5f,%.5f,%.5f,%.5f\n", name, picture.kind, picture.phase, picture.vblank, picture.at,
-			veil.color[0], veil.color[1], veil.color[2], veil.left);
-		index << row;
+		if (!Write(folder, index, n, picture)) return n;
 		++n;
 	}
 	return n;
@@ -119,7 +191,7 @@ inline void ReadSource(Draw::DrawContext *draw, char kind, float phase, u32 vbla
 	const auto *display = gpu ? gpu->GetFramebufferManagerCommon()->GetDisplayVFB() : nullptr;
 	auto shown = PspllrFrameMotion::Shown();
 	if (!shown.image && display) shown.image = display->fbo;
-	if (shown.image && !shown.width) draw->GetFramebufferDimensions(shown.image, &shown.width, &shown.height);
+	if (shown.image) draw->GetFramebufferDimensions(shown.image, &shown.width, &shown.height);
 	if (shown.image) Read(draw, shown.image, shown.width, shown.height, false, kind, phase, vblank);
 }
 // Reading a picture back submits what is recorded so far, which can hide a fault. With PSPLLR_SHOWN_DIGESTS every
@@ -177,6 +249,12 @@ inline void AfterPresent(Draw::DrawContext *draw, char kind, u32 vblank) {
 // kind: B between two of the title's, T the title's, R the title's again, S the scene of a T before its 2D,
 // N a T drawn again as it is, O the title's own image where the two differ.
 inline void Keep(Draw::DrawContext *draw, char kind, float phase, u32 vblank = 0) {
+#if PSPLLR_REVIEW && defined(_WIN32)
+	if (KeepShown(draw, kind, phase, vblank)) {
+		PspllrFrameMotion::savePresented = &SaveShown;
+		return;
+	}
+#endif
 	if (!Capacity()) return;
 	PspllrFrameMotion::savePresented = &Save;
 	int width = 0, height = 0;

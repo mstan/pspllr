@@ -37,13 +37,13 @@
 +        j.pushArray("obstacles");  // Why one was not drawn again but worked out from finished pictures.
 +        for (const char *obstacle : PspllrFrameMotion::obstacles) j.writeString(obstacle);
 +        j.pop();
-+        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,drawn,obstacle,draws,paired,jumped,matchNs,lateNs,titleLateNs,step,differ,wanted,delay,need");
++        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,drawn,obstacle,draws,paired,jumped,matchNs,lateNs,titleLateNs,step,differ,wanted,delay,need,slid");
 +        j.pushArray("rows");
 +        for (u64 n = first; n <= ring.count && n < first + count; ++n) {
 +            const auto &r = ring.rows[(n - 1) % ring.rows.size()];
 +            j.pushArray(); j.writeUint(r.vblank); j.writeFloat(r.due * 1e6); j.writeFloat(r.due > 0 ? (r.due - r.now) * 1e6 : 0.0);
 +            for (u32 v : {(u32)r.fields, (u32)r.reason, (u32)r.planned, (u32)r.shown, (u32)r.scenes, (u32)r.split, r.makeNs, (u32)r.drawn, (u32)r.obstacle, r.draws, r.paired, r.jumped, r.matchNs}) j.writeUint(v);
-+            j.writeInt(r.lateNs); j.writeInt(r.titleLateNs); j.writeFloat(r.step); j.writeInt(r.differ); j.writeUint(r.wanted); j.writeUint(r.delay); j.writeUint(r.need);
++            j.writeInt(r.lateNs); j.writeInt(r.titleLateNs); j.writeFloat(r.step); j.writeInt(r.differ); j.writeUint(r.wanted); j.writeUint(r.delay); j.writeUint(r.need); j.writeUint(r.slid);
 +            j.pop();
 +        }
 +        j.pop();
@@ -212,7 +212,23 @@
  #include "GPU/Common/SoftwareTransformCommon.h"
  #include "GPU/ge_constants.h"
  #include "GPU/GPUState.h"
-@@ -1098,6 +1099,73 @@
+@@ -993,6 +994,7 @@
+ 		// Record a new draw, and a new index gen.
+ 		DeferredVerts &dv = drawVerts_[numDrawVerts];
+ 		numDrawVerts_ = numDrawVerts + 1;  // Increment the uncached variable
++		PspllrSlides::Take(numDrawVerts);
+ 		dv.verts = verts;
+ 		dv.vertexCount = vertexCount;
+ 		dv.uvScale = LoadUVScaleOffset(gstate);
+@@ -1051,6 +1053,7 @@
+             PspllrTitleHooks::Decoded(dec, startPos, count, decodedPos, stride);
+ #endif
+ 		}
++		PspllrSlides::Decoded(i, numDecodedVerts, count);
+ 		numDecodedVerts += count;
+ 	}
+ 	numDecodedVerts_ = numDecodedVerts;
+@@ -1098,6 +1101,73 @@
  	}
  }
  
@@ -286,7 +302,7 @@
  int DrawEngineCommon::DecodeInds() {
  	// Note that this should be able to continue a partial decode - we don't necessarily start from zero here (although we do most of the time).
  
-@@ -1105,6 +1173,9 @@
+@@ -1105,6 +1175,9 @@
  	if (PspllrWideScene::Active && PspllrMods::Get().widescreen) {
  		PspllrNoticeWideScene(i);
  	}
@@ -296,7 +312,7 @@
  	for (; i < numDrawInds_; i++) {
  		const DeferredInds &di = drawInds_[i];
  
-@@ -1133,6 +1204,7 @@
+@@ -1133,6 +1206,7 @@
  }
  
  bool DrawEngineCommon::CanUseHardwareTransform(int prim) const {
@@ -306,8 +322,11 @@
  	return !gstate.isModeThrough() && prim != GE_PRIM_RECTANGLES && prim > GE_PRIM_LINE_STRIP;
 --- a/GPU/Common/DrawEngineCommon.h
 +++ b/GPU/Common/DrawEngineCommon.h
-@@ -31,6 +31,8 @@
+@@ -29,8 +29,11 @@
+ #include "GPU/GPUDefinitions.h"
+ #include "GPU/Common/GPUStateUtils.h"
  #include "GPU/Common/IndexGenerator.h"
++#include "GPU/Common/PspllrSlides.h"
  #include "GPU/Common/VertexDecoderCommon.h"
  
 +namespace PspllrFrameMotion { extern u64 lent; void TakeBack(); }
@@ -315,7 +334,7 @@
  class VertexDecoder;
  struct DepthDraw;
  class DepthRasterWorker;
-@@ -70,6 +72,7 @@
+@@ -70,6 +73,7 @@
  };
  
  class DrawEngineCommon {
@@ -323,7 +342,7 @@
  public:
  	DrawEngineCommon(const DrawEngineCommon &) = delete;
  	DrawEngineCommon &operator=(const DrawEngineCommon &) = delete;
-@@ -168,6 +171,29 @@
+@@ -168,6 +172,29 @@
  	void WaitForSubmittedDepth();
  	// Waits if depth rasterization in progress may write to these bytes.
  	void WaitForDepthWrites(u32 addr, u32 size);
@@ -353,7 +372,7 @@
  
  protected:
  	bool CheckClipFlags(bool useHwTransform) const;
-@@ -175,6 +201,7 @@
+@@ -175,6 +202,7 @@
  	void DecodeVerts(const VertexDecoder *dec, u8 *dest);
  	int DecodeInds();
  	void PspllrNoticeWideScene(int first);
@@ -361,7 +380,16 @@
  
  	// How many vertices software transform turns a prim into, for the prims it expands to quads.
  	static int ExpandedVertexCount(GEPrimitiveType prim, int vertexCount) {
-@@ -232,6 +259,7 @@
+@@ -189,7 +217,7 @@
+ 
+ 	// Whether an indexed draw can share the previous draw's vertex decode, by widening its index range.
+ 	bool CanExtendDecode(const void *verts, const void *inds, const VertexDecoder *dec) const {
+-		return inds && numDrawVerts_ > decodeVertsCounter_ && drawVerts_[numDrawVerts_ - 1].verts == verts && !dec->skinInDecode;
++		return inds && numDrawVerts_ > decodeVertsCounter_ && drawVerts_[numDrawVerts_ - 1].verts == verts && !dec->skinInDecode && PspllrSlides::Shares(numDrawVerts_ - 1);
+ 	}
+ 
+ 	int ComputeNumVertsToDecode() const;
+@@ -232,6 +260,7 @@
  	}
  
  	inline void ResetAfterDrawInline() {
@@ -379,7 +407,7 @@
  #include "GPU/Common/TextureCacheCommon.h"
  #include "GPU/Common/ReinterpretFramebuffer.h"
  #include "GPU/GPUCommon.h"
-@@ -1846,6 +1847,48 @@
+@@ -1846,9 +1847,64 @@
  	return vfb;
  }
  
@@ -428,7 +456,23 @@
  void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutConfig &config, bool reallyDirty) {
      pspllrPreparedSceneAspect_ = 480.0 / 272.0;
      auto imageConfig = PspllrImageLayout(config, pspllrPreparedSceneAspect_);
-@@ -1895,18 +1938,7 @@
++	if (const auto held = PspllrFrameMotion::Shown(); held.image) {
++		// Laid out as it was made. The title may be drawing its next picture into the image this one came from.
++		pspllrPreparedSceneAspect_ = held.aspect;
++		imageConfig = PspllrImageLayout(config, pspllrPreparedSceneAspect_);
++		PspllrObserveImageLayout(imageConfig, reallyDirty);
++		textureCache_->ForgetLastTexture();
++		OutputFlags flags = imageConfig.iDisplayFilter == SCALE_LINEAR ? OutputFlags::LINEAR : OutputFlags::NEAREST;
++		if (needBackBufferYSwap_) flags |= OutputFlags::BACKBUFFER_FLIPPED;
++		presentation_->UpdateUniforms(false);
++		presentation_->SourceFramebuffer(held.image, held.width, held.height);
++		presentation_->RunPostshaderPasses(imageConfig, flags, imageConfig.iInternalScreenRotation, 0.0f, 0.0f, held.right, held.bottom);
++		return;
++	}
+ 	DownloadFramebufferOnSwitch(currentRenderVfb_);
+ 
+ 	if (displayFramebufPtr_ == 0) {
+@@ -1895,18 +1951,7 @@
  		return;
  	}
  
@@ -448,27 +492,7 @@
  
  	if (vfb->fbo) {
  		_dbg_assert_(useBufferedRendering_);
-@@ -1948,7 +1980,18 @@
- 		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
- 		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
- 		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
--		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
-+		Draw::Framebuffer *source = vfb->fbo;
-+		if (const auto between = PspllrFrameMotion::Shown(); between.image) {
-+			// With a size it holds the visible part only, otherwise it is laid out like the title's.
-+			source = between.image;
-+			if (between.width) {
-+				actualWidth = between.width;
-+				actualHeight = between.height;
-+				u0 = v0 = 0.0f;
-+				u1 = v1 = 1.0f;
-+			}
-+		}
-+		presentation_->SourceFramebuffer(source, actualWidth, actualHeight);
- 		presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, u0, v0, u1, v1);
- 	}
- }
-@@ -2774,6 +2817,7 @@
+@@ -2774,6 +2819,7 @@
  }
  
  void FramebufferManagerCommon::ApplyClearToMemory(int x1, int y1, int x2, int y2, u32 clearColor) {
@@ -476,7 +500,7 @@
  	if (currentRenderVfb_) {
  		if ((currentRenderVfb_->usageFlags & FB_USAGE_DOWNLOAD_CLEAR) != 0) {
  			// Already zeroed in memory.
-@@ -3674,7 +3718,7 @@
+@@ -3674,7 +3720,7 @@
  }
  
  void FramebufferManagerCommon::ReadFramebufferToMemory(VirtualFramebuffer *vfb, int x, int y, int w, int h, RasterChannel channel, Draw::ReadbackMode mode) {
@@ -967,7 +991,7 @@
  void Show();
  void Shutdown();
  void AudioSamples(const int32_t *samples, int frames, float volume);
-@@ -25,6 +27,7 @@
+@@ -27,6 +29,7 @@
  inline bool Unattended() { return false; }
  inline bool TakeResize(int &, int &) { return false; }
  inline bool RequestResize(int, int) { return false; }
@@ -1001,7 +1025,7 @@
  // Window-message keyboard state, indexed by virtual-key code (backend state).
  static bool focused = false;
  static std::array<uint8_t, 256> keys{};
-@@ -335,6 +352,8 @@
+@@ -345,6 +362,8 @@
  int AudioRate() { return audio ? audio->SampleRate() : -1; }
  int AudioPeriod() { return audio ? audio->PeriodFrames() : -1; }
  bool Events() {
@@ -1010,3 +1034,61 @@
      ApplyResizeRequest();
      MSG message;
      while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
+--- a/GPU/Common/SoftwareTransformCommon.cpp
++++ b/GPU/Common/SoftwareTransformCommon.cpp
+@@ -34,6 +34,7 @@
+ #include "GPU/Common/ShaderUniforms.h"
+ #include "GPU/Common/PspllrSpriteTexels.h"
+ #include "Core/PspllrWideScene.h"
++#include "GPU/Common/PspllrSlides.h"
+ #include "GPU/Common/TransformCommon.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
+ #include "GPU/Common/VertexReader.h"
+@@ -154,6 +155,7 @@
+ 		// Set only while 2D is drawn over a wide 3D scene.
+ 		const uint8_t *wideAnchors = PspllrWideScene::Active && PspllrMods::Get().widescreen ? PspllrWideScene::TakeAnchors(numDecodedVerts, wideAspect) : nullptr;
+ 		if (!wideAnchors) wideAspect = 0.0;
++		const bool slides = PspllrSlides::Any();
+ 		const u32 materialAmbientRGBA = gstate.getMaterialAmbientRGBA();
+ 		const bool hasColor = reader.hasColor0();
+ 		const bool hasUV = reader.hasUV();
+@@ -191,8 +193,8 @@
+ 			vert.uv_w = 1.0f;
+ 
+ 			// Ignore color1 and fog, never used in throughmode anyway. The fog carries the place of 2D
+-			// in a wide scene until the end of the transform.
+-			if (wideAnchors) vert.fog = wideAnchors[index];
++			// in a wide scene until the end of the transform, and how far it is from where the title has it.
++			if (wideAnchors || slides) vert.fog = (float)((wideAnchors ? wideAnchors[index] : 0) | (slides ? PspllrSlides::vertices[index] << 8 : 0));
+ 			// The w of uv is also never used (hardcoded to 1.0.)
+ 		}
+ 
+@@ -1027,11 +1029,26 @@
+ 		}
+ 	}
+ 
+-	if (wideAspect > 0.0) {
++	if (wideAspect > 0.0 || (throughmode && PspllrSlides::Any())) {
++		const float across = (float)gstate_c.curRTRenderWidth / gstate_c.curRTWidth, down = (float)gstate_c.curRTRenderHeight / gstate_c.curRTHeight;
+ 		for (int i = 0; i < numDecodedVerts; i++) {
+ 			TransformedVertex &vert = result->drawBuffer[i];
+-			vert.x = PspllrWideScene::Place(vert.x, (PspllrWideScene::Anchor)(int)vert.fog, wideAspect);
++			const int mark = (int)vert.fog;
++			const auto place = [&](float x) { return wideAspect > 0.0 ? PspllrWideScene::Place(x, (PspllrWideScene::Anchor)(mark & 0xFF), wideAspect) : x; };
+ 			vert.fog = 0.0f;
++			if (!(mark >> 8)) {
++				vert.x = place(vert.x);
++				continue;
++			}
++			const auto &slide = PspllrSlides::batch[mark >> 8];
++			const float x = vert.x, y = vert.y;
++			if (slide.Turns()) {
++				vert.x = place(slide.re * x - slide.im * y + slide.x);
++				vert.y = slide.im * x + slide.re * y + slide.y;
++			} else {
++				vert.x = place(x) + PspllrSlides::Whole(place(x + slide.x) - place(x), across);
++				vert.y = y + PspllrSlides::Whole(slide.y, down);
++			}
+ 		}
+ 	}
+ 

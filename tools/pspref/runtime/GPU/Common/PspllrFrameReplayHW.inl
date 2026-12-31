@@ -14,6 +14,7 @@
 #include "Core/MIPS/MIPS.h"
 #include "GPU/Common/PspllrFrameMotion.h"
 #include "GPU/Common/PspllrFrameReplay.h"
+#include "GPU/Common/PspllrSlides.h"
 
 static_assert(sizeof(gstate.worldMatrix) == 48 && sizeof(gstate.viewMatrix) == 48 && sizeof(gstate.projMatrix) == 64 &&
 	sizeof(gstate.tgenMatrix) == 48 && sizeof(gstate.boneMatrix) == PspllrFrameReplay::MaxBones * 48);
@@ -346,6 +347,7 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 	const auto together = [&](const Way &a, const Way &b) { return a.to == b.to && (phase >= 1.0f || a.from == b.from); };
 	const auto joins = [&](size_t j, size_t head, const float *texture2D) {
 		if (j >= now.draws.size() || !now.draws[j].extends || now.draws[j].splits || now.draws[j].words || now.draws[j].target != now.draws[head].target) return false;
+		if (phase < 1.0f && pairs.slide[j] != pairs.slide[head]) return false;
 		for (int k = 0; k < KindCount; ++k) if (!together(MatrixWay(before, now, pairs, j, k), MatrixWay(before, now, pairs, head, k))) return false;
 		for (int b = 0; b < now.draws[j].bones; ++b) if (!together(BoneWay(before, now, pairs, j, b), BoneWay(before, now, pairs, head, b))) return false;
 		float other[4];
@@ -376,6 +378,21 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 			Pose(before, now, last[k] = way, KindSize[k], phase, pose);
 			matrix(to[k], pose, KindSize[k], dirty[k]);
 		}
+		// 2D that moves: among the finished corners where the title gives those, by its projection where it has one.
+		Slide slide = SlideAt(pairs, i, phase);
+		if (!(slide == Slide{}) && !d.Through()) {
+			if (!slide.Turns()) {
+				slide.x = PspllrSlides::Whole(slide.x, (float)gstate_c.curRTRenderWidth / gstate_c.curRTWidth);
+				slide.y = PspllrSlides::Whole(slide.y, (float)gstate_c.curRTRenderHeight / gstate_c.curRTHeight);
+			}
+			float pose[16];
+			memcpy(pose, now.matrices[d.matrix[Projection]].data(), sizeof(pose));
+			SlideProjection(slide, now.corners.data() + d.corners, pose);
+			matrix(to[Projection], pose, 16, dirty[Projection]);
+			last[Projection] = {None, None};
+			slide = {};
+		}
+		PspllrSlides::next = slide;
 		// Skinning happens as a draw is taken in, so nothing has to be flushed for the bones.
 		for (int b = 0; b < d.bones; ++b) if (const Way way = BoneWay(before, now, pairs, i, b); way != lastBone[b])
 			Pose(before, now, lastBone[b] = way, 12, phase, gstate.boneMatrix + b * 12);
@@ -420,6 +437,7 @@ void GPUCommonHW::PspllrReplay(const PspllrFrameReplay::Picture &before, const P
 	pspllrFlipped_ = false;
 	pspllrFollow_ = pspllrFollowEnd_ = nullptr;
 	drawEngineCommon_->Flush();
+	PspllrSlides::Clear();
 	pspllrVertices_ = pspllrIndices_ = nullptr;
 	drawEngineCommon_->PspllrRestoreLast(keptLast);
 

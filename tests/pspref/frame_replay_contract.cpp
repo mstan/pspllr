@@ -36,6 +36,30 @@ struct Title {
 	}
 };
 
+// 2D: four corners with a texture place, a colour and a place on the screen, turned by `angle` about its middle.
+struct Card { float x, y, w = 40, h = 20, angle = 0, u = 0; uint32_t color = ~0u; };
+static uint32_t cards = 0;
+static void Show(Title &t, const Card &c, uint32_t type = 0x80019F) {
+	const uint32_t at = 0xA000 + cards++ % 64 * 0x60;
+	for (int i = 0; i < 4; ++i) {
+		const float a = (i & 1 ? 0.5f : -0.5f) * c.w, b = (i & 2 ? 0.5f : -0.5f) * c.h, s = std::sin(c.angle), k = std::cos(c.angle);
+		const float place[3] = {c.x + a * k - b * s, c.y + a * s + b * k, 0}, texture[2] = {c.u + (i & 1) * c.w, float(i >> 1) * c.h};
+		std::memcpy(ram + at + i * 24, texture, 8); std::memcpy(ram + at + i * 24 + 8, &c.color, 4); std::memcpy(ram + at + i * 24 + 12, place, 12);
+	}
+	t.Do(Op(0x12, type)); t.At(1, 0x08000000 + at); t.Do(Op(4, 0x040004));
+}
+static void Cards(Title &t, Picture &out, std::initializer_list<Card> cards) { t.Begin(); for (const Card &c : cards) Show(t, c); t.r.Finish(out); }
+// The corners of the card in between, against those of the picture now and before.
+static bool Between(const Picture &a, const Picture &b, const Pairs &p, uint32_t draw, uint32_t was, float phase) {
+	const Slide s = SlideAt(p, draw, phase);
+	const float *now = b.corners.data() + b.draws[draw].corners + 4, *old = a.corners.data() + a.draws[was].corners + 4;
+	for (int i = 0; i < 4; ++i) {
+		const float x = now[i * 2], y = now[i * 2 + 1], ox = old[i * 2], oy = old[i * 2 + 1];
+		if (std::fabs(s.re * x - s.im * y + s.x - (ox + (x - ox) * phase)) > 0.01f || std::fabs(s.im * x + s.re * y + s.y - (oy + (y - oy) * phase)) > 0.01f) return false;
+	}
+	return true;
+}
+
 struct Posed { float matrix[KindCount][16], bone[MaxBones * 12], texture2D[4]; };
 static void At(const Picture &a, const Picture &b, const Pairs &p, size_t draw, float phase, Posed &out) {
 	for (int k = 0; k < KindCount; ++k) Pose(a, b, MatrixWay(a, b, p, draw, k), KindSize[k], phase, out.matrix[k]);
@@ -232,5 +256,51 @@ int main() {
 	CHECK(a.obstacle);
 	t.Begin(); t.r.Finish(a);
 	CHECK(!a.obstacle && a.draws.size() == 1);
+
+	// 2D glides as one piece: a mark that moves, one that turns too, one that grows evenly, one that fades on its way.
+	Cards(t, a, {{100, 50}, {200, 100, 30, 30, 0.3f}, {300, 100, 16, 16}, {200, 100, 30, 30, 0.3f, 0, 0x45FFFFFF}, {20, 20}});
+	Cards(t, b, {{108, 46}, {199, 103, 30, 30, 0.3f + 0.3142f}, {304, 98, 20, 20, 0, 0}, {199, 103, 30, 30, 0.3f + 0.3142f, 0, 0x4FFFFFFF}, {20, 20, 40, 20, 0, 0, 0x80FFFFFF}});
+	Pairs flat = Match(a, b);
+	CHECK(flat.slides.size() == 3 && flat.moves);
+	for (uint32_t d : {1u, 2u, 4u}) for (float phase : {0.0f, 0.2f, 0.7f, 1.0f}) CHECK(flat.slide[d] != None && Between(a, b, flat, d, d, phase));
+	CHECK(!SlideAt(flat, 1, 0.5f).Turns() && SlideAt(flat, 2, 0.5f).Turns() && SlideAt(flat, 1, 1.0f) == Slide{} && Near(SlideAt(flat, 1, 0.5f).x, -4));
+	// The texture place goes with the size here, so the third is another thing. One that only fades stays where it is.
+	CHECK(flat.slide[3] == None && flat.slide[5] == None && SlideAt(flat, 5, 0.5f) == Slide{});
+	// Layers of one thing stay on each other.
+	CHECK(flat.slides[flat.slide[2]] == flat.slides[flat.slide[4]]);
+
+	// As it is now: a gauge that grows, another figure, two that take each other's place, one that is too far away, turned
+	// too much or moved into a row of its like by one place.
+	const auto still = [&](std::initializer_list<Card> was, std::initializer_list<Card> is) { Cards(t, a, was); Cards(t, b, is); const Pairs p = Match(a, b); return p.slides.empty() && !p.moves; };
+	const auto grown = [&](float w) { t.Begin(); Card c{100 + w / 2, 50, w, 8}; Show(t, c, 0x80019C); };
+	grown(60); t.r.Finish(a); grown(61); t.r.Finish(b);
+	CHECK(b.draws[1].look == a.draws[1].look && Match(a, b).slides.empty());
+	CHECK(still({{100, 50}}, {{104, 50, 40, 20, 0, 64}}));
+	CHECK(still({{100, 50}, {140, 50, 40, 20, 0, 64}}, {{140, 50}, {100, 50, 40, 20, 0, 64}}) && still({{100, 50}, {130, 50, 40, 20, 0, 64}}, {{104, 50, 40, 20, 0, 64}, {126, 50}}));
+	CHECK(still({{100, 50}}, {{230, 50}}) && still({{100, 50}}, {{100, 130}}) && still({{100, 50}}, {{104, 50, 40, 20, 0.9f}}) && still({{100, 50}}, {{100, 50}}));
+	CHECK(still({{100, 50}, {110, 50}, {120, 50}}, {{110, 50}, {120, 50}, {130, 50}}));
+	// One that came between two of its like leaves them their own.
+	Cards(t, a, {{100, 50}, {200, 50}}); Cards(t, b, {{104, 50}, {150, 90}, {204, 50}});
+	flat = Match(a, b);
+	CHECK(flat.slides.size() == 2 && flat.slide[1] != None && flat.slide[2] == None && flat.slide[3] != None && Near(flat.slides[flat.slide[3]].x, -4));
+	// It goes along when the title was ahead.
+	Cards(t, a, {{100, 50}}); t.Begin(); t.Begin(0x44000); Show(t, {90, 60}); Show(t, {103, 50}); t.r.Finish(b);
+	Picture ahead;
+	Split(b, 2, ahead);
+	CHECK(ahead.draws.size() == 2 && ahead.corners.size() == 2 * 12 && Near(ahead.corners[ahead.draws[1].corners + 4], 83));
+
+	// 2D that is placed by matrices, in the console's pixels as well.
+	const auto placed = [&](float x, float y) {
+		t.Begin(); t.Do(Op(0x42, F24(240))); t.Do(Op(0x43, F24(-136))); t.Do(Op(0x45, F24(2048))); t.Do(Op(0x46, F24(2048))); t.Do(Op(0x4C, 1808 * 16)); t.Do(Op(0x4D, 1912 * 16));
+		t.Matrix(0x3E, {2.0f / 480, 0, 0, 0, 0, -2.0f / 272, 0, 0, 0, 0, -0.01f, 0, -1, 1, 0, 1}); t.Move(0x3C, 0, 0, 0); t.Move(0x3A, x, y, 0); Show(t, {0, 0}, 0x19F);
+	};
+	placed(100, 60); t.r.Finish(a); placed(110, 64); t.r.Finish(b);
+	CHECK(!b.draws[1].perspective && std::fabs(b.corners[b.draws[1].corners + 4] - 90) < 0.02f && std::fabs(b.corners[b.draws[1].corners + 5] - 54) < 0.02f);
+	flat = Match(a, b);
+	CHECK(flat.slides.size() == 1 && Between(a, b, flat, 1, 1, 0.3f));
+	float projection[16];
+	std::memcpy(projection, b.matrices[b.draws[1].matrix[Projection]].data(), 64);
+	SlideProjection(SlideAt(flat, 1, 0.5f), b.corners.data() + b.draws[1].corners, projection);
+	CHECK(std::fabs((projection[0] * 90 + projection[4] * 54 + projection[12]) * 240 + 240 - 85) < 0.02f && std::fabs((projection[1] * 90 + projection[5] * 54 + projection[13]) * -136 + 136 - 52) < 0.02f);
 	std::puts("ok");
 }

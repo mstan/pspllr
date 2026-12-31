@@ -543,7 +543,7 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 		const double begin = time_now_d();
 		s.pairs = PspllrFrameReplay::Match(s.pictures[0], s.pictures[1]);
 		const bool known = s.pairs.Known();
-		row.draws = s.pairs.draws; row.paired = s.pairs.paired; row.jumped = s.pairs.jumped; row.step = s.pairs.step;
+		row.draws = s.pairs.draws; row.paired = s.pairs.paired; row.jumped = s.pairs.jumped; row.slid = (uint32_t)s.pairs.slides.size(); row.step = s.pairs.step;
 		// A title whose things are always new to us is left to the other way. Otherwise few old ones are another scene.
 		if ((known && s.pairs.cut) || (!known && s.known)) { s.count = 0; reason = Cut; }
 		else if (!known) why = "few of its draws were in the one before";
@@ -746,9 +746,21 @@ static Held Take(int w, int h, bool depth) {
 	return held;
 }
 
-static void Queue(Held held, double at, float phase) {
+// `whole`: like the title's image, of which the screen shows a part.
+static void Queue(Held held, double at, float phase, bool whole) {
 	held.at = at; held.phase = phase; held.title = phase >= 1.0f;
 	held.row = ring.count - 1; held.vblank = s.lastVblank;
+	held.image.aspect = s.aspect;
+	if (whole) {
+		const VirtualFramebuffer &v = *s.display;
+		held.image.width = v.bufferWidth * v.renderWidth / v.width;
+		held.image.height = v.bufferHeight * v.renderHeight / v.height;
+	} else {
+		held.image.width = held.w;
+		held.image.height = held.h;
+	}
+	held.image.right = whole ? 480.0f / s.display->bufferWidth : 1.0f;
+	held.image.bottom = whole ? 272.0f / s.display->bufferHeight : 1.0f;
 	s.lastAt = at;
 	s.held.push_back(held);
 	nextAt = s.held.front().at;
@@ -763,9 +775,7 @@ void Hold(int slot) {
 	Held held = Take(w, h, s.redraw);
 	if (!held.image.image) return;
 	std::swap(*made, held.image.image);
-	held.image.width = s.redraw ? 0 : w;
-	held.image.height = s.redraw ? 0 : h;
-	Queue(held, s.slots[slot].at, s.slots[slot].phase);
+	Queue(held, s.slots[slot].at, s.slots[slot].phase, s.redraw);
 }
 
 bool HoldTitle() {
@@ -775,8 +785,7 @@ bool HoldTitle() {
 	Held held = Take(s.display->renderWidth, s.display->renderHeight, true);
 	if (!held.image.image) return false;
 	s.draw->CopyFramebufferImage(s.display->fbo, 0, 0, 0, 0, held.image.image, 0, 0, 0, 0, held.w, held.h, 1, Draw::Aspect::COLOR_BIT, "motion held");
-	held.image.width = held.image.height = 0;
-	Queue(held, s.lastDue + s.delay * Field, 1.0f);
+	Queue(held, s.lastDue + s.delay * Field, 1.0f, true);
 	return true;
 }
 

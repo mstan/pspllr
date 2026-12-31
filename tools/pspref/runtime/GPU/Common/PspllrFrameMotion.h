@@ -33,7 +33,9 @@ int NextPicture(double due, double rate, uint32_t vblank);
 bool Make(int slot);
 double Cost();                   // How long that takes here.
 double Slack();                  // For so long after the title's is due they may still be made.
-struct Image { Draw::Framebuffer *image = nullptr; int width = 0, height = 0; };  // Without a size: like the title's image.
+// How it is shown goes with it: its size, how much of that is on the screen, and its shape. By then the title may have
+// begun another picture in the image it came from, which has the console's shape until wide 3D is drawn into it.
+struct Image { Draw::Framebuffer *image = nullptr; int width = 0, height = 0; float right = 1, bottom = 1; double aspect = 0; };
 Image Shown();                   // What the display copy takes instead of the title's, empty for its own.
 void Presented(double at);       // That one was shown.
 void PresentedTitle(double at);  // The title's own was shown when it was due.
@@ -129,6 +131,7 @@ struct Row {
 	uint8_t delay = 0;       // Fields that the title's own is shown after it was due.
 	uint8_t need = 0;        // And how many of those this one needed.
 	uint32_t draws = 0, paired = 0, jumped = 0, matchNs = 0;
+	uint32_t slid = 0;       // Of its 2D draws, those that are between two places too.
 	int32_t differ = -1;     // Developer builds: pixels of the title's picture drawn again as it is that are not the same.
 	float step = 0;          // How far the scene moved, in screen widths.
 };

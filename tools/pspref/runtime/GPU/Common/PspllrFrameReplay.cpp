@@ -14,7 +14,7 @@ enum : uint32_t { Nop = 0x00, Vaddr = 0x01, Iaddr = 0x02, PrimOp = 0x04, Bezier 
 	OffsetAddr = 0x13, Origin = 0x14, TexScaleU = 0x48, BoneNumber = 0x2A, BoneData = 0x2B, WorldNumber = 0x3A, TexGenData = 0x41,
 	FrameBuffer = 0x9C, TexAddress = 0xA0, TexWidth = 0xA8, ClutAddress = 0xB0, ClutUpper = 0xB1, LoadClut = 0xC4, ClearMode = 0xD3,
 	TextureEnable = 0x1E, CullEnable = 0x1D, Cull = 0x9B, TransferStart = 0xEA, ImmediateFirst = 0xF0, ImmediateLast = 0xF9,
-	TexSize = 0xB8, TexFlush = 0xCB };
+	TexSize = 0xB8, TexFlush = 0xCB, ViewportX = 0x42, ViewportY = 0x43, CenterX = 0x45, CenterY = 0x46, OffsetX = 0x4C, OffsetY = 0x4D };
 
 float Float24(uint32_t op) { const uint32_t bits = op << 8; float f; std::memcpy(&f, &bits, 4); return f; }
 uint32_t Bits(float f) { uint32_t b; std::memcpy(&b, &f, 4); return b; }
@@ -78,6 +78,7 @@ uint32_t Hash(const uint8_t *p, size_t bytes, uint32_t seed) {
 }
 
 bool Perspective(const float *projection) { return projection[15] == 0.0f && projection[11] != 0.0f; }
+bool Flat(const float *projection) { return projection[15] != 0.0f && projection[3] == 0.0f && projection[7] == 0.0f && projection[11] == 0.0f; }
 
 // Where a place of the world is on the screen, in halves of its size. False behind the camera.
 bool Screen(const float *view, const float *projection, const float (&place)[3], float (&out)[2]) {
@@ -130,7 +131,7 @@ static void Note(Picture &picture, const Draw &d) {
 }
 
 void Picture::Clear() {
-	draws.clear(); words.clear(); matrices.clear(); data.clear(); palettes.clear(); targets.clear(); sources.clear();
+	draws.clear(); words.clear(); matrices.clear(); data.clear(); corners.clear(); palettes.clear(); targets.clear(); sources.clear();
 	obstacle = nullptr;
 }
 
@@ -174,6 +175,11 @@ void Split(Picture &picture, size_t draws, Picture &rest) {
 		if (d.indexAt != None) d.indexAt = keep(d.indexAt, d.Count() << (((d.vertexType >> 11) & 3) - 1), 4);
 		for (auto &m : d.matrix) matrix(m);
 		for (int b = 0; b < d.bones; ++b) matrix(d.bone[b]);
+		if (d.corners != None) {
+			const auto at = picture.corners.begin() + d.corners;
+			d.corners = (uint32_t)rest.corners.size();
+			rest.corners.insert(rest.corners.end(), at, at + 4 + d.vertexBytes / VertexSize(d.vertexType) * 2);
+		}
 	}
 	for (const auto &p : picture.palettes) if (p.word >= word) rest.palettes.push_back({p.word - word, keep(p.at, p.bytes, 4), p.bytes});
 	picture.words.resize(word);
@@ -452,10 +458,151 @@ void Recorder::Prim(uint32_t op, bool extends) {
 		Move(state_.matrix[World], place, d.place);
 		d.perspective = Perspective(state_.matrix[Projection]);
 	}
+	if (!d.perspective && !d.bones && !((type >> 18) & 7) && !(state_.value[ClearMode] & 1)) Corners(d, vertices, used);
 	d.serial = ++serial_;
 	Note(now_, d);
 	now_.draws.push_back(d);
 }
+
+// Where a 2D draw is and what it looks like, apart from each other.
+void Recorder::Corners(Draw &d, const uint8_t *vertices, uint32_t count) {
+	const float *projection = state_.matrix[Projection];
+	if (count > 4096 || (!d.Through() && !Flat(projection))) return;
+	const Layout layout = Of(d.vertexType);
+	const auto offset = [&](uint32_t command) { return float(state_.value[command] & 0xFFFF) / 16.0f; };
+	float viewport[4] = {1, 1, 0, 0};
+	if (!d.Through()) {
+		viewport[0] = Float24(state_.value[ViewportX]); viewport[1] = Float24(state_.value[ViewportY]);
+		viewport[2] = Float24(state_.value[CenterX]) - offset(OffsetX); viewport[3] = Float24(state_.value[CenterY]) - offset(OffsetY);
+		if (!viewport[0] || !viewport[1]) return;
+	}
+	d.corners = (uint32_t)now_.corners.size();
+	now_.corners.insert(now_.corners.end(), viewport, viewport + 4);
+	const uint32_t texture = layout.texture, textureBytes = 2 * Unit[d.vertexType & 3], normal = layout.normal, normalBytes = 3 * Unit[(d.vertexType >> 5) & 3];
+	uint32_t look = d.Through() ? 0 : Hash((const uint8_t *)d.texture2D, sizeof(d.texture2D), 0);
+	for (uint32_t i = 0; i < count; ++i) {
+		const uint8_t *vertex = vertices + i * layout.size;
+		look = Hash(vertex + texture, textureBytes, look);
+		look = Hash(vertex + normal, normalBytes, look);
+		float at[3], world[3], eye[3];
+		Position(vertex, d.vertexType, layout, at);
+		if (!d.Through()) {
+			Move(state_.matrix[World], at, world);
+			Move(state_.matrix[View], world, eye);
+			for (int k = 0; k < 2; ++k)
+				at[k] = (eye[0] * projection[k] + eye[1] * projection[4 + k] + eye[2] * projection[8 + k] + projection[12 + k]) / projection[15] * viewport[k] + viewport[2 + k];
+		}
+		now_.corners.insert(now_.corners.end(), at, at + 2);
+	}
+	if (d.indexAt != None) look = Hash(now_.data.data() + d.indexAt, d.Count() << (((d.vertexType >> 11) & 3) - 1), look);
+	d.look = look;
+}
+
+namespace {
+struct Point { float x, y; };
+float Far(Point a, Point b) { return std::max(std::fabs(a.x - b.x), std::fabs(a.y - b.y)); }
+
+// 2D is one stiff piece that is elsewhere, or as it is now. Found by what it shows, in the order it is drawn in.
+void Slides(const Picture &before, const Picture &now, Pairs &out) {
+	out.slide.assign(now.draws.size(), None);
+	struct Flat { const float *at; uint32_t count, draw; Point middle; };
+	const auto list = [](const Picture &picture) {
+		std::vector<Flat> all;
+		for (uint32_t i = 0; i < picture.draws.size(); ++i) if (const Draw &d = picture.draws[i]; d.corners != None) {
+			Flat f{picture.corners.data() + d.corners + 4, d.vertexBytes / VertexSize(d.vertexType), i, {}};
+			double x = 0, y = 0;
+			for (uint32_t v = 0; v < f.count; ++v) x += f.at[v * 2], y += f.at[v * 2 + 1];
+			f.middle = {float(x / f.count), float(y / f.count)};
+			if (std::isfinite(f.middle.x) && std::isfinite(f.middle.y)) all.push_back(f);
+		}
+		return all;
+	};
+	const std::vector<Flat> was = list(before), is = list(now);
+	const auto same = [](const Flat &a, const Flat &b) { return a.count == b.count && !std::memcmp(a.at, b.at, a.count * 8); };
+	const auto key = [](const Draw &d) {
+		uint64_t h = d.look;
+		for (uint64_t v : {(uint64_t)d.op, (uint64_t)d.texture, (uint64_t)d.vertexType, (uint64_t)d.target}) h = (h ^ v) * 0x9E3779B97F4A7C15ull, h ^= h >> 29;
+		return h;
+	};
+	struct Group { std::vector<uint32_t> was, is; };
+	std::unordered_map<uint64_t, Group> groups;
+	for (uint32_t i = 0; i < is.size(); ++i) groups[key(now.draws[is[i].draw])].is.push_back(i);
+	for (uint32_t i = 0; i < was.size(); ++i) if (const auto g = groups.find(key(before.draws[was[i].draw])); g != groups.end()) g->second.was.push_back(i);
+
+	std::vector<uint32_t> partner(is.size(), None);
+	std::vector<uint8_t> taken(was.size());
+	for (auto &[id, g] : groups) {
+		if (g.was.empty()) continue;
+		if (g.was.size() == g.is.size()) for (size_t i = 0; i < g.is.size(); ++i) partner[g.is[i]] = g.was[i];
+		else if (g.was.size() * g.is.size() <= 65536) {
+			// One came or went: each to the nearest one.
+			struct Offer { float distance; uint32_t was, is; };
+			std::vector<Offer> offers;
+			for (uint32_t i : g.is) for (uint32_t w : g.was) offers.push_back({Far(is[i].middle, was[w].middle), w, i});
+			std::stable_sort(offers.begin(), offers.end(), [](const Offer &a, const Offer &b) { return a.distance < b.distance; });
+			for (const auto &o : offers) if (!taken[o.was] && partner[o.is] == None) { taken[o.was] = 1; partner[o.is] = o.was; }
+		}
+	}
+
+	// Places that something else had: what comes to one took its turn there and did not move, like the figures of a number.
+	std::unordered_map<uint32_t, std::vector<uint32_t>> places;
+	const auto spot = [](const Flat &f) { return Hash((const uint8_t *)f.at, f.count * 8, f.count); };
+	for (uint32_t i = 0; i < was.size(); ++i) places[spot(was[i])].push_back(i);
+	struct Moved { uint32_t is, was; Slide slide; };
+	std::vector<Moved> moved;
+	for (uint32_t i = 0; i < is.size(); ++i) {
+		if (partner[i] == None) continue;
+		const Flat &b = is[i], &a = was[partner[i]];
+		if (same(a, b)) continue;
+		const float apart = Far(a.middle, b.middle);
+		if (std::fabs(a.middle.x - b.middle.x) > JumpStep * 480.0f || std::fabs(a.middle.y - b.middle.y) > JumpStep * 272.0f) continue;
+		if (const auto p = places.find(spot(b)); p != places.end() && std::any_of(p->second.begin(), p->second.end(), [&](uint32_t w) { return same(was[w], b); })) continue;
+		const Group &g = groups[key(now.draws[b.draw])];
+		if (g.was.size() + g.is.size() > 512) continue;
+		if (std::any_of(g.was.begin(), g.was.end(), [&](uint32_t w) { return w != partner[i] && Far(was[w].middle, b.middle) < apart * 0.5f; }) ||
+			std::any_of(g.is.begin(), g.is.end(), [&](uint32_t n) { return n != i && Far(is[n].middle, a.middle) < apart * 0.5f; })) continue;
+
+		// The turn and size that bring its corners back best, and whether all of them fit then.
+		double dot = 0, cross = 0, square = 0;
+		for (uint32_t v = 0; v < b.count; ++v) {
+			const double x = b.at[v * 2] - b.middle.x, y = b.at[v * 2 + 1] - b.middle.y, p = a.at[v * 2] - a.middle.x, q = a.at[v * 2 + 1] - a.middle.y;
+			dot += x * p + y * q; cross += x * q - y * p; square += x * x + y * y;
+		}
+		const auto fits = [&](float re, float im) {
+			for (uint32_t v = 0; v < b.count; ++v) {
+				const float x = b.at[v * 2] - b.middle.x, y = b.at[v * 2 + 1] - b.middle.y, p = a.at[v * 2] - a.middle.x, q = a.at[v * 2 + 1] - a.middle.y;
+				if (!(std::fabs(re * x - im * y - p) <= SlideOff && std::fabs(im * x + re * y - q) <= SlideOff)) return false;
+			}
+			return true;
+		};
+		Slide slide;
+		if (!fits(1, 0)) {
+			// Two corners say nothing of a turn.
+			const int shape = now.draws[b.draw].Shape();
+			if (shape == 6 || b.count < 3 || !(square > 0)) continue;
+			slide.re = float(dot / square); slide.im = float(cross / square);
+			const float size = std::hypot(slide.re, slide.im);
+			if (!(size >= 1.0f / SlideGrow && size <= SlideGrow) || std::fabs(std::atan2(slide.im, slide.re)) > SlideTurn || !fits(slide.re, slide.im)) continue;
+		}
+		slide.x = a.middle.x - (slide.re * b.middle.x - slide.im * b.middle.y);
+		slide.y = a.middle.y - (slide.im * b.middle.x + slide.re * b.middle.y);
+		moved.push_back({i, partner[i], slide});
+	}
+	// Two that changed their order are not known to be themselves.
+	std::vector<uint32_t> later(moved.size() + 1, None);
+	for (size_t i = moved.size(); i-- > 0;) later[i] = std::min(later[i + 1], moved[i].was);
+	uint32_t earlier = 0;
+	for (size_t i = 0; i < moved.size(); ++i) {
+		const uint32_t w = moved[i].was;
+		if ((!i || earlier < w) && later[i + 1] > w) {
+			out.slide[is[moved[i].is].draw] = (uint32_t)out.slides.size();
+			out.slides.push_back(moved[i].slide);
+		}
+		earlier = std::max(earlier, w);
+	}
+	out.moves |= !out.slides.empty();
+}
+}  // namespace
 
 Pairs Match(const Picture &before, const Picture &now) {
 	Pairs out;
@@ -602,6 +749,7 @@ Pairs Match(const Picture &before, const Picture &now) {
 		Texture2D(before, now, out, i, 0.5f, slid);
 		out.moves |= std::memcmp(slid, d.texture2D, sizeof(slid)) != 0;
 	}
+	Slides(before, now, out);
 	return out;
 }
 
@@ -632,6 +780,25 @@ void Pose(const Picture &before, const Picture &now, Way way, int size, float ph
 	if (way.from == None || phase >= 1.0f) { std::memcpy(out, to.data(), size * sizeof(float)); return; }
 	const Matrix &from = before.matrices[way.from];
 	for (int i = 0; i < size; ++i) out[i] = from[i] == to[i] ? to[i] : from[i] + (to[i] - from[i]) * phase;
+}
+
+Slide SlideAt(const Pairs &pairs, size_t draw, float phase) {
+	if (pairs.slide[draw] == None || phase >= 1.0f) return {};
+	// Straight from corner to corner, like the matrices of 3D.
+	const Slide &all = pairs.slides[pairs.slide[draw]];
+	const float back = 1.0f - phase;
+	return {all.Turns() ? 1.0f + (all.re - 1.0f) * back : 1.0f, all.im * back, all.x * back, all.y * back};
+}
+
+void SlideProjection(const Slide &s, const float *viewport, float *projection) {
+	const float sx = viewport[0], sy = viewport[1], x = viewport[2], y = viewport[3];
+	const float right = (s.re * x - s.im * y + s.x - x) / sx, down = (s.im * x + s.re * y + s.y - y) / sy;
+	for (int row = 0; row < 4; ++row) {
+		float *m = projection + row * 4;
+		const float a = m[0], b = m[1];
+		m[0] = s.re * a - s.im * (sy / sx) * b + right * m[3];
+		m[1] = s.im * (sx / sy) * a + s.re * b + down * m[3];
+	}
 }
 
 void Texture2D(const Picture &before, const Picture &now, const Pairs &pairs, size_t draw, float phase, float (&out)[4]) {

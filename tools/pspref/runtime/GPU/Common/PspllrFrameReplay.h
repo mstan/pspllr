@@ -43,6 +43,8 @@ struct Draw {
 	uint32_t matrix[KindCount]{};
 	uint32_t bone[MaxBones]{};
 	float texture2D[4]{};        // Scale and offset of the texture place, by registers.
+	uint32_t corners = None;     // A 2D one: where in Picture::corners.
+	uint32_t look = 0;           // And what it shows: everything but its colours and where on the screen.
 	uint8_t bones = 0;           // How many it uses.
 	bool perspective = false, clears = false;
 	bool extends = false;        // Goes on with the vertices of the one before, joined to it without a look at it.
@@ -63,6 +65,9 @@ struct Picture {
 	std::vector<uint32_t> words;
 	std::vector<Matrix> matrices;
 	std::vector<uint8_t> data;
+	// For each 2D draw where it is on the screen, in the console's pixels: the viewport (two scales, two centres),
+	// then x and y of each vertex kept.
+	std::vector<float> corners;
 	struct Palette { uint32_t word, at, bytes; };
 	std::vector<Palette> palettes;   // What the palette loads among the words read, by word.
 	struct Target { uint32_t address; bool cleared; uint64_t first; };
@@ -107,6 +112,7 @@ public:
 
 private:
 	void Prim(uint32_t op, bool extends);
+	void Corners(Draw &draw, const uint8_t *vertices, uint32_t count);
 	uint32_t Extend(const uint8_t *vertices, uint32_t bytes);
 	void Settle();
 	uint32_t Keep(const float *matrix, int size, uint32_t last);
@@ -125,6 +131,13 @@ private:
 	uint32_t lastAddress_ = 0, lastBytes_ = 0, lastAt_ = None;
 };
 
+// How 2D gets from its own place to another: x' = re x - im y + x, y' = im x + re y + y, in the console's pixels.
+struct Slide {
+	float re = 1, im = 0, x = 0, y = 0;
+	bool Turns() const { return re != 1.0f || im != 0.0f; }  // Or changes its size.
+	bool operator==(const Slide &other) const { return re == other.re && im == other.im && x == other.x && y == other.y; }
+};
+
 // Which draw of the picture before is the same thing, and whether the two belong together at all.
 struct Pairs {
 	std::vector<uint32_t> partner;   // By draw, None where it has none.
@@ -136,10 +149,14 @@ struct Pairs {
 	uint32_t jumped = 0;             // Belong to a thing that is too far away, or turned too much, to have moved there.
 	float step = 0;                  // How far the scene moves, in screen widths: the middle one of its vertices.
 	bool cut = false;                // The camera jumped.
+	std::vector<uint32_t> slide;     // By draw: 2D that is elsewhere now, into `slides`. None for all others.
+	std::vector<Slide> slides;       // Back to where it was before.
 	bool moves = false;              // Something is elsewhere, so a picture in between would not be the new one.
 	bool Known() const { return vertices && pairedVertices * 2 >= vertices; }  // Enough to go by.
 };
 inline constexpr float CutStep = 0.3f, JumpStep = 0.25f, JumpTurn = 1.2f, JumpShare = 0.5f;
+// 2D moves as one stiff piece or not at all: how far off a corner may be, how much it may turn and grow.
+inline constexpr float SlideOff = 0.1f, SlideTurn = 0.7854f, SlideGrow = 2.0f;
 Pairs Match(const Picture &before, const Picture &now);
 
 // Where a matrix of a draw comes from and where it goes. `from` is None for one that stays as it is.
@@ -151,5 +168,9 @@ Way MatrixWay(const Picture &before, const Picture &now, const Pairs &pairs, siz
 Way BoneWay(const Picture &before, const Picture &now, const Pairs &pairs, size_t draw, int bone);
 // At a moment between the two pictures. phase 0 is the one before.
 void Pose(const Picture &before, const Picture &now, Way way, int size, float phase, float *out);
+// Where a 2D draw is then, from its place in the picture now.
+Slide SlideAt(const Pairs &pairs, size_t draw, float phase);
+// The same for one that is drawn with matrices: its projection, turned into the one that puts it there.
+void SlideProjection(const Slide &slide, const float *viewport, float *projection);
 void Texture2D(const Picture &before, const Picture &now, const Pairs &pairs, size_t draw, float phase, float (&out)[4]);
 }  // namespace PspllrFrameReplay
