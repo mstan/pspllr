@@ -103,5 +103,45 @@ struct Wait {
   Wait &operator=(const Wait &) = delete;
   ~Wait() { sum += Ns() - start; }
 };
+// Where loud sound comes from. A row is one block that holds a sample at or past
+// the 16-bit limit, in a source or in the result, so quiet play costs no rows.
+struct AudioLevel {
+  uint64_t guestUs = 0;
+  int32_t peak = 0;        // Largest result before it is clamped to 16 bits.
+  uint16_t stage = 0;      // 0: software synthesizer, 1: output mixer.
+  uint16_t sources = 0;    // Voices or channels that were playing.
+  uint16_t sourceFull = 0; // Input samples already at the limit.
+  uint16_t atLimit = 0;    // Result samples exactly at the limit.
+  uint16_t clamped = 0;    // Result samples past it: made by this stage.
+};
+struct AudioLevels {
+  std::array<AudioLevel, 4096> ring{};
+  uint64_t rows = 0;
+  std::array<uint64_t, 2> blocks{};
+  AudioLevel now;
+  static bool Full(int32_t v) { return v >= 32767 || v <= -32768; }
+  template <class Sample> void Source(const Sample *samples, unsigned count) {
+    ++now.sources;
+    for (unsigned i = 0; i < count; ++i)
+      now.sourceFull += Full((int32_t)samples[i]);
+  }
+  void Result(int32_t v) {
+    now.peak = std::max(now.peak, v < 0 ? -v : v);
+    if (v > 32767 || v < -32768)
+      ++now.clamped;
+    else if (Full(v))
+      ++now.atLimit;
+  }
+  void End(unsigned stage, uint64_t guestUs) {
+    ++blocks[stage];
+    if (now.sourceFull || now.atLimit || now.clamped) {
+      now.stage = (uint16_t)stage;
+      now.guestUs = guestUs;
+      ring[rows++ % ring.size()] = now;
+    }
+    now = {};
+  }
+};
+inline AudioLevels voiceLevels, outputLevels;
 inline uint64_t interpretedInstructions = 0;
 } // namespace PspllrPathReport
