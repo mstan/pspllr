@@ -147,4 +147,5 @@ extern std::vector<const char *> obstacles;  // The ones seen, by number. The fi
 inline const char *unavailable = nullptr;  // Why this device cannot do it.
 // Developer builds: writes the presented pictures that are kept to a folder. Returns their number.
 inline int (*savePresented)(const char *folder) = nullptr;
+inline void (*dropPresented)() = nullptr;  // Lets go of them, while the device is there.
 }  // namespace PspllrFrameMotion

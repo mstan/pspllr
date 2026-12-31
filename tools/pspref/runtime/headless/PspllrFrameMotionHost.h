@@ -95,7 +95,7 @@ inline bool Write(const char *folder, std::ofstream &index, int n, const Kept &p
 // The same without waiting for the graphics card: with PSPLLR_PRESENTED_RING the window's last pictures stay on it,
 // each copied right before it is shown, and are read only when they are saved. Direct3D 11.
 struct Shown { Microsoft::WRL::ComPtr<ID3D11Texture2D> image; Kept picture; };
-inline auto &ring = *new std::vector<Shown>;  // Not taken down at exit, when the device is gone.
+inline std::vector<Shown> ring;
 inline size_t shownCount = 0;
 inline const size_t ringSize = [] { const char *text = std::getenv("PSPLLR_PRESENTED_RING"); return text ? (size_t)std::clamp(std::atoi(text), 0, 2000) : 0; }();
 inline ID3D11DeviceContext *ringContext = nullptr;
@@ -252,6 +252,7 @@ inline void Keep(Draw::DrawContext *draw, char kind, float phase, u32 vblank = 0
 #if PSPLLR_REVIEW && defined(_WIN32)
 	if (KeepShown(draw, kind, phase, vblank)) {
 		PspllrFrameMotion::savePresented = &SaveShown;
+		PspllrFrameMotion::dropPresented = [] { ring = {}; };
 		return;
 	}
 #endif

@@ -519,15 +519,16 @@ void Slides(const Picture &before, const Picture &now, Pairs &out) {
 	};
 	const std::vector<Flat> was = list(before), is = list(now);
 	const auto same = [](const Flat &a, const Flat &b) { return a.count == b.count && !std::memcmp(a.at, b.at, a.count * 8); };
-	const auto key = [](const Draw &d) {
+	// The image that is shown, the last one drawn into, takes turns with another: it is the same thing at each address.
+	const auto key = [](const Picture &picture, const Draw &d) {
 		uint64_t h = d.look;
-		for (uint64_t v : {(uint64_t)d.op, (uint64_t)d.texture, (uint64_t)d.vertexType, (uint64_t)d.target}) h = (h ^ v) * 0x9E3779B97F4A7C15ull, h ^= h >> 29;
+		for (uint64_t v : {(uint64_t)d.op, (uint64_t)d.texture, (uint64_t)d.vertexType, (uint64_t)(d.target == picture.draws.back().target ? 0 : d.target)}) h = (h ^ v) * 0x9E3779B97F4A7C15ull, h ^= h >> 29;
 		return h;
 	};
 	struct Group { std::vector<uint32_t> was, is; };
 	std::unordered_map<uint64_t, Group> groups;
-	for (uint32_t i = 0; i < is.size(); ++i) groups[key(now.draws[is[i].draw])].is.push_back(i);
-	for (uint32_t i = 0; i < was.size(); ++i) if (const auto g = groups.find(key(before.draws[was[i].draw])); g != groups.end()) g->second.was.push_back(i);
+	for (uint32_t i = 0; i < is.size(); ++i) groups[key(now, now.draws[is[i].draw])].is.push_back(i);
+	for (uint32_t i = 0; i < was.size(); ++i) if (const auto g = groups.find(key(before, before.draws[was[i].draw])); g != groups.end()) g->second.was.push_back(i);
 
 	std::vector<uint32_t> partner(is.size(), None);
 	std::vector<uint8_t> taken(was.size());
@@ -557,7 +558,7 @@ void Slides(const Picture &before, const Picture &now, Pairs &out) {
 		const float apart = Far(a.middle, b.middle);
 		if (std::fabs(a.middle.x - b.middle.x) > JumpStep * 480.0f || std::fabs(a.middle.y - b.middle.y) > JumpStep * 272.0f) continue;
 		if (const auto p = places.find(spot(b)); p != places.end() && std::any_of(p->second.begin(), p->second.end(), [&](uint32_t w) { return same(was[w], b); })) continue;
-		const Group &g = groups[key(now.draws[b.draw])];
+		const Group &g = groups[key(now, now.draws[b.draw])];
 		if (g.was.size() + g.is.size() > 512) continue;
 		if (std::any_of(g.was.begin(), g.was.end(), [&](uint32_t w) { return w != partner[i] && Far(was[w].middle, b.middle) < apart * 0.5f; }) ||
 			std::any_of(g.is.begin(), g.is.end(), [&](uint32_t n) { return n != i && Far(is[n].middle, a.middle) < apart * 0.5f; })) continue;

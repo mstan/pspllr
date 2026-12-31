@@ -825,6 +825,7 @@ const retro_frame_motion_veil &Veil() { return s.veil; }
 bool Engaged() { return s.engaged; }
 
 void Shutdown() {
+	if (dropPresented) dropPresented();
 	for (auto *&pipeline : s.pipelines) Drop(pipeline);
 	Drop(s.linear);
 	for (auto &t : s.targets) Drop(t.copy.image);

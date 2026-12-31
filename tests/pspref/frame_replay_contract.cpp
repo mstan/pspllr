@@ -48,7 +48,7 @@ static void Show(Title &t, const Card &c, uint32_t type = 0x80019F) {
 	}
 	t.Do(Op(0x12, type)); t.At(1, 0x08000000 + at); t.Do(Op(4, 0x040004));
 }
-static void Cards(Title &t, Picture &out, std::initializer_list<Card> cards) { t.Begin(); for (const Card &c : cards) Show(t, c); t.r.Finish(out); }
+static void Cards(Title &t, Picture &out, std::initializer_list<Card> cards, uint32_t target = 0) { t.Begin(target); for (const Card &c : cards) Show(t, c); t.r.Finish(out); }
 // The corners of the card in between, against those of the picture now and before.
 static bool Between(const Picture &a, const Picture &b, const Pairs &p, uint32_t draw, uint32_t was, float phase) {
 	const Slide s = SlideAt(p, draw, phase);
@@ -268,6 +268,11 @@ int main() {
 	CHECK(flat.slide[3] == None && flat.slide[5] == None && SlideAt(flat, 5, 0.5f) == Slide{});
 	// Layers of one thing stay on each other.
 	CHECK(flat.slides[flat.slide[2]] == flat.slides[flat.slide[4]]);
+
+	// A title that draws into two images by turns.
+	Cards(t, a, {{100, 50}, {200, 100}}); Cards(t, b, {{108, 46}, {200, 100}}, 0x44000);
+	flat = Match(a, b);
+	CHECK(flat.slides.size() == 1 && Between(a, b, flat, 1, 1, 0.3f));
 
 	// As it is now: a gauge that grows, another figure, two that take each other's place, one that is too far away, turned
 	// too much or moved into a row of its like by one place.
