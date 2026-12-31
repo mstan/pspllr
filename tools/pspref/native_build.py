@@ -156,25 +156,27 @@ def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):
     compiler_version=subprocess.check_output([tool('gcc',prefix),'-dumpfullversion'],text=True).strip()
     identity=hashlib.sha256((RUNTIME_REVISION+compiler_version+profile).encode())
     identity.update(inspect.getsource(quick_ffmpeg).encode())
-    output=cache/'dependencies'/('ffmpeg-mingw-'+profile+'-'+identity.hexdigest()[:16])
+    windows=os.name=='nt'
+    output=cache/'dependencies'/('ffmpeg-'+('mingw-' if windows else 'linux-')+profile+'-'+identity.hexdigest()[:16])
     install=output/'install'
     stamp=install/'pspllr-quick-v2.txt'
     if stamp.is_file() and (install/'lib'/'libavcodec.a').is_file():return install
     output.mkdir(parents=True,exist_ok=True)
     # Never mix another installation's MSYS tools with this bash runtime.
     env=dict(os.environ,PATH=os.pathsep.join((str(prefix/'bin'),
-        str(prefix.parent/'usr'/'bin'),'C:/Program Files/Git/usr/bin','C:/Windows/System32')))
+        str(prefix.parent/'usr'/'bin'),'C:/Program Files/Git/usr/bin','C:/Windows/System32') if windows else
+        (str(prefix/'bin'),os.environ['PATH'])))
     for name in ('BASH_ENV','ENV','CONFIG_SITE'):env.pop(name,None)
     # MSYS is used solely for upstream's configure/make build, in a separate
     # cache directory. No source checkout or machine-wide configuration changes.
-    shell=prefix.parent/'usr'/'bin'/'bash.exe'
+    shell=[prefix.parent/'usr'/'bin'/'bash.exe','--noprofile','--norc'] if windows else ['/bin/sh']
     def msys(path):
         value=Path(path).resolve().as_posix()
         return '/'+value[0].lower()+value[2:] if len(value)>2 and value[1]==':' else value
     env['TMPDIR']=msys(Path(os.environ['TEMP']))
     env['MSYS2_ARG_CONV_EXCL']='-ffile-prefix-map=;-fmacro-prefix-map='
     config=[msys(source/'runtime'/'ffmpeg'/'configure'),
-        '--prefix='+msys(install),'--target-os=mingw32','--arch=x86_64',
+        '--prefix='+msys(install),'--target-os='+('mingw32' if windows else 'linux'),'--arch=x86_64',
         '--disable-shared','--enable-static','--disable-programs','--disable-doc',
         '--disable-network','--disable-avdevice','--disable-avfilter','--disable-postproc',
         '--disable-debug','--disable-yasm','--disable-iconv','--disable-bzlib','--disable-lzma',
@@ -186,7 +188,11 @@ def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):
         '--enable-parser=h264,aac,mpegaudio,mpegvideo',
         '--extra-cflags='+profile_settings(profile)[1]+' -ffile-prefix-map='+source.resolve().as_posix()+'=/pspllr-source',
         '--extra-ldflags=-static-libgcc']
-    run([shell,'--noprofile','--norc',*config],cwd=output,env=env)
+    # A Linux program is position independent. None of what configure would find on the build PC is used.
+    if not windows:
+        config+=['--enable-pic','--disable-zlib','--disable-xlib','--disable-libxcb','--disable-sdl']
+        (source/'runtime/ffmpeg/version.sh').chmod(0o755)  # make starts it by name; the export keeps no modes
+    run([*shell,*config],cwd=output,env=env)
     # Upstream embeds its complete configure command and data directory in
     # libraries. Keep private cache/compiler locations out of player binaries.
     header=output/'config.h';text=header.read_text()
@@ -196,10 +202,10 @@ def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):
         text,count=re.subn(r'^#define '+macro+r' .+$','#define '+macro+' '+json.dumps(value),text,flags=re.M)
         if count!=1:raise ValueError('Unsupported FFmpeg generated configuration: '+macro)
     header.write_text(text)
-    make=prefix.parent/'usr'/'bin'/'make.exe'
+    make=prefix.parent/'usr'/'bin'/'make.exe' if windows else 'make'
     run([make,'-j'+str(jobs)],cwd=output,env=env)
     run([make,'install'],cwd=output,env=env)
-    stamp.write_text('PSPLLR '+profile+' MinGW, portable embedded configuration v2\n')
+    stamp.write_text('PSPLLR '+profile+(' MinGW' if windows else ' Linux')+', portable embedded configuration v2\n')
     return install
 
 def main():
@@ -213,11 +219,14 @@ def main():
     p.add_argument('--source-archive',type=Path,help='Optional corresponding-source ZIP output')
     p.add_argument('--build',choices=('native','lle','qa-stop-on-miss'),default='native')
     p.add_argument('--profile',choices=tuple(PROFILES),default='quick',help='Shared build quality; releases require release')
-    p.add_argument('--package',type=Path,help='Release ZIP (Windows) or executable .run (Linux); refuses a quick build')
+    p.add_argument('--package',type=Path,help='Release .zip (Windows), or .AppImage or self-extracting .run (Linux); refuses a quick build')
     p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
     p.add_argument('--jobs',type=int,default=2)
     args=p.parse_args()
     if args.jobs<1:raise ValueError('jobs must be positive')
+    if args.package:
+        from native_package import package_format
+        package_format(args.package)
     if args.package and (args.profile!='release' or args.build!='native'):
         raise ValueError('Player packages require --profile release --build native')
     if args.title:args.title=args.title.resolve()
@@ -368,7 +377,13 @@ def build(args,cache):
     phase('native unit split',aot_units.install_file,generated,runtime,work/'native-units.json')
     def dependencies():
         with cache_lock(shared,'shared.lock'):return quick_ffmpeg(work/'Source',shared,args.toolchain,args.jobs,args.profile)
-    ffmpeg=phase('FFmpeg',dependencies) if os.name=='nt' else None
+    ffmpeg=phase('FFmpeg',dependencies)
+    libraries=None
+    if os.name!='nt':
+        def sdl():
+            from linux_dependencies import build as build_libraries
+            with cache_lock(shared,'shared.lock'):return build_libraries(shared,args.toolchain,args.jobs)
+        libraries=phase('SDL',sdl)
     build=work/'build';cmake=tool('cmake',args.toolchain)
     # ccache names sources relative to the build folder, so map that spelling too. On Windows it
     # writes backslashes; without a leading slash the donor still finds a file's own name in it.
@@ -390,7 +405,9 @@ def build(args,cache):
         # Two donor libraries would put a second ccache in front of this one.
         '-DUSE_CCACHE=OFF','-DCCACHE_FOUND=OFF',
         '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',
-        *(['-DFFMPEG_DIR='+str(ffmpeg)] if ffmpeg else []),'-DCMAKE_PREFIX_PATH='+str(args.toolchain),
+        '-DFFMPEG_DIR='+str(ffmpeg),'-DCMAKE_PREFIX_PATH='+';'.join(map(str,filter(None,(libraries,args.toolchain)))),
+        # A shared libpng here could meet the one that the player's desktop libraries load.
+        *(['-DUSE_SYSTEM_LIBPNG=OFF'] if libraries else []),
         '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
         '-DPSPLLR_ENGINE_ROOT='+str(ENGINE),'-DPSPLLR_BUILD_ID='+key,
         '-DPSPLLR_BUILD_PROFILE='+args.profile,'-DPSPLLR_OPTIMIZATION='+('-O2' if args.profile=='release' else '-Og'),
@@ -413,7 +430,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc,chd_reader=chd_reader)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc,chd_reader=chd_reader,libraries=libraries)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}

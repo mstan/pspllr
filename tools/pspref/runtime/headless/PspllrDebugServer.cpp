@@ -554,7 +554,7 @@ bool ParseController(const std::string &id, Controller &out) {
 	} else if (!id.compare(0, 4, "sdl:")) {
 		const size_t bar = id.find('|');
 		if (bar == std::string::npos || bar == 4 || bar + 1 == id.size()) return false;
-		found.kind = Controller::SDL;
+		found.kind = Controller::SDLDevice;
 		found.guid = id.substr(4, bar - 4);
 		found.path = id.substr(bar + 1);
 	} else {

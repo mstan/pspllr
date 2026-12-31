@@ -88,7 +88,7 @@ std::string Quote(const std::string &text);
 // Controller ids of --review-controllers and RECOMP_REVIEW_CONTROLLER:
 // "keyboard", "xinput:0" to "xinput:3", "sdl:<GUID>|<device path>".
 struct Controller {
-	enum Kind { Keyboard, XInput, SDL } kind = Keyboard;
+	enum Kind { Keyboard, XInput, SDLDevice } kind = Keyboard;  // SDL is a macro of the Linux build.
 	int slot = 0;
 	std::string guid, path;
 };

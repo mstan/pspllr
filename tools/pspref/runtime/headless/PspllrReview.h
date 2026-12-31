@@ -226,7 +226,7 @@ static bool SelectController() {
 	PspllrDebug::Controller choice;
 	if (found < 0 || !PspllrDebug::ParseController(id, choice)) return false;
 	auto &selection = PspllrMods::selection;
-	if (choice.kind == PspllrDebug::Controller::SDL) {
+	if (choice.kind == PspllrDebug::Controller::SDLDevice) {
 		if (!PspllrMods::ControllerGUID(choice.guid) || !PspllrMods::ControllerText(choice.path, 1024)) return false;
 		selection.inputSource = PspllrMods::InputSource::SDLController;
 		selection.controllerGuid = choice.guid;

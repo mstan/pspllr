@@ -163,7 +163,7 @@
  }
  #undef _RS
  
-+namespace PspllrFrameMotion { extern bool stepping, stepped; extern u64 stepUntil; }
++namespace PspllrFrameMotion { extern bool stepping, stepped; extern uint64_t stepUntil; }
 +
  int MIPSInterpret_RunUntil(MIPSState *mips, u64 globalTicks) {
  	NativeXmbProfile::InterpreterScope profileScope(mips);
@@ -329,7 +329,7 @@
 +#include "GPU/Common/PspllrSlides.h"
  #include "GPU/Common/VertexDecoderCommon.h"
  
-+namespace PspllrFrameMotion { extern u64 lent; void TakeBack(); }
++namespace PspllrFrameMotion { extern uint64_t lent; void TakeBack(); }
 +
  class VertexDecoder;
  struct DepthDraw;
