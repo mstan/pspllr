@@ -155,6 +155,8 @@ struct Pairs {
 	bool Known() const { return vertices && pairedVertices * 2 >= vertices; }  // Enough to go by.
 };
 inline constexpr float CutStep = 0.3f, JumpStep = 0.25f, JumpTurn = 1.2f, JumpShare = 0.5f;
+// One of several of the same is known by its place only if the next one is at least twice as far.
+inline constexpr float OtherWay = 0.5f;
 // 2D moves as one stiff piece or not at all: how far off a corner may be, how much it may turn and grow.
 inline constexpr float SlideOff = 0.1f, SlideTurn = 0.7854f, SlideGrow = 2.0f;
 Pairs Match(const Picture &before, const Picture &now);

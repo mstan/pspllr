@@ -64,8 +64,11 @@ wide, or things that were all known a picture ago suddenly are not.
 **Drawn again.** The console gets its matrices apart from the vertices, bones included. While the feature is
 on, the loop that runs the GE's commands keeps what every picture drew: the registers it changed, its vertices,
 indices and palettes, and its matrices (`GPU/Common/PspllrFrameReplay`). A draw is the same as one of the picture
-before when its vertices, count, type, primitive and texture are; several of the same go to the nearest
-place. The picture in between is then the new one's own draws once more, through the same code, with world,
+before when its vertices, count, type, primitive and texture are. Several of the same go by the thing they belong
+to, the one that shares their matrices, and all of its parts go to the same one before: the one it is known by from a part
+of its own, or, as many as before and all near enough, the one in the same order, or the nearest if the next is at least twice
+as far. Where that finds no more than half of them, like the echoes of a sword's stroke that come and turn by turns, they
+stay as they are now, all of them, seen from the camera in between. The picture in between is then the new one's own draws once more, through the same code, with world,
 view, projection, texture and bone matrices part of the way. So characters are posed and not bent, edges
 are real ones, and widescreen and internal resolution apply by themselves. All 2D is the newer picture's
 and is drawn in its place in the order, under the fades that lie over it. What of it moved is on its way too:

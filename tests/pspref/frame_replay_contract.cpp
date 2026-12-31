@@ -105,6 +105,40 @@ int main() {
 	At(a, b, p, 0, 0.5f, pose);   // 2D is the newer picture's.
 	CHECK(!std::memcmp(pose.matrix[View], b.matrices[b.draws[0].matrix[View]].data(), 48));
 
+	// Echoes of a stroke: one mesh of three parts, each echo turned about the same middle by its own angle. They have no
+	// partner to go by when their number changes or another is nearly as near, and none is ever torn.
+	for (int kind = 20; kind < 23; ++kind) { const float corner[3] = {kind == 20 ? 4.0f : 0, kind == 21 ? 4.0f : 0, kind == 22 ? -4.0f : 0}; std::memcpy(ram + 0x1000 + kind * 0x100, corner, 12); }
+	const auto echoes = [&](std::initializer_list<float> angles, float x = 0) {
+		t.Begin(); t.Move(0x3C, 0, 0, 0); t.Thing(1, 0, 0, -20);
+		for (float a : angles) for (int kind = 20; kind < 23; ++kind) {
+			t.Matrix(0x3A, {std::cos(a), std::sin(a), 0, -std::sin(a), std::cos(a), 0, 0, 0, 1, x, 0, -20});
+			t.Do(Op(0x12, 0x180)); t.At(1, 0x08001000 + kind * 0x100); t.Do(Op(4, 0x030003));
+		}
+	};
+	const auto whole = [&](size_t copies) {  // How many go anywhere. Each with all its parts to the parts of one.
+		size_t go = 0;
+		for (size_t c = 0; c < copies; ++c) {
+			const uint32_t *part = &p.partner[2 + c * 3];
+			for (int k = 1; k < 3; ++k) if ((part[k] == None) != (part[0] == None) || (part[0] != None && a.draws[part[k]].matrix[World] != a.draws[part[0]].matrix[World])) return ~(size_t)0;
+			go += part[0] != None;
+		}
+		return go;
+	};
+	echoes({0, 0.5f}); t.r.Finish(a); echoes({0.9f, 1.3f, 0.3f, 0.7f}); t.r.Finish(b);
+	p = Match(a, b);
+	CHECK(whole(4) == 0 && p.Known());
+	echoes({0, 0.5f, 1.0f, 1.5f}); t.r.Finish(a); echoes({1.2f, 0.7f, 1.7f, 0.25f}); t.r.Finish(b);
+	p = Match(a, b);
+	CHECK(whole(4) == 0);
+	// A clear step is one, in whatever order; one that is new among them has none; two feet pass each other in theirs.
+	echoes({0.6f, 0, 1.6f}); t.r.Finish(a); echoes({0.1f, 0.7f, 1.7f, 2.6f}); t.r.Finish(b);
+	p = Match(a, b);
+	CHECK(whole(4) == 3 && p.partner[2] == 5 && p.partner[5] == 2 && p.partner[8] == 8 && p.partner[11] == None);
+	const auto feet = [&](float left, float right) { t.Begin(); t.Move(0x3C, 0, 0, 0); t.Thing(1, 0, 0, -20); t.Thing(2, left, 0, -20); t.Thing(2, right, 0, -20); };
+	feet(-1, 1); t.r.Finish(a); feet(0.2f, -0.2f); t.r.Finish(b);
+	p = Match(a, b);
+	CHECK(p.partner[2] == 2 && p.partner[3] == 3);
+
 	// A camera that jumps is a cut; one thing that jumps is not.
 	t.Begin(); t.Move(0x3C, 40, 0, 0);
 	t.Thing(1, 2, 0, -20); t.Thing(2, 5, 0, -20); t.Thing(2, -5, 0, -20);

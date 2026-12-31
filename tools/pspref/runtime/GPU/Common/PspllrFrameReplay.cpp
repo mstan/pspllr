@@ -603,6 +603,149 @@ void Slides(const Picture &before, const Picture &now, Pairs &out) {
 	}
 	out.moves |= !out.slides.empty();
 }
+
+// Matrices with the same content are one. Those that a draw uses together belong to one thing, like the
+// bones of a body, whose parts must not go different ways.
+struct Things {
+	std::vector<uint32_t> id, thing;
+	explicit Things(const Picture &picture) : id(picture.matrices.size()), thing(picture.matrices.size()) {
+		std::unordered_map<uint64_t, uint32_t> seen;
+		seen.reserve(id.size());
+		for (uint32_t m = 0; m < id.size(); ++m) {
+			const auto *bytes = (const uint8_t *)picture.matrices[m].data();
+			const uint64_t h = (uint64_t)Hash(bytes, sizeof(Matrix), 1) << 32 | Hash(bytes, sizeof(Matrix), 2);
+			id[m] = seen.emplace(h, m).first->second;
+			thing[m] = m;
+		}
+		for (const Draw &d : picture.draws) if (d.perspective) {
+			for (int b = 1; b < d.bones; ++b) thing[Root(id[d.bone[b]])] = Root(id[d.bone[0]]);
+			if (d.bones && !Identity(picture.matrices[d.matrix[World]])) thing[Root(id[d.matrix[World]])] = Root(id[d.bone[0]]);
+		}
+	}
+	uint32_t Root(uint32_t m) { while (thing[m] != m) m = thing[m] = thing[thing[m]]; return m; }
+	uint32_t First(const Draw &d) const { return id[d.bones ? d.bone[0] : d.matrix[World]]; }
+	uint32_t Of(const Draw &d) { return Root(First(d)); }
+};
+
+// Draws of the same vertices, count, type, primitive and texture.
+struct Group { std::vector<uint32_t> before, now; };
+
+// Several of the same, like the coins on the floor or the echoes of a stroke. A thing goes to one thing as a whole,
+// whatever number of draws it has: parts that chose for themselves would tear it.
+void Several(const Picture &before, const Picture &now, Things &things, Things &old, const std::unordered_map<uint64_t, Group> &groups, std::vector<uint8_t> &taken, Pairs &out) {
+	std::vector<const Group *> several;  // In the order they are drawn in: nothing here may hang on the table's.
+	for (const auto &[id, g] : groups) if (!g.before.empty() && (g.before.size() > 1 || g.now.size() > 1)) several.push_back(&g);
+	if (several.empty()) return;
+	std::sort(several.begin(), several.end(), [](const Group *a, const Group *b) { return a->now[0] < b->now[0]; });
+	const auto both = [](uint32_t is, uint32_t was) { return (uint64_t)is << 32 | was; };
+
+	// One that has something of its own is known by that.
+	std::unordered_map<uint32_t, uint32_t> known;
+	std::vector<uint8_t> claimed(before.matrices.size());
+	{
+		std::unordered_map<uint64_t, uint32_t> votes;
+		std::unordered_map<uint32_t, uint32_t> most;
+		for (size_t i = 0; i < now.draws.size(); ++i) if (const uint32_t p = out.partner[i]; p != None) {
+			const uint32_t is = things.Of(now.draws[i]), was = old.Of(before.draws[p]), n = ++votes[both(is, was)];
+			if (uint32_t &top = most[is]; n > top) { top = n; known[is] = was; }
+		}
+		for (const auto &[is, was] : known) claimed[was] = 1;
+	}
+
+	// How far the others are from all they may have been: the way of their draws, on average.
+	struct Likely { uint32_t was; double way; uint32_t draws; };
+	struct Thing { uint32_t draws = 0, first = 0, family = 0; std::vector<Likely> likely; };
+	std::unordered_map<uint32_t, Thing> of;
+	std::unordered_map<uint64_t, uint32_t> place;  // Of a pair of things among the likely ones.
+	std::vector<uint32_t> order;                   // The things, as they are drawn.
+	for (const Group *g : several) for (uint32_t n : g->now) if (const uint32_t is = things.Of(now.draws[n]); !known.count(is)) {
+		auto [at, added] = of.try_emplace(is);
+		if (added) { at->second.first = n; at->second.family = is; order.push_back(is); }
+		at->second.first = std::min(at->second.first, n);
+	}
+	std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return of[a].first < of[b].first; });
+	const auto family = [&](uint32_t is) { while (of[is].family != is) is = of[is].family = of[of[is].family].family; return is; };
+	std::vector<std::pair<uint32_t, uint32_t>> were;  // By thing, then by number in the group.
+	std::unordered_map<uint32_t, std::unordered_map<uint32_t, uint32_t>> elders;  // Of a family: the things it may come from and their first draws.
+	for (const Group *g : several) {
+		were.clear();
+		for (uint32_t b = 0; b < g->before.size(); ++b) if (const uint32_t was = old.Of(before.draws[g->before[b]]); !claimed[was]) were.push_back({was, b});
+		std::sort(were.begin(), were.end());
+		const size_t reach = g->before.size() * g->now.size() > 65536 ? 16 : ~(size_t)0;
+		uint32_t kin = None;
+		for (uint32_t n = 0; n < g->now.size(); ++n) {
+			const Draw &d = now.draws[g->now[n]];
+			const uint32_t is = things.Of(d);
+			if (known.count(is)) continue;
+			if (kin == None) kin = is; else of[family(is)].family = family(kin);
+			Thing &thing = of[is];
+			++thing.draws;
+			for (size_t i = 0; i < were.size();) {
+				const uint32_t was = were[i].first;
+				float least = INFINITY;
+				for (; i < were.size() && were[i].first == was; ++i) {
+					const uint32_t b = were[i].second;
+					if ((n > b ? n - b : b - n) > reach) continue;
+					const auto &p = d.place, &q = before.draws[g->before[b]].place;
+					const float x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], way = std::sqrt(x * x + y * y + z * z);
+					if (way < least) least = way;
+				}
+				if (!std::isfinite(least)) continue;
+				const auto [at, added] = place.try_emplace(both(is, was), (uint32_t)thing.likely.size());
+				if (added) thing.likely.push_back({was, 0, 0});
+				Likely &likely = thing.likely[at->second];
+				likely.way += least; ++likely.draws;
+			}
+		}
+		if (kin != None) for (const auto &[was, b] : were) {
+			auto &first = elders[kin].try_emplace(was, g->before[b]).first->second;
+			first = std::min(first, g->before[b]);
+		}
+	}
+	for (uint32_t is : order) {
+		Thing &thing = of[is];
+		// Another thing that has a part in common is not it.
+		thing.likely.erase(std::remove_if(thing.likely.begin(), thing.likely.end(), [&](const Likely &l) { return l.draws * 2 < thing.draws; }), thing.likely.end());
+		for (Likely &l : thing.likely) l.way /= l.draws;
+		std::sort(thing.likely.begin(), thing.likely.end(), [](const Likely &a, const Likely &b) { return a.way != b.way ? a.way < b.way : a.was < b.was; });
+	}
+	std::unordered_map<uint32_t, std::vector<uint32_t>> families;
+	std::unordered_map<uint32_t, std::unordered_map<uint32_t, uint32_t>> forebears;
+	for (uint32_t is : order) families[family(is)].push_back(is);
+	for (const auto &[kin, all] : elders) for (const auto &[was, at] : all) {
+		auto &first = forebears[family(kin)].try_emplace(was, at).first->second;
+		first = std::min(first, at);
+	}
+	for (const auto &[kin, all] : families) {
+		// As many as before, each where it can be in the same order: they are themselves.
+		std::vector<std::pair<uint32_t, uint32_t>> were;
+		for (const auto &[was, first] : forebears[kin]) were.push_back({first, was});
+		std::sort(were.begin(), were.end());
+		bool same = were.size() == all.size();
+		for (size_t i = 0; same && i < all.size(); ++i) {
+			const auto &likely = of[all[i]].likely;
+			const auto at = std::find_if(likely.begin(), likely.end(), [&](const Likely &l) { return l.was == were[i].second; });
+			same = at != likely.end() && at->way * OtherWay <= likely[0].way;
+		}
+		if (same) { for (size_t i = 0; i < all.size(); ++i) known[all[i]] = were[i].second; continue; }
+		// Otherwise each is the nearest one if no other is nearly as near, to it or to that one.
+		std::unordered_map<uint32_t, uint32_t> goes;
+		for (uint32_t is : all) if (const auto &likely = of[is].likely; !likely.empty()) {
+			if (likely.size() > 1 && likely[0].way > likely[1].way * OtherWay) continue;
+			const auto [at, added] = goes.try_emplace(likely[0].was, is);
+			if (!added && likely[0].way < of[at->second].likely[0].way) at->second = is;
+		}
+		// Where that is so for the smaller part only, they are no things that move but a picture made of them. It stays whole.
+		if (goes.size() * 2 > all.size()) for (const auto &[was, is] : goes) known[is] = was;
+	}
+
+	for (const Group *g : several) for (uint32_t n : g->now) {
+		const Draw &d = now.draws[n];
+		const auto to = known.find(things.Of(d));
+		if (to == known.end()) { out.pairedVertices += d.Count(); continue; }  // It was there, somewhere.
+		for (uint32_t b : g->before) if (!taken[b] && old.Of(before.draws[b]) == to->second) { taken[b] = 1; out.partner[n] = b; break; }
+	}
+}
 }  // namespace
 
 Pairs Match(const Picture &before, const Picture &now) {
@@ -614,7 +757,6 @@ Pairs Match(const Picture &before, const Picture &now) {
 		for (uint64_t v : {(uint64_t)d.op, (uint64_t)d.texture}) h = (h ^ v) * 0x9E3779B97F4A7C15ull, h ^= h >> 29;
 		return h;
 	};
-	struct Group { std::vector<uint32_t> before, now; };
 	std::unordered_map<uint64_t, Group> groups;
 	groups.reserve(now.draws.size());
 	for (uint32_t i = 0; i < now.draws.size(); ++i) if (now.draws[i].perspective) {
@@ -626,47 +768,15 @@ Pairs Match(const Picture &before, const Picture &now) {
 		if (const auto g = groups.find(key(before.draws[i])); g != groups.end()) g->second.before.push_back(i);
 	}
 
-	struct Offer { float distance; uint32_t order, before, now; };
-	std::vector<Offer> offers;
 	std::vector<uint8_t> taken(before.draws.size());
-	for (auto &[id, g] : groups) {
-		if (g.before.empty()) continue;
-		if (g.before.size() == 1 && g.now.size() == 1) { out.partner[g.now[0]] = g.before[0]; continue; }
-		// Several of the same: each goes to the nearest one, by order where they are at the same place.
-		const size_t reach = g.before.size() * g.now.size() > 65536 ? 16 : ~(size_t)0;
-		offers.clear();
-		for (size_t n = 0; n < g.now.size(); ++n) for (size_t b = 0; b < g.before.size(); ++b) {
-			const size_t order = n > b ? n - b : b - n;
-			if (order > reach) continue;
-			const auto &p = now.draws[g.now[n]].place, &q = before.draws[g.before[b]].place;
-			const float x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], distance = x * x + y * y + z * z;
-			offers.push_back({std::isfinite(distance) ? distance : INFINITY, (uint32_t)order, g.before[b], g.now[n]});
-		}
-		std::stable_sort(offers.begin(), offers.end(), [](const Offer &a, const Offer &b) {
-			return a.distance != b.distance ? a.distance < b.distance : a.order < b.order; });
-		for (const auto &o : offers) if (!taken[o.before] && out.partner[o.now] == None) { taken[o.before] = 1; out.partner[o.now] = o.before; }
-	}
+	for (const auto &[id, g] : groups) if (g.before.size() == 1 && g.now.size() == 1) { out.partner[g.now[0]] = g.before[0]; taken[g.before[0]] = 1; }
+	Things things(now), old(before);
+	Several(before, now, things, old, groups, taken, out);
 
-	// Matrices with the same content are one. Those that a draw uses together belong to one thing, like the
-	// bones of a body, whose parts must not go different ways.
 	const size_t count = now.matrices.size();
-	std::vector<uint32_t> id(count), thing(count);
-	{
-		std::unordered_map<uint64_t, uint32_t> seen;
-		seen.reserve(count);
-		for (uint32_t m = 0; m < count; ++m) {
-			const auto *bytes = (const uint8_t *)now.matrices[m].data();
-			const uint64_t h = (uint64_t)Hash(bytes, sizeof(Matrix), 1) << 32 | Hash(bytes, sizeof(Matrix), 2);
-			id[m] = seen.emplace(h, m).first->second;
-			thing[m] = m;
-		}
-	}
-	const auto root = [&](uint32_t m) { while (thing[m] != m) m = thing[m] = thing[thing[m]]; return m; };
-	const auto first = [&](const Draw &d) { return id[d.bones ? d.bone[0] : d.matrix[World]]; };
-	for (const Draw &d : now.draws) if (d.perspective) {
-		for (int b = 1; b < d.bones; ++b) thing[root(id[d.bone[b]])] = root(id[d.bone[0]]);
-		if (d.bones && !Identity(now.matrices[d.matrix[World]])) thing[root(id[d.matrix[World]])] = root(id[d.bone[0]]);
-	}
+	const auto &id = things.id;
+	const auto root = [&](uint32_t m) { return things.Root(m); };
+	const auto first = [&](const Draw &d) { return things.First(d); };
 
 	// How far the scene moves on the screen, for each camera.
 	struct Camera { std::vector<std::pair<float, uint32_t>> steps; uint32_t total = 0; bool cut = false; };
