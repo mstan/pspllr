@@ -96,6 +96,7 @@ namespace PspllrPlaytest { static std::string Indicator() { return {}; } }
 namespace PspllrWindow {
 static HWND window = (HWND)1;
 static bool unattended = false, focused = false;
+static std::mutex keyMutex;
 static std::array<uint8_t, 256> keys{};
 static struct Audio { void FrameUpdate(bool) {} } *audio = nullptr;
 static bool Events() { return true; }
