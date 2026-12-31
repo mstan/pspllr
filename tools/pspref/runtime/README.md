@@ -231,6 +231,11 @@ instructions use the cached portable IR tier, with a counted interpreter fallbac
 `0004-runtime-mod-plans.patch` connects plan activation and overlays to the
 CPU/filesystem boundaries; the adapter is `Core/PspllrModPlan.cpp`.
 See `docs/MOD-PLANS.md` for packages, guards and report fields.
+`0005-visual-remix.patch` adds the present-time hook of the optional Visual
+Remix adapter (`Core/PspllrRemix.cpp`, `Core/PspllrRemixHost.cpp`). Its lines
+compile only with `PSPLLR_ENABLE_VISUAL_REMIX`; the adapter sources and the
+MIT recomp-remix-api are exported only for such a build. See
+`docs/VISUAL_REMIX.md`.
 
 The native pipeline installs movie sources from `tools/pspref/movie`, the same
 authoritative files used by the legacy generator. They are not duplicated in

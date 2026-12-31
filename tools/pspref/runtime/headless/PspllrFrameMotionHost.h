@@ -374,6 +374,11 @@ inline bool ShowBetween(Draw::DrawContext *draw) {
 	const bool dirty = gpu->CurFramebufferDirty();
 	showOn = draw;
 	PspllrFrameMotion::showNext = [] { PutHeld(showOn); };
+	if (PspllrFrameMotion::Remixes()) {
+		// One whose time comes meanwhile goes first.
+		if (const auto *held = PspllrFrameMotion::Next(); held && held->at < time_now_d() + PspllrFrameMotion::Cost()) PutHeld(draw);
+		PspllrFrameMotion::RemixTitle();
+	}
 	const int count = PspllrFrameMotion::NextPicture(due, Rate(), vblank);
 	for (int i = 0; i < count; ++i) {
 		// One whose time comes before the next is made goes first.

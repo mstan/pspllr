@@ -190,6 +190,24 @@ SHARED_CORE_FILES = {
 }
 
 
+# Optional Visual Remix adapter (docs/VISUAL_REMIX.md). Exported only for a
+# build that asks for it; MIT API sources, unchanged, from the pinned submodule.
+REMIX_API_FILES = ('CMakeLists.txt', 'LICENSE', 'include/recomp_remix_api.h', 'src/recomp_remix_stub.c',
+    'samples/sample_core/recomp_remix_sample_core.c')
+REMIX_OWNED_FILES = ('Core/PspllrRemix.h', 'Core/PspllrRemix.cpp', 'Core/PspllrRemixHost.h', 'Core/PspllrRemixHost.cpp')
+
+
+def visual_remix_files(engine):
+    """The adapter and its API by runtime path, for a build that asks for them."""
+    engine = Path(engine)
+    api = engine / 'external/recomp-remix-api'
+    if not (api / 'CMakeLists.txt').is_file():
+        raise ValueError('Visual Remix needs its API submodule: run '
+                         '`git submodule update --init external/recomp-remix-api` in the engine checkout')
+    return {**{name: engine / 'tools/pspref/runtime' / name for name in REMIX_OWNED_FILES},
+            **{'ext/recomp-remix-api/' + name: api / name for name in REMIX_API_FILES}}
+
+
 PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-translation-lifetime.patch',
     '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
@@ -197,7 +215,8 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch',
     '0017-audio-level-record.patch', '0018-synthesizer-in-guest-time.patch',
     '0019-nan-results.patch', '0020-second-stick.patch', '0021-plain-image.patch',
-    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch')
+    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch',
+    '0025-visual-remix.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
@@ -290,7 +309,7 @@ def patched_files(pristine, patches, work, *, game):
     return files
 
 
-def owned_files(engine, cache):
+def owned_files(engine, cache, *, visual_remix=False):
     """Engine-owned and shared-core sources by runtime path."""
     owned = engine / 'tools/pspref/runtime'
     sources = {relative: owned / relative for relative in (
@@ -311,13 +330,14 @@ def owned_files(engine, cache):
                         ('recomp-mod-core', mod_files), *SHARED_CORE_FILES.items()):
         for name in files: sources['ext/' + core + '/' + name] = engine / 'external' / core / name
     sources['Core/PspllrPathReport.h'] = engine / 'runtime/src/runtime/path_report.h'
+    if visual_remix: sources.update(visual_remix_files(engine))
     return {name: Path(path).read_bytes() for name, path in sources.items()}
 
 
-def host_files(engine, pristine, cache, work, *, game, headers=None):
+def host_files(engine, pristine, cache, work, *, game, headers=None, visual_remix=False):
     """Final content of every file that differs from the donor export, None for a removed one."""
     files = patched_files(pristine, engine / 'tools/pspref/runtime/patches', work, game=game)
-    files.update(owned_files(engine, cache))
+    files.update(owned_files(engine, cache, visual_remix=visual_remix))
     def edit(name, change):
         text = files[name] if name in files else (pristine / name).read_bytes()
         files[name] = change(text.decode('utf-8').replace('\r\n', '\n')).encode('utf-8')
@@ -366,7 +386,7 @@ def is_notice(name):
     return name.upper().startswith(('LICENSE', 'COPYING', 'NOTICE')) or name == 'copyright'
 
 
-def materialize(engine, pristine, cache, work, *, game=False, headers=None):
+def materialize(engine, pristine, cache, work, *, game=False, headers=None, visual_remix=False):
     """The donor export with this engine's patches, owned sources and title headers."""
     from upstream_source import RUNTIME_REVISION
     runtime = work / 'Source/runtime'
@@ -377,7 +397,7 @@ def materialize(engine, pristine, cache, work, *, game=False, headers=None):
         base_marker.write_text(RUNTIME_REVISION+'\n')
     drop_atlases(runtime)
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
-    files = host_files(engine, pristine, cache, work, game=game, headers=headers)
+    files = host_files(engine, pristine, cache, work, game=game, headers=headers, visual_remix=visual_remix)
     # Name old and new files before the first write: an interrupted build is still undone.
     names = set(previous.get('files', previous.get('patched', ()))) | set(files)
     if not previous or 'files' in previous or 'patched' in previous:

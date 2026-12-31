@@ -12,7 +12,10 @@ param(
     [string]$Output = 'build/app',
     [string]$Toolchain = 'C:/msys64/mingw64',
     [string]$Python = '',
-    [int]$Jobs = 2
+    [int]$Jobs = 2,
+    [switch]$VisualRemix,
+    [switch]$RemixSampleCore,
+    [string]$RemixCoreDir = ''
 )
 $ErrorActionPreference = 'Stop'
 $arguments = @('-B', (Join-Path $PSScriptRoot 'tools/pspref/native_build.py'), '--build', $Build, '--profile', $Profile, '--output', $Output, '--toolchain', $Toolchain, '--jobs', $Jobs)
@@ -22,6 +25,9 @@ if ($Nand) { $arguments += @('--nand', $Nand) }
 if ($SourceArchive) { $arguments += @('--source-archive', $SourceArchive) }
 if ($Package) { $arguments += @('--package', $Package) }
 if ($Cache) { $arguments += @('--cache', $Cache) }
+if ($VisualRemix) { $arguments += @('--visual-remix') }
+if ($RemixSampleCore) { $arguments += @('--remix-sample-core') }
+if ($RemixCoreDir) { $arguments += @('--remix-core-dir', $RemixCoreDir) }
 if ($SharedCache) { $arguments += @('--shared-cache', $SharedCache) }
 # The first Python 3.11 or newer: the one named, else the one on PATH, else what the Python launcher knows.
 # MSYS2's own Python does not serve: it is another platform to the build.

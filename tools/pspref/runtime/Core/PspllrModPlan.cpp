@@ -19,6 +19,10 @@
 #include "Core/PspllrImage.h"
 #include "Core/PspllrMods.h"
 #include "Core/PspllrPathReport.h"
+#if PSPLLR_ENABLE_VISUAL_REMIX
+#include "Core/PspllrRemix.h"
+#include "Core/PspllrRemixHost.h"
+#endif
 #include "Core/HLE/sceCtrl.h"
 #include "Core/PspllrStickCamera.h"
 #include "Core/PspllrWideScene.h"
@@ -105,6 +109,9 @@ struct Archive {
 };
 struct Plan {
   std::string id, phase, status = "pending", reason, fingerprint;
+  // Launcher-resolved data folder of a package that names a trusted hook
+  // with its own data. A host path: never part of the plan identity.
+  std::string root;
   std::vector<Write> writes;
   std::vector<Condition> conditions;
   std::vector<std::string> hooks;
@@ -814,6 +821,16 @@ void RegisterHook(const std::string &id, Hook callback) {
       !RegisteredHooks().emplace(id, callback).second)
     throw std::runtime_error("Invalid/duplicate trusted mod hook");
 }
+const std::string &HookPackageRoot(const std::string &id) {
+  static const std::string none;
+  if (!activeHooks.count(id))
+    return none;
+  for (const auto &p : plans)
+    if (p.status == "applied" &&
+        std::find(p.hooks.begin(), p.hooks.end(), id) != p.hooks.end())
+      return p.root;
+  return none;
+}
 bool Configure(const std::string &path, const std::string &image,
                std::string &error) {
   try {
@@ -860,6 +877,11 @@ bool Configure(const std::string &path, const std::string &image,
     if (!array || array->getTag() != JSON_ARRAY)
       throw std::runtime_error("Missing selected plans");
     RegisteredHooks().emplace("psp.frame-observer", ObserveFrame);
+#if PSPLLR_ENABLE_VISUAL_REMIX
+    // Without the adapter this hook is unknown, so an enabled remix package
+    // is refused below like any other unknown trusted hook.
+    RegisteredHooks().emplace(PspllrRemix::PluginId, &PspllrRemixHost::Hook);
+#endif
     std::set<std::string> ids;
     size_t payloadBytes = 0, patchCount = 0;
     for (auto node : *array) {
@@ -870,6 +892,14 @@ bool Configure(const std::string &path, const std::string &image,
       p.phase = Text(node->value, "phase");
       if (!ids.insert(p.id).second || (p.phase != "boot" && p.phase != "frame"))
         throw std::runtime_error("Invalid plan identity/phase");
+      p.root = Text(node->value, "package_root", true);
+      if (Member(node->value, "package_root")) {
+        std::error_code rootError;
+        const auto root = fs::u8path(p.root);
+        if (!root.is_absolute() || !fs::is_directory(root, rootError) ||
+            rootError)
+          throw std::runtime_error("Invalid trusted hook package root");
+      }
       if (const auto *a = Member(node->value, "conditions")) {
         if (a->getTag() != JSON_ARRAY)
           throw std::runtime_error("Invalid conditions");

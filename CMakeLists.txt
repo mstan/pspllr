@@ -28,6 +28,31 @@ if(NOT PSPLLR_BUILD STREQUAL "lle")
   if(PSPLLR_PACKAGE)
     list(APPEND _pspllr_cache_arguments --package "${PSPLLR_PACKAGE}")
   endif()
+  # Optional Visual Remix presentation adapter, off by default (docs/VISUAL_REMIX.md).
+  option(PSPLLR_ENABLE_VISUAL_REMIX "Build the optional Visual Remix presentation adapter" OFF)
+  option(PSPLLR_REMIX_USE_SAMPLE_CORE "Link the public recomp-remix-api sample core instead of the stub (tests only)" OFF)
+  set(RECOMP_REMIX_CORE_DIR "" CACHE PATH "Optional path to a separately distributed recomp-remix-core checkout")
+  if(PSPLLR_ENABLE_VISUAL_REMIX)
+    if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/recomp-remix-api/CMakeLists.txt")
+      message(FATAL_ERROR
+        "PSPLLR_ENABLE_VISUAL_REMIX needs the recomp-remix-api submodule. Run "
+        "`git submodule update --init external/recomp-remix-api` and configure again.")
+    endif()
+    list(APPEND _pspllr_cache_arguments --visual-remix)
+    if(RECOMP_REMIX_CORE_DIR)
+      if(NOT EXISTS "${RECOMP_REMIX_CORE_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR
+          "RECOMP_REMIX_CORE_DIR='${RECOMP_REMIX_CORE_DIR}' does not contain CMakeLists.txt")
+      endif()
+      list(APPEND _pspllr_cache_arguments --remix-core-dir "${RECOMP_REMIX_CORE_DIR}")
+      message(STATUS "pspllr: Visual Remix linked: recomp-remix-core (${RECOMP_REMIX_CORE_DIR})")
+    elseif(PSPLLR_REMIX_USE_SAMPLE_CORE)
+      list(APPEND _pspllr_cache_arguments --remix-sample-core)
+      message(STATUS "pspllr: Visual Remix linked: recomp-remix-api::sample_core")
+    else()
+      message(STATUS "pspllr: Visual Remix linked: recomp-remix-api::stub")
+    endif()
+  endif()
   include("${CMAKE_SOURCE_DIR}/cmake/psprecomp_target_roles.cmake")
   include("${CMAKE_SOURCE_DIR}/cmake/psprecomp_policy_gates.cmake")
   psprecomp_add_policy_gates()
@@ -35,6 +60,22 @@ if(NOT PSPLLR_BUILD STREQUAL "lle")
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/pspref/native_build.py"
       ${_pspllr_cache_arguments} --output "${CMAKE_BINARY_DIR}/app" --build "${PSPLLR_BUILD}" --profile "${PSPLLR_PROFILE}"
     USES_TERMINAL VERBATIM)
+  if(PSPLLR_ENABLE_VISUAL_REMIX)
+    # The adapter's tests are their own small C++ project (this one has no
+    # compiler); CTest configures, builds and runs it.
+    include(CTest)
+    if(BUILD_TESTING)
+      add_test(NAME pspllr-visual-remix
+        COMMAND "${CMAKE_CTEST_COMMAND}" --build-and-test
+          "${CMAKE_SOURCE_DIR}/tests/visual_remix" "${CMAKE_BINARY_DIR}/visual-remix-tests"
+          --build-generator "${CMAKE_GENERATOR}"
+          --build-options
+            "-DPSPLLR_REMIX_USE_SAMPLE_CORE=${PSPLLR_REMIX_USE_SAMPLE_CORE}"
+            "-DRECOMP_REMIX_CORE_DIR:PATH=${RECOMP_REMIX_CORE_DIR}"
+            "-DPython3_EXECUTABLE:FILEPATH=${Python3_EXECUTABLE}"
+          --test-command "${CMAKE_CTEST_COMMAND}" --output-on-failure --no-tests=error)
+    endif()
+  endif()
   return()
 endif()
 

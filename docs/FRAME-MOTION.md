@@ -115,13 +115,17 @@ is shown: HUD and text are the newer picture's, to the last bit.
 
 A fade or a dimmed background drawn after the copy changes every pixel. When it has one color and its
 blending depends on nothing else, the draw engine notes what it does, the copy is compared with that in
-mind, and the scene moves on under it. Several add up. Any other one makes everything differ, so the title's
-own pictures are shown until it ends.
+mind, and the scene moves on under it. Several add up. A rectangle has the color of its second corner, and
+one that covers the picture by itself counts alone when smaller ones come in the same batch. Any other one
+makes everything differ, so the title's own pictures are shown until it ends.
 
 If the title goes back to 3D after some of its 2D, the scene is copied again, up to six times a
 picture. After that, and when something of the scene comes last, the finished picture stands for the
 scene. Standing 2D is then recognised by its not changing, which is good for steady HUDs and less so
 for moving ones.
+
+With a Visual Remix package on, every picture is remixed when it is made, those in between too, and that time
+counts as part of making it ([VISUAL_REMIX.md](VISUAL_REMIX.md)).
 
 ## Where
 

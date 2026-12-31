@@ -261,6 +261,11 @@ def _default_commit(repository):
     return head
 
 
+# Read only by a build that asks for the feature; a release without it does
+# not need the checkout.
+OPTIONAL_SUBMODULES=('external/recomp-remix-api',)
+
+
 def verify_release_sources(engine,title,cache,*,verify_ui=False):
     """No release may depend on a dirty tree, side branch or mismatched pin."""
     import tomllib
@@ -279,6 +284,8 @@ def verify_release_sources(engine,title,cache,*,verify_ui=False):
         if pin!=commit or link!=commit:
             raise ValueError('Release engine checkout, gitlink and manifest pin must agree')
     modules=subprocess.check_output(['git','-C',str(engine),'submodule','status','--recursive'],text=True)
+    modules='\n'.join(line for line in modules.splitlines()
+        if not (line.startswith('-') and len(line.split())>1 and line.split()[1] in OPTIONAL_SUBMODULES))
     if any(line and line[0]!=' ' for line in modules.splitlines()):
         raise ValueError('Release submodules must be initialized at their tracked pins')
     for line in modules.splitlines():
