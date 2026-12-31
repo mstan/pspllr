@@ -128,6 +128,13 @@ languages and with the same limits.
 With them nothing uses the donor's `font_atlas` and `ppge_atlas` any more. They are neither loaded
 nor packaged, and a build removes them from an older package folder.
 
+### Date order
+
+The save dialog writes dates in the console's date setting. `0024-date-order.patch` starts a console
+set to Japanese with the year first, as a Japanese console has it, unless the settings say otherwise.
+Other languages keep the donor's order. The order follows the console's language, not that of a
+translation.
+
 ### On-screen keyboard
 
 `0009-owned-osk.patch` replaces the donor's utility keyboard for every title. The engine owns
