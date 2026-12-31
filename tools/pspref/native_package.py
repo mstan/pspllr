@@ -80,13 +80,14 @@ def build_chd_reader(engine, cache, toolchain, profile, libchdr):
 
 def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     from native_build import run,tool,profile_settings,compiler_cache
+    from upstream_source import AS_COMMITTED
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
     git=shutil.which('git')
     if not git:raise ValueError('Git is a declared build dependency')
     ui_root=cache/'ui';ui_source=ui_root/'source'
     if not (ui_source/'.git').exists():
-        run([git,'clone','--filter=blob:none','--no-checkout',
+        run([git,'clone',*AS_COMMITTED,'--filter=blob:none','--no-checkout',
              'https://github.com/RetroPortingToolKit/recomp-ui.git',ui_source])
     current=subprocess.run([git,'-C',ui_source,'rev-parse','HEAD'],capture_output=True,text=True)
     if current.stdout.strip()!=bridge.REVISION or not (ui_source/'recomp_ui.cmake').is_file():
