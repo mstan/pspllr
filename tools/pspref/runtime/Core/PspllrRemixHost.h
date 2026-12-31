@@ -42,6 +42,11 @@ struct Picture {
 // gone or the guest uses networking.
 bool Allowed();
 
+// Whether pictures are remixed beside the title and shown one later, because
+// making it wait for them would slow it down. There is no time then for
+// pictures in between.
+bool Beside();
+
 // The title's own picture ahead of its time, for Take(). The part on the
 // screen begins at offsetX, offsetY of the image, in the console's pixels.
 void Prepare(Draw::DrawContext *draw, const VirtualFramebuffer *image, int offsetX,

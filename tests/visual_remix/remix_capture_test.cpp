@@ -7,6 +7,7 @@
 #include "remix_test_support.h"
 
 #include <cstring>
+#include <thread>
 
 using namespace remix_test;
 
@@ -329,6 +330,17 @@ void Distances() {
   CHECK(PspllrRemix::Distance({}, 0.3f) == 0.0f);
 }
 
+// The host's threads: three uneven parts at once.
+int split = 0;
+void Threads(const std::function<void(int, int)> &work, int height) {
+  ++split;
+  const int a = height / 5, b = height / 2;
+  std::thread first([&] { work(0, a); }), last([&] { work(b, height); });
+  work(a, b);
+  first.join();
+  last.join();
+}
+
 void Scenes() {
   using PspllrRemix::Facts;
   const int W = 64, H = 32;
@@ -435,6 +447,57 @@ void Scenes() {
   CHECK(spy.frames == frames);
   CHECK(Frame(picture, W, W, H, &w, &h) != nullptr);
   CHECK(StderrText().empty());
+}
+
+// A picture is read back while another thread works on the one before.
+void Overlapped() {
+  const int W = 960, H = 544;
+  int w = 0, h = 0;
+  const auto picture = Picture(W, H, W);
+  CHECK(Frame(picture, W, W, H, &w, &h) != nullptr);
+  uint32_t *window = PspllrRemix::WindowBuffer(W, H);
+  uint32_t *scene = PspllrRemix::SceneBuffer(W, H);
+  float *depth = PspllrRemix::DepthBuffer(W, H);
+  CHECK(window && scene && depth);
+  for (int round = 0; round < 4; ++round) {
+    std::copy(picture.begin(), picture.end(), window);
+    std::copy(picture.begin(), picture.end(), scene);
+    scene[round] ^= 1u;
+    std::fill(depth, depth + (size_t)W * H, 0.5f);
+    PspllrRemix::Facts facts;
+    facts.scene = scene;
+    facts.depth = depth;
+    facts.map = {-1.002002f, -2.002002f, -1.0f, 32767.5f, 32767.5f};
+    const uint32_t *out = nullptr;
+    std::thread beside([&, window, facts] {
+      out = PspllrRemix::Process(window, W, W, H, facts, &w, &h);
+    });
+    PspllrRemix::NextBuffers();
+    uint32_t *nextWindow = PspllrRemix::WindowBuffer(W, H);
+    uint32_t *nextScene = PspllrRemix::SceneBuffer(W, H);
+    float *nextDepth = PspllrRemix::DepthBuffer(W, H);
+    CHECK(nextWindow && nextWindow != window);
+    CHECK(nextScene && nextScene != scene);
+    CHECK(nextDepth && nextDepth != depth);
+    std::fill(nextWindow, nextWindow + (size_t)W * H, 0u);
+    std::fill(nextScene, nextScene + (size_t)W * H, 0u);
+    std::fill(nextDepth, nextDepth + (size_t)W * H, 0.0f);
+    beside.join();
+    CHECK(out != nullptr && w == W && h == H);
+    const uint32_t p = picture[1];
+    CHECK(spy.seenWidth == W && spy.seenHeight == H);
+    CHECK(spy.seen[1] == (0xFF000000u | (p & 0xFF00u) | (p & 0xFFu) << 16 |
+                          (p >> 16 & 0xFFu)));
+    CHECK(spy.mask[round] == 0xFFFFFFFFu && spy.mask[4] == 0u);
+    CHECK(spy.depth[0] == PspllrRemix::Distance(facts.map, 0.5f));
+    window = nextWindow;
+    scene = nextScene;
+    depth = nextDepth;
+  }
+  // In turns of two.
+  PspllrRemix::NextBuffers();
+  PspllrRemix::NextBuffers();
+  CHECK(PspllrRemix::WindowBuffer(W, H) == window);
 }
 
 void HookLapse() {
@@ -586,6 +649,12 @@ int main() {
   ActiveFrames();
   Distances();
   Scenes();
+  // The same to the last bit when the rows are shared out.
+  PspllrRemix::rows = Threads;
+  Scenes();
+  CHECK(split > 0);
+  Overlapped();
+  PspllrRemix::rows = nullptr;
   HookLapse();
   Network();
   DeviceLoss();

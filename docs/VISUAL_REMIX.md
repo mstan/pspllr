@@ -124,9 +124,31 @@ packages that name the same hook conflict. On top of them:
   load, a reboot) the remix is dropped, also for pictures that were made
   before and still wait for their time.
 - The guest GPU, the framebuffers, guest memory and the renderer's draw paths
-  are not changed. All of it runs on the host frame thread, which also runs
-  the guest and the mod hooks.
+  are not changed. All that touches the renderer runs on the host frame thread,
+  which also runs the guest and the mod hooks. The work on the pixels is shared
+  out over the runtime's worker threads.
 - The remix is dropped when the renderer is torn down, before its buffers.
+
+### Internal resolution and time
+
+The picture, its depth and its 2D mask have the resolution the player chose:
+480x272 at 1x, 960x544 at 2x, 1920x1088 at 4x. Nothing is made smaller for the
+remix. A larger picture takes longer to read back and to remix.
+
+A title that shows 60 pictures a second goes on after every one, so what the
+remix takes comes out of the time it has. Each picture that takes over
+60 percent of the time from one to the next counts up, each other one counts
+down. At 30 the remix goes on beside the title: the picture is read back, a thread of its own
+remixes it while the title runs, and it is shown where the next one would have
+been. That keeps the title's speed and costs one picture (1/60 second) of
+delay. Every picture still comes in order with its own depth and 2D. It ends
+when the size changes, when the remix is dropped, or when a count of 600 is
+reached the same way with pictures that took less than half of that time. There are no pictures in between meanwhile,
+as there is no time for them.
+
+`hd_scale` in a package enlarges the picture further. At a high internal
+resolution the picture is already as large as the window, so 1 is the better
+choice there.
 
 ### Depth
 
@@ -199,6 +221,9 @@ between, or none; the title's speed comes first.
 - The read-backs are synchronous: the picture, and with 3D its depth and the
   scene before its 2D. Then one texture upload. All of it only while a remix
   package is enabled.
+- A host that cannot remix one picture in the time from one to the next even
+  beside the title is slowed down by it. A lower internal resolution or fewer
+  effects help.
 - A picture that the title shows for more than one refresh without
   interpolation is remixed again each time it is presented.
 - Presentation only. Nothing here writes guest memory, advances a device or is
@@ -239,7 +264,8 @@ ctest --test-dir <build dir> --output-on-failure
 - `visual_remix_capture_test`: a recording core. Nothing while inactive, what
   is submitted per picture and per size, distances from depth buffers of either
   direction and with or without a far plane, the 2D mask with and without a
-  fade, flat pictures, which depth and 2D a picture in between gets, a plan that
+  fade, flat pictures, the same with the rows shared out over threads, a picture
+  read back while another thread works on the one before, which depth and 2D a picture in between gets, a plan that
   goes away between two of them, read-only input, both output routes, the
   networking rule, device loss, failed packages and shutdown order
   (`-DPSPLLR_REMIX_TEST_SANITIZE=ON` makes the last one fail on a wrong order).

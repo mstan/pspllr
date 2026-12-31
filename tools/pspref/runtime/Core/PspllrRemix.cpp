@@ -21,7 +21,8 @@ static_assert(RECOMP_REMIX_API_VERSION_MAJOR == 1u &&
               "PspllrRemix is written against recomp-remix-api 1.0");
 
 namespace PspllrRemix {
-RrmxContext *context = nullptr;
+std::atomic<RrmxContext *> context{nullptr};
+Rows rows = nullptr;
 
 namespace {
 // A failed creation or a device loss is final: no retry and no second line.
@@ -29,11 +30,17 @@ bool spent = false;
 bool networkNoticed = false;
 // The core may keep frame as its output until the next frame, so every buffer
 // is released only after the context is destroyed.
-uint32_t *windowPixels = nullptr, *framePixels = nullptr, *outputPixels = nullptr,
-         *scenePixels = nullptr;
-size_t windowCap = 0, frameCap = 0, outputCap = 0, sceneCap = 0;
-float *readDepth = nullptr;
-size_t readDepthCap = 0;
+uint32_t *framePixels = nullptr, *outputPixels = nullptr;
+size_t frameCap = 0, outputCap = 0;
+
+// What a picture is read back into. The second set stays empty without
+// NextBuffers().
+struct Readback {
+  uint32_t *window = nullptr, *scene = nullptr;
+  float *depth = nullptr;
+  size_t windowCap = 0, sceneCap = 0, depthCap = 0;
+} readbacks[2];
+int reading = 0;
 
 // What is submitted with a picture: its depth, and its 2D where it has any.
 struct Submitted {
@@ -69,10 +76,61 @@ inline uint32_t SwapRedBlue(uint32_t pixel) {
          ((pixel & 0x000000FFu) << 16);
 }
 
+// A large picture is many pixels to go through before the core sees it.
+template <class T> void EachRow(int height, const T &work) {
+  if (rows)
+    rows([&](int from, int to) {
+      for (int y = from; y < to; ++y)
+        work(y);
+    }, height);
+  else
+    for (int y = 0; y < height; ++y)
+      work(y);
+}
+
+// How far away a value of the depth buffer is, with one division:
+// away = over / (add + times * value), and 0..1 between near and far.
+struct Line {
+  float over = 0, add = 0, times = 0, near = 0, scale = 0;
+  bool known = false;  // Otherwise everything is flat.
+  explicit Line(const DepthMap &map) {
+    // Along the view, in front of the camera: clip w is the distance times |wz|.
+    const auto away = [&](double device) {
+      const double under = map.zz - device * map.wz;
+      return under != 0.0 ? -(double)map.zw * map.wz / under : 0.0;
+    };
+    if (map.scale == 0.0f || map.zw == 0.0f || map.wz == 0.0f)
+      return;
+    // Either end of the depth buffer may be the near one.
+    double first = away(-1.0), last = away(1.0);
+    if (!(first > 0.0) || (last > 0.0 && last < first))
+      std::swap(first, last);
+    if (!(first > 0.0))
+      return;
+    // No far plane, or one that the console's 16 bits do not reach. Then it is
+    // where they no longer tell two things apart that are as far from each
+    // other as the near plane is from the camera: steps grow with the square
+    // of the distance, and are that large at 256 times the near plane.
+    if (!(last > first) || last > first * 65535.0)
+      last = first * 256.0;
+    const double step = (double)map.wz / map.scale;
+    over = (float)(-(double)map.zw * map.wz);
+    add = (float)(map.zz + map.center * step);
+    times = (float)(-65535.0 * step);
+    near = (float)first;
+    scale = (float)(1.0 / (last - first));
+    known = true;
+  }
+  float operator()(float value) const {
+    const float at = over / (add + times * value);
+    const float even = (at - near) * scale;
+    // Behind the camera or without an end: as far as can be.
+    return at > 0.0f && even < 1.0f ? (even > 0.0f ? even : 0.0f) : 1.0f;
+  }
+};
+
 void Drop() {
-  RrmxContext *old = context;
-  context = nullptr;
-  if (old)
+  if (RrmxContext *old = context.exchange(nullptr))
     rrmx_api_destroy(old);
 }
 
@@ -90,14 +148,14 @@ void Mask(const uint32_t *rgba, size_t stride, int width, int height,
       least[c][v] = (uint8_t)std::clamp(std::ceil((at - facts.slack) * 255.0f), 0.0f, 255.0f);
       most[c][v] = (uint8_t)std::clamp(std::floor((at + facts.slack) * 255.0f), 0.0f, 255.0f);
     }
-  for (int y = 0; y < height; ++y) {
+  EachRow(height, [&](int y) {
     const uint32_t *now = rgba + (size_t)y * stride;
     const uint32_t *scene = facts.scene + (size_t)y * (size_t)width;
     uint32_t *out = mask + (size_t)y * (size_t)width;
     if (plain) {
       for (int x = 0; x < width; ++x)
         out[x] = ((now[x] ^ scene[x]) & 0x00FFFFFFu) ? 0xFFFFFFFFu : 0u;
-      continue;
+      return;
     }
     for (int x = 0; x < width; ++x) {
       bool own = false;
@@ -107,7 +165,7 @@ void Mask(const uint32_t *rgba, size_t stride, int width, int height,
       }
       out[x] = own ? 0xFFFFFFFFu : 0u;
     }
-  }
+  });
 }
 
 // False when there is no memory for it.
@@ -117,12 +175,16 @@ bool Work(const uint32_t *rgba, size_t stride, int width, int height,
   if (!Grow(out.depth, out.depthCap, width, height) ||
       (facts.scene && !Grow(out.mask, out.maskCap, width, height)))
     return false;
-  const size_t count = (size_t)width * (size_t)height;
-  if (facts.depth)
-    for (size_t i = 0; i < count; ++i)
-      out.depth[i] = Distance(facts.map, facts.depth[i]);
-  else
-    std::fill(out.depth, out.depth + count, 0.0f);
+  const Line line(facts.map);
+  EachRow(height, [&](int y) {
+    float *to = out.depth + (size_t)y * (size_t)width;
+    const float *from = facts.depth ? facts.depth + (size_t)y * (size_t)width : nullptr;
+    if (facts.depth && line.known)
+      for (int x = 0; x < width; ++x)
+        to[x] = line(from[x]);
+    else
+      std::fill(to, to + width, 0.0f);
+  });
   out.masked = facts.scene != nullptr;
   if (out.masked)
     Mask(rgba, stride, width, height, facts, out.mask);
@@ -209,46 +271,26 @@ bool WantsPicture(bool planApplied, bool networkActive) {
 uint32_t *WindowBuffer(int width, int height) {
   if (!context)
     return nullptr;
-  return Grow(windowPixels, windowCap, width, height);
+  return Grow(readbacks[reading].window, readbacks[reading].windowCap, width, height);
 }
 
 uint32_t *SceneBuffer(int width, int height) {
   if (!context)
     return nullptr;
-  return Grow(scenePixels, sceneCap, width, height);
+  return Grow(readbacks[reading].scene, readbacks[reading].sceneCap, width, height);
 }
 
 float *DepthBuffer(int width, int height) {
   if (!context)
     return nullptr;
-  return Grow(readDepth, readDepthCap, width, height);
+  return Grow(readbacks[reading].depth, readbacks[reading].depthCap, width, height);
 }
 
+void NextBuffers() { reading = 1 - reading; }
+
 float Distance(const DepthMap &map, float value) {
-  // Along the view, in front of the camera: clip w is the distance times |wz|.
-  const auto away = [&](float device) {
-    const float under = map.zz - device * map.wz;
-    const float z = under != 0.0f ? -map.zw / under : 0.0f;
-    return z * map.wz;
-  };
-  if (map.scale == 0.0f || map.zw == 0.0f || map.wz == 0.0f)
-    return 0.0f;
-  // Either end of the depth buffer may be the near one.
-  float near = away(-1.0f), far = away(1.0f);
-  if (!(near > 0.0f) || (far > 0.0f && far < near))
-    std::swap(near, far);
-  if (!(near > 0.0f))
-    return 0.0f;
-  // No far plane, or one that the console's 16 bits do not reach. Then it is
-  // where they no longer tell two things apart that are as far from each other
-  // as the near plane is from the camera: steps grow with the square of the
-  // distance, and are that large at 256 times the near plane.
-  if (!(far > near) || far > near * 65535.0f)
-    far = near * 256.0f;
-  const float at = away((value * 65535.0f - map.center) / map.scale);
-  if (!(at > 0.0f))
-    return 1.0f;
-  return std::clamp((at - near) / (far - near), 0.0f, 1.0f);
+  const Line line(map);
+  return line.known ? line(value) : 0.0f;
 }
 
 const uint32_t *Process(const uint32_t *rgba, size_t stridePixels, int width,
@@ -265,12 +307,12 @@ const uint32_t *Process(const uint32_t *rgba, size_t stridePixels, int width,
     return nullptr;
   // The finished picture is opaque; a framebuffer readback carries the
   // guest's stencil in its alpha byte.
-  for (int y = 0; y < height; ++y) {
+  EachRow(height, [&](int y) {
     const uint32_t *src = rgba + (size_t)y * stridePixels;
     uint32_t *dst = frame + (size_t)y * (size_t)width;
     for (int x = 0; x < width; ++x)
       dst[x] = SwapRedBlue(src[x]) | 0xFF000000u;
-  }
+  });
   // The title's own picture stays known for those in between around it.
   const Submitted *depth = nullptr, *mask = nullptr;
   if (facts.kind == Facts::Worked) {
@@ -325,9 +367,12 @@ const uint32_t *Process(const uint32_t *rgba, size_t stridePixels, int width,
   uint32_t *out = Grow(outputPixels, outputCap, w, h);
   if (!out)
     return nullptr;
-  const size_t count = (size_t)w * (size_t)h;
-  for (size_t i = 0; i < count; ++i)
-    out[i] = SwapRedBlue(pixels[i]) | 0xFF000000u;
+  EachRow(h, [&](int y) {
+    const uint32_t *src = pixels + (size_t)y * (size_t)w;
+    uint32_t *dst = out + (size_t)y * (size_t)w;
+    for (int x = 0; x < w; ++x)
+      dst[x] = SwapRedBlue(src[x]) | 0xFF000000u;
+  });
   *outWidth = w;
   *outHeight = h;
   return out;
@@ -347,15 +392,17 @@ const char *FormatBuildVersion(const char *base, char *out, size_t cap) {
 void Shutdown() {
   // Destroy the context BEFORE any host buffer it may still borrow.
   Drop();
-  std::free(windowPixels);
   std::free(framePixels);
   std::free(outputPixels);
-  std::free(scenePixels);
-  std::free(readDepth);
-  windowPixels = framePixels = outputPixels = scenePixels = nullptr;
-  windowCap = frameCap = outputCap = sceneCap = 0;
-  readDepth = nullptr;
-  readDepthCap = 0;
+  framePixels = outputPixels = nullptr;
+  frameCap = outputCap = 0;
+  for (Readback &r : readbacks) {
+    std::free(r.window);
+    std::free(r.scene);
+    std::free(r.depth);
+    r = {};
+  }
+  reading = 0;
   for (Submitted *s : {&titles[0], &titles[1], &redrawn})
     Free(*s);
   // The host calls this once, when the session ends.

@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+find_package(Threads REQUIRED)
 
 get_filename_component(PSPLLR_ENGINE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(PSPLLR_ENABLE_VISUAL_REMIX ON CACHE BOOL "The adapter under test" FORCE)
@@ -41,7 +42,7 @@ endfunction()
 
 # Recording core defined by the test: exactly what the adapter submits.
 pspllr_remix_test_executable(visual_remix_capture_test remix_capture_test.cpp)
-target_link_libraries(visual_remix_capture_test PRIVATE recomp-remix-api::headers)
+target_link_libraries(visual_remix_capture_test PRIVATE recomp-remix-api::headers Threads::Threads)
 add_test(NAME visual_remix_capture_test COMMAND visual_remix_capture_test)
 
 # The default link of a build with the option on.

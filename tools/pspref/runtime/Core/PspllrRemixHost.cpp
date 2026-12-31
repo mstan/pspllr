@@ -5,9 +5,13 @@
 #include "Core/PspllrRemixHost.h"
 
 #include <algorithm>
+#include <future>
+#include <utility>
 #include <vector>
 
 #include "Common/GPU/thin3d.h"
+#include "Common/Thread/ParallelLoop.h"
+#include "Common/TimeUtil.h"
 #include "Core/CoreTiming.h"
 #include "Core/HLE/sceNet.h"
 #include "Core/HLE/sceNetAdhoc.h"
@@ -141,16 +145,29 @@ bool Read(Draw::DrawContext *draw, Draw::Framebuffer *from, Draw::Aspect aspect,
                    to, part.width, Draw::ReadbackMode::BLOCK, "PSPLLR remix");
 }
 
-Picture Make(Draw::DrawContext *draw, Draw::Framebuffer *finished,
-             const Part &part, const Target *known, PspllrRemix::Facts facts) {
+// A picture as it was read back.
+struct Shot {
+  const uint32_t *window = nullptr;
+  int width = 0, height = 0;
+  PspllrRemix::Facts facts;
+};
+// And remixed, until the next one is.
+struct Pixels {
+  const uint32_t *pixels = nullptr;
+  int width = 0, height = 0;
+  double took = 0;
+};
+
+bool Gather(Draw::DrawContext *draw, Draw::Framebuffer *finished, const Part &part,
+            const Target *known, PspllrRemix::Facts facts, Shot *shot) {
   int bufferWidth = 0, bufferHeight = 0;
   draw->GetFramebufferDimensions(finished, &bufferWidth, &bufferHeight);
   if (part.x < 0 || part.y < 0 || part.width <= 0 || part.height <= 0 ||
       part.x + part.width > bufferWidth || part.y + part.height > bufferHeight)
-    return {};
+    return false;
   uint32_t *window = PspllrRemix::WindowBuffer(part.width, part.height);
   if (!Read(draw, finished, Draw::Aspect::COLOR_BIT, part, window))
-    return {};
+    return false;
   // An image that is multisampled gives no depth back.
   if (known && known->drawn.Scene() && finished->MultiSampleLevel() == 0) {
     const bool split = known->drawn.Split() && known->scene &&
@@ -177,12 +194,25 @@ Picture Make(Draw::DrawContext *draw, Draw::Framebuffer *finished,
       }
     }
   }
-  Picture made;
-  const uint32_t *pixels =
-      PspllrRemix::Process(window, (size_t)part.width, part.width, part.height,
-                           facts, &made.width, &made.height);
-  if (!pixels)
+  *shot = {window, part.width, part.height, facts};
+  return true;
+}
+
+Pixels Remix(const Shot &shot) {
+  const double begin = time_now_d();
+  Pixels out;
+  out.pixels = PspllrRemix::Process(shot.window, (size_t)shot.width, shot.width,
+                                    shot.height, shot.facts, &out.width, &out.height);
+  out.took = time_now_d() - begin;
+  return out;
+}
+
+Picture Upload(Draw::DrawContext *draw, const Pixels &from) {
+  if (!from.pixels)
     return {};
+  Picture made;
+  made.width = from.width;
+  made.height = from.height;
   // A fresh texture per remixed picture: the previous one may still be in use
   // by the frame being presented, and the presenter keeps its own reference.
   Draw::TextureDesc desc{Draw::TextureType::LINEAR2D,
@@ -194,10 +224,54 @@ Picture Make(Draw::DrawContext *draw, Draw::Framebuffer *finished,
                          false,
                          Draw::TextureSwizzle::DEFAULT,
                          "PSPLLR remix",
-                         {(const uint8_t *)pixels},
+                         {(const uint8_t *)from.pixels},
                          nullptr};
   made.texture = draw->CreateTexture(desc);
   return made.texture ? made : Picture{};
+}
+
+Picture Make(Draw::DrawContext *draw, Draw::Framebuffer *finished,
+             const Part &part, const Target *known, const PspllrRemix::Facts &facts) {
+  Shot shot;
+  return Gather(draw, finished, part, known, facts, &shot) ? Upload(draw, Remix(shot))
+                                                           : Picture{};
+}
+
+// Large pictures can take longer than a title that goes on after every one can
+// wait. Then they are remixed on a thread of their own while it runs, and each
+// is shown where the next would have been.
+struct {
+  bool on = false;
+  int width = 0, height = 0; // Another size may be quick enough again.
+  int slow = 0;              // Pictures that took too long, less those that did not.
+  int quick = 0;             // While on: those that could be waited for, less the others.
+  double took = 0;           // By the last one, on its thread.
+  uint64_t ticks = 0;        // Of the title's time, when the last one was made.
+  std::future<Pixels> work;
+  Picture first;             // The last one that was waited for, shown once more.
+} beside;
+constexpr int SlowEnough = 30;
+constexpr double Share = 0.6; // Of the time from one picture to the next.
+// Back again when that was only the host being busy. Each change is a hitch.
+constexpr int QuickEnough = 600;
+constexpr double QuickShare = 0.5;
+
+// The end of the work that goes on, if any.
+Picture Finish(Draw::DrawContext *draw) {
+  if (beside.work.valid()) {
+    const Pixels done = beside.work.get();
+    beside.took = done.took;
+    return Upload(draw, done);
+  }
+  return std::exchange(beside.first, {});
+}
+
+void StopBeside() {
+  if (beside.work.valid())
+    beside.work.get();
+  if (beside.first.texture)
+    beside.first.texture->Release();
+  beside = {};
 }
 
 void DropPrepared() {
@@ -221,9 +295,40 @@ Picture Title(Draw::DrawContext *draw, const VirtualFramebuffer *image, int offs
   if (!Allowed())
     return {};
   Target *known = Find(0, image->fb_address, false);
+  const Part part = Visible(*image, offsetX, offsetY);
+  if (beside.width != part.width || beside.height != part.height ||
+      beside.quick >= QuickEnough) {
+    StopBeside();
+    beside.width = part.width;
+    beside.height = part.height;
+  }
+  const uint64_t ticks = CoreTiming::GetTicks(currentMIPS);
+  const double begin = time_now_d(), ran = cyclesToUs(ticks - beside.ticks) / 1e6;
+  const bool first = !beside.ticks || ticks <= beside.ticks;
+  beside.ticks = ticks;
   // Drawn into since it was last shown, or shown once more: the same facts.
-  const Picture made = Make(draw, image->fbo, Visible(*image, offsetX, offsetY),
-                            known, {});
+  Picture made;
+  if (beside.on) {
+    // Read back first: that needs no more than the title's renderer.
+    Shot shot;
+    PspllrRemix::NextBuffers();
+    const bool good = Gather(draw, image->fbo, part, known, {}, &shot);
+    const double read = time_now_d() - begin;
+    made = Finish(draw);
+    const bool quick = !first && read + beside.took < ran * QuickShare;
+    beside.quick = std::max(beside.quick + (quick ? 1 : -1), 0);
+    if (good && PspllrRemix::Active())
+      beside.work = std::async(std::launch::async, Remix, shot);
+  } else {
+    made = Make(draw, image->fbo, part, known, {});
+    const bool slow = !first && time_now_d() - begin > ran * Share;
+    beside.slow = std::max(beside.slow + (slow ? 1 : -1), 0);
+    if (beside.slow >= SlowEnough && made.texture) {
+      beside.on = true;
+      beside.first = made;
+      made.texture->AddRef();
+    }
+  }
   if (known)
     known->shown = true;
   return made;
@@ -231,6 +336,9 @@ Picture Title(Draw::DrawContext *draw, const VirtualFramebuffer *image, int offs
 } // namespace
 
 void Hook() {
+  PspllrRemix::rows = [](const std::function<void(int, int)> &work, int height) {
+    ParallelRangeLoop(&g_threadManager, work, 0, height, 64, 0);
+  };
   const std::string &root =
       PspllrModPlan::HookPackageRoot(PspllrRemix::PluginId);
   PspllrRemix::FrameHook(PspllrMods::Target, PspllrMods::Target, root.c_str(),
@@ -238,15 +346,19 @@ void Hook() {
 }
 
 bool Allowed() {
-  const bool wanted = PspllrRemix::WantsPicture(
-      !PspllrModPlan::HookPackageRoot(PspllrRemix::PluginId).empty(),
-      NetworkActive());
+  const bool planned = !PspllrModPlan::HookPackageRoot(PspllrRemix::PluginId).empty();
+  const bool network = NetworkActive();
+  if (!planned || network || !PspllrRemix::Active())
+    StopBeside();
+  const bool wanted = PspllrRemix::WantsPicture(planned, network);
   if (!PspllrRemix::Active()) {
     DropPrepared();
     DropScenes();
   }
   return wanted;
 }
+
+bool Beside() { return beside.on; }
 
 void Notice(const PspllrFrameMotion::Batch &batch, int vertices) {
   FramebufferManagerCommon *manager = Manager();
@@ -371,7 +483,7 @@ Picture Take(Draw::DrawContext *draw, const VirtualFramebuffer *image, int offse
 Picture Between(Draw::DrawContext *draw, Draw::Framebuffer *made,
                 const VirtualFramebuffer *shown, int width, int height,
                 bool drawnAgain, float phase) {
-  if (!draw || !made || !shown || !Allowed())
+  if (!draw || !made || !shown || !Allowed() || beside.on)
     return {};
   PspllrRemix::Facts facts;
   facts.kind = drawnAgain ? PspllrRemix::Facts::Redrawn
@@ -382,6 +494,7 @@ Picture Between(Draw::DrawContext *draw, Draw::Framebuffer *made,
 }
 
 void Shutdown() {
+  StopBeside();
   DropPrepared();
   PspllrRemix::Shutdown();
   DropScenes();

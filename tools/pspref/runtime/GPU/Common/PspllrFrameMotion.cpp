@@ -30,9 +30,9 @@
 
 namespace PspllrFrameMotion {
 const char *const Reasons[] = {"shown", "no scene", "no history", "unsteady", "no room", "late",
-	"movie", "no frame limit", "part of an image", "size", "multisampled", "no memory", "cut", "nothing moves"};
+	"movie", "no frame limit", "part of an image", "size", "multisampled", "no memory", "remixed beside the title", "cut", "nothing moves"};
 // Why there is no scene to work with, after the shared reasons.
-enum { Movie = RETRO_FRAME_MOTION_REASONS, NoLimit, Part, Size, Multisampled, NoMemory, Cut, Still, ReasonEnd };
+enum { Movie = RETRO_FRAME_MOTION_REASONS, NoLimit, Part, Size, Multisampled, NoMemory, Beside, Cut, Still, ReasonEnd };
 const int ReasonCount = ReasonEnd;
 std::vector<const char *> obstacles{"none"};
 static_assert(sizeof(Reasons) / sizeof(*Reasons) == ReasonEnd);
@@ -481,6 +481,9 @@ int NextPicture(double due, double rate, uint32_t vblank) {
 	else if (w < RETRO_FRAME_MOTION_MIN_SIZE || h < RETRO_FRAME_MOTION_MIN_SIZE ||
 		std::max(w, retro_frame_motion_levels_height(h)) > s.draw->GetDeviceCaps().maxTextureSize) obstacle = Size;
 	else if (image->fbo->MultiSampleLevel() > 0) obstacle = Multisampled;
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	else if (PspllrRemixHost::Beside()) obstacle = Beside;
+#endif
 	bool usable = !obstacle;
 	// Another shape or size, a loaded state, a pause or another speed: the picture before is no neighbour.
 	const bool regular = s.lastDue > 0 && due > 0 && fields <= RETRO_FRAME_MOTION_MAX_FIELDS && std::fabs(due - s.lastDue - fields * Field) < Field * 0.5;

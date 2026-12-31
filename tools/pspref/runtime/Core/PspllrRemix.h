@@ -16,11 +16,15 @@
 // mask of the 2D drawn over its scene, both worked out from what the renderer
 // drew (Facts). A picture without 3D gets a flat depth of 0.
 //
-// Threads: every function here runs on the owned host frame thread, which
-// runs the guest, the mod hooks and the present.
+// Threads: the functions here run on the owned host frame thread, which runs
+// the guest, the mod hooks and the present. Only Process() may run on another
+// one. Until it is done the frame thread calls nothing but Active(), FrameHook()
+// and, after NextBuffers(), the three that give a buffer.
 #pragma once
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 
 struct RrmxContext;
 
@@ -28,10 +32,17 @@ namespace PspllrRemix {
 inline constexpr const char *PluginId = "pspllr.visual_remix";
 
 // The live remix context, or null. Read it only through Active().
-extern RrmxContext *context;
+extern std::atomic<RrmxContext *> context;
+
+// Runs work(from, to) over all rows, in any order and on any threads, and
+// returns when all are done. Null: here, in one go. The host sets it.
+using Rows = void (*)(const std::function<void(int, int)> &work, int height);
+extern Rows rows;
 
 // The whole cost of the present-time hook while no remix is enabled.
-inline bool Active() { return context != nullptr; }
+inline bool Active() {
+  return context.load(std::memory_order_acquire) != nullptr;
+}
 
 // Body of the trusted hook. Called once per guest frame, before that frame is
 // presented, while the package's plan is applied. The first call creates the
@@ -59,8 +70,9 @@ struct DepthMap {
   }
 };
 // 0 at the near plane, 1 at the far plane and beyond, even steps of distance
-// in between. Without a far plane 256 times the near one stands for it. value is what the depth buffer holds, 0..1. Works with either
-// direction of the depth buffer.
+// in between. Without a far plane 256 times the near one stands for it. value
+// is what the depth buffer holds, 0..1. Works with either direction of the
+// depth buffer.
 float Distance(const DepthMap &map, float value);
 
 // What the renderer knows about one picture.
@@ -84,6 +96,9 @@ struct Facts {
 uint32_t *WindowBuffer(int width, int height);
 uint32_t *SceneBuffer(int width, int height);
 float *DepthBuffer(int width, int height);
+// From now on those three give other memory than before, in turns of two: a
+// picture can be read back while Process() still works on the one before.
+void NextBuffers();
 
 // Process one finished picture. Input and output are R8G8B8A8 bytes (the
 // runtime's own texture format), top row first; the input is never modified.
