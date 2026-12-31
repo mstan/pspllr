@@ -154,6 +154,16 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     return build
 
 
+ATLASES='*_atlas.*'
+
+
+def copy_assets(source, target):
+    """The runtime's assets without the donor's font atlases: nothing uses those, and a build folder or
+    a package from before may still hold them."""
+    shutil.copytree(source,target,dirs_exist_ok=True,copy_function=copy_file,ignore=shutil.ignore_patterns(ATLASES))
+    for stale in Path(target).glob(ATLASES):stale.unlink()
+
+
 def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None):
     from native_build import extract,sha
     import pspllr_launcher as bridge
@@ -167,7 +177,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     copy_file(build/('pspllr_launcher'+suffix),output/launcher_name)
     native=output/'native';native.mkdir(exist_ok=True)
     copy_file(Path(runtime_build)/('PSPLLR'+suffix),native/('PSPLLR'+suffix))
-    shutil.copytree(Path(runtime_build)/'assets',native/'assets',dirs_exist_ok=True,copy_function=copy_file)
+    copy_assets(Path(runtime_build)/'assets',native/'assets')
     for directory in ('assets','third_party'):
         if (build/directory).is_dir():shutil.copytree(build/directory,output/directory,dirs_exist_ok=True,copy_function=copy_file)
     notices=output/'notices';notices.mkdir(exist_ok=True)

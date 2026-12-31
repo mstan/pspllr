@@ -38,6 +38,16 @@ class PackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'text file inside the title'):
                 native_package.player_readme(self.title, self.work / 'app')
 
+    def test_the_donors_font_atlases_are_not_shipped(self):
+        source, target = self.work / 'assets', self.work / 'app/assets'
+        for folder, names in ((source, ('font_atlas.zim', 'ppge_atlas.meta', 'lang.ini')), (target, ('ppge_atlas.zim', 'own.ini'))):
+            folder.mkdir()
+            for name in names: (folder / name).write_text('x')
+        (source / 'osk').mkdir(); (source / 'osk/font.ttf').write_text('x')
+        native_package.copy_assets(source, target)
+        self.assertEqual({path.relative_to(target).as_posix() for path in target.rglob('*') if path.is_file()},
+                         {'lang.ini', 'own.ini', 'osk/font.ttf'})
+
 
 @unittest.skipUnless(os.name == 'nt', 'build.ps1 is the Windows entry')
 class PythonChoiceTests(unittest.TestCase):

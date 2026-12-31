@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The save-data and message dialogs: buttons, results, wording and the picture.
+"""The save-data, message and other system dialogs: buttons, results, wording and the picture.
 
 Compiles the shipped sources with dialog_driver.cpp, without the emulator or a title. The contract
 tests also cut the button handling out of the donor's dialogs and out of ours, and play both
@@ -38,7 +38,7 @@ def function(source, signature):
 
 
 class Dialog(DialogTest):
-    DRIVER, PARTS = 'dialog_driver.cpp', ('PspllrDialog.cpp', 'PspllrSave.cpp', 'PspllrMessage.cpp')
+    DRIVER, PARTS = 'dialog_driver.cpp', ('PspllrDialog.cpp', 'PspllrSave.cpp', 'PspllrMessage.cpp', 'PspllrSystem.cpp')
 
     def step(self, screen, mode, buttons='', yes=1, selected=0, count=1, exists=1):
         pressed = ' '.join('1' if name in buttons.split() else '0' for name in ('enter', 'back', 'left', 'right'))
@@ -425,6 +425,122 @@ class Dialog(DialogTest):
                     self.do(f'after {value}')
                     pictures.add(self.draw('save-memory', scale, command=command)[0])
                 self.assertEqual(len(pictures), 1, (screen, scale))
+
+    # ---- Network, sign-in, web page, data install
+
+    def whole(self):
+        """The donor's dialogs, and the same files after every runtime patch, for a game and for the menu."""
+        if not hasattr(Dialog, 'trees'):
+            from native_source import check_patch_orders
+            Dialog.trees = check_patch_orders(runtime_source(), HERE / 'runtime/patches', self.work / 'orders')
+        return Dialog.trees
+
+    def test_the_four_dialogs_do_what_the_donors_do(self):
+        picture = re.compile(r'view[.;]|View view|DrawSystem\(|Screen::|PPGe|(?:Start|End)Draw\(|DisplayMessage2\(|DisplayButtons\(|Draw(?:Banner|Indicator|Logo)\(|GetI18NCategory|textStyle|buttonStyle|WRAP_WIDTH|BtnImage|FONT_SCALE'
+                             r'|std::string (?:message|channel)\(?|channel = "Automatic"|channel = std::to_string|iWlanAdhocChannel|const int confirmBtn|^float bar|^fadeValue = 255;|^#include|^//|^/\*')
+        kept = lambda text: [line for line in (line.strip() for line in text.replace('\r\n', '\n').split('\n')) if line and not picture.search(line)]
+        for order, tree in self.whole().items():
+            for name in ('Netconf', 'NpSignin', 'HtmlViewer', 'GamedataInstall'):
+                path = f'Core/Dialog/PSP{name}Dialog.cpp'
+                donor, ours = (runtime_source() / path).read_bytes().decode('utf-8').replace('\r\n', '\n'), tree[path].decode('utf-8')
+                for drawing in ('DrawBanner', 'DrawIndicator', 'DrawLogo'):
+                    if f'void PSP{name}Dialog::{drawing}(' in donor:
+                        donor = donor.replace(function(donor, f'void PSP{name}Dialog::{drawing}('), '')
+                donor, ours = kept(donor), kept(ours)
+                if name == 'HtmlViewer':
+                    # The words there are chosen by the one condition the picture now takes.
+                    at = donor.index('if (hasUrl) {')
+                    self.assertEqual(donor[at:at + 5], ['if (hasUrl) {', '} else {', '}', 'if (canOpen) {', '}'])
+                    del donor[at:at + 5]
+                elif name == 'Netconf':
+                    at = donor.index('if (state == PSP_NET_APCTL_STATE_GOT_IP || state == PSP_NET_APCTL_STATE_GETTING_IP) {')
+                    self.assertEqual(donor[at + 1:at + 3], ['} else {', '}'])
+                    del donor[at:at + 3]
+                    donor.remove('if (request.netAction == NETCONF_JOIN_ADHOC)')
+                self.assertEqual(donor, ours, (order, name))
+
+    def test_no_dialog_uses_the_donors_atlas(self):
+        for order, tree in self.whole().items():
+            for path in sorted((runtime_source() / 'Core/Dialog').glob('*.cpp')):
+                text = tree.get(f'Core/Dialog/{path.name}', path.read_bytes()).decode('utf-8')
+                self.assertNotRegex(text, r'PPGe(?:DrawText|DrawTextWrapped|MeasureText|Draw4Patch)\b|ImageID\(', path.name)
+            self.assertNotRegex(tree['CMakeLists.txt'].decode('utf-8'), 'assets/[a-z]*_atlas')
+            self.assertNotIn(b'LoadZIM(', tree['Core/Util/PPGeDraw.cpp'], order)
+
+    def test_a_japanese_session_writes_the_year_first(self):
+        for tree in self.whole().values():
+            text = tree['headless/Headless.cpp'].decode('utf-8')
+            unset, read, chosen = (text.index(part) for part in ('g_Config.iDateFormat = -1;', 'g_Config.LoadAppendedConfig(false)', 'g_Config.iLanguage == PSP_SYSTEMPARAM_LANGUAGE_JAPANESE ? PSP_SYSTEMPARAM_DATE_FORMAT_YYYYMMDD : PSP_SYSTEMPARAM_DATE_FORMAT_DDMMYYYY;'))
+            self.assertLess(unset, read)
+            self.assertLess(read, chosen)
+
+    WLAN_OFF, JOINING, ADDRESSING, ADHOC, FAILED, SIGNING_IN, WAITING, PAGE, NO_PAGE, INSTALLING = range(10)
+
+    def system(self, screen, channel=0, leave=0, opens=0, percent=0, first=0, code=0, name='system', frame=0):
+        self.do(f'system {screen} {channel} {leave} {opens} {percent} {first} {code:x}')
+        return self.draw(name, command='draw-system', frame=frame)
+
+    def test_system_wording(self):
+        english = self.ask(f'system-words {ENGLISH}').split('\t')
+        for language in LANGUAGES:
+            words = self.ask(f'system-words {language}').split('\t')
+            self.assertEqual(len(words), len(english))
+            self.assertTrue(all(words[:-1]))
+            self.assertEqual(words == english, language in (ENGLISH, CHINESE_T, CHINESE_S), language)
+            self.assertEqual([word.count('|') for word in words], [word.count('|') for word in english], language)
+            self.assertEqual(self.ask(f'missing {language}'), '', language)
+
+    def test_system_screens(self):
+        self.do('behind FFFFFFFF', 'fade 255', 'cross 0', 'connection PSPLLR', 'ssid Home network', 'page https://example.com/')
+        for language in LANGUAGES:
+            self.do(f'language {language}')
+            seen = {self.system(screen, code=0x80410B80, name=f'system-{screen}-{language}')[0] for screen in range(10)}
+            self.assertEqual(len(seen), 10, language)
+        self.do('language 1')
+        # What can be pressed, by what is there to see at the bottom.
+        bottom = lambda pixels, left, right: {pixels[(y * 480 + x) * 3:(y * 480 + x) * 3 + 3] for y in range(250, 270) for x in range(left, right)}
+        empty = lambda pixels, left, right: len(bottom(pixels, left, right)) == 1
+        self.assertTrue(empty(self.system(self.ADHOC)[0], 0, 480))
+        self.do('cross 1')
+        for screen, leave in ((self.WLAN_OFF, 0), (self.JOINING, 0), (self.ADDRESSING, 0), (self.ADHOC, 1), (self.FAILED, 0), (self.SIGNING_IN, 0), (self.WAITING, 0)):
+            pixels = self.system(screen, leave=leave)[0]
+            self.assertTrue(empty(pixels, 0, 255) and not empty(pixels, 255, 480), screen)
+        self.do('cross 0')
+        for screen in (self.WLAN_OFF, self.JOINING, self.FAILED):
+            pixels = self.system(screen)[0]
+            self.assertTrue(empty(pixels, 330, 480) and not empty(pixels, 170, 255), screen)
+        for cross in (0, 1):  # a page has the same buttons in every title
+            self.do(f'cross {cross}')
+            pixels = self.system(self.PAGE, opens=1)[0]
+            self.assertFalse(empty(pixels, 170, 320) or empty(pixels, 322, 480))
+            for screen in (self.PAGE, self.NO_PAGE):
+                pixels = self.system(screen)[0]
+                self.assertTrue(empty(pixels, 0, 320) and not empty(pixels, 322, 480))
+
+    def test_system_details(self):
+        self.do('behind FF000000', 'fade 255', 'cross 0', 'language 1', 'connection A', 'ssid B')
+        first = self.system(self.JOINING)[0]
+        self.assertNotEqual(first, self.system(self.JOINING, frame=5)[0])  # the mark turns
+        self.do('ssid C')
+        self.assertNotEqual(first, self.system(self.JOINING)[0])
+        self.assertNotEqual(self.system(self.ADHOC)[0], self.system(self.ADHOC, channel=6)[0])
+        self.assertNotEqual(self.system(self.FAILED, code=1)[0], self.system(self.FAILED, code=2)[0])
+        _, pixel = self.system(self.INSTALLING, percent=50)
+        self.near(pixel(100, 136), (224, 224, 224), 2)
+        self.near(pixel(400, 136), (112, 112, 112), 2)
+        # An address of any length can be read to its end.
+        self.do('page https://example.com/')
+        self.assertEqual((self.system(self.PAGE), self.ask('system-scroll'))[1], '0')
+        self.do('page https://example.com/' + 'way/' * 150)
+        self.system(self.PAGE, opens=1, name='system-long')
+        last = int(self.ask('system-scroll'))
+        self.assertGreater(last, 2)
+        self.assertEqual(len({self.system(self.PAGE, opens=1, first=first, name=f'system-long-{first}')[0] for first in range(last + 1)}), last + 1)
+        self.do('connection ' + 'W' * 63, 'ssid ' + 'W' * 32)
+        pixels = self.system(self.JOINING, name='system-wide')[0]
+        self.assertEqual({pixels[(y * 480 + x) * 3:(y * 480 + x) * 3 + 3] for y in range(30, 240) for x in (*range(0, 38), *range(442, 480))}, {pixels[(240 * 480) * 3:(240 * 480) * 3 + 3]})
+        self.do('fade 0')
+        self.assertEqual(set(self.system(self.JOINING)[0]), {0})
 
     def test_message(self):
         self.do('behind FFFFFFFF', 'fade 255', 'cross 0', f'language {ENGLISH}', 'names ')
