@@ -24,7 +24,7 @@ relicense the rest of the repository or qualify a release package.
   sampler equations are GPL-2.0-or-later; the separate native HLSL adaptation
   and GPU caller are GPL-3.0-only. Original notices and [GPL 2](GPL-2.0.txt)
   remain available. This qualifies a bounded byte operation, not a renderer.
-- On-screen keyboard assets, unmodified unless noted. The save-data and message dialogs use the
+- On-screen keyboard assets, unmodified unless noted. All other system dialogs use the
   same fonts. `tools/pspref/osk_assets.py` fetches them
   by digest at build time; licence texts are in `tools/pspref/runtime/assets/osk/`. Every
   player package carries both (`native/assets/osk`, `notices/`, `licenses/`):

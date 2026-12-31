@@ -1,5 +1,9 @@
 # Diagnostic recording and playback
 
+In a player's build recording is off until "Diagnostic recording" is ticked on the Mods page. Early versions
+had it on by default and saved that like a choice; the menu switches it off once in such a profile, says so,
+and leaves a small file, `recording-default-off.txt`, so that it never does it again. Recordings stay.
+
 Diagnostic-enabled MMX playtest builds record automatically unless their owned
 session selects `diagnostic_mode: "off"`. Play normally, reproduce the problem,
 and close the game window normally so the bounded writer can drain and mark the

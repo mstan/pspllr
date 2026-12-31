@@ -1,7 +1,6 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1885,3 +1885,19 @@ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp
- 	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
+@@ -1879,2 +1879,18 @@ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp
  target_link_libraries(Core recomp-mod-core::core)
  target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp GPU/Common/PspllrFrameReplay.cpp)
 +

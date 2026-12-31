@@ -3807,17 +3807,6 @@
  		if (op.callback) {
  			op.callback(status, message, metadata);
  		}
---- a/Core/Util/PPGeDraw.cpp
-+++ b/Core/Util/PPGeDraw.cpp
-@@ -240,7 +240,7 @@
- void __PPGeInit() {
- 	// PPGe isn't really important for headless, and LoadZIM takes a long time (well not that long, but unnecessary).
- 	// TODO: Load it lazily.
--	const bool skipZIM = System_GetPropertyBool(SYSPROP_IS_HEADLESS);
-+	const bool skipZIM = false; // Game QA observes real utility-dialog text.
- 
- 	u8 *imageData[12]{};
- 	int width[12]{};
 --- a/GPU/Common/FramebufferManagerCommon.cpp
 +++ b/GPU/Common/FramebufferManagerCommon.cpp
 @@ -1377,6 +1377,20 @@

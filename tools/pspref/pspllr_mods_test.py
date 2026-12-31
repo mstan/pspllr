@@ -90,13 +90,14 @@ class ModSelectionTests(unittest.TestCase):
                 self.assertTrue(result.stdout.startswith(number+' '));self.assertIn('"frame_interpolation":"'+rate+'"',result.stdout)
             for bad in ('off',60,True,'','0','-1','060','60.0','361','1000'):self.assertEqual(read(dict(plain,frame_interpolation=bad)).returncode,3)
 
-    def test_diagnostic_recording_default_legacy_and_saved_off(self):
+    def test_diagnostic_recording_is_off_until_chosen(self):
         target='test-title';identity='psp.diagnostics.recording'
         feature=next(x for x in catalog(target)['features'] if x['id']==identity)
-        self.assertTrue(feature['enabled_by_default'])
+        self.assertFalse(feature['enabled_by_default'])
+        self.assertFalse(resolve_selection(target)['diagnostic_recording'])
         legacy={'test.widescreen':dict(enabled=True,options=dict(aspect='32:9'))}
         before=copy.deepcopy(legacy)
-        self.assertTrue(resolve_selection(target,legacy)['diagnostic_recording'])
+        self.assertFalse(resolve_selection(target,legacy)['diagnostic_recording'])
         self.assertEqual(legacy,before)
         for enabled in (False,True):
             value=resolve_selection(target,dict(legacy,**{identity:dict(enabled=enabled)}))

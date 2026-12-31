@@ -489,7 +489,7 @@ def tell(text,title,unattended):
 
 
 def run(args):
-    from pspllr_mods import catalog, resolve_selection, migrate_selection, stick_camera
+    from pspllr_mods import catalog, resolve_selection, migrate_selection, recording_left_on, stick_camera
     from pspllr_inputs import recalled_image, unchanged_image
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     if args.nand and args.target!='xmb':raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
@@ -508,7 +508,7 @@ def run(args):
     package_root=Path(args.descriptor).absolute().parent if getattr(args,'descriptor',None) else Path(args.launcher).absolute().parent
     packages=discover(package_root,profile,descriptor,every=os.environ.get('PSPLLR_ALL_PLANS')=='1')
     plan_features=packages.features()
-    state_path=private_path(profile/'launcher-state.json')
+    state_path=private_path(profile/'launcher-state.json');recording_marker=private_path(profile/'recording-default-off.txt')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
     if state_path.exists():
         saved=read_json(state_path);chosen=saved.pop('renderer',None)
@@ -534,7 +534,8 @@ def run(args):
         state['image']=str(own) if own.is_file() else recalled_image(descriptor)
     if args.target=='xmb' and not state['image']: state['image']=str(Path(state['nand_source'])/'flash0/vsh/module/vshmain.prx')
     state['mods']=migrate_selection(state['mods'])
-    said=' '.join(x for x in (said,packages.left_out(state['mods'])) if x)
+    reset=recording_left_on(state['mods'],recording_marker) if descriptor['diagnostic_recording'] else ''
+    said=' '.join(x for x in (said,packages.left_out(state['mods']),reset) if x)
     available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
     notices={f['id'] for f in plan_features if f.get('_notice')}
     state['mods']={k:v for k,v in state['mods'].items() if k in available and k not in notices}
@@ -574,6 +575,9 @@ def run(args):
             stream.write(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**state),indent=2)+'\n');atomic=Path(stream.name)
         os.replace(atomic,state_path)
     save_state()
+    # From here on the profile holds what the player chose. A file of its own, as older versions refuse a state with more keys.
+    if descriptor['diagnostic_recording'] and not recording_marker.exists():
+        recording_marker.write_text('Diagnostic recording in this profile is the player\'s own choice.\n',encoding='utf-8')
     if action!=0:return dict(status='settings-saved',launched=False)
     image=admitted(state['image']);expected=descriptor['input']['sha256']
     memstick=private_path(state['memstick']);memstick.mkdir(parents=True,exist_ok=True)
