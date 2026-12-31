@@ -129,8 +129,7 @@ for moving ones.
 device without texel fetches (OpenGL 2, OpenGL ES 2), or whose shader compiler refuses a step, says so
 once and shows the title's pictures as before. Multisampled images are left alone as well.
 
-Windows ships Direct3D 11 and Linux OpenGL. Developer builds on Windows accept `"graphics": "opengl"` in a
-session, so that both can be looked at on one machine, and `"vulkan"`, which no build ships; player builds do not.
+It runs with every renderer a player can choose (`RENDERERS.md`): Direct3D 11, Vulkan and OpenGL on Windows, OpenGL on Linux.
 
 ## Looking at it
 
