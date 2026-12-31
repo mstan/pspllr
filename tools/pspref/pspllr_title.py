@@ -14,7 +14,7 @@ XMB = dict(schema=SCHEMA, target='xmb', title='PSP XMB', disc_id='PSP VSH',
            disc_version='6.61', region='6.61', save_namespace='xmb', boot_target='vsh',
            input=dict(format='prx', byte_size=397158,
                       sha256='dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f'),
-           diagnostic_recording=False, frame_interpolation=False, widescreen_feature='', stick_camera_feature='', mod_features=[], player_plans=[],
+           diagnostic_recording=False, frame_interpolation=False, widescreen_feature='', stick_camera_feature='', mod_features=[], player_plans=[], feature_defaults={},
            hook_producer=None, cover=None, system={})
 # Console settings a title can declare as first-run defaults, by their PSP values.
 SYSTEM = dict(language=dict(ja=0, en=1, fr=2, es=3, de=4, it=5, nl=6, pt=7, ru=8, ko=9),
@@ -22,6 +22,11 @@ SYSTEM = dict(language=dict(ja=0, en=1, fr=2, es=3, de=4, it=5, nl=6, pt=7, ru=8
 
 # The options of a title's stick camera, by the values the runtime knows: percent of the title's own step.
 STICK_CAMERA = dict(speed={50, 75, 100, 150, 200}, horizontal={'normal', 'inverted'}, vertical={'normal', 'inverted'})
+
+def engine_features():
+    """The engine's own switches by identity. Recording is left out: it is for finding faults and stays the player's own step."""
+    rows=json.loads((Path(__file__).resolve().parent/'mods/catalog.json').read_text(encoding='utf-8'))['features']
+    return {row['id']:row for row in rows if row['id']!='psp.diagnostics.recording'}
 
 def token(value):
     return type(value) is str and re.fullmatch(r'[a-z0-9][a-z0-9_.-]{0,63}',value) is not None
@@ -63,6 +68,16 @@ def validate(value):
                     raise ValueError('Invalid title choice')
                 choices.append(choice['value'])
             if option.get('default') not in choices or type(option['default']) is not type(choices[0]):raise ValueError('Invalid title default')
+    defaults=value['feature_defaults']
+    if type(defaults) is not dict:raise ValueError('Invalid title feature defaults')
+    offered=engine_features() if defaults else {}
+    if not value['frame_interpolation']:offered.pop('psp.presentation.frame-interpolation',None)
+    for identity,row in defaults.items():
+        if identity not in offered or type(row) is not dict or not {'enabled'}<=set(row)<={'enabled','options'} or type(row['enabled']) is not bool or type(row.get('options',{})) is not dict:
+            raise ValueError('Invalid title default for '+str(identity))
+        options={o['id']:[c['value'] for c in o['choices']] for o in offered[identity]['options']}
+        for name,item in row.get('options',{}).items():
+            if name not in options or type(item) is not type(options[name][0]) or item not in options[name]:raise ValueError('Invalid title default for '+identity)
     if value['widescreen_feature'] and value['widescreen_feature'] not in seen:raise ValueError('Unavailable title widescreen feature')
     if value['stick_camera_feature']:
         if value['stick_camera_feature'] not in seen:raise ValueError('Unavailable title stick camera feature')
@@ -105,7 +120,7 @@ def load(path=None,target=None):
         if meta['schema']!=SCHEMA or game['game']['platform']!='psp':raise ValueError('Unsupported game launcher manifest')
         features=json.loads(source_file(root,meta['mod_catalog'],65536))
         if features.get('schema')!='pspllr.mod-catalog.v1' or set(features)!={'schema','features'}:raise ValueError('Invalid title catalog')
-        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],frame_interpolation=meta.get('frame_interpolation',False),widescreen_feature=meta.get('widescreen_feature',''),stick_camera_feature=meta.get('stick_camera_feature',''),mod_features=features['features'],player_plans=meta.get('player_plans',[]),hook_producer=None,cover=None,system=meta.get('system',{}))
+        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],frame_interpolation=meta.get('frame_interpolation',False),widescreen_feature=meta.get('widescreen_feature',''),stick_camera_feature=meta.get('stick_camera_feature',''),mod_features=features['features'],player_plans=meta.get('player_plans',[]),feature_defaults=meta.get('defaults',{}),hook_producer=None,cover=None,system=meta.get('system',{}))
         producer=meta.get('hook_producer')
         if producer:value['hook_producer']=dict(path=producer,sha256=hashlib.sha256(source_file(root,producer,262144)).hexdigest())
         if meta.get('cover'):

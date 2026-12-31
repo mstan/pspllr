@@ -14,7 +14,7 @@ from pspllr_title import SCHEMA
 RECORDING = 'psp.diagnostics.recording'
 TITLE = dict(schema=SCHEMA, target='made-up', title='Made up', disc_id='TEST00000', disc_version='1.00', region='Test', save_namespace='made-up',
              boot_target='image', input=dict(format='iso', byte_size=1, sha256='0' * 64), diagnostic_recording=True, frame_interpolation=False,
-             widescreen_feature='', stick_camera_feature='', mod_features=[], player_plans=[], hook_producer=None, cover=None, system={})
+             widescreen_feature='', stick_camera_feature='', mod_features=[], player_plans=[], feature_defaults={}, hook_producer=None, cover=None, system={})
 
 
 class RecordingDefaultTests(unittest.TestCase):

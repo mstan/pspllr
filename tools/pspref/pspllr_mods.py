@@ -19,6 +19,13 @@ def catalog(target, descriptor=None, extra_features=()):
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
     if descriptor['target']!=target:raise ValueError('Mod descriptor target mismatch')
     value = json.loads((ROOT/'mods/catalog.json').read_text(encoding='utf-8'))
+    # What the title declares for the engine's own switches in a new profile. A saved choice always comes first.
+    for feature in value['features']:
+        chosen = descriptor['feature_defaults'].get(feature['id'])
+        if chosen:
+            feature['enabled_by_default'] = chosen['enabled']
+            for option in feature['options']:
+                option['default'] = chosen.get('options', {}).get(option['id'], option['default'])
     value['features'].extend(descriptor['mod_features'])
     value['features'].extend(copy.deepcopy(list(extra_features)))
     if len({f['id'] for f in value['features']})!=len(value['features']):raise ValueError('Duplicate mod feature identity')

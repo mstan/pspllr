@@ -51,6 +51,25 @@ class ModSelectionTests(unittest.TestCase):
                     self.assertEqual((value['widescreen'],value['aspect']),(enabled,aspect))
                     self.assertEqual(state,before)
 
+    def test_a_title_sets_the_defaults_of_the_engines_own_switches(self):
+        inner,smooth='psp.rendering.internal-resolution','psp.rendering.supersampling'
+        plain=fixture_title(target='test-title');rows=lambda title:{f['id']:f for f in catalog('test-title',title)['features']}
+        before=rows(plain)
+        title=dict(plain,feature_defaults={inner:dict(enabled=True,options=dict(scale=3)),smooth:dict(enabled=True)})
+        offered=rows(title)
+        self.assertEqual((offered[inner]['enabled_by_default'],offered[inner]['options'][0]['default']),(True,3))
+        self.assertEqual((offered[smooth]['enabled_by_default'],offered[smooth]['options'][0]['default']),(True,2))
+        self.assertEqual({k:v for k,v in offered.items() if k not in (inner,smooth)},{k:v for k,v in before.items() if k not in (inner,smooth)})
+        chosen=lambda state=None:tuple(resolve_selection('test-title',state,descriptor=title)[k] for k in ('internal_resolution','supersampling'))
+        self.assertEqual(chosen(),(3,2))
+        # A saved choice wins, on or off, also where the title's default is another value.
+        self.assertEqual(chosen({inner:dict(enabled=False,options=dict(scale=2)),smooth:dict(enabled=False,options=dict(scale=2))}),(1,1))
+        self.assertEqual(chosen({inner:dict(enabled=True,options=dict(scale=4))}),(4,2))
+        # A title that declares nothing keeps the engine's list as it is.
+        engine=json.loads((pspllr_mods.ROOT/'mods/catalog.json').read_text(encoding='utf-8'))['features']
+        self.assertEqual([f for f in catalog('test-title',plain)['features'] if f['id'].startswith('psp.')],[f for f in engine if f['id']!='psp.presentation.frame-interpolation'])
+        self.assertEqual(rows(plain),before)
+
     def test_frame_interpolation_follows_the_display_unless_a_rate_is_chosen(self):
         identity='psp.presentation.frame-interpolation'
         title=dict(fixture_title(target='test-title'),frame_interpolation=True)

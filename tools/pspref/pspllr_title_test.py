@@ -22,6 +22,7 @@ class TitleTests(unittest.TestCase):
         producer=game['launcher'].get('hook_producer')
         self.assertEqual(value['hook_producer'],producer and dict(path=producer,sha256=hashlib.sha256((Path(path).parent/producer).read_bytes()).hexdigest()))
         self.assertEqual(value['system'],game['launcher'].get('system',{}))
+        self.assertEqual(value['feature_defaults'],game['launcher'].get('defaults',{}))
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'title.json';p.write_text(json.dumps(value),encoding='utf-8')
             self.assertEqual(load(p,value['target']),value)
@@ -40,6 +41,17 @@ class TitleTests(unittest.TestCase):
         with self.assertRaises(ValueError):load(target='unregistered-title')
         value=copy.deepcopy(XMB);value['input']['sha256']='a'*64
         with self.assertRaises(ValueError):validate(value)
+    def test_feature_defaults_name_a_switch_and_a_value_the_engine_offers(self):
+        inner='psp.rendering.internal-resolution';smooth='psp.presentation.frame-interpolation'
+        good={inner:dict(enabled=True,options=dict(scale=2)),'psp.rendering.supersampling':dict(enabled=True)}
+        self.assertEqual(validate(dict(copy.deepcopy(TITLE),feature_defaults=good))['feature_defaults'],good)
+        self.assertEqual(TITLE['feature_defaults'],{})
+        rate={smooth:dict(enabled=False,options=dict(rate='60'))}
+        validate(dict(copy.deepcopy(TITLE),frame_interpolation=True,feature_defaults=rate))
+        for bad in (None,[],rate,{'psp.diagnostics.recording':dict(enabled=True)},{'test.widescreen':dict(enabled=True)},{inner:True},{inner:dict(options=dict(scale=2))},
+                    {inner:dict(enabled=1)},{inner:dict(enabled=True,scale=2)},{inner:dict(enabled=True,options=dict(scale=5))},{inner:dict(enabled=True,options=dict(scale='2'))},
+                    {inner:dict(enabled=True,options=dict(scale=True))},{inner:dict(enabled=True,options=dict(size=2))}):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):validate(dict(copy.deepcopy(TITLE),feature_defaults=bad))
     def test_system_defaults_are_declared_values_for_new_profiles_only(self):
         from pspllr_launcher import system_defaults
         value=dict(copy.deepcopy(XMB),target='game',save_namespace='game',boot_target='image',
