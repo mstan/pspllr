@@ -12,8 +12,15 @@ The engine reads that `pspllr.plan-recipes.v1` document and derives each
 cache. The title contains authored replacement values and addresses, never
 original game bytes. Generated packages go in the output's `mods/plans`.
 Users may also install packages in their profile's `mods/plans`; a matching
-feature id replaces its bundled example. All plan features are listed in the
-shared Mods page and are off by default, except a title's Language. Their saved selections are preserved.
+feature id replaces its bundled one.
+
+The Mods page lists what is for players. A title names those of its plans in
+`[launcher] player_plans = ["id", ...]` in game.toml; any other plan it brings, such
+as an example for mod authors, is in the package but not in the list, in player and
+developer builds alike. Every plan in the player's own profile is listed. To
+see the rest, start the launcher with `PSPLLR_ALL_PLANS=1`, or copy the
+package from the output's `mods/plans` into the profile's. Plans are off by default,
+except a title's Language. The choices saved for listed plans are preserved.
 
 The generated `pspllr.mod-package.v1` package identifies the exact target and
 original image SHA-256, one feature, and one plan. Plans have a unique id and

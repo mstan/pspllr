@@ -470,7 +470,7 @@ def run(args):
     profile=private_path(args.profile)
     from pspllr_plans import discover,selected
     package_root=Path(args.descriptor).absolute().parent if getattr(args,'descriptor',None) else Path(args.launcher).absolute().parent
-    packages=discover(package_root,profile,descriptor)
+    packages=discover(package_root,profile,descriptor,every=os.environ.get('PSPLLR_ALL_PLANS')=='1')
     plan_features=packages.features()
     state_path=private_path(profile/'launcher-state.json')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
@@ -497,6 +497,7 @@ def run(args):
         state['image']=str(own) if own.is_file() else recalled_image(descriptor)
     if args.target=='xmb' and not state['image']: state['image']=str(Path(state['nand_source'])/'flash0/vsh/module/vshmain.prx')
     state['mods']=migrate_selection(state['mods'])
+    said=' '.join(x for x in (said,packages.left_out(state['mods'])) if x)
     available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
     notices={f['id'] for f in plan_features if f.get('_notice')}
     state['mods']={k:v for k,v in state['mods'].items() if k in available and k not in notices}

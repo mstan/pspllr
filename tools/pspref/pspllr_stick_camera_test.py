@@ -70,7 +70,7 @@ class StickCameraTests(unittest.TestCase):
     def test_the_choice_reaches_the_session(self):
         title = dict(schema=pspllr_title.SCHEMA, target='made-up', title='Made up', disc_id='TEST00000', disc_version='1.00', region='Test',
                      save_namespace='made-up', boot_target='image', input=dict(format='iso', byte_size=1, sha256='0' * 64), diagnostic_recording=False,
-                     widescreen_feature='', stick_camera_feature='x.camera', mod_features=[feature()], hook_producer=None, cover=None, system={})
+                     widescreen_feature='', stick_camera_feature='x.camera', mod_features=[feature()], player_plans=[], hook_producer=None, cover=None, system={})
         chosen = lambda state, value=title: pspllr_mods.stick_camera('made-up', state, descriptor=value)
         self.assertEqual(chosen({}), dict(speed=100, invert_x=False, invert_y=False))
         self.assertEqual(chosen({'x.camera': dict(enabled=True, options=dict(speed=200, vertical='inverted'))}), dict(speed=200, invert_x=False, invert_y=True))

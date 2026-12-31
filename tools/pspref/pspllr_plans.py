@@ -150,7 +150,7 @@ def _display(value,limit):
 
 class Packages(dict):
     def __init__(self):
-        super().__init__();self.notices=[];self.extra_notices=0;self.conflicts={}
+        super().__init__();self.notices=[];self.extra_notices=0;self.conflicts={};self.unlisted={}
 
     def add_notice(self,path,title,error,status):
         if len(self.notices)>=64:
@@ -167,6 +167,17 @@ class Packages(dict):
             if type(options) is not dict:continue
             known={o['id']:[c['value'] for c in o['choices']] for o in value['feature']['options']}
             for name in [n for n,choice in options.items() if choice not in known.get(n,())]:del options[name]
+
+    def left_out(self,saved):
+        """A plan the player had on in an older version that is not offered any more. It is off now: nothing runs that the
+        list does not show. The menu says so once, and forgets the choice with the next save of its state."""
+        names=[]
+        for identity,path in self.unlisted.items():
+            if identity in self or type(saved.get(identity)) is not dict or saved[identity].get('enabled') is not True:continue
+            try:name=json.loads(source_file(path.parent,path.name,16*1024*1024))['feature']['title']
+            except (OSError,ValueError,TypeError,KeyError):name=identity
+            names.append(_display(name,127))
+        return 'Off now, because it is an example for mod authors and no longer in the list of mods: '+', '.join(names)+'.' if names else ''
 
     def features(self):
         result=[]
@@ -185,7 +196,9 @@ class Packages(dict):
         return result+notices
 
 
-def discover(package_root,profile,descriptor):
+def discover(package_root,profile,descriptor,every=False):
+    """The plans a player can choose: of those the package brings, the ones its title names in player_plans; and all in the
+    player's own profile. Examples and tests stay out of the list. every: a developer wants to see those as well."""
     from pspllr_mods import catalog
     result=Packages();reserved={LANGUAGE,*(f['id'] for f in catalog(descriptor['target'],descriptor)['features'])};members={}
     languages=Path(package_root)/'mods/localization/catalog.json'
@@ -194,7 +207,8 @@ def discover(package_root,profile,descriptor):
         except (OSError,ValueError,TypeError,KeyError,AttributeError) as error:result.add_notice(languages,'Language not available',error,'Original language only')
     # A user's installed copy replaces a bundled example with the same id.
     # Its actual operations/resources, rather than its path, enter identity.
-    for root in (Path(package_root)/'mods/plans',Path(profile)/'mods/plans'):
+    bundled=Path(package_root)/'mods/plans'
+    for root in (bundled,Path(profile)/'mods/plans'):
         try:
             paths=sorted(path for path in root.iterdir() if path.suffix.lower()=='.json')
         except FileNotFoundError:
@@ -203,6 +217,9 @@ def discover(package_root,profile,descriptor):
             result.add_notice(root,'Could not read mod folder',error,'Folder unreadable; mods skipped')
             continue
         for path in paths:
+            if root==bundled and not every and path.stem not in descriptor['player_plans']:
+                result.unlisted[path.stem]=path
+                continue
             try:
                 value=read_package(path,descriptor);identity=value['feature']['id']
                 if identity in reserved or identity.startswith('psp.mod-error.'):raise ValueError('Package uses a built-in feature identity')
@@ -251,9 +268,14 @@ def selected(packages,state,descriptor,destination):
 def emit_recipes(title,generation,cache,descriptor):
     if title is None:return None
     title=Path(title);metadata=tomllib.loads(title.read_text(encoding='utf-8'));relative=metadata.get('build',{}).get('mod_plans')
-    if not relative:return None
+    offered=set(descriptor['player_plans'])
+    if not relative:
+        if offered:raise ValueError('The title offers plans it does not have: '+', '.join(sorted(offered)))
+        return None
     raw=source_file(title.parent,relative,262144);recipes=json.loads(raw)
     if recipes.get('schema')!='pspllr.plan-recipes.v1':raise ValueError('Invalid plan recipe')
+    missing=offered-{recipe['id'] for recipe in recipes['plans']}
+    if missing:raise ValueError('The title offers plans it does not have: '+', '.join(sorted(missing)))
     record=Path(json.loads(Path(generation).read_text(encoding='utf-8'))['input_record'])
     inputs=json.loads(record.read_text(encoding='utf-8'))
     modules={row['name']:(row,record.parent/('module-'+str(i))/'module-linked.bin') for i,row in enumerate(inputs['modules'])}
@@ -279,6 +301,8 @@ def emit_recipes(title,generation,cache,descriptor):
             return struct.pack('<I',(word&0xffff0000)|(bits>>16))
         raise ValueError('Unknown authored replacement encoding')
     for recipe in recipes['plans']:
+        if recipe['id'] not in offered:
+            print('Plan not listed for players:',recipe['id']+'; name it in [launcher] player_plans, or leave it as an example',flush=True)
         feature={k:recipe[k] for k in ('id','title','description')}
         if not token(feature['id']):raise ValueError('Invalid plan id')
         feature.update(enabled_by_default=False,options=[])
