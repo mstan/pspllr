@@ -16,6 +16,7 @@ from xmb_native_leaf import replace_once
 
 HERE = Path(__file__).resolve().parent
 BASE = 0x08804000
+EXTRA = 0x0a004000  # the same program in the memory only a console with 64 MB has: the full code address check decides
 # Own test program: loads, stores, branches with delay slots, and a run long enough for a scalar job.
 WORDS = [0x8c820000, 0xac830004, 0x24420001, 0x24630002, 0x00431021, 0x00621825, 0x24420003, 0x2463fffe, 0x00431026,
          0x10430003, 0x24840004, 0x90a20001, 0xa0a30003, 0x84c20002, 0xa4c30000, 0x88820001, 0x98820002, 0x1000fff0, 0x00000000]
@@ -50,7 +51,8 @@ struct AddressSpace {
     bool me=false; std::vector<u8> bytes=std::vector<u8>(0x10000);
     bool IsMediaEngine() const { return me; }
     bool IsValidAddress(u32 a) const { return MaxSizeAtAddress(a)!=0; }
-    bool IsValid4AlignedAddress(u32 a) const { return !(a&3) && ((a&0x3E000000)==0x08000000 || (!me && (a&0x0F800000)==0x04000000)); }
+    bool IsValid4AlignedAddress(u32 a) const { return !(a&3) && ((a&0x3E000000)==0x08000000 || (!me && (a&0x0F800000)==0x04000000) ||
+        (!me && (a&0x3FFFFFFF)>=0x08000000 && (a&0x3FFFFFFF)<0x08000000+g_MemorySize)); }
     u8 *At(u32 a) { return &bytes[a&0xffff]; }
     u8 *GetPointerUnchecked(u32 a) { return At(a); }
     u32 Read(u32 a,int n) { u32 v=0; for (int i=0;i<n;++i) v|=u32(*At(a+i))<<(8*i); return v; }
@@ -130,10 +132,10 @@ int main() {
 '''
 
 
-def generated(*, title, scalar_jobs):
+def generated(*, title, scalar_jobs, base=BASE):
     """The generator's own text for the test program, through the transforms before the outlining."""
-    module = dict(name='test', address=BASE, size=4 * len(WORDS))
-    target = dict(address=BASE, size=4 * len(WORDS), module='test', module_info=module, words=WORDS)
+    module = dict(name='test', address=base, size=4 * len(WORDS))
+    target = dict(address=base, size=4 * len(WORDS), module='test', module_info=module, words=WORDS)
     data, summary = xmb_aot.render(None, None, None, HERE / 'third_party/allegrex-compiler', limit=1, scope='whole',
         reached_blocks=True, scalar_jobs=scalar_jobs, targets_override=(module, [target]), guest_only=True)
     if summary['unsupported']: raise AssertionError(summary['unsupported'])
@@ -145,11 +147,11 @@ def generated(*, title, scalar_jobs):
 
 
 class OutlineTests(unittest.TestCase):
-    def outcome(self, text):
+    def outcome(self, text, base=BASE):
         compiler = os.environ.get('CXX') or shutil.which('g++')
         if not compiler: self.skipTest('no C++ compiler')
         source = '\n'.join(line for line in text.splitlines() if not line.startswith('#include "'))
-        driver = DRIVER.replace('@@WORDS@@', ','.join(f'{word}u' for word in WORDS)).replace('@@BASE@@', str(BASE))
+        driver = DRIVER.replace('@@WORDS@@', ','.join(f'{word}u' for word in WORDS)).replace('@@BASE@@', str(base))
         with tempfile.TemporaryDirectory() as folder:
             cpp, program = Path(folder) / 'a.cpp', Path(folder) / 'a.exe'
             cpp.write_text(HOST + source + driver, encoding='utf-8')
@@ -157,22 +159,19 @@ class OutlineTests(unittest.TestCase):
             return subprocess.run([str(program)], check=True, capture_output=True, text=True).stdout
 
     def test_every_path_behaves_as_before(self):
-        for title in (True, False):
-            for scalar_jobs in (True, False):
-                with self.subTest(title=title, scalar_jobs=scalar_jobs):
-                    before = generated(title=title, scalar_jobs=scalar_jobs)
-                    after = pspllr_outline.apply(before).decode()
-                    outcome = self.outcome(before.decode())
-                    self.assertEqual(self.outcome(after), outcome)
-                    counts = dict(part.split('=') for part in outcome.split()[1:])
-                    self.assertTrue(all(int(value) > 1000 for value in counts.values()), outcome)
+        for title, scalar_jobs, base in ((True, True, BASE), (True, False, BASE), (False, True, BASE), (False, False, BASE), (True, True, EXTRA)):
+            with self.subTest(title=title, scalar_jobs=scalar_jobs, base=hex(base)):
+                before = generated(title=title, scalar_jobs=scalar_jobs, base=base)
+                after = pspllr_outline.apply(before).decode()
+                outcome = self.outcome(before.decode(), base)
+                self.assertEqual(self.outcome(after, base), outcome)
+                counts = dict(part.split('=') for part in outcome.split()[1:])
+                self.assertTrue(all(int(value) > 1000 for value in counts.values()), outcome)
 
     def test_the_comparison_notices_wrong_moves(self):
         before = generated(title=True, scalar_jobs=True)
         after = pspllr_outline.apply(before).decode()
         outcome = self.outcome(before.decode())
-        # The full code address check has no line here: compiled addresses are main RAM and the entry index keeps
-        # the Media Engine out, so no program reaches it.
         for old, new in ((' && Memory::g_MemorySize >= 0x02000000u', ''),
                          ('!(addr & (alignment-1)) &&\n', 'true &&\n'),
                          ('if (checks) return BeforeChecked(mips,pc,word,result);', ''),
@@ -182,6 +181,12 @@ class OutlineTests(unittest.TestCase):
                          ('cycles+=cycleCache[scalarSpans[i][0]+n];', 'cycles+=1;')):
             with self.subTest(old):
                 self.assertNotEqual(self.outcome(replace_once(after, old, new)), outcome)
+        # The first 32 MB never ask the full code address check. Behind them it refuses with less memory and admits with 64 MB.
+        after = pspllr_outline.apply(generated(title=True, scalar_jobs=True, base=EXTRA)).decode()
+        outcome = self.outcome(after, EXTRA)
+        for new in ('false', '!mainRam4'):
+            with self.subTest('code address check: ' + new):
+                self.assertNotEqual(self.outcome(replace_once(after, '(!mainRam4 && !CodeAddressValid(mips,pc))', new), EXTRA), outcome)
 
     def test_nothing_rare_is_left_in_an_instruction(self):
         for title in (True, False):
