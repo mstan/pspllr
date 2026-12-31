@@ -45,6 +45,19 @@ def game_only_context(prepared):
 
 
 class PatchOrderTests(unittest.TestCase):
+    def test_every_patch_file_is_part_of_the_series(self):
+        self.assertEqual({path.name for path in PATCH_FOLDER.glob('*.patch')}, set(PATCHES))
+
+    def test_the_synthesizer_never_mixes_on_a_host_thread(self):
+        """The donor's default is a second thread wherever the PC has two cores. The setting must come after
+        the caller's own settings are loaded, next to the others the product fixes."""
+        prepared = prepared_patches(PATCH_FOLDER, game=True)
+        lines = [(name, marker, line.strip()) for name in PATCHES for _, marker, line in changes(prepared[name])]
+        set_here = [(name, line) for name, marker, line in lines if marker == '+' and 'bSeparateSASThread' in line]
+        self.assertEqual(set_here, [('0018-synthesizer-in-guest-time.patch', 'g_Config.bSeparateSASThread = false;')])
+        host = [line for name, marker, line in lines if name == PATCHES[0] and marker != '-']
+        self.assertLess(host.index('cmdLineOptions.ApplyToConfig();'), host.index('g_Config.iForceEnableHLE = 0;'))
+
     def test_menu_patches_do_not_lean_on_the_game_services(self):
         self.assertEqual(game_only_context(prepared_patches(PATCH_FOLDER, game=False)), [])
 
@@ -58,7 +71,6 @@ class PatchOrderTests(unittest.TestCase):
         cache = os.environ.get('PSPLLR_SHARED_CACHE')
         source = os.environ.get('PSPLLR_RUNTIME_SOURCE') or (cache and Path(cache) / 'upstream-exports' / RUNTIME_REVISION)
         if not source: self.skipTest('Set PSPLLR_RUNTIME_SOURCE or PSPLLR_SHARED_CACHE')
-        self.assertEqual({path.name for path in PATCH_FOLDER.glob('*.patch')}, set(PATCHES))
         with tempfile.TemporaryDirectory() as folder:
             check_patch_orders(source, PATCH_FOLDER, folder)
 
