@@ -76,7 +76,8 @@ unless the panel's environment asks for a review session.
 
 ## System dialogs
 
-The keyboard, the save-data dialog and the message dialog are the engine's own, for every title.
+The keyboard and the save-data, message, network, sign-in, web page and data install dialogs are the
+engine's own, for every title.
 They share `Core/Dialog/PspllrDialog.*`: fonts, shapes, text, and the parts that lie over a title's
 screen (dimming, heading, button prompts, notices with answers). It draws through a three-call
 canvas with no emulator types; `PspllrDialogGe.*` is that canvas over the GE and loads the packaged
@@ -115,6 +116,17 @@ back, wording differs, a failed save names its reason, and circle and cross both
 load (kept from the donor). Japanese and English wording exists besides French, Spanish, German,
 Italian, Dutch, Portuguese, Russian and Korean, which no native speaker has reviewed. Both Chinese
 languages show English, because the fonts lack simplified Chinese.
+
+### Network, sign-in, web page and data install dialogs
+
+`0023-owned-system-dialogs.patch` replaces what the donor draws in these four;
+`Core/Dialog/PspllrSystem.*` holds their wording and picture. What they do, their buttons, scrolling and
+result codes stay the donor's. No capture of the
+console's own was found: they follow the save and message dialogs. The wording is ours, in the same
+languages and with the same limits.
+
+With them nothing uses the donor's `font_atlas` and `ppge_atlas` any more. They are neither loaded
+nor packaged, and a build removes them from an older package folder.
 
 ### On-screen keyboard
 

@@ -1,0 +1,705 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1291,11 +1291,7 @@ endif()
+ 
+ set(BigFontAssets
+-	assets/font_atlas.zim
+-	assets/font_atlas.meta
+ )
+ 
+ set(NativeAssets
+-	assets/asciifont_atlas.zim
+-	assets/asciifont_atlas.meta
+ 	assets/upload
+ 	assets/lang
+@@ -1313,6 +1309,4 @@ set(NativeAssets
+ 	assets/gamecontrollerdb.txt
+ 	assets/langregion.ini
+-	assets/ppge_atlas.zim
+-	assets/ppge_atlas.meta
+ 	assets/sfx_back.wav
+ 	assets/sfx_confirm.wav
+@@ -1595,5 +1589,4 @@ endif()
+ # installs
+ if(NOT ANDROID)
+-	file(INSTALL ${BigFontAssets} DESTINATION assets)
+ 	file(INSTALL ${NativeAssets} DESTINATION assets)
+ 	file(INSTALL ${UIImages} DESTINATION assets/ui_images)
+@@ -1883,5 +1876,5 @@ endif()
+ add_subdirectory(ext/recomp-mod-core)
+ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp
+-	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
++	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp Core/Dialog/PspllrSystem.cpp)
+ target_link_libraries(Core recomp-mod-core::core)
+ target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp GPU/Common/PspllrFrameReplay.cpp)
+--- a/Core/Dialog/PSPDialog.cpp
++++ b/Core/Dialog/PSPDialog.cpp
+@@ -17,5 +17,4 @@
+ 
+ #include <algorithm>
+-#include "Common/Data/Text/I18n.h"
+ 
+ #include "Common/Serialize/Serializer.h"
+@@ -27,4 +26,5 @@
+ #include "Core/CoreTiming.h"
+ #include "Core/Dialog/PSPDialog.h"
++#include "Core/Dialog/PspllrDialogGe.h"
+ #include "Core/HLE/PopsBoot.h"
+ #include "Core/HLE/sceCtrl.h"
+@@ -39,6 +39,4 @@
+ #define FADE_TIME 0.2
+ 
+-constexpr float FONT_SCALE = 0.55f;
+-
+ const char *UtilityDialogTypeToString(UtilityDialogType type) {
+ 	switch (type) {
+@@ -86,11 +84,7 @@ void PSPDialog::InitCommon() {
+ 
+ void PSPDialog::UpdateCommon() {
+-	okButtonImg = ImageID("I_CIRCLE");
+-	cancelButtonImg = ImageID("I_CROSS");
+ 	okButtonFlag = CTRL_CIRCLE;
+ 	cancelButtonFlag = CTRL_CROSS;
+ 	if (GetCommonParam() && GetCommonParam()->buttonSwap == 1) {
+-		okButtonImg = ImageID("I_CROSS");
+-		cancelButtonImg = ImageID("I_CIRCLE");
+ 		okButtonFlag = CTRL_CROSS;
+ 		cancelButtonFlag = CTRL_CIRCLE;
+@@ -358,52 +352,14 @@ bool PSPDialog::IsButtonHeld(int checkButton, int &framesHeld, int framesHeldThr
+ }
+ 
+-PPGeStyle PSPDialog::FadedStyle(PPGeAlign align, float scale) {
+-	PPGeStyle textStyle;
+-	textStyle.align = align;
+-	textStyle.scale = scale;
+-	textStyle.color = CalcFadedColor(textStyle.color);
+-	textStyle.hasShadow = true;
+-	textStyle.shadowColor = CalcFadedColor(textStyle.shadowColor);
+-	return textStyle;
+-}
+-
+-PPGeImageStyle PSPDialog::FadedImageStyle() {
+-	PPGeImageStyle style;
+-	style.color = CalcFadedColor(style.color);
+-	return style;
+-}
+-
+-void PSPDialog::DisplayButtons(int flags, std::string_view caption) {
+-	bool useCaption = false;
+-	char safeCaption[65] = {0};
+-	if (!caption.empty()) {
+-		useCaption = true;
+-		truncate_cpy(safeCaption, sizeof(safeCaption), caption);
+-	}
+-
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_LEFT, FONT_SCALE);
+-
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-	float x1 = 183.5f, x2 = 261.5f;
+-
+-	const pspUtilityDialogCommon *commonParams = GetCommonParam();
+-	if (!commonParams) {
+-		return;
+-	}
+-
+-	if (commonParams->buttonSwap == 1) {
+-		x1 = 261.5f;
+-		x2 = 183.5f;
+-	}
+-	if (flags & DS_BUTTON_OK) {
+-		std::string_view text = useCaption ? safeCaption : di->T("Enter");
+-		PPGeDrawImage(okButtonImg, x2, 256, 11.5f, 11.5f, textStyle);
+-		PPGeDrawText(text, x2 + 14.5f, 252, textStyle);
+-	}
+-	if (flags & DS_BUTTON_CANCEL) {
+-		std::string_view text = useCaption ? safeCaption : di->T("Back");
+-		PPGeDrawImage(cancelButtonImg, x1, 256, 11.5f, 11.5f, textStyle);
+-		PPGeDrawText(text, x1 + 14.5f, 252, textStyle);
+-	}
++int PSPDialog::DrawSystem(PspllrSystem::View view, int confirmButton) {
++	const pspUtilityDialogCommon *common = GetCommonParam();
++	view.language = PspllrDialog::Shown(view.language >= 0 ? view.language : common ? (int)common->language : GetPSPLanguage());
++	view.crossConfirms = (confirmButton ? confirmButton : okButtonFlag) == CTRL_CROSS;
++	view.fade = fadeValue;
++	view.frame = (u32)(CoreTiming::GetGlobalTimeUs() * 60 / 1000000);
++	view.first = (int)(scrollPos_ / PspllrDialog::kNoticePitch + 0.5f);
++	PspllrDialog::GeCanvas canvas;
++	PspllrSystem::Draw(canvas, PspllrDialog::DialogFonts(), view);
++	return PspllrSystem::LastFirst(PspllrDialog::DialogFonts(), view);
+ }
+ 
+@@ -436,111 +392,8 @@ int PSPDialog::GetCancelButton() {
+ }
+ 
+-void PSPDialog::DisplayMessage2(std::string_view text1, std::string_view text2a, std::string_view text2b, std::string_view text3a, std::string_view text3b, bool hasYesNo, bool hasOK) {
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-
+-	PPGeStyle buttonStyle = FadedStyle(PPGeAlign::BOX_CENTER, FONT_SCALE);
+-	PPGeStyle messageStyle = FadedStyle(PPGeAlign::BOX_HCENTER, FONT_SCALE);
+-	PPGeStyle messageStyleRight = FadedStyle(PPGeAlign::BOX_RIGHT, FONT_SCALE);
+-	PPGeStyle messageStyleLeft = FadedStyle(PPGeAlign::BOX_LEFT, FONT_SCALE);
+-
+-	std::string text2 = std::string(text2a) + "  " + std::string(text2b);
+-	std::string text3 = std::string(text3a) + "  " + std::string(text3b);
+-
+-	// Without the scrollbar, we have 350 total pixels.
+-	float WRAP_WIDTH = 300.0f;
+-	if (UTF8StringNonASCIICount(text1) >= (int)text1.size() / 4) {
+-		WRAP_WIDTH = 336.0f;
+-		if (text1.size() > 12) {
+-			messageStyle.scale = 0.6f;
+-		}
+-	}
+-
+-	float totalHeight1 = 0.0f;
+-	PPGeMeasureText(nullptr, &totalHeight1, text1, FONT_SCALE, PPGE_LINE_WRAP_WORD, WRAP_WIDTH);
+-	float totalHeight2 = 0.0f;
+-	if (text2 != "  ")
+-		PPGeMeasureText(nullptr, &totalHeight2, text2, FONT_SCALE, PPGE_LINE_USE_ELLIPSIS, WRAP_WIDTH);
+-	float totalHeight3 = 0.0f;
+-	if (text3 != "  ")
+-		PPGeMeasureText(nullptr, &totalHeight3, text3, FONT_SCALE, PPGE_LINE_USE_ELLIPSIS, WRAP_WIDTH);
+-	float marginTop = 0.0f;
+-	if (text2 != "  " || text3 != "  ")
+-		marginTop = 11.0f;
+-	float totalHeight = totalHeight1 + totalHeight2 + totalHeight3 + marginTop;
+-	// The PSP normally only shows about 8 lines at a time.
+-	// For improved UX, we intentionally show part of the next line.
+-	float visibleHeight = std::min(totalHeight, 175.0f);
+-	float h2 = visibleHeight / 2.0f;
+-
+-	float centerY = 135.0f;
+-	float sy = centerY - h2 - 15.0f;
+-	float ey = centerY + h2 + 20.0f;
+-	float buttonY = centerY + h2 + 5.0f;
+-
+-	auto drawSelectionBoxAndAdjust = [&](float x) {
+-		// Box has a fixed size.
+-		float w = 15.0f;
+-		float h = 8.0f;
+-		PPGeDrawRect(x - w, buttonY - h, x + w, buttonY + h, CalcFadedColor(0x6DCFCFCF));
+-
+-		centerY -= h + 5.0f;
+-		sy -= h + 5.0f;
+-		ey = buttonY + h * 2.0f + 5.0f;
+-	};
+-
+-	if (hasYesNo) {
+-		if (yesnoChoice == 1) {
+-			drawSelectionBoxAndAdjust(204.0f);
+-		} else {
+-			drawSelectionBoxAndAdjust(273.0f);
+-		}
+-
+-		PPGeDrawText(di->T("Yes"), 203.0f, buttonY - 1.0f, buttonStyle);
+-		PPGeDrawText(di->T("No"), 272.0f, buttonY - 1.0f, buttonStyle);
+-		if (IsButtonPressed(CTRL_LEFT) && yesnoChoice == 0) {
+-			yesnoChoice = 1;
+-		} else if (IsButtonPressed(CTRL_RIGHT) && yesnoChoice == 1) {
+-			yesnoChoice = 0;
+-		}
+-		buttonY += 8.0f + 5.0f;
+-	}
+-
+-	if (hasOK) {
+-		drawSelectionBoxAndAdjust(240.0f);
+-
+-		PPGeDrawText(di->T("OK"), 239.0f, buttonY - 1.0f, buttonStyle);
+-		buttonY += 8.0f + 5.0f;
+-	}
+-
+-	PPGeScissor(0, (int)(centerY - h2 - 2), 480, (int)(centerY + h2 + 2));
+-	PPGeDrawTextWrapped(text1, 240.0f, centerY - h2 - scrollPos_, WRAP_WIDTH, 0, messageStyle);
+-	if (!text2a.empty()) {
+-		if (!text2b.empty())
+-			PPGeDrawTextWrapped(text2a, 240.0f - 5.0f, centerY - h2 - scrollPos_ + totalHeight1 + marginTop, WRAP_WIDTH, 0, messageStyleRight);
+-		else
+-			PPGeDrawTextWrapped(text2a, 240.0f, centerY - h2 - scrollPos_ + totalHeight1 + marginTop, WRAP_WIDTH, 0, messageStyle);
+-	}
+-	if (!text2b.empty())
+-		PPGeDrawTextWrapped(text2b, 240.0f + 5.0f, centerY - h2 - scrollPos_ + totalHeight1 + marginTop, WRAP_WIDTH, 0, messageStyleLeft);
+-	if (!text3a.empty()) {
+-		if (!text3b.empty())
+-			PPGeDrawTextWrapped(text3a, 240.0f - 5.0f, centerY - h2 - scrollPos_ + totalHeight1 + totalHeight2 + marginTop, WRAP_WIDTH, 0, messageStyleRight);
+-		else
+-			PPGeDrawTextWrapped(text3a, 240.0f, centerY - h2 - scrollPos_ + totalHeight1 + totalHeight2 + marginTop, WRAP_WIDTH, 0, messageStyle);
+-	}
+-	if (!text3b.empty())
+-		PPGeDrawTextWrapped(text3b, 240.0f + 5.0f, centerY - h2 - scrollPos_ + totalHeight1 + totalHeight2 + marginTop, WRAP_WIDTH, 0, messageStyleLeft);
+-	PPGeScissorReset();
+-
+-	// Do we need a scrollbar?
+-	if (visibleHeight < totalHeight) {
++void PSPDialog::Scroll(int lastFirst) {
++	const float scrollMax = PspllrDialog::kNoticePitch * lastFirst;
++	if (scrollMax > 0.0f) {
+ 		float scrollSpeed = 5.0f;
+-		float scrollMax = totalHeight - visibleHeight;
+-
+-		float bobHeight = (visibleHeight / totalHeight) * visibleHeight;
+-		float bobOffset = (scrollPos_ / scrollMax) * (visibleHeight - bobHeight);
+-		float bobY1 = centerY - h2 + bobOffset;
+-		PPGeDrawRect(415.0f, bobY1, 420.0f, bobY1 + bobHeight, CalcFadedColor(0xFFCCCCCC));
+-
+ 		auto buttonDown = [this](int btn, int& held) {
+ 			if (IsButtonPressed(btn)) {
+@@ -557,6 +410,3 @@ void PSPDialog::DisplayMessage2(std::string_view text1, std::string_view text2a,
+ 		}
+ 	}
+-
+-	PPGeDrawRect(60.0f, sy, 420.0f, sy + 1.0f, CalcFadedColor(0xFFFFFFFF));
+-	PPGeDrawRect(60.0f, ey, 420.0f, ey + 1.0f, CalcFadedColor(0xFFFFFFFF));
+ }
+--- a/Core/Dialog/PSPDialog.h
++++ b/Core/Dialog/PSPDialog.h
+@@ -25,4 +25,5 @@
+ #include "Core/HLE/sceUtility.h"
+ #include "Core/Util/PPGeDraw.h"
++#include "Core/Dialog/PspllrSystem.h"
+ 
+ class PointerWrap;
+@@ -95,13 +96,13 @@ protected:
+ 	void InitCommon();
+ 	void UpdateCommon();
+-	PPGeStyle FadedStyle(PPGeAlign align, float scale);
+-	PPGeImageStyle FadedImageStyle();
+ 	void UpdateButtons();
+ 	bool IsFadingOut() const;
+ 	bool IsButtonPressed(int checkButton);
+ 	bool IsButtonHeld(int checkButton, int &framesHeld, int framesHeldThreshold = 30, int framesHeldRepeatRate = 10);
+-	// The caption override is assumed to have a size of 64 bytes.
+-	void DisplayButtons(int flags, std::string_view caption = "");
+-	void DisplayMessage2(std::string_view text1, std::string_view text2a = "", std::string_view text2b = "", std::string_view text3a = "", std::string_view text3b = "", bool hasYesNo = false, bool hasOK = false);
++	// Shows one of PSPLLR's own pictures, between PPGeBegin and PPGeEnd, with what every dialog knows
++	// filled in. The answer is how far its text scrolls, for Scroll.
++	int DrawSystem(PspllrSystem::View view, int confirmButton = 0);
++	// Up and down move through a text with more lines than fit.
++	void Scroll(int lastFirst);
+ 	void ChangeStatus(DialogStatus newStatus, int delayUs);
+ 	void UpdatePendingStatus();
+@@ -141,10 +142,7 @@ protected:
+ 	u32 fadeValue = 0;
+ 
+-	ImageID okButtonImg;
+-	ImageID cancelButtonImg;
+ 	int okButtonFlag = 0;
+ 	int cancelButtonFlag = 0;
+ 
+-	// DisplayMessage2 variables
+ 	int yesnoChoice = 0;
+ 	float scrollPos_ = 0.0f;
+--- a/Core/Dialog/PSPGamedataInstallDialog.cpp
++++ b/Core/Dialog/PSPGamedataInstallDialog.cpp
+@@ -28,5 +28,4 @@
+ #include "Core/FileSystems/MetaFileSystem.h"
+ #include "Core/Dialog/PSPGamedataInstallDialog.h"
+-#include "Common/Data/Text/I18n.h"
+ #include "UI/OnScreenDisplay.h"
+ 
+@@ -289,24 +288,12 @@ void PSPGamedataInstallDialog::UpdateProgress() {
+ 
+ void PSPGamedataInstallDialog::RenderProgress(int percentage) {
+-	StartDraw();
+-
+-	float barWidth = 380;
+-	float barX = (480 - barWidth) / 2;
+-	float barWidthDone = barWidth * percentage / 100;
+-	float barH = 10.0;
+-	float barY = 272 / 2 - barH / 2;
+-
+-	PPGeDrawRect(barX - 3, barY - 3, barX + barWidth + 3, barY + barH + 3, 0x30000000);
+-	PPGeDrawRect(barX, barY, barX + barWidth, barY + barH, 0xFF707070);
+-	PPGeDrawRect(barX, barY, barX + barWidthDone, barY + barH, 0xFFE0E0E0);
+-
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-
++	PspllrSystem::View view;
++	view.screen = PspllrSystem::Screen::Installing;
++	view.percent = percentage;
++	view.language = request.common.language;
+ 	fadeValue = 255;
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_HCENTER, 0.6f);
+-
+-	PPGeDrawText(di->T("Installing..."), 480 / 2, barY + barH + 10, textStyle);
+-
+-	EndDraw();
++	PPGeBegin();
++	DrawSystem(view);
++	PPGeEnd();
+ }
+ 
+--- a/Core/Dialog/PSPHtmlViewerDialog.cpp
++++ b/Core/Dialog/PSPHtmlViewerDialog.cpp
+@@ -16,5 +16,4 @@
+ // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
+ 
+-#include "Common/Data/Text/I18n.h"
+ #include "Common/Serialize/Serializer.h"
+ #include "Common/Serialize/SerializeFuncs.h"
+@@ -22,4 +21,5 @@
+ #include "Common/System/System.h"
+ #include "Core/Dialog/PSPHtmlViewerDialog.h"
++#include "Core/Dialog/PspllrDialogGe.h"
+ #include "Core/HLE/ErrorCodes.h"
+ #include "Core/HLE/sceCtrl.h"
+@@ -125,5 +125,4 @@ int PSPHtmlViewerDialog::Update(int animSpeed) {
+ 	}
+ 
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+ 	const bool hasUrl = IsWebUrl(url_);
+ 	const bool canOpen = hasUrl && System_GetPropertyBool(SYSPROP_CAN_LAUNCH_URL);
+@@ -133,21 +132,12 @@ int PSPHtmlViewerDialog::Update(int animSpeed) {
+ 	UpdateFade(animSpeed);
+ 
+-	StartDraw();
+-	PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0xC0C8B2AC));
+-	if (hasUrl) {
+-		DisplayMessage2(std::string(di->T("The game wants to open a web page:")) + "\n\n" + url_);
+-	} else {
+-		DisplayMessage2(di->T("The game wants to open a web page, but gave no address."));
+-	}
++	PPGeBegin();
++	PspllrSystem::View view;
++	view.screen = hasUrl ? PspllrSystem::Screen::WebPage : PspllrSystem::Screen::NoWebPage;
++	view.page = PspllrDialog::FromTitle(url_.c_str(), url_.size());
++	view.opens = canOpen;
++	Scroll(DrawSystem(view));
+ 
+ 	// Fixed buttons, whatever the game's confirm button is: X opens, O backs out.
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.55f);
+-	if (canOpen) {
+-		PPGeDrawImage(ImageID("I_CROSS"), 183.5f, 256, 11.5f, 11.5f, textStyle);
+-		PPGeDrawText(di->T("Open in browser"), 183.5f + 14.5f, 252, textStyle);
+-	}
+-	PPGeDrawImage(ImageID("I_CIRCLE"), 321.5f, 256, 11.5f, 11.5f, textStyle);
+-	PPGeDrawText(di->T("Back"), 321.5f + 14.5f, 252, textStyle);
+-
+ 	bool done = false;
+ 	if (canOpen && IsButtonPressed(CTRL_CROSS)) {
+@@ -164,5 +154,5 @@ int PSPHtmlViewerDialog::Update(int animSpeed) {
+ 	}
+ 
+-	EndDraw();
++	PPGeEnd();
+ 	return 0;
+ }
+--- a/Core/Dialog/PSPNetconfDialog.cpp
++++ b/Core/Dialog/PSPNetconfDialog.cpp
+@@ -18,5 +18,4 @@
+ #include <algorithm>
+ #include "Common/TimeUtil.h"
+-#include "Common/Data/Text/I18n.h"
+ #include "Common/Serialize/Serializer.h"
+ #include "Common/Serialize/SerializeFuncs.h"
+@@ -34,5 +33,5 @@
+ #include "Core/HLE/sceNetApctl.h"
+ #include "Core/Dialog/PSPNetconfDialog.h"
+-#include "Common/Data/Encoding/Utf8.h"
++#include "Core/Dialog/PspllrDialogGe.h"
+ 
+ 
+@@ -44,6 +43,4 @@
+ #define NETCONF_JOIN_ADHOC 5
+ 
+-static const float FONT_SCALE = 0.65f;
+-
+ // Needs testing.
+ const static int NET_INIT_DELAY_US = 200000; 
+@@ -94,21 +91,4 @@ int PSPNetconfDialog::Init(u32 paramAddr) {
+ }
+ 
+-void PSPNetconfDialog::DrawBanner() {
+-	PPGeDrawRect(0, 0, 480, 22, CalcFadedColor(0x65636358));
+-
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_VCENTER, 0.6f);
+-	textStyle.hasShadow = false;
+-
+-	// TODO: Draw a hexagon icon
+-	PPGeDrawImage(10, 5, 11.0f, 10.0f, 1, 10, 1, 10, 10, 10, FadedImageStyle());
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-	PPGeDrawText(di->T("Network Connection"), 31, 10, textStyle);
+-}
+-
+-void PSPNetconfDialog::DrawIndicator() {
+-	// TODO: Draw animated circle as processing indicator
+-	PPGeDrawImage(456, 248, 20.0f, 20.0f, 1, 10, 1, 10, 10, 10, FadedImageStyle());
+-}
+-
+ int PSPNetconfDialog::Update(int animSpeed) {
+ 	if (ReadStatus() != SCE_UTILITY_STATUS_RUNNING) {
+@@ -118,5 +98,4 @@ int PSPNetconfDialog::Update(int animSpeed) {
+ 	UpdateButtons();
+ 	UpdateCommon();
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+ 	u64 now = (u64)(time_now_d() * 1000000.0);
+ 	
+@@ -138,29 +117,16 @@ int PSPNetconfDialog::Update(int animSpeed) {
+ 	}
+ 
++	PspllrSystem::View view;
+ 	// It seems JPCSP doesn't check for NETCONF_STATUS_APNET
+ 	if (request.netAction == NETCONF_CONNECT_APNET || request.netAction == NETCONF_STATUS_APNET || request.netAction == NETCONF_CONNECT_APNET_LAST) {
+ 		UpdateFade(animSpeed);
+-		StartDraw();
++		PPGeBegin();
+ 
+ 		// This disables the notice that we don't support the internet below.
+ 		// Keeping the code in case we need it for something later.
+ 		if (showNoWlanNotice_) {
+-			auto err = GetI18NCategory(I18NCat::ERRORS);
+-			const float WRAP_WIDTH = 254.0f;
+-			const int confirmBtn = GetConfirmButton();
+ 			const int cancelBtn = GetCancelButton();
+-			const ImageID confirmBtnImage = confirmBtn == CTRL_CROSS ? ImageID("I_CROSS") : ImageID("I_CIRCLE");
+-			const ImageID cancelBtnImage = cancelBtn == CTRL_CIRCLE ? ImageID("I_CIRCLE") : ImageID("I_CROSS");
+-
+-			PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_CENTER, 0.5f);
+-			PPGeStyle buttonStyle = FadedStyle(PPGeAlign::BOX_LEFT, 0.5f);
+-
+-			PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0x63636363));
+-			DrawBanner();
+-			PPGeDrawTextWrapped(err->T("WirelessSwitchOffError", "A connection error has occurred.\nThe Wireless switch on the PSP system is off (network is disabled)."), 241, 132, WRAP_WIDTH, 0, textStyle);
+-			// PPGeDrawImage(confirmBtnImage, 185, 240, 20, 20, buttonStyle);
+-			// PPGeDrawText(di->T("OK"), 215, 243, buttonStyle);
+-			PPGeDrawImage(cancelBtnImage, 255, 240, 20, 20, buttonStyle);
+-			PPGeDrawText(di->T("Cancel"), 285, 243, buttonStyle);
++			view.screen = PspllrSystem::Screen::WlanOff;
++			DrawSystem(view, GetConfirmButton());
+ 
+ 			// Since we don't support Infrastructure API yet.. Let the Player read the message first and choose to continue or not (ie. for testing networks API)
+@@ -174,15 +140,9 @@ int PSPNetconfDialog::Update(int animSpeed) {
+ 		} else {
+ 			int state = NetApctl_GetState();
+-			PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0xC0C8B2AC));
+-			DrawBanner();
+-			DrawIndicator();
+-
+-			if (state == PSP_NET_APCTL_STATE_GOT_IP || state == PSP_NET_APCTL_STATE_GETTING_IP) {
+-				DisplayMessage2(di->T("ObtainingIP", "Obtaining IP address.\nPlease wait..."), di->T("ConnectionName", "Connection Name"), netApctlInfo.name, di->T("SSID"), netApctlInfo.ssid);
+-			} else {
+-				// Skipping the Select Connection screen since we only have 1 fake profile
+-				DisplayMessage2(di->T("ConnectingAP", "Connecting to the access point.\nPlease wait..."), di->T("ConnectionName", "Connection Name"), netApctlInfo.name, di->T("SSID"), netApctlInfo.ssid);
+-			}
+-			DisplayButtons(DS_BUTTON_CANCEL, di->T("Cancel"));
++			// Skipping the Select Connection screen since we only have 1 fake profile
++			view.screen = state == PSP_NET_APCTL_STATE_GOT_IP || state == PSP_NET_APCTL_STATE_GETTING_IP ? PspllrSystem::Screen::Addressing : PspllrSystem::Screen::Joining;
++			view.connection = PspllrDialog::FromTitle(netApctlInfo.name, sizeof(netApctlInfo.name));
++			view.ssid = PspllrDialog::FromTitle(netApctlInfo.ssid, sizeof(netApctlInfo.ssid));
++			DrawSystem(view);
+ 
+ 			// The Netconf dialog stays visible until the network reaches the state PSP_NET_APCTL_STATE_GOT_IP,
+@@ -213,5 +173,5 @@ int PSPNetconfDialog::Update(int animSpeed) {
+ 		}
+ 
+-		EndDraw();
++		PPGeEnd();
+ 	}
+ 	else if (request.netAction == NETCONF_CONNECT_ADHOC || request.netAction == NETCONF_CREATE_ADHOC || request.netAction == NETCONF_JOIN_ADHOC) {
+@@ -220,25 +180,16 @@ int PSPNetconfDialog::Update(int animSpeed) {
+ 
+ 		UpdateFade(animSpeed);
+-		StartDraw();
+-		PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0xC0C8B2AC));
+-		DrawBanner();
+-		DrawIndicator();
+-
++		PPGeBegin();
+ 		if (timedout) {
+-			// FIXME: Do we need to show error message?
+-			std::string message(di->T("InternalError", "An internal error has occurred."));
+-			DisplayMessage2(message + StringFromFormat("\n(%08X)", connResult));
+-			DisplayButtons(DS_BUTTON_CANCEL, di->T("Back"));
++			view.screen = PspllrSystem::Screen::NetworkFailed;
++			view.code = connResult;
++			DrawSystem(view);
+ 		}
+ 		else {
+-			std::string channel = std::to_string(g_Config.iWlanAdhocChannel);
+-			if (g_Config.iWlanAdhocChannel == PSP_SYSTEMPARAM_ADHOC_CHANNEL_AUTOMATIC)
+-				channel = "Automatic";
+-
+-			DisplayMessage2(di->T("ConnectingPleaseWait", "Connecting.\nPlease wait..."), std::string(di->T("Channel:")) + std::string(" ") + std::string(di->T(channel)));
+-
++			view.screen = PspllrSystem::Screen::Adhoc;
++			view.channel = g_Config.iWlanAdhocChannel == PSP_SYSTEMPARAM_ADHOC_CHANNEL_AUTOMATIC ? 0 : g_Config.iWlanAdhocChannel;
+ 			// Only Join mode is showing Cancel button on KHBBS and the button will fade out before the dialog is fading out, probably because it's already connected thus can't be canceled anymore
+-			if (request.netAction == NETCONF_JOIN_ADHOC)
+-				DisplayButtons(DS_BUTTON_CANCEL, di->T("Cancel"));
++			view.leave = request.netAction == NETCONF_JOIN_ADHOC;
++			DrawSystem(view);
+ 
+ 			// KHBBS will first enter the arena using NETCONF_CONNECT_ADHOC (auto-create group when not exist yet?), but when the event started the event's creator use NETCONF_CREATE_ADHOC while the joining players use NETCONF_JOIN_ADHOC
+@@ -351,5 +302,5 @@ int PSPNetconfDialog::Update(int animSpeed) {
+ 		}
+ 
+-		EndDraw();
++		PPGeEnd();
+ 	} else if (pendingStatus != SCE_UTILITY_STATUS_FINISHED) {
+ 		// Nothing would ever finish it.
+--- a/Core/Dialog/PSPNetconfDialog.h
++++ b/Core/Dialog/PSPNetconfDialog.h
+@@ -51,7 +51,4 @@ protected:
+ 
+ private:
+-	void DrawBanner();
+-	void DrawIndicator();
+-
+ 	SceUtilityNetconfParam request{};
+ 	u32 requestAddr = 0;
+--- a/Core/Dialog/PSPNpSigninDialog.cpp
++++ b/Core/Dialog/PSPNpSigninDialog.cpp
+@@ -18,5 +18,4 @@
+ #include <algorithm>
+ #include "Common/TimeUtil.h"
+-#include "Common/Data/Text/I18n.h"
+ #include "Common/Serialize/Serializer.h"
+ #include "Common/Serialize/SerializeFuncs.h"
+@@ -71,26 +70,4 @@ int PSPNpSigninDialog::Init(u32 paramAddr) {
+ }
+ 
+-void PSPNpSigninDialog::DrawBanner() {
+-	PPGeDrawRect(0, 0, 480, 22, CalcFadedColor(0x65636358));
+-
+-	PPGeStyle textStyle = FadedStyle(PPGeAlign::BOX_VCENTER, 0.6f);
+-	textStyle.hasShadow = false;
+-
+-	// TODO: Draw a hexagon icon
+-	PPGeDrawImage(10, 5, 11.0f, 10.0f, 1, 10, 1, 10, 10, 10, FadedImageStyle());
+-	auto di = GetI18NCategory(I18NCat::DIALOG);
+-	PPGeDrawText(di->T("Sign In"), 31, 10, textStyle);
+-}
+-
+-void PSPNpSigninDialog::DrawIndicator() {
+-	// TODO: Draw animated circle as processing indicator
+-	PPGeDrawImage(456, 248, 20.0f, 20.0f, 1, 10, 1, 10, 10, 10, FadedImageStyle());
+-}
+-
+-void PSPNpSigninDialog::DrawLogo() {
+-	// TODO: Draw OpenDNAS logo
+-	PPGeDrawImage(416, 22, 64.0f, 64.0f, 1, 10, 1, 10, 64, 64, FadedImageStyle());
+-}
+-
+ int PSPNpSigninDialog::Update(int animSpeed) {
+ 	if (ReadStatus() != SCE_UTILITY_STATUS_RUNNING) {
+@@ -100,21 +77,16 @@ int PSPNpSigninDialog::Update(int animSpeed) {
+ 	UpdateButtons();
+ 	UpdateCommon();
+-	auto err = GetI18NCategory(I18NCat::ERRORS);
+ 	u64 now = (u64)(time_now_d() * 1000000.0);
+ 	
+ 	if (request.npSigninStatus == NP_SIGNIN_STATUS_NONE) {
+-		auto di = GetI18NCategory(I18NCat::DIALOG);
+ 		UpdateFade(animSpeed);
+-		StartDraw();
++		PPGeBegin();
+ 
+-		PPGeDrawRect(0, 0, 480, 272, CalcFadedColor(0xC0C8B2AC));
+-		DrawBanner();
+-		DrawIndicator();
++		PspllrSystem::View view;
+ 
+ 		// TODO: Not sure what should happen here.. may be something like this https://pastebin.com/1eW48zBb ? but we can do test on Open DNAS Server later https://dnas.hashsploit.net/us-gw/
+ 		// DNAS dialog
+ 		if (step >= 2 && now - startTime > NP_RUNNING_DELAY_US) {
+-			DrawLogo();
+-			DisplayMessage2(di->T("PleaseWait", "Please wait..."));
++			view.screen = PspllrSystem::Screen::Waiting;
+ 			step++;
+ 		}
+@@ -122,7 +94,7 @@ int PSPNpSigninDialog::Update(int animSpeed) {
+ 		else {
+ 			// Skipping the Select Connection screen since we only have 1 fake profile
+-			DisplayMessage2(di->T("SigninPleaseWait", "Signing in...\nPlease wait."));
++			view.screen = PspllrSystem::Screen::SigningIn;
+ 		}
+-		DisplayButtons(DS_BUTTON_CANCEL, di->T("Cancel"));
++		DrawSystem(view);
+ 		
+ 		if (step >= 2 && now - startTime > NP_RUNNING_DELAY_US*2) {
+@@ -157,5 +129,5 @@ int PSPNpSigninDialog::Update(int animSpeed) {
+ 		}
+ 
+-		EndDraw();
++		PPGeEnd();
+ 	}
+ 
+--- a/Core/Dialog/PSPNpSigninDialog.h
++++ b/Core/Dialog/PSPNpSigninDialog.h
+@@ -46,8 +46,4 @@ protected:
+ 
+ private:
+-	void DrawBanner();
+-	void DrawIndicator();
+-	void DrawLogo();
+-
+ 	SceUtilityNpSigninParam request = {};
+ 	u32 requestAddr = 0;
+--- a/Core/Util/PPGeDraw.cpp
++++ b/Core/Util/PPGeDraw.cpp
+@@ -239,33 +239,5 @@ void __PPGeSetupListArgs() {
+ 
+ void __PPGeInit() {
+-	// PPGe isn't really important for headless, and LoadZIM takes a long time (well not that long, but unnecessary).
+-	// TODO: Load it lazily.
+-	const bool skipZIM = System_GetPropertyBool(SYSPROP_IS_HEADLESS);
+-
+-	u8 *imageData[12]{};
+-	int width[12]{};
+-	int height[12]{};
+-	int flags = 0;
+-
+-	// TODO: Load the atlas on a thread!
+-
+-	bool loadedZIM = !skipZIM && LoadZIM("ppge_atlas.zim", width, height, &flags, imageData);
+-	if (!skipZIM && !loadedZIM) {
+-		ERROR_LOG(Log::sceGe, "Failed to load ppge_atlas.zim.\n\nPlace it in the directory \"assets\" under your PPSSPP directory.\n\nPPGe stuff will not be drawn.");
+-	}
+-
+-	if (loadedZIM) {
+-		size_t atlas_data_size;
+-		if (!g_ppge_atlas.IsMetadataLoaded()) {
+-			uint8_t *atlas_data = g_VFS.ReadFile("ppge_atlas.meta", &atlas_data_size);
+-			if (atlas_data)
+-				g_ppge_atlas.LoadMeta(atlas_data, atlas_data_size);
+-			delete[] atlas_data;
+-		}
+-	}
+-
+-	u32 atlasSize = height[0] * width[0] / 2;  // it's a 4-bit paletted texture in ram
+-	atlasWidth = width[0];
+-	atlasHeight = height[0];
++	// No atlas: the system dialogs bring their own fonts and shapes (Core/Dialog/PspllrDialog).
+ 	dlPtr = __PPGeDoAlloc(dlSize, false, "PPGe Display List");
+ 	dataPtr = __PPGeDoAlloc(dataSize, false, "PPGe Vertex Data");
+@@ -274,24 +246,4 @@ void __PPGeInit() {
+ 	Memory::Memcpy(palette.ptr, (const void *)paletteData, paletteSize, "PPGe Palette");
+ 
+-	if (loadedZIM) {
+-		const u32_le *imagePtr = (u32_le *)imageData[0];
+-		_dbg_assert_(!g_atlasImageData);
+-		g_atlasImageData = new u8[atlasSize];
+-		g_ppgeAtlasFakeSize = atlasSize;
+-
+-		// Palettize to 4-bit, the easy way.
+-		for (int i = 0; i < width[0] * height[0] / 2; i++) {
+-			// Each pixel is 16 bits, so this loads two pixels.
+-			const u32 c = imagePtr[i];
+-			// It's white anyway, so we only look at one channel of each pixel.
+-			const int a1 = (c & 0x0000000F) >> 0;
+-			const int a2 = (c & 0x000F0000) >> 16;
+-			const u8 cval = (a2 << 4) | a1;
+-			g_atlasImageData[i] = cval;
+-		}
+-
+-		free(imageData[0]);
+-	}
+-
+ 	// We can't create it here, because Android needs it on the right thread.
+ 	// Avoid creating ever on headless just to be safe.
+@@ -300,5 +252,5 @@ void __PPGeInit() {
+ 	textDrawerImages.clear();
+ 
+-	INFO_LOG(Log::sceGe, "PPGe drawing library initialized. DL: %08x Data: %08x Atlas (%i) Args: %08x", dlPtr, dataPtr, atlasSize, listArgs.ptr);
++	INFO_LOG(Log::sceGe, "PPGe drawing library initialized. DL: %08x Data: %08x Args: %08x", dlPtr, dataPtr, listArgs.ptr);
+ }
+ 
