@@ -28,8 +28,8 @@ struct PresentationSelection {
     int internalResolution = 1, supersampling = 1;
     bool widescreen = false;
     Aspect aspect = Aspect::Adaptive;
-    // Pictures shown between the title's own: 0 none, 60 a second, or as many as the display can.
-    static constexpr int DisplayRate = -1;
+    // Pictures shown between the title's own: 0 none, up to so many a second, or as many as the display can.
+    static constexpr int DisplayRate = -1, HighestRate = 360;
     int frameInterpolation = 0;
 };
 struct Selection : PresentationSelection {
@@ -284,9 +284,10 @@ inline bool Parse(std::string input, Selection &out) {
         if (key=="frame_interpolation") {
             if (v.getTag()!=JSON_STRING) return false;
             const std::string text=v.toString();
-            if (text=="60") candidate.frameInterpolation=60;
-            else if (text=="display") candidate.frameInterpolation=PresentationSelection::DisplayRate;
-            else return false;
+            // Any whole rate, not only those a menu offers.
+            if (text=="display") candidate.frameInterpolation=PresentationSelection::DisplayRate;
+            else if (text.empty() || text.size()>3 || text[0]=='0' || text.find_first_not_of("0123456789")!=std::string::npos) return false;
+            else if ((candidate.frameInterpolation=std::stoi(text))>PresentationSelection::HighestRate) return false;
         } else if (key=="schema" || key=="target" || key=="aspect") {
             if (v.getTag()!=JSON_STRING) return false;
             const std::string text=v.toString();

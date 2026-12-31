@@ -4,10 +4,10 @@
  target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp Core/Dialog/PspllrDialogGe.cpp Core/Dialog/PspllrOskDraw.cpp
  	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
  target_link_libraries(Core recomp-mod-core::core)
-+target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp)
++target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp GPU/Common/PspllrFrameReplay.cpp)
 --- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
 +++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
-@@ -262,6 +262,41 @@
+@@ -262,6 +262,100 @@
          j.pop();
      });
  }
@@ -34,14 +34,73 @@
 +        j.pushArray("reasons");
 +        for (int i = 0; i < PspllrFrameMotion::ReasonCount; ++i) j.writeString(PspllrFrameMotion::Reasons[i]);
 +        j.pop();
-+        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,lateNs");
++        j.pushArray("obstacles");  // Why one was not drawn again but worked out from finished pictures.
++        for (const char *obstacle : PspllrFrameMotion::obstacles) j.writeString(obstacle);
++        j.pop();
++        j.writeString("columns", "vblank,dueUs,spareUs,fields,reason,planned,shown,scenes,split,makeNs,drawn,obstacle,draws,paired,jumped,matchNs,lateNs,titleLateNs,step,differ,wanted,delay,need,slid");
 +        j.pushArray("rows");
 +        for (u64 n = first; n <= ring.count && n < first + count; ++n) {
 +            const auto &r = ring.rows[(n - 1) % ring.rows.size()];
 +            j.pushArray(); j.writeUint(r.vblank); j.writeFloat(r.due * 1e6); j.writeFloat(r.due > 0 ? (r.due - r.now) * 1e6 : 0.0);
-+            for (u32 v : {(u32)r.fields, (u32)r.reason, (u32)r.planned, (u32)r.shown, (u32)r.scenes, (u32)r.split, r.makeNs}) j.writeUint(v);
-+            j.writeInt(r.lateNs);
++            for (u32 v : {(u32)r.fields, (u32)r.reason, (u32)r.planned, (u32)r.shown, (u32)r.scenes, (u32)r.split, r.makeNs, (u32)r.drawn, (u32)r.obstacle, r.draws, r.paired, r.jumped, r.matchNs}) j.writeUint(v);
++            j.writeInt(r.lateNs); j.writeInt(r.titleLateNs); j.writeFloat(r.step); j.writeInt(r.differ); j.writeUint(r.wanted); j.writeUint(r.delay); j.writeUint(r.need); j.writeUint(r.slid);
 +            j.pop();
++        }
++        j.pop();
++    });
++}
++// Developer builds: what making and showing pictures left changed of the title's state, and a fingerprint of that state
++// at the end of every turn of the title's, also without the feature.
++static void PspllrMotionState(DebuggerRequest &req) {
++    u32 after = 0, count = 1024;
++    if (!req.ParamU32("after", &after, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("count", &count, false, DebuggerParamType::OPTIONAL)) return;
++    if (count < 1 || count > 4096) return req.Fail("count must be 1..4096");
++    Core_RunOnCPUThread([&] {
++        using namespace PspllrFrameMotion;
++        auto &j = req.Respond();
++        j.writeBool("watching", watching);
++        j.pushArray("fields"); for (const char *name : StateFields) j.writeString(name); j.pop();
++        j.pushArray("places"); for (const char *name : Places) j.writeString(name); j.pop();
++        j.pushArray("looked"); for (u64 n : leaks.looked) j.writeFloat((double)n); j.pop();
++        j.pushArray("differed"); for (u64 n : leaks.differed) j.writeFloat((double)n); j.pop();
++        j.pushArray("byField"); for (u64 n : leaks.byField) j.writeFloat((double)n); j.pop();
++        j.writeFloat("leaks", (double)leaks.count);
++        j.writeString("leakColumns", "vblank,place,first,fields");
++        j.pushArray("last");
++        for (u64 n = leaks.count > 256 ? leaks.count - 256 : 0; n < leaks.count; ++n) {
++            const auto &r = leaks.rows[n % leaks.rows.size()];
++            j.pushArray(); j.writeUint(r.vblank); j.writeUint(r.place); j.writeUint(r.first); j.writeUint(r.fields); j.pop();
++        }
++        j.pop();
++        const u64 oldest = turnCount > turns.size() ? turnCount - turns.size() + 1 : 1;
++        const u64 first = std::max<u64>(oldest, (u64)after + 1);
++        j.writeFloat("turns", (double)turnCount); j.writeFloat("first", (double)first);
++        j.pushArray("rows");
++        for (u64 n = first; n <= turnCount && n < first + count; ++n) {
++            const auto &r = turns[(n - 1) % turns.size()];
++            j.pushArray(); j.writeUint(r.vblank); for (u32 v : r.state) j.writeUint(v); j.pop();
++        }
++        j.pop();
++    });
++}
++// Every picture that was shown, the title's own (phase 1) and the ones between, from a ring that is always kept.
++static void PspllrMotionShows(DebuggerRequest &req) {
++    u32 after = 0, count = 4096;
++    if (!req.ParamU32("after", &after, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("count", &count, false, DebuggerParamType::OPTIONAL)) return;
++    if (count < 1 || count > 4096) return req.Fail("count must be 1..4096");
++    Core_RunOnCPUThread([&] {
++        const auto &shows = PspllrFrameMotion::shows;
++        const u64 oldest = shows.count > shows.rows.size() ? shows.count - shows.rows.size() + 1 : 1;
++        const u64 first = std::max<u64>(oldest, (u64)after + 1);
++        auto &j = req.Respond();
++        j.writeFloat("pictures", (double)shows.count); j.writeFloat("first", (double)first);
++        j.writeString("columns", "vblank,phase,atUs,wantedUs");
++        j.pushArray("rows");
++        for (u64 n = first; n <= shows.count && n < first + count; ++n) {
++            const auto &r = shows.rows[(n - 1) % shows.rows.size()];
++            j.pushArray(); j.writeUint(r.vblank); j.writeFloat(r.phase); j.writeFloat(r.at * 1e6); j.writeFloat(r.wanted * 1e6); j.pop();
 +        }
 +        j.pop();
 +    });
@@ -49,25 +108,100 @@
  static void PspllrCpuPolicyRead(DebuggerRequest &req) {
      Core_RunOnCPUThread([&] {
          auto &j=req.Respond();
-@@ -356,6 +391,7 @@
+@@ -356,6 +450,9 @@
  	map["native.xmb.profile.start"] = &NativeXmbProfileStart;
  	map["pspllr.cpu.policy"] = &PspllrCpuPolicyRead;
  	map["pspllr.frame.times"] = &PspllrFrameTimes;
 +	map["pspllr.motion.pictures"] = &PspllrMotionPictures;
++	map["pspllr.motion.shows"] = &PspllrMotionShows;
++	map["pspllr.motion.state"] = &PspllrMotionState;
  	map["native.xmb.profile.read"] = &NativeXmbProfileRead;
  	map["cpu.getAllRegs"] = &WebSocketCPUGetAllRegs;
  	map["cpu.getReg"] = &WebSocketCPUGetReg;
 --- a/Core/FrameTiming.h
 +++ b/Core/FrameTiming.h
-@@ -12,6 +12,8 @@
+@@ -12,6 +12,9 @@
  public:
  	void DeferWaitUntil(double until, double *curTimePtr);
  	void PostSubmit();
-+	// When the picture being finished is to be shown, 0 if at once.
-+	double Due() const { return waitUntil_; }
++	// When the picture being finished is to be shown, also when that has passed. 0 without a frame limit.
++	void SetDue(double due) { due_ = due; }
++	double Due() const { return due_; }
  	void ComputePresentMode(Draw::DrawContext *draw, bool fastForward);
  
  	bool FastForwardNeedsSkipFlip() const {
+@@ -28,6 +31,7 @@
+ 
+ 	double waitUntil_;
+ 	double *curTimePtr_;
++	double due_ = 0.0;
+ };
+ 
+ extern FrameTiming g_frameTiming;
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -460,6 +460,7 @@
+ static void DoFrameTiming(bool throttle, bool *skipFrame, float scaledTimestep, bool endOfFrame) {
+ 	PROFILE_THIS_SCOPE("timing");
+ 	*skipFrame = false;
++	g_frameTiming.SetDue(0.0);
+ 
+ 	const bool autoFrameSkip = UseAutoFrameSkip();
+ 
+@@ -519,6 +520,8 @@
+ 		}
+ 	}
+ 
++	if (throttle)
++		g_frameTiming.SetDue(nextFrameTime);
+ 	lastFrameTime = nextFrameTime;
+ 	wasPaused = false;
+ }
+--- a/Core/MIPS/MIPSTables.cpp
++++ b/Core/MIPS/MIPSTables.cpp
+@@ -1355,6 +1355,8 @@
+ }
+ #undef _RS
+ 
++namespace PspllrFrameMotion { extern bool stepping, stepped; extern u64 stepUntil; }
++
+ int MIPSInterpret_RunUntil(MIPSState *mips, u64 globalTicks) {
+ 	NativeXmbProfile::InterpreterScope profileScope(mips);
+ 	while (coreState == CORE_RUNNING_CPU) {
+@@ -1367,8 +1369,24 @@
+ 		ApplyHostRoundingMode(mips);
+ 
+ 		uint64_t ticksLeft = globalTicks - CoreTiming::GetTicks(mips);
++		if (PspllrFrameMotion::stepping && (s64)ticksLeft < 0 && CoreTiming::GetTicks(mips) <= PspllrFrameMotion::stepUntil && coreState == CORE_RUNNING_CPU) {
++			// The events took the rest of this step.
++			PspllrFrameMotion::stepped = true;
++			RestoreHostRoundingMode();
++			return 1;
++		}
+ 		if (g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints() || ticksLeft <= mips->downcount) {
+-			RunUntilDowncountZeroWithChecks(mips, globalTicks);
++			// From the last event before the end of the whole on, the title is looked at after every block, with steps as
++			// without them. The fast loop looks less often and could take it past where it stops otherwise.
++			const bool last = PspllrFrameMotion::stepUntil - CoreTiming::GetTicks(mips) <= (u64)mips->downcount;
++			if (PspllrFrameMotion::stepping && !last && !(g_breakpoints.HasBreakPoints() || g_breakpoints.HasMemChecks() || g_breakpoints.HasRegBreakpoints())) {
++				// Many small steps for the host's sake: a short slice at full speed.
++				CoreTiming::slicelength -= mips->downcount - (int)ticksLeft;
++				mips->downcount = (int)ticksLeft;
++				RunUntilDowncountZeroFast(mips);
++			} else {
++				RunUntilDowncountZeroWithChecks(mips, globalTicks);
++			}
+ 		} else {
+ 			RunUntilDowncountZeroFast(mips);
+ 		}
+@@ -1377,6 +1395,7 @@
+ 
+ 		if (CoreTiming::GetTicks(mips) > globalTicks) {
+ 			// DEBUG_LOG(Log::CPU, "Hit the max ticks, bailing 1 : %llu, %llu", globalTicks, CoreTiming::GetTicks(mips));
++			PspllrFrameMotion::stepped = PspllrFrameMotion::stepping && coreState == CORE_RUNNING_CPU && CoreTiming::GetTicks(mips) <= PspllrFrameMotion::stepUntil;
+ 			return 1;
+ 		}
+ 	}
 --- a/GPU/Common/DrawEngineCommon.cpp
 +++ b/GPU/Common/DrawEngineCommon.cpp
 @@ -38,6 +38,7 @@
@@ -78,7 +212,23 @@
  #include "GPU/Common/SoftwareTransformCommon.h"
  #include "GPU/ge_constants.h"
  #include "GPU/GPUState.h"
-@@ -1098,6 +1099,62 @@
+@@ -993,6 +994,7 @@
+ 		// Record a new draw, and a new index gen.
+ 		DeferredVerts &dv = drawVerts_[numDrawVerts];
+ 		numDrawVerts_ = numDrawVerts + 1;  // Increment the uncached variable
++		PspllrSlides::Take(numDrawVerts);
+ 		dv.verts = verts;
+ 		dv.vertexCount = vertexCount;
+ 		dv.uvScale = LoadUVScaleOffset(gstate);
+@@ -1051,6 +1053,7 @@
+             PspllrTitleHooks::Decoded(dec, startPos, count, decodedPos, stride);
+ #endif
+ 		}
++		PspllrSlides::Decoded(i, numDecodedVerts, count);
+ 		numDecodedVerts += count;
+ 	}
+ 	numDecodedVerts_ = numDecodedVerts;
+@@ -1098,6 +1101,73 @@
  	}
  }
  
@@ -98,6 +248,8 @@
 +	const float right = (float)std::min(480, gstate.getScissorX2() + 1), bottom = (float)std::min(272, gstate.getScissorY2() + 1);
 +	VertexReader reader(decoded_, dec_->GetDecVtxFmt(), dec_->VertexType());
 +	double area = 0;
++	bool one = true, seen = false;  // All in one color.
++	u32 color = gstate.getMaterialAmbientRGBA();
 +	for (int i = first; i < numDrawInds_; i++) {
 +		const DeferredInds &di = drawInds_[i];
 +		const int offset = drawVertexOffsets_[di.vertDecodeIndex] + di.offset;
@@ -112,6 +264,12 @@
 +			float pos[3];
 +			reader.Goto(vertex);
 +			reader.ReadPosThrough(pos);
++			if (reader.hasColor0()) {
++				const u32 rgba = reader.ReadColor0_8888();
++				one = one && (!seen || rgba == color);
++				seen = true;
++				color = rgba;
++			}
 +			x = std::clamp(pos[0], left, std::max(left, right));
 +			y = std::clamp(pos[1], top, std::max(top, bottom));
 +		};
@@ -135,13 +293,16 @@
 +	if (clears && !batch.clears) return;
 +	batch.opaque = !gstate.isAlphaBlendEnabled();
 +	if (!clears && gstate.isTextureMapEnabled()) batch.texture = gstate.getTextureAddress(0);
++	else if (batch.covers && !batch.opaque && one) {
++		batch.Flat(color, gstate.getBlendEq(), gstate.getBlendFuncA(), gstate.getBlendFuncB(), gstate.getFixA(), gstate.getFixB());
++	}
 +	PspllrFrameMotion::Notice(batch);
 +}
 +
  int DrawEngineCommon::DecodeInds() {
  	// Note that this should be able to continue a partial decode - we don't necessarily start from zero here (although we do most of the time).
  
-@@ -1105,6 +1162,9 @@
+@@ -1105,6 +1175,9 @@
  	if (PspllrWideScene::Active && PspllrMods::Get().widescreen) {
  		PspllrNoticeWideScene(i);
  	}
@@ -151,9 +312,67 @@
  	for (; i < numDrawInds_; i++) {
  		const DeferredInds &di = drawInds_[i];
  
+@@ -1133,6 +1206,7 @@
+ }
+ 
+ bool DrawEngineCommon::CanUseHardwareTransform(int prim) const {
++	if (PspllrFrameMotion::owed) PspllrFrameMotion::Lend();  // Every flush asks this first.
+ 	if (!useHWTransform_)
+ 		return false;
+ 	return !gstate.isModeThrough() && prim != GE_PRIM_RECTANGLES && prim > GE_PRIM_LINE_STRIP;
 --- a/GPU/Common/DrawEngineCommon.h
 +++ b/GPU/Common/DrawEngineCommon.h
-@@ -175,6 +175,7 @@
+@@ -29,8 +29,11 @@
+ #include "GPU/GPUDefinitions.h"
+ #include "GPU/Common/GPUStateUtils.h"
+ #include "GPU/Common/IndexGenerator.h"
++#include "GPU/Common/PspllrSlides.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
+ 
++namespace PspllrFrameMotion { extern u64 lent; void TakeBack(); }
++
+ class VertexDecoder;
+ struct DepthDraw;
+ class DepthRasterWorker;
+@@ -70,6 +73,7 @@
+ };
+ 
+ class DrawEngineCommon {
++	friend struct PspllrFrameState;
+ public:
+ 	DrawEngineCommon(const DrawEngineCommon &) = delete;
+ 	DrawEngineCommon &operator=(const DrawEngineCommon &) = delete;
+@@ -168,6 +172,29 @@
+ 	void WaitForSubmittedDepth();
+ 	// Waits if depth rasterization in progress may write to these bytes.
+ 	void WaitForDepthWrites(u32 addr, u32 size);
++	bool PspllrPending() const { return numDrawInds_ > 0; }  // Draws that are not with the renderer yet.
++	// Takes them out of the way of a flush. They stay where they are, so nothing may be drawn through here until
++	// they are put back.
++	struct PspllrAside { int verts = 0, inds = 0; };
++	PspllrAside PspllrSetAside() {
++		const PspllrAside aside{numDrawVerts_, numDrawInds_};
++		numDrawVerts_ = numDrawInds_ = 0;
++		return aside;
++	}
++	void PspllrPutBack(const PspllrAside &aside) {
++		AssertEmpty();
++		numDrawVerts_ = aside.verts;
++		numDrawInds_ = aside.inds;
++	}
++
++	// What stays from the last draw for the next one. A decoder that was let go of meanwhile is not taken back.
++	struct PspllrLast { const VertexDecoder *dec; u32 type; GEPrimitiveType prim; bool equalDepth, exactDepth; };
++	PspllrLast PspllrKeepLast() const { return {dec_, lastVType_, prevPrim_, everUsedEqualDepth_, everUsedExactEqualDepth_}; }
++	void PspllrRestoreLast(const PspllrLast &last) {
++		if (lastVType_ != (u32)-1) { dec_ = last.dec; lastVType_ = last.type; }
++		prevPrim_ = last.prim;
++		everUsedEqualDepth_ = last.equalDepth; everUsedExactEqualDepth_ = last.exactDepth;
++	}
+ 
+ protected:
+ 	bool CheckClipFlags(bool useHwTransform) const;
+@@ -175,6 +202,7 @@
  	void DecodeVerts(const VertexDecoder *dec, u8 *dest);
  	int DecodeInds();
  	void PspllrNoticeWideScene(int first);
@@ -161,6 +380,23 @@
  
  	// How many vertices software transform turns a prim into, for the prims it expands to quads.
  	static int ExpandedVertexCount(GEPrimitiveType prim, int vertexCount) {
+@@ -189,7 +217,7 @@
+ 
+ 	// Whether an indexed draw can share the previous draw's vertex decode, by widening its index range.
+ 	bool CanExtendDecode(const void *verts, const void *inds, const VertexDecoder *dec) const {
+-		return inds && numDrawVerts_ > decodeVertsCounter_ && drawVerts_[numDrawVerts_ - 1].verts == verts && !dec->skinInDecode;
++		return inds && numDrawVerts_ > decodeVertsCounter_ && drawVerts_[numDrawVerts_ - 1].verts == verts && !dec->skinInDecode && PspllrSlides::Shares(numDrawVerts_ - 1);
+ 	}
+ 
+ 	int ComputeNumVertsToDecode() const;
+@@ -232,6 +260,7 @@
+ 	}
+ 
+ 	inline void ResetAfterDrawInline() {
++		if (PspllrFrameMotion::lent) PspllrFrameMotion::TakeBack();
+ 		gpuStats.perFrame.numFlushes++;
+ 		gpuStats.perFrame.numDrawCalls += numDrawInds_;
+ 		gpuStats.perFrame.numVertexDecodes += numDrawVerts_;
 --- a/GPU/Common/FramebufferManagerCommon.cpp
 +++ b/GPU/Common/FramebufferManagerCommon.cpp
 @@ -36,6 +36,7 @@
@@ -171,27 +407,416 @@
  #include "GPU/Common/TextureCacheCommon.h"
  #include "GPU/Common/ReinterpretFramebuffer.h"
  #include "GPU/GPUCommon.h"
-@@ -1948,7 +1949,16 @@
- 		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
- 		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
- 		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
--		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
-+		Draw::Framebuffer *source = vfb->fbo;
-+		if (const auto between = PspllrFrameMotion::Shown(vfb); between.image) {
-+			// Holds the visible part only.
-+			source = between.image;
-+			actualWidth = between.width;
-+			actualHeight = between.height;
-+			u0 = v0 = 0.0f;
-+			u1 = v1 = 1.0f;
-+		}
-+		presentation_->SourceFramebuffer(source, actualWidth, actualHeight);
- 		presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, u0, v0, u1, v1);
- 	}
+@@ -1846,9 +1847,64 @@
+ 	return vfb;
  }
+ 
++void FramebufferManagerCommon::PspllrNoteDisplayed(VirtualFramebuffer *vfb) {
++	vfb->usageFlags |= FB_USAGE_DISPLAYED_FRAMEBUFFER;
++	vfb->last_frame_displayed = gpuStats.totals.numFlips;
++	vfb->dirtyAfterDisplay = false;
++	vfb->reallyDirtyAfterDisplay = false;
++
++	if (prevDisplayFramebuf_ != displayFramebuf_) {
++		prevPrevDisplayFramebuf_ = prevDisplayFramebuf_;
++	}
++	if (displayFramebuf_ != vfb) {
++		prevDisplayFramebuf_ = displayFramebuf_;
++	}
++	displayFramebuf_ = vfb;
++}
++
++void FramebufferManagerCommon::PspllrTurnEnd(bool reallyDirty) {
++	DownloadFramebufferOnSwitch(currentRenderVfb_);
++	if (displayFramebufPtr_) {
++		prevDisplayFramebufPtr_ = reallyDirty ? displayFramebufPtr_ : prevDisplayFramebufPtr_;
++		u32 x, y;
++		if (VirtualFramebuffer *vfb = FindDisplayVFB(prevDisplayFramebufPtr_, &x, &y)) PspllrNoteDisplayed(vfb);
++	}
++	DecimateFBOs();
++}
++
++FramebufferManagerCommon::PspllrNotes FramebufferManagerCommon::PspllrKeepNotes() const {
++	PspllrNotes notes{{}, prevDisplayFramebufPtr_, displayFramebuf_, prevDisplayFramebuf_, prevPrevDisplayFramebuf_};
++	for (VirtualFramebuffer *v : vfbs_) notes.images.push_back({v, *v});
++	return notes;
++}
++
++void FramebufferManagerCommon::PspllrRestoreNotes(const PspllrNotes &notes) {
++	const auto there = [&](VirtualFramebuffer *v) { return !v || std::find(vfbs_.begin(), vfbs_.end(), v) != vfbs_.end(); };
++	for (const auto &[v, kept] : notes.images)
++		if (there(v) && v->fbo == kept.fbo && v->renderWidth == kept.renderWidth && v->renderHeight == kept.renderHeight) *v = kept;
++	prevDisplayFramebufPtr_ = notes.address;
++	if (!there(notes.now) || !there(notes.before) || !there(notes.beforeThat)) return;
++	displayFramebuf_ = notes.now;
++	prevDisplayFramebuf_ = notes.before;
++	prevPrevDisplayFramebuf_ = notes.beforeThat;
++}
++
+ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutConfig &config, bool reallyDirty) {
+     pspllrPreparedSceneAspect_ = 480.0 / 272.0;
+     auto imageConfig = PspllrImageLayout(config, pspllrPreparedSceneAspect_);
++	if (const auto held = PspllrFrameMotion::Shown(); held.image) {
++		// Laid out as it was made. The title may be drawing its next picture into the image this one came from.
++		pspllrPreparedSceneAspect_ = held.aspect;
++		imageConfig = PspllrImageLayout(config, pspllrPreparedSceneAspect_);
++		PspllrObserveImageLayout(imageConfig, reallyDirty);
++		textureCache_->ForgetLastTexture();
++		OutputFlags flags = imageConfig.iDisplayFilter == SCALE_LINEAR ? OutputFlags::LINEAR : OutputFlags::NEAREST;
++		if (needBackBufferYSwap_) flags |= OutputFlags::BACKBUFFER_FLIPPED;
++		presentation_->UpdateUniforms(false);
++		presentation_->SourceFramebuffer(held.image, held.width, held.height);
++		presentation_->RunPostshaderPasses(imageConfig, flags, imageConfig.iInternalScreenRotation, 0.0f, 0.0f, held.right, held.bottom);
++		return;
++	}
+ 	DownloadFramebufferOnSwitch(currentRenderVfb_);
+ 
+ 	if (displayFramebufPtr_ == 0) {
+@@ -1895,18 +1951,7 @@
+ 		return;
+ 	}
+ 
+-	vfb->usageFlags |= FB_USAGE_DISPLAYED_FRAMEBUFFER;
+-	vfb->last_frame_displayed = gpuStats.totals.numFlips;
+-	vfb->dirtyAfterDisplay = false;
+-	vfb->reallyDirtyAfterDisplay = false;
+-
+-	if (prevDisplayFramebuf_ != displayFramebuf_) {
+-		prevPrevDisplayFramebuf_ = prevDisplayFramebuf_;
+-	}
+-	if (displayFramebuf_ != vfb) {
+-		prevDisplayFramebuf_ = displayFramebuf_;
+-	}
+-	displayFramebuf_ = vfb;
++	PspllrNoteDisplayed(vfb);
+ 
+ 	if (vfb->fbo) {
+ 		_dbg_assert_(useBufferedRendering_);
+@@ -2774,6 +2819,7 @@
+ }
+ 
+ void FramebufferManagerCommon::ApplyClearToMemory(int x1, int y1, int x2, int y2, u32 clearColor) {
++	if (PspllrFrameMotion::replaying) return;  // The title did it.
+ 	if (currentRenderVfb_) {
+ 		if ((currentRenderVfb_->usageFlags & FB_USAGE_DOWNLOAD_CLEAR) != 0) {
+ 			// Already zeroed in memory.
+@@ -3674,7 +3720,7 @@
+ }
+ 
+ void FramebufferManagerCommon::ReadFramebufferToMemory(VirtualFramebuffer *vfb, int x, int y, int w, int h, RasterChannel channel, Draw::ReadbackMode mode) {
+-	if (!vfb || !vfb->fbo) {
++	if (!vfb || !vfb->fbo || PspllrFrameMotion::replaying || PspllrFrameMotion::aside) {
+ 		return;
+ 	}
+ 
+--- a/GPU/Common/FramebufferManagerCommon.h
++++ b/GPU/Common/FramebufferManagerCommon.h
+@@ -320,6 +320,7 @@
+ struct DisplayLayoutConfig;
+ 
+ class FramebufferManagerCommon {
++	friend struct PspllrFrameState;
+ public:
+ 	FramebufferManagerCommon(const FramebufferManagerCommon &) = delete;
+ 	FramebufferManagerCommon &operator=(const FramebufferManagerCommon &) = delete;
+@@ -341,6 +342,24 @@
+ 
+ 	void Init(int msaaLevel);
+ 	virtual void BeginFrame(const DisplayLayoutConfig &config);
++	// After drawing of the host's own the title goes on in the image it was drawing into. False when that is gone.
++	bool PspllrResume(VirtualFramebuffer *image, const char *tag) {
++		const bool there = !image || (std::find(vfbs_.begin(), vfbs_.end(), image) != vfbs_.end() && image->fbo);
++		currentRenderVfb_ = there ? image : nullptr;
++		if (currentRenderVfb_) RebindFramebuffer(tag);
++		return there;
++	}
++	// What is noted when a picture is shown and a new host frame begins. At the end of a turn of the title's that shows
++	// nothing the feature notes it all the same, and what is shown at another time leaves no note.
++	void PspllrTurnEnd(bool reallyDirty);
++	struct PspllrNotes {
++		std::vector<std::pair<VirtualFramebuffer *, VirtualFramebuffer>> images;
++		u32 address;
++		VirtualFramebuffer *now, *before, *beforeThat;
++	};
++	PspllrNotes PspllrKeepNotes() const;
++	void PspllrRestoreNotes(const PspllrNotes &notes);
++	void PspllrNoteDisplayed(VirtualFramebuffer *vfb);
+ 	void SetDisplayFramebuffer(u32 framebuf, u32 stride, GEBufferFormat format);
+ 	void DestroyFramebuf(VirtualFramebuffer *v);
+ 
+--- a/GPU/Common/TextureCacheCommon.cpp
++++ b/GPU/Common/TextureCacheCommon.cpp
+@@ -41,6 +41,7 @@
+ #include "GPU/Common/TextureCacheCommon.h"
+ #include "GPU/Common/TextureDecoder.h"
+ #include "GPU/Common/GPUStateUtils.h"
++#include "GPU/Common/PspllrFrameMotion.h"
+ #include "GPU/ge_constants.h"
+ #include "GPU/Debugger/Record.h"
+ #include "GPU/GPUCommon.h"
+@@ -124,6 +125,7 @@
+ 
+ void TextureCacheCommon::StartFrame() {
+ 	ForgetLastTexture();
++	if (PspllrFrameMotion::aside) return;  // Not one of the title's.
+ 	clutTextureCache_.Decimate();
+ 	replacementTimeThisFrame_ = 0.0;
+ 
+@@ -691,6 +693,14 @@
+ 			}
+ 		}
+ 
++		if (match && (PspllrFrameMotion::replaying || PspllrFrameMotion::SameTexture())) {
++			// Drawn again with what the title drew with, or bound again after the host's own drawing. Whether the
++			// memory has changed since is for the title to find out when it asks, and it only looks once in a sync domain.
++			gstate_c.curTextureWidth = w;
++			gstate_c.curTextureHeight = h;
++			return ApplyTextureFinish(entry, doBind);
++		}
++
+ 		if (match) {
+ 			// !!! Here we will do the check for "sync domain"
+ 			// NOTE: Reliable is just for the font texture now.
+--- a/GPU/Common/TextureCacheCommon.h
++++ b/GPU/Common/TextureCacheCommon.h
+@@ -347,6 +347,7 @@
+ };
+ 
+ class TextureCacheCommon {
++	friend struct PspllrFrameState;
+ public:
+ 	TextureCacheCommon(const TextureCacheCommon &) = delete;
+ 	TextureCacheCommon &operator=(const TextureCacheCommon &) = delete;
+@@ -355,6 +356,25 @@
+ 
+ 	void LoadClut(u32 clutAddr, u32 loadBytes, GPURecord::Recorder *recorder);
+ 	bool GetCurrentClutBuffer(GPUDebugBuffer &buffer);
++	void PspllrTurnEnd() { TextureCacheCommon::StartFrame(); }  // Where a host frame would begin without the feature.
++	// The loaded palette, for drawing a picture again (docs/FRAME-MOTION.md).
++	struct PspllrPalette { u32 raw[512], total, most, renderAddress, renderOffset; GEBufferFormat renderFormat; };
++	bool PspllrPaletteDrawn() const { return clutRenderAddress_ != 0xFFFFFFFF; }
++	bool PspllrPaletteIs(const void *data, u32 bytes) const { return clutTotalBytes_ == bytes && !PspllrPaletteDrawn() && !memcmp(clutBufRaw_, data, bytes); }
++	void PspllrSetPalette(const void *data, u32 bytes) {
++		memcpy(clutBufRaw_, data, bytes);
++		clutTotalBytes_ = bytes;
++		clutMaxBytes_ = std::max(clutMaxBytes_, bytes);
++		clutRenderAddress_ = clutLastFormat_ = 0xFFFFFFFF;
++	}
++	void PspllrKeepPalette(PspllrPalette &out) const {
++		memcpy(out.raw, clutBufRaw_, sizeof(out.raw));
++		out.total = clutTotalBytes_; out.most = clutMaxBytes_; out.renderAddress = clutRenderAddress_; out.renderOffset = clutRenderOffset_; out.renderFormat = clutRenderFormat_;
++	}
++	void PspllrRestorePalette(const PspllrPalette &from) {
++		PspllrSetPalette(from.raw, sizeof(from.raw));
++		clutTotalBytes_ = from.total; clutMaxBytes_ = from.most; clutRenderAddress_ = from.renderAddress; clutRenderOffset_ = from.renderOffset; clutRenderFormat_ = from.renderFormat;
++	}
+ 
+ 	void SetShaderManager(ShaderManagerCommon *sm) {
+ 		shaderManager_ = sm;
+--- a/GPU/GPUCommonHW.cpp
++++ b/GPU/GPUCommonHW.cpp
+@@ -36,6 +36,7 @@
+ };
+ 
+ static CommandInfo cmdInfo_[256];
++#include "GPU/Common/PspllrFrameReplayHW.inl"
+ 
+ const CommonCommandTableEntry commonCommandTable[] = {
+ 	// From Common. No flushing but definitely need execute.
+@@ -361,6 +362,7 @@
+ };
+ 
+ GPUCommonHW::GPUCommonHW(GraphicsContext *gfxCtx, Draw::DrawContext *draw) : GPUCommon(gfxCtx, draw) {
++	PspllrFrameMotion::hardware = this;
+ 	memset(cmdInfo_, 0, sizeof(cmdInfo_));
+ 
+ 	// Convert the command table to a faster format, and check for dupes.
+@@ -391,6 +393,8 @@
+ }
+ 
+ GPUCommonHW::~GPUCommonHW() {
++	PspllrFrameMotion::hardware = nullptr;
++	PspllrFrameMotion::recorder = nullptr;
+ 	// Clear features so they're not visible in system info.
+ 	gstate_c.SetUseFlags(0);
+ 
+@@ -816,6 +820,10 @@
+ void GPUCommonHW::FastRunLoop(DisplayList &list) {
+ 	PROFILE_THIS_SCOPE("gpuloop");
+ 
++	if (PspllrFrameMotion::recorder) {
++		PspllrRecordRunLoop(list);
++		return;
++	}
+ 	if (!Memory::IsValidAddress(list.pc)) {
+ 		// We're having some serious problems here, just bail and try to limp along and not crash the app.
+ 		downcount = 0;
+@@ -957,7 +965,7 @@
+ 
+ 	CheckDepthUsage(vfb);
+ 
+-	const void *verts = Memory::GetPointerUnchecked(gstate_c.vertexAddr);
++	const void *verts = pspllrVertices_ ? pspllrVertices_ : Memory::GetPointerUnchecked(gstate_c.vertexAddr);
+ 	const void *inds = nullptr;
+ 
+ 	const bool isTriangle = IsTrianglePrim(prim);
+@@ -971,7 +979,7 @@
+ 			ERROR_LOG(Log::G3D, "Bad index address %08x (%d)!", indexAddr, count);
+ 			return;
+ 		}
+-		inds = Memory::GetPointerUnchecked(indexAddr);
++		inds = pspllrIndices_ ? pspllrIndices_ : Memory::GetPointerUnchecked(indexAddr);
+ 		canExtend = false;
+ 	}
+ 
+@@ -1055,7 +1063,7 @@
+ 		}
+ 		canExtend = false;
+ 	} else if (passCulling) {
+-		if (!drawEngineCommon_->SubmitPrim(verts, inds, prim, count, decoder, vertTypeID, true, &bytesRead, flags)) {
++		if (!drawEngineCommon_->SubmitPrim(verts, inds, prim, count, decoder, vertTypeID, !pspllrFlipped_, &bytesRead, flags)) {
+ 			canExtend = false;
+ 		}
+ 		// onePassed = true;
+@@ -1073,9 +1081,9 @@
+ 	int totalVertCount = count;
+ 
+ 	// PRIMs are often followed by more PRIMs. Save some work and submit them immediately.
+-	const u32_le *start = (const u32_le *)Memory::GetPointerUnchecked(currentList->pc + 4);
++	const u32_le *start = pspllrVertices_ ? pspllrFollow_ : (const u32_le *)Memory::GetPointerUnchecked(currentList->pc + 4);
+ 	const u32_le *src = start;
+-	const u32_le *stall = currentList->stall ? (const u32_le *)Memory::GetPointerUnchecked(currentList->stall) : 0;
++	const u32_le *stall = pspllrVertices_ ? pspllrFollowEnd_ : currentList->stall ? (const u32_le *)Memory::GetPointerUnchecked(currentList->stall) : 0;
+ 
+ 	// Optimized submission of sequences of PRIM. Allows us to avoid going through all the mess
+ 	// above for each one. This can be expanded to support additional games that intersperse
+@@ -1097,6 +1105,8 @@
+ 			GEPrimitiveType newPrim = static_cast<GEPrimitiveType>((data >> 16) & 7);
+ 			if (IsTrianglePrim(newPrim) != isTriangle || discardLines)
+ 				goto bail;  // Can't join over this boundary. Might as well exit and get this on the next time around.
++			if (pspllrVertices_ && !canExtend)
++				goto bail;  // Drawn again: its vertices are not in guest memory.
+ 			// TODO: more efficient updating of verts/inds
+ 
+ 			u32 count = data & 0xFFFF;
+@@ -1109,6 +1119,8 @@
+ 				if (!commandsExecuted) {
+ 					goto bail;
+ 				}
++				if (PspllrFrameMotion::recorder && !pspllrVertices_)
++					pspllrExtended_.push_back({currentList->pc + 4 + (u32)(src - start) * 4, commandsExecuted});
+ 				src += commandsExecuted - 1;
+ 				gstate_c.vertexAddr += bytesRead;
+ 				totalVertCount += count;
+--- a/GPU/GPUCommonHW.h
++++ b/GPU/GPUCommonHW.h
+@@ -1,12 +1,16 @@
+ #pragma once
+ 
++#include <array>
+ #include "GPUCommon.h"
+ 
++namespace PspllrFrameReplay { struct Picture; struct Pairs; class Recorder; }
++
+ class StringWriter;
+ 
+ // Shared GPUCommon implementation for the HW backends.
+ // Things that are irrelevant for SoftGPU should live here.
+ class GPUCommonHW : public GPUCommon {
++	friend struct PspllrFrameState;
+ public:
+ 	GPUCommonHW(GraphicsContext *gfxCtx, Draw::DrawContext *draw);
+ 	~GPUCommonHW() override;
+@@ -75,7 +79,35 @@
+ 	void SetPresentationOutput(const OutputParams *output) override;
+ 	bool PresentsToOtherOutput() const override;
+ 
++	// Drawing a title's picture again at another moment: GPU/Common/PspllrFrameReplayHW.inl.
++	void PspllrStartRecorder();
++	void PspllrRecordPalette(PspllrFrameReplay::Recorder &recorder);  // Before a picture is taken out of it.
++	bool PspllrPending() const;
++	// Runs something that ends the host frame while the title is in the middle of its picture, maybe with a batch that
++	// waits for the rest of its list. The title goes on afterwards as if nothing had been.
++	void PspllrAroundBatch(void (*run)(void *), void *with);
++	// A new host frame applies the registers again, which loads the palette again too: what is in its memory by now.
++	// For the end of a turn of the title's that shows nothing, where the feature leaves the host frame open.
++	void PspllrTurnEnd();
++	void PspllrDisplayed();  // The part of it that the end of a turn needs whose picture is held.
++	void PspllrPaletteAgain();  // Tells the recorder of it.
++	void PspllrFingerprint(std::array<uint32_t, 24> &out);  // PspllrFrameMotion::TitleState
++	const char *PspllrReplayObstacle() const;  // What stands in the way of it for good.
++	void PspllrReplay(const PspllrFrameReplay::Picture &before, const PspllrFrameReplay::Picture &now, const PspllrFrameReplay::Pairs &pairs, float phase);
++
+ private:
++	void PspllrSyncRecorder(PspllrFrameReplay::Recorder &recorder);
++	void PspllrRecordRunLoop(DisplayList &list);
++	void PspllrReplayWord(u32 op);
++	void PspllrReplayPalette(const void *data, u32 bytes);
++	const u8 *pspllrVertices_ = nullptr;  // Set while drawing again: instead of guest memory.
++	const u8 *pspllrIndices_ = nullptr;
++	const u32_le *pspllrFollow_ = nullptr;  // And the commands after that draw, up to the end.
++	const u32_le *pspllrFollowEnd_ = nullptr;
++	bool pspllrFlipped_ = false;  // Its triangles are turned over instead of the cull mode.
++	struct PspllrExtended { u32 pc; int count; };
++	std::vector<PspllrExtended> pspllrExtended_;  // Draws joined to the one before unlooked at, while a picture is kept.
++
+ 	void CheckDepthUsage(VirtualFramebuffer *vfb) override;
+ 	void CheckFlushOp(int cmd, u32 diff);
+ 
+--- a/Windows/GPU/WindowsGLContext.cpp
++++ b/Windows/GPU/WindowsGLContext.cpp
+@@ -27,6 +27,7 @@
+ #include "GL/wglew.h"
+ #include "Core/Config.h"
+ #include "Core/ConfigValues.h"
++#include "headless/PspllrWindow.h"
+ #include "Core/Core.h"
+ #include "Core/System.h"
+ #include "Common/Data/Encoding/Utf8.h"
+@@ -39,6 +40,9 @@
+ // Currently, just compile time for debugging.  May be NVIDIA only.
+ constexpr bool g_simulateGLES = false;
+ 
++// Developer builds look at the finished window here, on the thread that owns the context, after everything was submitted.
++void (*PspllrBeforeSwap)() = nullptr;
++
+ void WindowsGLContext::Poll() {
+ 	// We no longer call RenderManager::Swap here, it's handled by the render thread, which
+ 	// we're not on here.
+@@ -433,7 +437,10 @@
+ 	renderManager_ = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
+ 	renderManager_->SetInflightFrames(g_Config.iInflightFrames);
+ 	SetGPUBackend(GPUBackend::OPENGL);
+-	renderManager_->SetSwapFunction([&]() {::SwapBuffers(hDC); });
++	renderManager_->SetSwapFunction([&]() {
++		if (PspllrBeforeSwap) PspllrBeforeSwap();
++		::SwapBuffers(hDC);
++	});
+ 	if (wglSwapIntervalEXT) {
+ 		// glew loads wglSwapIntervalEXT if available
+ 		renderManager_->SetSwapIntervalFunction([&](int interval) {
+@@ -486,6 +493,8 @@
+ }
+ 
+ bool WindowsGLContext::ThreadFrame() {
++	// This thread owns the window, the title runs on another one.
++	PspllrWindow::Events();
+ 	return renderManager_->ThreadFrame();
+ }
+ 
 --- a/headless/Headless.cpp
 +++ b/headless/Headless.cpp
-@@ -593,6 +593,7 @@
+@@ -572,6 +572,9 @@
+     if (resized) {
+         graphicsContext->Resize();
+         core.pixelWidth = width; core.pixelHeight = height;
++#if PSPLLR_REVIEW && defined(_WIN32)
++        if (GetGPUBackend() == GPUBackend::OPENGL) graphicsContext->GetDrawContext()->SetTargetSize(width, height);
++#endif
+         g_display.Recalculate(width, height, 1.0f, 1.0f, 1.0f);
+         if (gpu) gpu->NotifyDisplayResized();
+     }
+@@ -593,6 +596,7 @@
  #if PSPLLR_REVIEW
  #include "headless/PspllrReview.h"
  #endif
@@ -199,47 +824,162 @@
  
  static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &coreParameter, const AutoTestOptions &opt) {
  	if (!PspllrApplyInitialQuality(graphicsContext, coreParameter)) return false;
-@@ -838,6 +839,13 @@
+@@ -820,6 +824,8 @@
+ 			}
+ 		}
+ 
++		if (gpu && draw && PspllrFrameMotion::Next()) PspllrMotionHost::RunWithHeld(draw);
++
+ 		// Finer steps when input is scripted, so short presses land.
+ 		int blockTicks = (int)usToCycles(1000000 / 60);
+ 		const uint64_t loopStart=contentReport.Enabled() && !contentReport.rows.empty() ? NativeXmbContent::Ns() : 0;
+@@ -838,6 +844,15 @@
  			const uint64_t housekeepingStart=contentReport.Enabled() ? NativeXmbContent::Ns() : 0;
  			// INFO_LOG(Log::System, "(frame)");
  			coreState = CORE_RUNNING_CPU;
 +			const bool motion = gpu && PspllrFrameMotion::Active(draw);
 +			const bool newPicture = motion && PspllrMotionHost::NewPicture();
 +			if (motion && !newPicture && PspllrMotionHost::Repeats()) {
-+				// The end of a time slice between two pictures.
++				// The end of a time slice between two pictures. The title's batches end here with the feature off too.
++				PspllrFrameMotion::TurnEnd();
++				PspllrFrameMotion::NoteTurn();
 +				PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
 +				continue;
 +			}
  			// Close and reopen the frame, which is what the app does once per displayed frame.
  			// All the GPU's per-frame work hangs off BeginHostFrame - the texture cache's
  			// StartFrame and the framebuffer manager's DecimateFBOs - so with a single host frame
-@@ -853,15 +861,17 @@
+@@ -848,27 +863,54 @@
+ 			// nothing is ever reused and every allocation takes a fresh 8MB block - about 13MB a
+ 			// second, which runs a long test out of device memory. Draw frame outside, host frame
+ 			// inside, the way the app nests them.
++			bool held = false;
+ 			if (gpu) {
+-				gpu->EndHostFrame();
++				if (draw && (PspllrMods::Get().widescreen || motion)) {
++					// The title publishes its consumed GE scene aspect while decoding.
++					// Drain before layout: preparation caches the output/postshader rect.
++					// Inside the host frame, whose end takes OpenGL's vertex buffers away.
++					if (motion) PspllrFrameMotion::Drain();
++					gpu->FlushPendingDrawing();
++					gpu->Flush();
++				}
++				if (!motion) gpu->EndHostFrame();
  			}
  			if (draw) {
  				if (gpu) {
 -					if (PspllrMods::Get().widescreen) {
-+					if (PspllrMods::Get().widescreen || motion) {
- 						// The title publishes its consumed GE scene aspect while decoding.
- 						// Drain before layout: preparation caches the output/postshader rect.
- 						gpu->FlushPendingDrawing();
- 						gpu->Flush();
- 					}
-+					if (newPicture) PspllrMotionHost::ShowBetween(draw);
+-						// The title publishes its consumed GE scene aspect while decoding.
+-						// Drain before layout: preparation caches the output/postshader rect.
+-						gpu->FlushPendingDrawing();
+-						gpu->Flush();
+-					}
++					held = newPicture && PspllrMotionHost::ShowBetween(draw);
++				}
++				if (gpu && !held) {
  					gpu->PrepareCopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
  					draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::DONT_CARE, RPAction::DONT_CARE}, "PSPLLR window");
  					gpu->CopyDisplayToOutput(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
-+					PspllrMotionHost::Keep(newPicture ? 'T' : 'R', 1.0f);
++					PspllrMotionHost::Keep(draw, newPicture ? 'T' : 'R', 1.0f);
  				}
++				if (held) {
++					// Its time comes while the title goes on. The host frame goes on too: what is recorded in it is not
++					// submitted yet, and a new one would write its vertices over those (OpenGL, Vulkan).
++					g_frameTiming.PostSubmit();
++					PspllrApplyFramePresentation(graphicsContext);
++					PspllrFrameMotion::TurnEnd();
++					PspllrFrameMotion::NoteTurn();
++					if (contentReport.Enabled()) contentReport.housekeepingNs+=NativeXmbContent::Ns()-housekeepingStart;
++					PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
++					continue;
++				}
++				if (gpu && motion) gpu->EndHostFrame();
++				const char kind = newPicture ? 'T' : 'R';
++				const u32 vblank = (u32)__DisplayGetNumVblanks();
++				PspllrMotionHost::BeforePresent(draw, kind, vblank);
  				EndDrawFrame(draw);
++				if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
  				draw->BeginFrame(Draw::DebugFlags::NONE);
-@@ -1777,6 +1787,7 @@
- 		retval = 1;
++				PspllrMotionHost::AfterPresent(draw, kind, vblank);
+ 			}
+ 			if (gpu) {
+ 				PspllrApplyFramePresentation(graphicsContext);
+ 				gpu->BeginHostFrame(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
++				if (motion) PspllrFrameMotion::PaletteAgain();
++				PspllrMotionHost::Began(draw);
++				PspllrFrameMotion::NoteTurn();
+ 			}
+ 			if (contentReport.Enabled()) contentReport.housekeepingNs+=NativeXmbContent::Ns()-housekeepingStart;
+ 			PspllrPathReport::frameRecord.End((uint64_t)CoreTiming::PeekGlobalTimeUs());
+@@ -1088,6 +1130,7 @@
+ 		return true;
  	}
+ 	void ShutdownGraphics(GraphicsContext *graphicsContext) override {
++		PspllrFrameMotion::Shutdown();  // While the renderer can still let go of its images.
+ 		graphicsContext->NotifyEmuThreadExit();
+ 	}
+ };
+@@ -1394,14 +1437,22 @@
+ 		g_Config.iInternalResolution = PspllrMods::Get().internalResolution;
+ 	g_Config.iCpuCore = (int)CPUCore::INTERPRETER;
  
-+	PspllrFrameMotion::Shutdown();
- 	graphicsContext->ShutdownAPI();
++    bool developerRenderer = false;
++#if PSPLLR_REVIEW && defined(_WIN32)
++    const int developerBackend = g_Config.iGPUBackend;
++    developerRenderer = developerBackend == (int)GPUBackend::OPENGL || developerBackend == (int)GPUBackend::VULKAN;
++#endif
+     // A diagnostic CLI cannot silently select a different implementation.
+     if (g_Config.bSoftwareRendering != NativeXmbFrame::software ||
+-        (!NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11) ||
++        (!developerRenderer && !NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11) ||
+         cmdLineOptions.nullGraphics.value_or(false) ||
+         (cmdLineOptions.cpuCore.has_value() && cmdLineOptions.cpuCore.value() != CPUCore::INTERPRETER)) {
+         return 2;
+     }
+     NativeXmbFrame::Apply();
++#if PSPLLR_REVIEW && defined(_WIN32)
++    if (developerRenderer) g_Config.iGPUBackend = developerBackend;
++#endif
  
- 	delete graphicsContext;
+ 	// pspautotests is plain homebrew PRXes so do not ship user libraries that a retail disc may carry. 
+ 	// So we must use HLE, unless we install firmware.
+@@ -1462,7 +1513,8 @@
+ 		if (gpuCore == GPUCORE_VULKAN) {
+ 			// Vulkan renders into images of its own, with no window or swapchain.
+ 			VulkanGraphicsContext *vulkanContext = new VulkanGraphicsContext();
+-			vulkanContext->SetOffscreen(480, 272);
++			const int presented = PspllrMods::Get().internalResolution;
++			vulkanContext->SetOffscreen(480 * presented, 272 * presented);
+ 			graphicsContext = vulkanContext;
+ 			deviceSetting = &g_Config.sVulkanDevice;
+ #if PPSSPP_API(METAL)
+@@ -1949,7 +2001,12 @@
+         !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
+         !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
+     s.port = (int)port;
+-    if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
++    std::string graphics = s.graphics;
++#if PSPLLR_REVIEW && defined(_WIN32)
++    // Developer builds also run the renderer of the Linux host, and Vulkan into images without a window.
++    if (graphics == "opengl" || graphics == "vulkan") graphics = "d3d11";
++#endif
++    if (graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
+     // Positional content must never be interpreted as a donor CLI option.
+     if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
+     return true;
+@@ -2146,7 +2203,11 @@
+         (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
+         std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
+     }
+-    if (s.graphics != "d3d11" && (
++    bool mods = true;
++#if PSPLLR_REVIEW && defined(_WIN32)
++    mods = s.graphics != "opengl" && s.graphics != "vulkan";
++#endif
++    if (mods && s.graphics != "d3d11" && (
+         PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||
+         PspllrMods::Get().widescreen)) {
+         std::fprintf(stderr, "PSPLLR: presentation mods require the supported D3D11 window\n");
 --- a/headless/PspllrWindow.h
 +++ b/headless/PspllrWindow.h
 @@ -11,6 +11,8 @@
@@ -251,7 +991,7 @@
  void Show();
  void Shutdown();
  void AudioSamples(const int32_t *samples, int frames, float volume);
-@@ -25,6 +27,7 @@
+@@ -27,6 +29,7 @@
  inline bool Unattended() { return false; }
  inline bool TakeResize(int &, int &) { return false; }
  inline bool RequestResize(int, int) { return false; }
@@ -285,3 +1025,70 @@
  // Window-message keyboard state, indexed by virtual-key code (backend state).
  static bool focused = false;
  static std::array<uint8_t, 256> keys{};
+@@ -345,6 +362,8 @@
+ int AudioRate() { return audio ? audio->SampleRate() : -1; }
+ int AudioPeriod() { return audio ? audio->PeriodFrames() : -1; }
+ bool Events() {
++    // OpenGL runs the title on another thread. The one that owns the window handles its messages there.
++    if (window && GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) return !closing;
+     ApplyResizeRequest();
+     MSG message;
+     while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
+--- a/GPU/Common/SoftwareTransformCommon.cpp
++++ b/GPU/Common/SoftwareTransformCommon.cpp
+@@ -34,6 +34,7 @@
+ #include "GPU/Common/ShaderUniforms.h"
+ #include "GPU/Common/PspllrSpriteTexels.h"
+ #include "Core/PspllrWideScene.h"
++#include "GPU/Common/PspllrSlides.h"
+ #include "GPU/Common/TransformCommon.h"
+ #include "GPU/Common/VertexDecoderCommon.h"
+ #include "GPU/Common/VertexReader.h"
+@@ -154,6 +155,7 @@
+ 		// Set only while 2D is drawn over a wide 3D scene.
+ 		const uint8_t *wideAnchors = PspllrWideScene::Active && PspllrMods::Get().widescreen ? PspllrWideScene::TakeAnchors(numDecodedVerts, wideAspect) : nullptr;
+ 		if (!wideAnchors) wideAspect = 0.0;
++		const bool slides = PspllrSlides::Any();
+ 		const u32 materialAmbientRGBA = gstate.getMaterialAmbientRGBA();
+ 		const bool hasColor = reader.hasColor0();
+ 		const bool hasUV = reader.hasUV();
+@@ -191,8 +193,8 @@
+ 			vert.uv_w = 1.0f;
+ 
+ 			// Ignore color1 and fog, never used in throughmode anyway. The fog carries the place of 2D
+-			// in a wide scene until the end of the transform.
+-			if (wideAnchors) vert.fog = wideAnchors[index];
++			// in a wide scene until the end of the transform, and how far it is from where the title has it.
++			if (wideAnchors || slides) vert.fog = (float)((wideAnchors ? wideAnchors[index] : 0) | (slides ? PspllrSlides::vertices[index] << 8 : 0));
+ 			// The w of uv is also never used (hardcoded to 1.0.)
+ 		}
+ 
+@@ -1027,11 +1029,26 @@
+ 		}
+ 	}
+ 
+-	if (wideAspect > 0.0) {
++	if (wideAspect > 0.0 || (throughmode && PspllrSlides::Any())) {
++		const float across = (float)gstate_c.curRTRenderWidth / gstate_c.curRTWidth, down = (float)gstate_c.curRTRenderHeight / gstate_c.curRTHeight;
+ 		for (int i = 0; i < numDecodedVerts; i++) {
+ 			TransformedVertex &vert = result->drawBuffer[i];
+-			vert.x = PspllrWideScene::Place(vert.x, (PspllrWideScene::Anchor)(int)vert.fog, wideAspect);
++			const int mark = (int)vert.fog;
++			const auto place = [&](float x) { return wideAspect > 0.0 ? PspllrWideScene::Place(x, (PspllrWideScene::Anchor)(mark & 0xFF), wideAspect) : x; };
+ 			vert.fog = 0.0f;
++			if (!(mark >> 8)) {
++				vert.x = place(vert.x);
++				continue;
++			}
++			const auto &slide = PspllrSlides::batch[mark >> 8];
++			const float x = vert.x, y = vert.y;
++			if (slide.Turns()) {
++				vert.x = place(slide.re * x - slide.im * y + slide.x);
++				vert.y = slide.im * x + slide.re * y + slide.y;
++			} else {
++				vert.x = place(x) + PspllrSlides::Whole(place(x + slide.x) - place(x), across);
++				vert.y = y + PspllrSlides::Whole(slide.y, down);
++			}
+ 		}
+ 	}
+ 

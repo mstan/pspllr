@@ -25,7 +25,7 @@ class LanguageTests(unittest.TestCase):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.root=Path(folder.name);self.package=self.root/'package';self.package.mkdir()
         (self.root/'game').mkdir();self.game=Game(self.root/'game');image=self.game.iso.read_bytes()
         self.descriptor=dict(schema='pspllr.title.v1',target='made-up',title='Made up',disc_id='TEST00001',disc_version='1.00',region='Test',save_namespace='made-up',boot_target='image',
-            input=dict(format='iso',byte_size=len(image),sha256=hashlib.sha256(image).hexdigest()),diagnostic_recording=False,widescreen_feature='',stick_camera_feature='',mod_features=[],player_plans=[],hook_producer=None,cover=None,system={})
+            input=dict(format='iso',byte_size=len(image),sha256=hashlib.sha256(image).hexdigest()),diagnostic_recording=False,frame_interpolation=False,widescreen_feature='',stick_camera_feature='',mod_features=[],player_plans=[],hook_producer=None,cover=None,system={})
         self.game.save('fr',dict(text={'a/text.bin':{'T|0':'Bonjour'}}));catalog=json.loads((self.game.source/'catalog.json').read_text('utf-8'))
         catalog['languages'].append(dict(id='fr',label='French',system_language='fr',credit='Nobody either.'));self.game.save('catalog',catalog)
         (self.game.source/'notices').mkdir();(self.game.source/'notices/CREDITS.txt').write_text('thanks','utf-8')

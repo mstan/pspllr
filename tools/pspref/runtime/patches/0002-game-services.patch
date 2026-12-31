@@ -4150,15 +4150,29 @@
  // Copyright (c) 2012- PPSSPP Project.
  
  // This program is free software: you can redistribute it and/or modify
-@@ -344,6 +345,13 @@ bool Events() {
+@@ -299,6 +300,12 @@
+         }
+         break;
+     case WM_ERASEBKGND: return 1;
++    case WM_APP: {  // What the title bar says after the title, from Poll.
++        static std::wstring base;
++        if(base.empty()){wchar_t text[256]{};GetWindowTextW(hwnd,text,256);base=text;}
++        const std::unique_ptr<std::wstring> badge(reinterpret_cast<std::wstring *>(lparam));
++        SetWindowTextW(hwnd,(badge->empty()?base:base+L" ["+*badge+L"]").c_str());return 0;
++    }
+     }
+     return DefWindowProc(hwnd, message, wparam, lparam);
+ }
+@@ -344,6 +351,14 @@ bool Events() {
      return !closing;
  }
  bool Poll() {
 +    if(window) {
-+        static std::wstring base;static std::string previous;
-+        if(base.empty()){wchar_t text[256]{};GetWindowTextW(window,text,256);base=text;}
++        // Posted, as the window can belong to another thread than the title.
++        static std::string previous;
 +        const std::string badge=PspllrPlaytest::Indicator();
-+        if(badge!=previous){std::wstring title=base;if(!badge.empty())title+=L" ["+std::wstring(badge.begin(),badge.end())+L"]";SetWindowTextW(window,title.c_str());previous=badge;}
++        if(badge!=previous){auto *text=new std::wstring(badge.begin(),badge.end());
++            if(PostMessageW(window,WM_APP,0,reinterpret_cast<LPARAM>(text)))previous=badge;else delete text;}
 +    }
 +
      if (!Events()) return false;
