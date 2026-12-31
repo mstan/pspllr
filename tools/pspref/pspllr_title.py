@@ -21,7 +21,7 @@ SYSTEM = dict(language=dict(ja=0, en=1, fr=2, es=3, de=4, it=5, nl=6, pt=7, ru=8
               confirm_button=dict(circle=0, cross=1))
 
 # The options of a title's stick camera, by the values the runtime knows: percent of the title's own step.
-STICK_CAMERA = dict(speed={50, 75, 100, 150, 200}, horizontal={'normal', 'inverted'}, vertical={'normal', 'inverted'})
+STICK_CAMERA = dict(speed={50, 75, 100, 150, 200}, horizontal={'normal', 'inverted'}, vertical={'normal', 'inverted'}, mouse={'off', 'on'})
 
 def token(value):
     return type(value) is str and re.fullmatch(r'[a-z0-9][a-z0-9_.-]{0,63}',value) is not None
@@ -67,7 +67,7 @@ def validate(value):
     if value['stick_camera_feature']:
         if value['stick_camera_feature'] not in seen:raise ValueError('Unavailable title stick camera feature')
         options={o['id']:{c['value'] for c in o['choices']} for f in value['mod_features'] if f['id']==value['stick_camera_feature'] for o in f['options']}
-        if set(options)!=set(STICK_CAMERA) or any(values-STICK_CAMERA[name] for name,values in options.items()):raise ValueError('Invalid title stick camera options')
+        if set(options)|{'mouse'}!=set(STICK_CAMERA) or any(values-STICK_CAMERA[name] for name,values in options.items()):raise ValueError('Invalid title stick camera options')
     for kind in ('hook_producer','cover'):
         row=value[kind]
         if row is None:continue

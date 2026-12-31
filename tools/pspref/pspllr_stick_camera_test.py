@@ -77,6 +77,13 @@ class StickCameraTests(unittest.TestCase):
         self.assertIsNone(chosen({'x.camera': dict(enabled=False)}))
         self.assertIsNone(chosen({}, {**title, 'stick_camera_feature': '', 'mod_features': []}))
         self.assertNotIn('title_toggles', pspllr_mods.resolve_selection('made-up', {}, descriptor=title))
+        # The mouse is an option of its own; a title may leave it out, and off is the session it always was.
+        mouse = feature(); mouse['options'].append(dict(id='mouse', label='Mouse look', type='choice', default='off',
+                                                        choices=[dict(value='off', label='Off'), dict(value='on', label='On')]))
+        titled = {**title, 'mod_features': [mouse]}
+        self.assertEqual(chosen({}, titled), chosen({}))
+        self.assertEqual(chosen({'x.camera': dict(enabled=True, options=dict(mouse='on'))}, titled), dict(speed=100, invert_x=False, invert_y=False, mouse=True))
+        self.assertIsNone(chosen({'x.camera': dict(enabled=False, options=dict(mouse='on'))}, titled))
         odd = feature(); odd['options'][0]['choices'].append(dict(value=60, label='60 %'))
         for bad in ([odd], [{**feature(), 'options': []}], []):
             with self.assertRaises(ValueError): pspllr_title.validate({**title, 'mod_features': bad})

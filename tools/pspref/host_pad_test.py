@@ -105,6 +105,7 @@ static BOOL Iconic(HWND) { return FALSE; }
 #define GetForegroundWindow Foreground
 #define IsIconic Iconic
 static void Focus(bool value) { focused = value; }
+static void MouseFrame() {}  // mouse_look_test.py
 static int sdlConnected = -1;
 static SDLControllers sdlControllers;
 static bool InitSDLController();
