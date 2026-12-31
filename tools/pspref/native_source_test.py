@@ -7,6 +7,7 @@ To run that here too, set PSPLLR_RUNTIME_SOURCE to an export, or PSPLLR_SHARED_C
 to a folder that holds one. The context check always runs."""
 from pathlib import Path
 import os
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -138,6 +139,42 @@ class InstallTests(unittest.TestCase):
     def test_a_path_outside_the_tree_is_refused(self):
         with self.assertRaisesRegex(ValueError, 'Unsafe'):
             self.install({'../outside.cpp': b''}, {})
+
+
+class CheckoutTests(unittest.TestCase):
+    def test_a_checkout_has_the_committed_bytes(self):
+        """Git for Windows rewrites line endings unless a file is marked, and the generator compares sources byte for byte."""
+        root = Path(__file__).resolve().parents[2]
+        if not (root / '.git').exists(): self.skipTest('not a checkout')
+        names = subprocess.run(['git', 'ls-files', '-z'], cwd=root, capture_output=True, check=True).stdout
+        marks = subprocess.run(['git', 'check-attr', '-z', '--stdin', 'text'], cwd=root, input=names, capture_output=True, check=True).stdout.split(b'\0')
+        self.assertGreater(len(marks) // 3, 1000)
+        self.assertEqual([name.decode() for name, value in zip(marks[::3], marks[2::3]) if value != b'unset'], [])
+        kinds = subprocess.run(['git', 'ls-files', '--eol'], cwd=root, capture_output=True, text=True, encoding='utf-8', check=True).stdout.splitlines()
+        rows = [(line.split()[:2], line.split('\t')[1]) for line in kinds]
+        self.assertEqual([name for (committed, here), name in rows if here != 'w/' and committed[2:] != here[2:]], [])
+
+    def test_what_the_build_unpacks_ignores_the_players_git(self):
+        from upstream_source import AS_COMMITTED
+        with tempfile.TemporaryDirectory() as folder:
+            git = lambda *a: subprocess.run(['git', '-C', folder, *a], capture_output=True, check=True).stdout
+            git('init', '-q'); (Path(folder) / 'a.h').write_bytes(b'one\ntwo\n')
+            git('config', 'core.autocrlf', 'true'); git('add', 'a.h')
+            git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 't')
+            self.assertIn(b'one\r\n', git('archive', '--format=tar', 'HEAD'))
+            self.assertIn(b'one\ntwo\n', git(*AS_COMMITTED, 'archive', '--format=tar', 'HEAD'))
+
+    def test_line_endings_are_named(self):
+        import pspllr_diagnostics
+        from upstream_source import difference
+        from xmb_native_leaf import replace_once
+        self.assertIn('line endings', difference(b'a\r\nb', b'a\nb'))
+        self.assertIn('content', difference(b'a\r\nc', b'a\nb'))
+        with self.assertRaisesRegex(ValueError, 'line endings'): replace_once('a\r\nb', 'a\nb', '')
+        with self.assertRaisesRegex(ValueError, 'anchor changed'): replace_once('a\r\nc', 'a\nb', '')
+        profile = pspllr_diagnostics.PROFILE_GATE.replace('\n', '\r\n').encode()
+        with self.assertRaisesRegex(ValueError, 'NativeXmbProfile.h: only its line endings'):
+            pspllr_diagnostics.apply_instruction_calls({pspllr_diagnostics.AOT: b'', pspllr_diagnostics.PROFILE: profile}, 1)
 
 
 if __name__ == '__main__':
