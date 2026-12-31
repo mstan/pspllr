@@ -178,6 +178,15 @@ def analyse(decoder, spec, folder):
     return module, groups, report
 
 
+def guide(modules, groups, *, block_jobs=False):
+    """The guide's text. Block jobs replace scalar jobs, and only when they are asked for."""
+    return dict(schema='pspllr.recompile-coverage.v1',
+        meaning='Compilation address/extent guide only; every instruction word comes from the player input',
+        scope='whole', limit=1, scalar_jobs=not block_jobs, **(dict(block_jobs=True) if block_jobs else {}),
+        modules=modules, groups=groups,
+        provenance='Static discovery from entry, export and relocation evidence; no instruction bytes')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--image', type=Path, required=True, help='Original external ISO, read-only')
@@ -188,6 +197,8 @@ def main():
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--output', type=Path, required=True, help='Coverage guide: addresses and extents only')
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--block-jobs', action='store_true',
+                        help='Select block jobs instead of scalar jobs (docs/PSPLLR_BLOCK_JOBS_RESULTS.md)')
     args = parser.parse_args()
     from game_input import Iso
     from image_source import open_image
@@ -220,11 +231,7 @@ def main():
         raise ValueError('Duplicate module name')
     if not 0 < len(groups) <= 32768:
         raise ValueError('Coverage guide exceeds the supported group count')
-    guide = dict(schema='pspllr.recompile-coverage.v1',
-        meaning='Compilation address/extent guide only; every instruction word comes from the player input',
-        scope='whole', limit=1, scalar_jobs=True, modules=modules, groups=groups,
-        provenance='Static discovery from entry, export and relocation evidence; no instruction bytes')
-    args.output.write_text(json.dumps(guide, separators=(',', ':')) + '\n', encoding='utf-8')
+    args.output.write_text(json.dumps(guide(modules, groups, block_jobs=args.block_jobs), separators=(',', ':')) + '\n', encoding='utf-8')
     args.report.write_text(json.dumps(dict(schema='pspllr.static-discovery.v1', input_sha256=image_sha,
         groups=len(groups), modules=reports), indent=1) + '\n', encoding='utf-8')
     for row in reports:

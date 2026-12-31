@@ -80,8 +80,14 @@ def generated_audit(path, record):
         values = [int(value) for value in re.findall(r'(\d+)u', body)]
         scalar_valid &= len(values) == int(count) and 6 <= len(values) <= 16 and all(
             decoded.get(int(address) + 4 * i) == value for i, value in enumerate(values))
+    jobs = re.findall(r'static const u32 jobWords\[\]=\{([^}]*)\};\nif\(SameCode<(\d+)>\(mips,(\d+)u,jobWords\)\)', text)
+    jobs_valid = True
+    for body, count, address in jobs:
+        values = [int(value) for value in re.findall(r'(\d+)u', body)]
+        jobs_valid &= 0 < len(values) == int(count) and all(
+            decoded.get(int(address) + 4 * i) == value for i, value in enumerate(values))
     arrays = re.findall(r'\b(?:u8|u16|u32|u64|uint8_t|uint16_t|uint32_t|char|NativeEntry)\s*(?:\*\s*const\s*)?(\w+)\s*\[[^]]*\]\s*=\s*\{', text)
-    unknown = sorted({name for name in arrays if not re.fullmatch(r'words|scalarWords|fields|nativeEntryPage\d+|nativeEntryPages|nativeEntries', name)})
+    unknown = sorted({name for name in arrays if not re.fullmatch(r'words|scalarWords|jobWords|jobSpans|jobKinds|fields|nativeEntryPage\d+|nativeEntryPages|nativeEntries', name)})
     expected = record.get('generation', {}).get('compiled_instructions')
     checks = dict(source_digest=digest(path) == record.get('guest_source_sha256'),
                   instruction_count=bool(pairs) and len(pairs) == expected,
@@ -91,14 +97,19 @@ def generated_audit(path, record):
                   original_word_guard='ReadUnchecked_U32(pc) != word' in text,
                   scalar_guard_words=scalar_valid and len(scalar) == arrays.count('scalarWords'),
                   scalar_guard_use=not scalar or 'memcmp(mips->space->GetPointerUnchecked(pc), words, count * 4)' in text,
+                  job_guard_words=jobs_valid and len(jobs) == arrays.count('jobWords'),
+                  job_guard_use=not jobs or ('const u8 *live = mips->space->GetPointerUnchecked(pc);' in text and
+                                             'jobSpans[i][0]+n' in text and 'jobKinds[i]==1' in text),
                   transcript_fields=not arrays.count('fields') or 'const u32 fields[]={pc,word,addr,value};' in text,
                   no_unknown_initialized_arrays=not unknown)
     return dict(pass_=all(checks.values()), sha256=digest(path), checks=checks,
-                decoded_instruction_count=len(pairs), metadata_word_count=len(words), scalar_guard_arrays=len(scalar), unknown_arrays=unknown,
+                decoded_instruction_count=len(pairs), metadata_word_count=len(words), scalar_guard_arrays=len(scalar), job_guard_arrays=len(jobs), unknown_arrays=unknown,
                 producer='tools/pspref/guest_generate.py:generate -> xmb_aot.py:render; '
                          'original words become native expressions and live-word guards; PrepareMetadata reads '
                          'the same decoded words for cycle/IR-boundary estimates. pspllr_scalar_jobs.py emits '
                          '6–16 decoded instruction words used only by ScalarJobReady live-code memcmp. '
+                         'pspllr_block_jobs.py emits the decoded words of each job, used only by its SameCode live-word '
+                         'comparison, and per-job slot ranges and per-word kinds. '
                          'Loads read guest memory at runtime; diagnostic fields are current PC/op/address/value.')
 
 

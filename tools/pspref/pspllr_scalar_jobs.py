@@ -75,6 +75,7 @@ if (ScalarJobReady(mips,block,checks,{entry}u,scalarWords,{len(part)}u,
     mips->pc = {after}u;
     mips->downcount -= scalarCycles[{number}];
     block.numInstructions += {len(part)};
+    totalNativeInstructions += {len(part)};
     result.executed = true;
     // Observe asynchronous host stop requests at the bounded atomic job end.
     if (coreState != CORE_RUNNING_CPU) {{ result.ended=true; return result; }}
