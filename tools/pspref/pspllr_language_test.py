@@ -25,7 +25,7 @@ class LanguageTests(unittest.TestCase):
         folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup);self.root=Path(folder.name);self.package=self.root/'package';self.package.mkdir()
         (self.root/'game').mkdir();self.game=Game(self.root/'game');image=self.game.iso.read_bytes()
         self.descriptor=dict(schema='pspllr.title.v1',target='made-up',title='Made up',disc_id='TEST00001',disc_version='1.00',region='Test',save_namespace='made-up',boot_target='image',
-            input=dict(format='iso',byte_size=len(image),sha256=hashlib.sha256(image).hexdigest()),diagnostic_recording=False,frame_interpolation=False,widescreen_feature='',stick_camera_feature='',mod_features=[],hook_producer=None,cover=None,system={})
+            input=dict(format='iso',byte_size=len(image),sha256=hashlib.sha256(image).hexdigest()),diagnostic_recording=False,frame_interpolation=False,widescreen_feature='',stick_camera_feature='',mod_features=[],player_plans=[],hook_producer=None,cover=None,system={})
         self.game.save('fr',dict(text={'a/text.bin':{'T|0':'Bonjour'}}));catalog=json.loads((self.game.source/'catalog.json').read_text('utf-8'))
         catalog['languages'].append(dict(id='fr',label='French',system_language='fr',credit='Nobody either.'));self.game.save('catalog',catalog)
         (self.game.source/'notices').mkdir();(self.game.source/'notices/CREDITS.txt').write_text('thanks','utf-8')
@@ -38,11 +38,11 @@ class LanguageTests(unittest.TestCase):
         path=self.root/'launch/mod-plan.json';path.parent.mkdir(exist_ok=True);path.unlink(missing_ok=True)
         plan=plans.selected(packages or self.found(),state,self.descriptor,path);return json.loads(plan.read_text('utf-8')) if plan else None
     def mod(self,name,**operations):
-        folder=self.package/'mods/plans';folder.mkdir(exist_ok=True)
+        folder=self.root/'profile/mods/plans';folder.mkdir(parents=True,exist_ok=True)
         (folder/(name+'.json')).write_text(json.dumps(dict(schema='pspllr.mod-package.v1',target='made-up',original_sha256=self.descriptor['input']['sha256'],
             feature=dict(id=name,title=name,description='x',enabled_by_default=False,options=[]),plan=dict(id=name,phase='boot',**operations))),'utf-8')
     def pack(self,name,member):
-        read,size=self.game.reader();data=archive.write_pack(self.descriptor['input']['sha256'],archive.Cpk(read,size),{member:[(0,1,b'?')]});folder=self.package/'mods/plans';folder.mkdir(exist_ok=True);(folder/name).write_bytes(data)
+        read,size=self.game.reader();data=archive.write_pack(self.descriptor['input']['sha256'],archive.Cpk(read,size),{member:[(0,1,b'?')]});folder=self.root/'profile/mods/plans';folder.mkdir(parents=True,exist_ok=True);(folder/name).write_bytes(data)
         return [dict(path='disc0:/DATA/files.cpk',copies=[],format='cpk',file=name,sha256=hashlib.sha256(data).hexdigest())]
 
     def test_on_by_default_with_one_choice_per_catalog_entry(self):
@@ -83,7 +83,7 @@ class LanguageTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.launch({'same-member':{'enabled':True}},packages) # Language is on without being saved
 
     def test_a_whole_file_overlay_conflicts_with_archive_edits(self):
-        folder=self.package/'mods/plans';folder.mkdir();(folder/'x').write_bytes(b'x')
+        folder=self.root/'profile/mods/plans';folder.mkdir(parents=True);(folder/'x').write_bytes(b'x')
         for i,path in enumerate(('disc0:/data/FILES.cpk','fatms0:/psp/savedata/copy/files.cpk','disc0:/DATA/other.cpk')):
             self.mod(f'whole{i}',overlays=[dict(path=path,expected_sha256='absent',file='x',sha256=hashlib.sha256(b'x').hexdigest())])
         self.assertEqual(self.found().conflicts['psp.language'],['whole0','whole1'])
@@ -91,7 +91,7 @@ class LanguageTests(unittest.TestCase):
     def test_bad_plans_are_skipped(self):
         good=self.pack('p1','last.bin')
         for name,operations in (('late',dict(archives=good,phase='frame')),('format',dict(archives=[dict(good[0],format='zip')])),('hash',dict(archives=[dict(good[0],sha256='0'*64)])),('dialogs',dict(dialog_language=12)),('twice',dict(archives=good*2))):
-            operations=dict(operations);phase=operations.pop('phase','boot');self.mod(name,**operations);path=self.package/'mods/plans'/(name+'.json');value=json.loads(path.read_text('utf-8'));value['plan']['phase']=phase;path.write_text(json.dumps(value),'utf-8')
+            operations=dict(operations);phase=operations.pop('phase','boot');self.mod(name,**operations);path=self.root/'profile/mods/plans'/(name+'.json');value=json.loads(path.read_text('utf-8'));value['plan']['phase']=phase;path.write_text(json.dumps(value),'utf-8')
         packages=self.found();self.assertEqual(list(packages),['psp.language']);self.assertEqual(len(packages.notices),5)
         self.mod('psp.language',dialog_language=3);self.assertEqual(len(self.found().notices),6)
 

@@ -14,7 +14,7 @@ XMB = dict(schema=SCHEMA, target='xmb', title='PSP XMB', disc_id='PSP VSH',
            disc_version='6.61', region='6.61', save_namespace='xmb', boot_target='vsh',
            input=dict(format='prx', byte_size=397158,
                       sha256='dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f'),
-           diagnostic_recording=False, frame_interpolation=False, widescreen_feature='', stick_camera_feature='', mod_features=[],
+           diagnostic_recording=False, frame_interpolation=False, widescreen_feature='', stick_camera_feature='', mod_features=[], player_plans=[],
            hook_producer=None, cover=None, system={})
 # Console settings a title can declare as first-run defaults, by their PSP values.
 SYSTEM = dict(language=dict(ja=0, en=1, fr=2, es=3, de=4, it=5, nl=6, pt=7, ru=8, ko=9),
@@ -46,6 +46,9 @@ def validate(value):
         raise ValueError('Invalid title boot contract')
     if type(value['diagnostic_recording']) is not bool or type(value['frame_interpolation']) is not bool or type(value['mod_features']) is not list or len(value['mod_features'])>4:
         raise ValueError('Invalid title capabilities')
+    plans=value['player_plans']
+    if type(plans) is not list or len(plans)>64 or any(not token(x) or x.startswith('psp.') for x in plans) or len(set(plans))!=len(plans):
+        raise ValueError('Invalid title player plans')
     seen=set()
     for feature in value['mod_features']:
         if type(feature) is not dict or set(feature)!={'id','title','description','enabled_by_default','options'} or not token(feature['id']) or feature['id'].startswith('psp.') or feature['id'] in seen or not text(feature['title']) or not text(feature['description'],2048) or type(feature['enabled_by_default']) is not bool or type(feature['options']) is not list or len(feature['options'])>4:
@@ -102,7 +105,7 @@ def load(path=None,target=None):
         if meta['schema']!=SCHEMA or game['game']['platform']!='psp':raise ValueError('Unsupported game launcher manifest')
         features=json.loads(source_file(root,meta['mod_catalog'],65536))
         if features.get('schema')!='pspllr.mod-catalog.v1' or set(features)!={'schema','features'}:raise ValueError('Invalid title catalog')
-        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],frame_interpolation=meta.get('frame_interpolation',False),widescreen_feature=meta.get('widescreen_feature',''),stick_camera_feature=meta.get('stick_camera_feature',''),mod_features=features['features'],hook_producer=None,cover=None,system=meta.get('system',{}))
+        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],frame_interpolation=meta.get('frame_interpolation',False),widescreen_feature=meta.get('widescreen_feature',''),stick_camera_feature=meta.get('stick_camera_feature',''),mod_features=features['features'],player_plans=meta.get('player_plans',[]),hook_producer=None,cover=None,system=meta.get('system',{}))
         producer=meta.get('hook_producer')
         if producer:value['hook_producer']=dict(path=producer,sha256=hashlib.sha256(source_file(root,producer,262144)).hexdigest())
         if meta.get('cover'):
