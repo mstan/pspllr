@@ -44,6 +44,8 @@ from an atlas. The rule is on the vertices (`GPU/Common/PspllrSpriteEdges.h`), s
 same, and off at 1x (`tools/pspref/sprite_edges_test.py`).
 `0015-wide-scene.patch` places 2D over a widened 3D scene, draw by draw, for titles that describe
 their screen in a data file (`docs/WIDE-SCENE.md`, `Core/PspllrWideScene.h`).
+`0022-renderer-choice.patch` lets a session start with any renderer of the build in the owned window
+(`docs/RENDERERS.md`, `headless/PspllrRenderers.h`).
 
 ## Pads and keys
 

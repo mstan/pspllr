@@ -110,6 +110,7 @@ class Session {
 		gpu->CopyDisplayToOutput(layout);
 		const bool written = !path || Write(*path, *size, *error);
 		EndDrawFrame(draw_);
+		PspllrResizeSwapchain(graphics_);
 		draw_->BeginFrame(Draw::DebugFlags::NONE);
 		PspllrApplyFramePresentation(graphics_);
 		gpu->BeginHostFrame(layout);
