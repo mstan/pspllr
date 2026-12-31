@@ -1,0 +1,155 @@
+--- a/Core/MIPS/Interpreter.cpp
++++ b/Core/MIPS/Interpreter.cpp
+@@ -31,6 +31,7 @@
+ #include "Core/MIPS/MeCore.h"
+ #include "Core/MIPS/MIPSCodeUtils.h"
+ #include "Core/MIPS/Interpreter.h"
++#include "Core/MIPS/PspllrFloat.h"
+ #include "Core/MIPS/MIPSTables.h"
+ #include "Core/Reporting.h"
+ #include "Core/HLE/HLE.h"
+@@ -1153,15 +1154,11 @@ namespace MIPSInt {
+ 		switch (op & 0x3f)
+ 		{
+ 		case 4:	//sqrt
+-			F(fd) = sqrtf(F(fs));
+-			// A negative input gives a positive NaN, not the host's (cpu/fpu/roundmode).
+-			if (F(fs) < 0.0f) {
+-				FsI(fd) = 0x7FC00000;
+-			}
++			F(fd) = PspllrFloat::Sqrt(F(fs));
+ 			break;
+-		case 5:	F(fd)	= fabsf(F(fs)); break; //abs
+-		case 6:	F(fd)	= F(fs); break; //mov
+-		case 7:	F(fd)	= -F(fs); break; //neg
++		case 5:	FI(fd)	= FI(fs) & 0x7fffffff; break; //abs
++		case 6:	FI(fd)	= FI(fs); break; //mov
++		case 7:	FI(fd)	= FI(fs) ^ 0x80000000; break; //neg
+ 		case 12:
+ 		case 13:
+ 		case 14:
+@@ -1256,16 +1253,9 @@ namespace MIPSInt {
+ 
+ 		switch (op & 0x3f)
+ 		{
+-		case 0: F(fd) = F(fs) + F(ft); break; // add.s
+-		case 1: F(fd) = F(fs) - F(ft); break; // sub.s
+-		case 2: // mul.s
+-			if ((my_isinf(F(fs)) && F(ft) == 0.0f) || (my_isinf(F(ft)) && F(fs) == 0.0f)) {
+-				// Must be positive NAN, see #12519.
+-				FI(fd) = 0x7fc00000;
+-			} else {
+-				F(fd) = F(fs) * F(ft);
+-			}
+-			break;
++		case 0: F(fd) = PspllrFloat::Add(F(fs), F(ft)); break; // add.s
++		case 1: F(fd) = PspllrFloat::Sub(F(fs), F(ft)); break; // sub.s
++		case 2: F(fd) = PspllrFloat::Mul(F(fs), F(ft)); break; // mul.s
+ 		case 3: // div.s
+ 		{
+ 			// The only FPU exception we implement so far. IEEE 754 raises divide-by-zero only when
+@@ -1292,7 +1282,7 @@ namespace MIPSInt {
+ 					mips->fcr31 |= FCR31_FLAG_DIV_BY_ZERO;
+ 				}
+ 			}
+-			F(fd) = F(fs) / F(ft);
++			F(fd) = PspllrFloat::Div(F(fs), F(ft));
+ 			break;
+ 		}
+ 		default:
+--- a/Core/MIPS/InterpreterVFPU.cpp
++++ b/Core/MIPS/InterpreterVFPU.cpp
+@@ -36,6 +36,7 @@
+ #include "Core/MIPS/InterpreterVFPU.h"
+ #include "Core/MIPS/MIPSTables.h"
+ #include "Core/MIPS/MIPSVFPUUtils.h"
++#include "Core/MIPS/PspllrFloat.h"
+ 
+ #define R(i)   (mips->r[i])
+ #define V(i)   (mips->v[voffset[i]])
+@@ -729,8 +730,8 @@ namespace MIPSInt
+ 		ApplyPrefixST(mips, t, VFPURewritePrefix(mips, VFPU_CTRL_TPREFIX, tprefixRemove, tprefixAdd), sz);
+ 
+ 		for (int i = 0; i < GetNumVectorElements(sz); i++) {
+-			// Always positive NaN.  Note that s is always negated from the registers.
+-			d[i] = my_isnan(s[i]) ? fabsf(s[i]) : t[i] + s[i];
++			// Note that s is always negated from the registers.
++			PspllrFloat::VectorSum(&d[i], t[i] + s[i]);
+ 		}
+ 		RetainInvalidSwizzleST(mips, d, sz);
+ 		ApplyPrefixD(mips, d, sz);
+@@ -762,11 +763,8 @@ namespace MIPSInt
+ 		ApplyPrefixST(mips, t, VFPURewritePrefix(mips, VFPU_CTRL_TPREFIX, tprefixRemove, tprefixAdd), outSize);
+ 
+ 		// Essentially D prefix saturation is forced.
+-		d[0] = nanclamp(t[0] + s[0], 0.0f, 1.0f);
+-		d[1] = nanclamp(t[1] + s[1], 0.0f, 1.0f);
+-		if (outSize == V_Quad) {
+-			d[2] = nanclamp(t[2] + s[2], 0.0f, 1.0f);
+-			d[3] = nanclamp(t[3] + s[3], 0.0f, 1.0f);
++		for (int i = 0; i < (outSize == V_Quad ? 4 : 2); i++) {
++			PspllrFloat::VectorSum(&d[i], nanclamp(t[i] + s[i], 0.0f, 1.0f));
+ 		}
+ 		ApplyPrefixD(mips, d, sz, true);
+ 		WriteVector(mips, d, outSize, vd);
+@@ -1300,10 +1298,9 @@ namespace MIPSInt
+ 			}
+ 		}
+ 
+-		d[0] = s[0] + t[0];
+-		d[1] = s[1] + t[1];
+-		d[2] = s[2] + t[2];
+-		d[3] = s[3] + t[3];
++		for (int i = 0; i < 4; i++) {
++			PspllrFloat::VectorSum(&d[i], s[i] + t[i]);
++		}
+ 
+ 		ApplyPrefixD(mips, d, sz);
+ 		WriteVector(mips, d, sz, vd);
+@@ -1437,10 +1434,9 @@ namespace MIPSInt
+ 		u32 tprefixAdd = VFPU_SWIZZLE(2, 0, 1, 0);
+ 		ApplyPrefixST(mips, t, VFPURewritePrefix(mips, VFPU_CTRL_TPREFIX, tprefixRemove, tprefixAdd), sz);
+ 
+-		d[0] = s[0] * t[0];
+-		d[1] = s[1] * t[1];
+-		d[2] = s[2] * t[2];
+-		d[3] = s[3] * t[3];
++		for (int i = 0; i < 4; i++) {
++			PspllrFloat::VectorProduct(&d[i], s[i] * t[i], s[i], t[i]);
++		}
+ 		ApplyPrefixD(mips, d, sz);
+ 		WriteVector(mips, d, sz, vd);
+ 		PC += 4;
+@@ -1545,7 +1541,7 @@ namespace MIPSInt
+ 
+ 		int n = GetNumVectorElements(sz);
+ 		for (int i = 0; i < n; i++) {
+-			d[i] = s[i] * t[i];
++			PspllrFloat::VectorProduct(&d[i], s[i] * t[i], s[i], t[i]);
+ 		}
+ 		ApplyPrefixD(mips, d, sz);
+ 		WriteVector(mips, d, sz, vd);
+@@ -2106,10 +2102,10 @@ namespace MIPSInt
+ 
+ 		for (int i = 0; i < (int)n; i++) {
+ 			switch (optype) {
+-			case 0: d.f[i] = s[i] + t[i]; break; //vadd
+-			case 1: d.f[i] = s[i] - t[i]; break; //vsub
+-			case 7: d.f[i] = s[i] / t[i]; break; //vdiv
+-			case 8: d.f[i] = s[i] * t[i]; break; //vmul
++			case 0: PspllrFloat::VectorSum(&d.f[i], s[i] + t[i]); break; //vadd
++			case 1: PspllrFloat::VectorSum(&d.f[i], s[i] - t[i]); break; //vsub
++			case 7: PspllrFloat::VectorProduct(&d.f[i], s[i] / t[i], s[i], t[i]); break; //vdiv
++			case 8: PspllrFloat::VectorProduct(&d.f[i], s[i] * t[i], s[i], t[i]); break; //vmul
+ 			}
+ 
+ 			if (USE_VFPU_RESULT_FIXUP) {
+@@ -2194,7 +2190,7 @@ namespace MIPSInt
+ 			ApplyPrefixST(mips, t, VFPURewritePrefix(mips, VFPU_CTRL_TPREFIX, tprefixRemove, tprefixAdd), V_Quad);
+ 			ApplySwizzleS(mips, s, V_Quad);
+ 			// It's possible to populate a value by swizzling s[2].
+-			d[1] = s[2] * t[2];
++			PspllrFloat::VectorProduct(&d[1], s[2] * t[2], s[2], t[2]);
+ 			break;
+ 
+ 		case V_Single:
