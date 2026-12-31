@@ -41,8 +41,11 @@ def apply_instruction_calls(files, sites):
     """
     files = dict(files)
     text = files[AOT].decode()
+    profile = files[PROFILE].decode()
+    if PROFILE_GATE not in profile and PROFILE_GATE in profile.replace('\r\n', '\n'):
+        raise ValueError(f'{PROFILE}: only its line endings differ (a checkout must keep them: core.autocrlf)')
     if (type(sites) is not int or sites <= 0 or
-            files[PROFILE].decode().count(PROFILE_GATE) != 1 or
+            profile.count(PROFILE_GATE) != 1 or
             text.count(OLD_INSTRUCTION) != sites or
             text.count('NativeXmbProfile::Instruction(mips,pc,word);') != sites or
             text.count('if (NativeXmbProfile::enabled || observing) ++instructions;') != sites or
