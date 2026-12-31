@@ -73,12 +73,14 @@ def build_chd_reader(engine, cache, toolchain, profile, libchdr):
     run([cmake,'-S',source,'-B',build,'-G','Ninja','-DPSPLLR_LIBCHDR='+Path(libchdr).as_posix(),'-DCMAKE_BUILD_TYPE='+configuration,
          '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),'-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
          '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),'-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,
-         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),'-DBUILD_TESTING=OFF'],env=env)
+         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
+         # It is packaged as tools/pspref/pspllr-chd and finds the packaged libraries from there.
+         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/../../lib']),'-DBUILD_TESTING=OFF'],env=env)
     run([cmake,'--build',build,'--target','pspllr-chd','-j','2'],env=env)
     return build/('pspllr-chd'+suffix)
 
 
-def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
+def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc='', libraries=None):
     from native_build import run,tool,profile_settings,compiler_cache
     from upstream_source import AS_COMMITTED
     import pspllr_launcher as bridge
@@ -110,6 +112,7 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     # The UI source export stays shared across titles. Only the link input varies.
     launcher_identity=identity.copy()
     if icon_rc:launcher_identity.update(Path(icon_rc).name.encode())
+    if libraries:launcher_identity.update(Path(libraries).name.encode())
     key=launcher_identity.hexdigest()
     suffix='.exe' if os.name=='nt' else ''
     if (build/('pspllr_launcher'+suffix)).is_file() and stamp.is_file() and stamp.read_text().strip()==key:
@@ -147,7 +150,7 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
          '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
-         '-DCMAKE_PREFIX_PATH='+str(toolchain),'-DBUILD_TESTING=OFF'],env=env)
+         '-DCMAKE_PREFIX_PATH='+';'.join(map(str,filter(None,(libraries,toolchain)))),'-DBUILD_TESTING=OFF'],env=env)
     run([cmake,'--build',build,'--target','pspllr_launcher','-j','2'],env=env)
     copy_file(prepared/'pspllr-ui.json',build/'third_party/recomp-ui/pspllr-ui.json')
     stamp.write_text(key+'\n')
@@ -164,11 +167,11 @@ def copy_assets(source, target):
     for stale in Path(target).glob(ATLASES):stale.unlink()
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None,libraries=None):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
-    build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc)
+    build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc,libraries=libraries)
     output.mkdir(parents=True,exist_ok=True)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. -]{0,79}',executable):
         raise ValueError('Invalid declared executable name')
@@ -225,7 +228,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     else:
         from linux_package import stage as stage_linux
         from native_build import tool
-        stage_linux(output,[output/launcher_name,native/('PSPLLR'+suffix),*([host/Path(chd_reader).name] if chd_reader else [])],tool('strip',toolchain))
+        stage_linux(output,[output/launcher_name,native/('PSPLLR'+suffix),*([host/Path(chd_reader).name] if chd_reader else [])],tool('strip',toolchain),libraries)
     licenses=output/'licenses';licenses.mkdir(exist_ok=True)
     for name in ('notices','third_party'):
         if (output/name).is_dir():shutil.copytree(output/name,licenses/name,dirs_exist_ok=True,copy_function=copy_file)
@@ -295,10 +298,20 @@ def verify_release_sources(engine,title,cache,*,verify_ui=False):
     return identities
 
 
+def package_format(archive):
+    """The kind of package a file name asks for; known before anything is compiled."""
+    kinds={'.zip':'zip'} if os.name=='nt' else {'.appimage':'AppImage','.run':'run'}
+    suffix=Path(archive).suffix
+    if suffix.lower() not in kinds:
+        raise ValueError(('Windows packages use .zip' if os.name=='nt' else 'Linux packages use .AppImage or .run')+', not '+repr(suffix))
+    return kinds[suffix.lower()]
+
+
 def package(archive,output,runtime_build,engine,title,cache):
     """Archive a staged optimized player; a quick CMake tree is never accepted."""
     import zipfile
     archive,output=Path(archive),Path(output)
+    kind=package_format(archive)
     record=json.loads((output/'build.json').read_text(encoding='utf-8'))
     if record.get('profile')!='release' or record.get('preset')!='native':
         raise ValueError('Refusing to package a quick or QA build')
@@ -325,14 +338,21 @@ def package(archive,output,runtime_build,engine,title,cache):
             raise ValueError('Private input, generated source or user data in player staging: '+str(relative))
     archive.parent.mkdir(parents=True,exist_ok=True)
     if os.name=='nt':
-        if archive.suffix.lower()!='.zip':raise ValueError('Windows packages use .zip')
         with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as destination:
             for name in files:destination.write(name,output.name+'/'+name.relative_to(output).as_posix())
     else:
         import tomllib
-        from linux_run_package import write
-        executable=(tomllib.loads(Path(title).read_text(encoding='utf-8'))['build']['executable'] if title else 'PSPMenu')
-        write(archive,output,files,executable)
+        declared=tomllib.loads(Path(title).read_text(encoding='utf-8'))['build'] if title else {'executable':'PSPMenu'}
+        executable=declared['executable']
+        if kind=='AppImage':
+            from linux_appimage import write
+            from native_build import shared_root
+            from pspllr_title import source_file
+            icon=source_file(Path(title).parent,declared['windows_icon'],4*1024*1024) if 'windows_icon' in declared else None
+            write(archive,output,files,executable,shared_root()/'downloads',icon)
+        else:
+            from linux_run_package import write
+            write(archive,output,files,executable)
 
 
 def corresponding_source(output, runtime, engine, title, record, *, compiler_source):

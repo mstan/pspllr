@@ -488,9 +488,29 @@ def tell(text,title,unattended):
         ctypes.windll.user32.MessageBoxW(None,text,title,0x10040)  # Information, in front
 
 
+def host_library_path():
+    """A Linux package's libraries are for its Python only. The menu, the game and the system's own file dialog
+    get the player's library path back; the first two name the packaged folder themselves."""
+    recorded=os.environ.get('RECOMP_HOST_LD_LIBRARY_PATH')
+    if recorded is None:return
+    if recorded:os.environ['LD_LIBRARY_PATH']=recorded
+    else:os.environ.pop('LD_LIBRARY_PATH',None)
+
+
+def stay(process):
+    """Wait for the game, and end it when this process is told to end. An AppImage is unmounted as soon as its
+    first process ends, and that is this one: the game would lose its own program and data."""
+    import signal
+    for name in ('SIGTERM','SIGINT','SIGHUP'):
+        if hasattr(signal,name):signal.signal(getattr(signal,name),lambda *_:process.terminate())
+    return process.wait()
+
+
 def run(args):
     from pspllr_mods import catalog, resolve_selection, migrate_selection, recording_left_on, stick_camera
     from pspllr_inputs import recalled_image, unchanged_image
+    host_library_path()
+    stays=os.environ.get('PSPLLR_STAY')=='1'
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
     if args.nand and args.target!='xmb':raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
     unattended=getattr(args,'unattended',False)
@@ -632,6 +652,9 @@ def run(args):
         tell(f"{RENDERERS[graphics]} could not start on this PC. The game starts with {default} instead, and the Renderer setting is back to {default}.",descriptor['title'],unattended)
         del state['renderer'];save_state()
         session['graphics']=renderers[0];process=start()
+    if stays:
+        print(json.dumps(dict(status='started',pid=process.pid,session=str(launch/'session.json'))),flush=True)
+        return dict(status='ended',launched=True,exit_code=stay(process),session=str(launch/'session.json'))
     return dict(status='started',launched=True,pid=process.pid,session=str(launch/'session.json'))
 
 
