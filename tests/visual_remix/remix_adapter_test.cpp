@@ -21,10 +21,10 @@ const uint32_t *Frame(const char *game, const std::string &root,
                       const std::vector<uint32_t> &picture, int width,
                       int height, int *outWidth, int *outHeight) {
   PspllrRemix::FrameHook(game, "Example Game", root.c_str(), false);
-  if (!PspllrRemix::Active() || !PspllrRemix::WantsFrame(false))
+  if (!PspllrRemix::Active() || !PspllrRemix::WantsPicture(true, false))
     return nullptr;
   return PspllrRemix::Process(picture.data(), (size_t)width, width, height,
-                              outWidth, outHeight);
+                              {}, outWidth, outHeight);
 }
 } // namespace
 
@@ -39,8 +39,8 @@ int main() {
 
   // Nothing enabled: one null check, no output, no log line.
   CHECK(!PspllrRemix::Active());
-  CHECK(!PspllrRemix::WantsFrame(false));
-  CHECK(PspllrRemix::Process(picture.data(), W, W, H, &w, &h) == nullptr);
+  CHECK(!PspllrRemix::WantsPicture(true, false));
+  CHECK(PspllrRemix::Process(picture.data(), W, W, H, {}, &w, &h) == nullptr);
   CHECK(w == 9 && h == 9);
   PspllrRemix::Shutdown();
   CHECK(StderrText().empty());
@@ -110,8 +110,8 @@ int main() {
     return Finish("visual_remix_adapter_test (" RRMX_TEST_CORE_NAME ")");
   }
   CHECK(PspllrRemix::Active());
-  CHECK(PspllrRemix::WantsFrame(false));
-  const uint32_t *out = PspllrRemix::Process(picture.data(), W, W, H, &w, &h);
+  CHECK(PspllrRemix::WantsPicture(true, false));
+  const uint32_t *out = PspllrRemix::Process(picture.data(), W, W, H, {}, &w, &h);
   CHECK(out != nullptr);
   CHECK(w >= W && h >= H && w <= RECOMP_REMIX_MAX_OUTPUT_DIM &&
         h <= RECOMP_REMIX_MAX_OUTPUT_DIM);
@@ -131,6 +131,24 @@ int main() {
   CHECK(w >= 64 && h >= 32);
   for (int i = 0; i < 3; ++i)
     CHECK(Frame(Game, SamplePack, picture, W, H, &w, &h) != nullptr);
+  // With a depth and 2D over the scene, and two pictures in between.
+  PspllrRemix::Facts facts;
+  std::vector<float> depth((size_t)W * H);
+  for (size_t i = 0; i < depth.size(); ++i)
+    depth[i] = (float)(i % W) / (float)W;
+  auto scene = picture;
+  for (size_t i = 0; i < scene.size() / 8; ++i)
+    scene[i] ^= 0x00404040u;
+  facts.depth = depth.data();
+  facts.map = {-1.02f, -2.02f, -1.0f, 32767.5f, 32767.5f};
+  facts.scene = scene.data();
+  CHECK(PspllrRemix::Process(picture.data(), W, W, H, facts, &w, &h) != nullptr);
+  facts.kind = PspllrRemix::Facts::Redrawn;
+  CHECK(PspllrRemix::Process(picture.data(), W, W, H, facts, &w, &h) != nullptr);
+  facts = {};
+  facts.kind = PspllrRemix::Facts::Worked;
+  facts.phase = 0.5f;
+  CHECK(PspllrRemix::Process(picture.data(), W, W, H, facts, &w, &h) != nullptr);
   CHECK(CountOf(StderrText(), "\n") == expectedLines);
   PspllrRemix::Shutdown();
   CHECK(!PspllrRemix::Active());

@@ -18,6 +18,7 @@
 #include "Core/PspllrMods.h"
 #if PSPLLR_ENABLE_VISUAL_REMIX
 #include "Core/PspllrRemix.h"
+#include "Core/PspllrRemixHost.h"
 #endif
 #include "GPU/Common/FramebufferManagerCommon.h"
 #include "GPU/Common/PspllrFrameReplay.h"
@@ -129,6 +130,9 @@ struct State {
 	int usual = 255;             // And for nine in ten of them.
 	int catching = 0;            // Pictures for which the title may still be making up for time it lost.
 	uint32_t fitCount = 0;
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	PspllrRemixHost::Picture remixed;  // Of the one that Make made.
+#endif
 };
 State s;
 
@@ -268,12 +272,7 @@ bool SizeImages() {
 }  // namespace
 
 bool Active(Draw::DrawContext *draw) {
-	bool wanted = PspllrMods::Get().frameInterpolation != 0;
-#if PSPLLR_ENABLE_VISUAL_REMIX
-	// A remix works on each of the title's own pictures as it is shown (docs/VISUAL_REMIX.md).
-	wanted = wanted && !PspllrRemix::Active();
-#endif
-	if (!wanted || !draw) {
+	if (!PspllrMods::Get().frameInterpolation || !draw) {
 		if (recorder) {
 			recorder->Reset();
 			recorder = nullptr;
@@ -293,7 +292,12 @@ bool Active(Draw::DrawContext *draw) {
 	return active = s.able;
 }
 
-void Notice(const Batch &batch) {
+void Notice(const Batch &batch, int vertices) {
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	// Also without this feature, and for a picture that is drawn again.
+	if (PspllrRemix::Active()) PspllrRemixHost::Notice(batch, vertices);
+#endif
+	if (!active) return;
 	auto *manager = Manager();
 	auto *image = manager ? manager->GetCurrentRenderVFB() : nullptr;
 	if (!image || !image->fbo || image->bufferWidth < 480 || image->bufferHeight < 272) return;
@@ -612,7 +616,13 @@ static bool Redraw(float phase) {
 		for (auto &w : swaps) w.image->fbo = place(w);
 		// Where the title drew last may be where this picture begins, and is not bound again then.
 		manager->RebindFramebuffer("motion drawn again");
+#if PSPLLR_ENABLE_VISUAL_REMIX
+		PspllrRemixHost::BeginRedraw();
+#endif
 		hardware->PspllrReplay(s.pictures[0], now, s.pairs, phase);
+#if PSPLLR_ENABLE_VISUAL_REMIX
+		PspllrRemixHost::EndRedraw();
+#endif
 	}
 	for (auto &w : swaps) {
 		Spare &spare = s.spares[w.spare];
@@ -630,6 +640,36 @@ static bool Redraw(float phase) {
 	return s.redrawn != nullptr;
 }
 
+#if PSPLLR_ENABLE_VISUAL_REMIX
+static void DropRemixed(PspllrRemixHost::Picture &picture) {
+	Drop(picture.texture);
+	picture = {};
+}
+static void Attach(Image &image, PspllrRemixHost::Picture &picture) {
+	image.remixed = picture.texture; image.remixedWidth = picture.width; image.remixedHeight = picture.height;
+	picture = {};
+}
+#endif
+
+bool Remixes() {
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	return PspllrRemix::Active();
+#else
+	return false;
+#endif
+}
+void RemixTitle() {
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	auto *manager = Manager();
+	auto *image = manager ? manager->GetDisplayVFB() : nullptr;
+	// Part of an image is remixed where it is shown.
+	if (!image || !image->fbo || ((manager->DisplayFramebufAddr() ^ image->fb_address) & 0x1FFFFFFF)) return;
+	const Watch watch(PlaceDecide);
+	const Aside aside;
+	PspllrRemixHost::Prepare(s.draw, image, 0, 0);
+#endif
+}
+
 bool Make(int slot) {
 	if (slot < 0 || slot >= s.count || !s.display) return false;
 	// The renderer may have let go of its images since the last one.
@@ -637,6 +677,7 @@ bool Make(int slot) {
 	if (std::find(images.begin(), images.end(), s.display) == images.end() || !s.display->fbo) return false;
 	const Watch watch(PlaceMake);
 	const double begin = time_now_d();
+	double most = 0.012;
 	if (s.redraw) {
 		if (!Redraw(s.slots[slot].phase)) return false;
 	} else {
@@ -644,11 +685,20 @@ bool Make(int slot) {
 	Run(Warp, s.warped, s.slots[slot].phase, {s.levels[1 - s.now].image, s.levels[s.now].image, s.flow.image});
 	Run(Finish, s.result, s.slots[slot].phase, {s.warped.image, s.levels[s.now].image, s.display->fbo});
 	}
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	// Here and not when it is shown: what that takes is part of what making one takes.
+	if (PspllrRemix::Active()) {
+		const Aside aside;
+		DropRemixed(s.remixed);
+		s.remixed = PspllrRemixHost::Between(s.draw, s.redraw ? s.redrawn : s.result.image, s.display, s.w, s.h, s.redraw, s.slots[slot].phase);
+		most = 0.1;
+	}
+#endif
 	s.making = true;
 	const double took = time_now_d() - begin;
 	ring.rows[(ring.count - 1) % ring.rows.size()].makeNs += (uint32_t)(took * 1e9);
 	// What making one takes on this host decides how many there are and how close to its time one can still begin.
-	s.cost = std::clamp(s.cost * 0.9 + took * 0.1, 0.0002, 0.012);
+	s.cost = std::clamp(s.cost * 0.9 + took * 0.1, 0.0002, most);
 	return true;
 }
 
@@ -783,6 +833,9 @@ void Hold(int slot) {
 	Held held = Take(w, h, s.redraw);
 	if (!held.image.image) return;
 	std::swap(*made, held.image.image);
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	Attach(held.image, s.remixed);
+#endif
 	Queue(held, s.slots[slot].at, s.slots[slot].phase, s.redraw);
 }
 
@@ -793,6 +846,12 @@ bool HoldTitle() {
 	Held held = Take(s.display->renderWidth, s.display->renderHeight, true);
 	if (!held.image.image) return false;
 	s.draw->CopyFramebufferImage(s.display->fbo, 0, 0, 0, 0, held.image.image, 0, 0, 0, 0, held.w, held.h, 1, Draw::Aspect::COLOR_BIT, "motion held");
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	if (PspllrRemix::Active()) {
+		auto remixed = PspllrRemixHost::Take(s.draw, s.display, 0, 0);
+		Attach(held.image, remixed);
+	}
+#endif
 	Queue(held, s.lastDue + s.delay * Field, 1.0f, true);
 	return true;
 }
@@ -801,6 +860,7 @@ const Held *Next() { return s.held.empty() ? nullptr : &s.held.front(); }
 void ShowHeld() { s.showing = &s.held.front(); }
 void Release() {
 	s.showing = nullptr;
+	Drop(s.held.front().image.remixed);
 	if (s.free.size() < 32) s.free.push_back(s.held.front());
 	else Drop(s.held.front().image.image);
 	s.held.pop_front();
@@ -838,7 +898,10 @@ void Shutdown() {
 	Drop(s.linear);
 	for (auto &t : s.targets) Drop(t.copy.image);
 	for (auto &spare : s.spares) DropSpare(spare);
-	for (auto &held : s.held) Drop(held.image.image);
+	for (auto &held : s.held) { Drop(held.image.image); Drop(held.image.remixed); }
+#if PSPLLR_ENABLE_VISUAL_REMIX
+	DropRemixed(s.remixed);
+#endif
 	for (auto &held : s.free) Drop(held.image.image);
 	for (auto *picture : {&s.levels[0], &s.levels[1], &s.search, &s.agree, &s.flow, &s.warped, &s.result}) Drop(picture->image);
 	s = State{};

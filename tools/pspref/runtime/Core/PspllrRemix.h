@@ -12,9 +12,9 @@
 // allocated, and the present-time hook is one null check (Active()).
 //
 // The picture is handed over as a finished frame (RECOMP_REMIX_MODE_3D with
-// the picture size and an empty draw list). No draw list, depth or matrix is
-// submitted: the runtime has no read-only place that describes them correctly
-// for the displayed picture.
+// the picture size and an empty draw list) together with its own depth and a
+// mask of the 2D drawn over its scene, both worked out from what the renderer
+// drew (Facts). A picture without 3D gets a flat depth of 0.
 //
 // Threads: every function here runs on the owned host frame thread, which
 // runs the guest, the mod hooks and the present.
@@ -41,14 +41,49 @@ inline bool Active() { return context != nullptr; }
 void FrameHook(const char *gameId, const char *displayName,
                const char *packageRoot, bool networkActive);
 
-// Once per presented frame, only when Active(). False means this frame keeps
-// the stock picture: the guest uses networking, or the hook did not run for
-// this frame (its plan is no longer applied), which also drops the remix.
-bool WantsFrame(bool networkActive);
+// Before every picture that is remixed or shown remixed, the title's own and
+// those in between alike, only when Active(). planApplied is the plan's own
+// state at this moment: false drops the remix. False means this picture stays
+// the stock one: the plan is gone or the guest uses networking.
+bool WantsPicture(bool planApplied, bool networkActive);
 
-// A width*height scratch picture for the framebuffer readback. Null when
-// inactive, out of memory or out of range.
+// How the depth buffer's values follow from the distance to the camera: the
+// projection's third row and fourth row entries for z, and the console's
+// viewport, in depth units of 0..65535.
+struct DepthMap {
+  float zz = 0, zw = 0, wz = 0;  // clip z = zz * z + zw, clip w = wz * z
+  float scale = 0, center = 0;   // depth = clip z / clip w * scale + center
+  bool operator==(const DepthMap &o) const {
+    return zz == o.zz && zw == o.zw && wz == o.wz && scale == o.scale &&
+           center == o.center;
+  }
+};
+// 0 at the near plane, 1 at the far plane and beyond, even steps of distance
+// in between. Without a far plane 256 times the near one stands for it. value is what the depth buffer holds, 0..1. Works with either
+// direction of the depth buffer.
+float Distance(const DepthMap &map, float value);
+
+// What the renderer knows about one picture.
+struct Facts {
+  enum Kind {
+    Title,   // The title's own.
+    Redrawn, // In between, drawn again: it has facts of its own.
+    Worked,  // In between, worked out from finished pictures: 2D as in the
+             // title's newest, depth of the nearer of its last two.
+  } kind = Title;
+  float phase = 1.0f;              // Worked: 0 the older, 1 the newest.
+  const float *depth = nullptr;    // width * height, null for no 3D or none known.
+  DepthMap map;
+  const uint32_t *scene = nullptr; // The picture before its 2D, R8G8B8A8.
+  // Flat fades over the scene since: picture = scene * left + color.
+  float color[3] = {0, 0, 0}, left = 1.0f, slack = 0.002f;
+};
+
+// width*height scratch pictures for the readbacks. Null when inactive, out of
+// memory or out of range.
 uint32_t *WindowBuffer(int width, int height);
+uint32_t *SceneBuffer(int width, int height);
+float *DepthBuffer(int width, int height);
 
 // Process one finished picture. Input and output are R8G8B8A8 bytes (the
 // runtime's own texture format), top row first; the input is never modified.
@@ -57,7 +92,8 @@ uint32_t *WindowBuffer(int width, int height);
 // stock picture is presented. The pointer stays valid until the next call or
 // Shutdown().
 const uint32_t *Process(const uint32_t *rgba, size_t stridePixels, int width,
-                        int height, int *outWidth, int *outHeight);
+                        int height, const Facts &facts, int *outWidth,
+                        int *outHeight);
 
 // Build version text. With no core linked this returns base itself (the same
 // pointer, null included) and leaves out untouched.

@@ -228,7 +228,7 @@
  		numDecodedVerts += count;
  	}
  	numDecodedVerts_ = numDecodedVerts;
-@@ -1098,6 +1101,73 @@
+@@ -1098,6 +1101,84 @@
  	}
  }
  
@@ -238,7 +238,7 @@
 +	if (!dec_->throughmode) {
 +		if (gstate.isModeClear()) return;
 +		batch.perspective = gstate.projMatrix[15] == 0.0f && gstate.projMatrix[11] != 0.0f;
-+		PspllrFrameMotion::Notice(batch);
++		PspllrFrameMotion::Notice(batch, vertexCountInDrawCalls_);
 +		return;
 +	}
 +	const bool clears = gstate.isModeClear();
@@ -250,10 +250,12 @@
 +	double area = 0;
 +	bool one = true, seen = false;  // All in one color.
 +	u32 color = gstate.getMaterialAmbientRGBA();
++	int whole = 0;  // Rectangles that cover it alone. Smaller ones in the same batch are 2D over that.
++	u32 wholeColor = 0;
 +	for (int i = first; i < numDrawInds_; i++) {
 +		const DeferredInds &di = drawInds_[i];
 +		const int offset = drawVertexOffsets_[di.vertDecodeIndex] + di.offset;
-+		auto place = [&](u32 n, float &x, float &y) {
++		auto place = [&](u32 n, float &x, float &y, bool colors = true) {
 +			int vertex = offset;
 +			switch (di.indexType) {
 +			case GE_VTYPE_IDX_8BIT >> GE_VTYPE_IDX_SHIFT: vertex += ((const u8 *)di.inds)[n]; break;
@@ -264,7 +266,7 @@
 +			float pos[3];
 +			reader.Goto(vertex);
 +			reader.ReadPosThrough(pos);
-+			if (reader.hasColor0()) {
++			if (colors && reader.hasColor0()) {
 +				const u32 rgba = reader.ReadColor0_8888();
 +				one = one && (!seen || rgba == color);
 +				seen = true;
@@ -276,9 +278,14 @@
 +		float x[3], y[3];
 +		if (di.prim == GE_PRIM_RECTANGLES) {
 +			for (u32 v = 0; v + 1 < di.vertexCount; v += 2) {
-+				place(v, x[0], y[0]);
++				place(v, x[0], y[0], false);  // Its color is that of the other corner.
 +				place(v + 1, x[1], y[1]);
-+				area += std::fabs((double)(x[1] - x[0]) * (y[1] - y[0]));
++				const double size = std::fabs((double)(x[1] - x[0]) * (y[1] - y[0]));
++				area += size;
++				if (size >= 480.0 * 272.0 * 0.9) {
++					whole++;
++					wholeColor = color;
++				}
 +			}
 +		} else if (di.prim == GE_PRIM_TRIANGLES || di.prim == GE_PRIM_TRIANGLE_STRIP || di.prim == GE_PRIM_TRIANGLE_FAN) {
 +			const bool fan = di.prim == GE_PRIM_TRIANGLE_FAN;
@@ -288,6 +295,10 @@
 +			}
 +		}
 +	}
++	if (whole == 1) {
++		one = true;
++		color = wholeColor;
++	}
 +	batch.covers = area >= 480.0 * 272.0 * 0.9;
 +	batch.clears = clears && batch.covers;
 +	if (clears && !batch.clears) return;
@@ -296,13 +307,13 @@
 +	else if (batch.covers && !batch.opaque && one) {
 +		batch.Flat(color, gstate.getBlendEq(), gstate.getBlendFuncA(), gstate.getBlendFuncB(), gstate.getFixA(), gstate.getFixB());
 +	}
-+	PspllrFrameMotion::Notice(batch);
++	PspllrFrameMotion::Notice(batch, vertexCountInDrawCalls_);
 +}
 +
  int DrawEngineCommon::DecodeInds() {
  	// Note that this should be able to continue a partial decode - we don't necessarily start from zero here (although we do most of the time).
  
-@@ -1105,6 +1175,9 @@
+@@ -1105,6 +1186,9 @@
  	if (PspllrWideScene::Active && PspllrMods::Get().widescreen) {
  		PspllrNoticeWideScene(i);
  	}
@@ -312,7 +323,7 @@
  	for (; i < numDrawInds_; i++) {
  		const DeferredInds &di = drawInds_[i];
  
-@@ -1133,6 +1206,7 @@
+@@ -1133,6 +1217,7 @@
  }
  
  bool DrawEngineCommon::CanUseHardwareTransform(int prim) const {

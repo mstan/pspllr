@@ -1,6 +1,7 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1879,2 +1879,18 @@ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp
+@@ -1878,3 +1878,19 @@
+ 	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp Core/Dialog/PspllrSystem.cpp)
  target_link_libraries(Core recomp-mod-core::core)
  target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp GPU/Common/PspllrFrameReplay.cpp)
 +
@@ -19,6 +20,31 @@
 +    endif()
 +  endforeach()
 +endif()
+--- a/GPU/Common/DrawEngineCommon.cpp
++++ b/GPU/Common/DrawEngineCommon.cpp
+@@ -39,6 +39,9 @@
+ #include "GPU/Common/VertexDecoderCommon.h"
+ #include "GPU/Common/VertexReader.h"
+ #include "GPU/Common/PspllrFrameMotion.h"
++#if PSPLLR_ENABLE_VISUAL_REMIX
++#include "Core/PspllrRemix.h"
++#endif
+ #include "GPU/Common/SoftwareTransformCommon.h"
+ #include "GPU/ge_constants.h"
+ #include "GPU/GPUState.h"
+@@ -1186,6 +1189,12 @@
+ 	if (PspllrWideScene::Active && PspllrMods::Get().widescreen) {
+ 		PspllrNoticeWideScene(i);
+ 	}
++#if PSPLLR_ENABLE_VISUAL_REMIX
++	// A remix needs to know the same, also without the pictures in between.
++	if (PspllrRemix::Active() && !PspllrFrameMotion::active) {
++		PspllrNoticeFrameMotion(i);
++	}
++#endif
+ 	if (PspllrFrameMotion::active) {
+ 		PspllrNoticeFrameMotion(i);
+ 	}
 --- a/GPU/Common/FramebufferManagerCommon.cpp
 +++ b/GPU/Common/FramebufferManagerCommon.cpp
 @@ -29,6 +29,10 @@
@@ -32,7 +58,7 @@
  #include "Core/ConfigValues.h"
  #include "Core/Core.h"
  #include "Core/CoreParameter.h"
-@@ -52,6 +56,10 @@ FramebufferManagerCommon::FramebufferManagerCommon(Draw::DrawContext *draw)
+@@ -52,6 +56,10 @@
  }
  
  FramebufferManagerCommon::~FramebufferManagerCommon() {
@@ -43,7 +69,22 @@
  	DeviceLost();
  
  	DecimateFBOs();
-@@ -1993,6 +2001,26 @@ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutCon
+@@ -1901,6 +1909,14 @@
+ 		OutputFlags flags = imageConfig.iDisplayFilter == SCALE_LINEAR ? OutputFlags::LINEAR : OutputFlags::NEAREST;
+ 		if (needBackBufferYSwap_) flags |= OutputFlags::BACKBUFFER_FLIPPED;
+ 		presentation_->UpdateUniforms(false);
++#if PSPLLR_ENABLE_VISUAL_REMIX
++		// It was remixed when it was made (docs/VISUAL_REMIX.md).
++		if (held.remixed && PspllrRemix::Active() && PspllrRemixHost::Allowed()) {
++			presentation_->SourceTexture(held.remixed, held.remixedWidth, held.remixedHeight);
++			presentation_->RunPostshaderPasses(imageConfig, flags, imageConfig.iInternalScreenRotation, 0.0f, 0.0f, 1.0f, 1.0f);
++			return;
++		}
++#endif
+ 		presentation_->SourceFramebuffer(held.image, held.width, held.height);
+ 		presentation_->RunPostshaderPasses(imageConfig, flags, imageConfig.iInternalScreenRotation, 0.0f, 0.0f, held.right, held.bottom);
+ 		return;
+@@ -1993,6 +2009,21 @@
  		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
  		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
  		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
@@ -53,15 +94,10 @@
 +		// picture about to be shown is read; the framebuffer and guest memory
 +		// stay as they are.
 +		if (PspllrRemix::Active()) {
-+			const int remixX = (int)(u0 * actualWidth + 0.5f);
-+			const int remixY = (int)(v0 * actualHeight + 0.5f);
-+			const int remixW = (int)((u1 - u0) * actualWidth + 0.5f);
-+			const int remixH = (int)((v1 - v0) * actualHeight + 0.5f);
-+			int remixedW = 0, remixedH = 0;
-+			Draw::Texture *remixed = PspllrRemixHost::Source(draw_, vfb->fbo, remixX, remixY, remixW, remixH, &remixedW, &remixedH);
-+			if (remixed) {
-+				presentation_->SourceTexture(remixed, remixedW, remixedH);
-+				remixed->Release();
++			const auto remixed = PspllrRemixHost::Take(draw_, vfb, (int)offsetX, (int)offsetY);
++			if (remixed.texture) {
++				presentation_->SourceTexture(remixed.texture, remixed.width, remixed.height);
++				remixed.texture->Release();
 +				presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, 0.0f, 0.0f, 1.0f, 1.0f);
 +				return;
 +			}

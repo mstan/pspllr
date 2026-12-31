@@ -21,6 +21,8 @@ struct Spy {
   RrmxCreateDesc desc{};
   std::string engine, platform, game, display, root, entry;
   RrmxFrame3D lastMeta{};
+  std::vector<float> depth;    // Copies: the pointers are only lent.
+  std::vector<uint32_t> mask;
   bool metaBeforeFrame = false;
   std::vector<uint32_t> seen;
   size_t seenStride = 0;
@@ -89,6 +91,15 @@ void rrmx_api_submit_frame_3d(RrmxContext *ctx, const RrmxFrame3D *frame) {
   CHECK(ctx == &theContext);
   ++spy.meta;
   spy.lastMeta = *frame;
+  spy.depth.clear();
+  spy.mask.clear();
+  for (int y = 0; frame->depth_01 && y < frame->height; ++y)
+    for (int x = 0; x < frame->width; ++x)
+      spy.depth.push_back(
+          frame->depth_01[(size_t)y * frame->depth_stride_floats + x]);
+  if (frame->hud_mask_argb)
+    spy.mask.assign(frame->hud_mask_argb,
+                    frame->hud_mask_argb + (size_t)frame->width * frame->height);
   spy.metaBeforeFrame = true;
 }
 bool rrmx_api_on_frame_argb(RrmxContext *ctx, uint32_t *pixels, size_t stride,
@@ -148,22 +159,26 @@ constexpr char Root[] = "/packages/test-remix";
 // One guest frame as the host runs it: the trusted hook, then the present.
 const uint32_t *Frame(const std::vector<uint32_t> &picture, size_t stride,
                       int width, int height, int *outWidth, int *outHeight,
-                      bool network = false) {
+                      bool network = false,
+                      const PspllrRemix::Facts &facts = {}) {
   PspllrRemix::FrameHook(Game, "Test Title", Root, network);
-  if (!PspllrRemix::Active() || !PspllrRemix::WantsFrame(network))
+  if (!PspllrRemix::Active() || !PspllrRemix::WantsPicture(true, network))
     return nullptr;
   CHECK(PspllrRemix::WindowBuffer(width, height) != nullptr);
-  return PspllrRemix::Process(picture.data(), stride, width, height, outWidth,
-                              outHeight);
+  return PspllrRemix::Process(picture.data(), stride, width, height, facts,
+                              outWidth, outHeight);
 }
 
 void Inactive() {
   const auto picture = Picture(16, 8, 16);
   int w = 9, h = 9;
   CHECK(!PspllrRemix::Active());
-  CHECK(!PspllrRemix::WantsFrame(false));
+  CHECK(!PspllrRemix::WantsPicture(true, false));
+  CHECK(!PspllrRemix::WantsPicture(false, false));
   CHECK(PspllrRemix::WindowBuffer(16, 8) == nullptr);
-  CHECK(PspllrRemix::Process(picture.data(), 16, 16, 8, &w, &h) == nullptr);
+  CHECK(PspllrRemix::SceneBuffer(16, 8) == nullptr);
+  CHECK(PspllrRemix::DepthBuffer(16, 8) == nullptr);
+  CHECK(PspllrRemix::Process(picture.data(), 16, 16, 8, {}, &w, &h) == nullptr);
   CHECK(w == 9 && h == 9);
   PspllrRemix::Shutdown(); // harmless when idle
   CHECK(spy.creates == 0 && spy.destroys == 0 && spy.frames == 0 &&
@@ -185,11 +200,13 @@ void ActiveFrames() {
   CHECK(spy.engine == "pspllr" && spy.platform == "psp");
   CHECK(spy.game == Game && spy.display == "Test Title");
   CHECK(spy.root == Root && spy.entry == "remix.json");
-  // Frame only: the size, an empty draw list and nothing else, every frame.
+  // A picture nothing is known about: the size, an empty draw list, a flat
+  // depth of 0 and no 2D.
   CHECK(spy.meta == 1 && spy.frames == 1);
   CHECK(spy.lastMeta.width == W && spy.lastMeta.height == H);
   CHECK(spy.lastMeta.draw_count == 0 && spy.lastMeta.draws == nullptr);
-  CHECK(spy.lastMeta.depth_01 == nullptr && spy.lastMeta.depth_stride_floats == 0);
+  CHECK(spy.lastMeta.depth_01 && spy.lastMeta.depth_stride_floats == (size_t)W);
+  CHECK(spy.depth == std::vector<float>((size_t)W * H, 0.0f));
   CHECK(spy.lastMeta.view_matrix_4x4 == nullptr &&
         spy.lastMeta.proj_matrix_4x4 == nullptr &&
         spy.lastMeta.hud_mask_argb == nullptr);
@@ -253,11 +270,11 @@ void ActiveFrames() {
   // Bad pictures are refused before the core sees them.
   const int framesBefore = spy.frames;
   PspllrRemix::FrameHook(Game, "Test Title", Root, false);
-  CHECK(PspllrRemix::WantsFrame(false));
-  CHECK(PspllrRemix::Process(nullptr, 64, 64, 32, &w, &h) == nullptr);
-  CHECK(PspllrRemix::Process(small.data(), 32, 64, 32, &w, &h) == nullptr);
-  CHECK(PspllrRemix::Process(small.data(), 64, 0, 32, &w, &h) == nullptr);
-  CHECK(PspllrRemix::Process(small.data(), 64, 64, 32, nullptr, &h) == nullptr);
+  CHECK(PspllrRemix::WantsPicture(true, false));
+  CHECK(PspllrRemix::Process(nullptr, 64, 64, 32, {}, &w, &h) == nullptr);
+  CHECK(PspllrRemix::Process(small.data(), 32, 64, 32, {}, &w, &h) == nullptr);
+  CHECK(PspllrRemix::Process(small.data(), 64, 0, 32, {}, &w, &h) == nullptr);
+  CHECK(PspllrRemix::Process(small.data(), 64, 64, 32, {}, nullptr, &h) == nullptr);
   CHECK(PspllrRemix::WindowBuffer(RECOMP_REMIX_MAX_OUTPUT_DIM + 1, 4) == nullptr);
   CHECK(spy.frames == framesBefore);
 
@@ -271,6 +288,155 @@ void ActiveFrames() {
   CHECK(spy.layers == 0 && spy.sprites == 0);
 }
 
+bool Near(float a, float b) { return a - b < 0.002f && b - a < 0.002f; }
+
+// The console's perspective projection for these planes, looking along -z, and
+// the depth value (0..1) of something at a distance.
+PspllrRemix::DepthMap Lens(float near, float far, float scale) {
+  return {-(far + near) / (far - near), -2.0f * far * near / (far - near),
+          -1.0f, scale, 32767.5f};
+}
+float Stored(const PspllrRemix::DepthMap &m, float distance) {
+  const float z = m.zz * -distance + m.zw, w = m.wz * -distance;
+  return (z / w * m.scale + m.center) / 65535.0f;
+}
+
+void Distances() {
+  // Both directions of the depth buffer, the usual one of the console first.
+  for (const float scale : {-32767.5f, 32767.5f}) {
+    const auto m = Lens(2.0f, 1002.0f, scale);
+    CHECK(Near(PspllrRemix::Distance(m, Stored(m, 2.0f)), 0.0f));
+    CHECK(Near(PspllrRemix::Distance(m, Stored(m, 102.0f)), 0.1f));
+    CHECK(Near(PspllrRemix::Distance(m, Stored(m, 502.0f)), 0.5f));
+    CHECK(Near(PspllrRemix::Distance(m, Stored(m, 1002.0f)), 1.0f));
+    // What was never drawn has the far end of the buffer.
+    CHECK(PspllrRemix::Distance(m, scale < 0 ? 0.0f : 1.0f) > 0.998f);
+  }
+  // Only a part of the buffer in use: beyond the far plane is far.
+  const PspllrRemix::DepthMap part{-1.002002f, -2.002002f, -1.0f, -20000.0f, 40000.0f};
+  CHECK(PspllrRemix::Distance(part, 0.0f) == 1.0f);
+  CHECK(PspllrRemix::Distance(part, 1.0f) == 0.0f);
+  // No far plane at all, in either direction.
+  for (const float scale : {-32767.5f, 32767.5f}) {
+    const PspllrRemix::DepthMap open{-1.0f, -2.0f, -1.0f, scale, 32767.5f};
+    CHECK(Near(PspllrRemix::Distance(open, Stored(open, 1.0f)), 0.0f));
+    CHECK(Near(PspllrRemix::Distance(open, Stored(open, 52.0f)), 0.2f));
+    CHECK(Near(PspllrRemix::Distance(open, Stored(open, 256.0f)), 1.0f));
+    CHECK(PspllrRemix::Distance(open, Stored(open, 1000.0f)) == 1.0f);
+    CHECK(PspllrRemix::Distance(open, scale < 0 ? 0.0f : 1.0f) == 1.0f);
+  }
+  // Nothing sensible: flat.
+  CHECK(PspllrRemix::Distance({}, 0.3f) == 0.0f);
+}
+
+void Scenes() {
+  using PspllrRemix::Facts;
+  const int W = 64, H = 32;
+  const size_t N = (size_t)W * H;
+  int w = 0, h = 0;
+  const auto map = Lens(1.0f, 101.0f, -32767.5f);
+  // Two pictures of the title: a wall at 21 and one at 51, with a box of 2D.
+  const auto scene = Picture(W, H, W);
+  auto picture = scene;
+  const auto box = [](size_t i) { return i % W < 9 && i / W < 5; };
+  for (size_t i = 0; i < N; ++i)
+    if (box(i))
+      picture[i] ^= 0x00800000u;
+  // Only the alpha byte, the guest's stencil, differs here: no 2D.
+  picture[N - 1] ^= 0x55000000u;
+  std::vector<float> first(N, Stored(map, 21.0f)), second(N, Stored(map, 51.0f));
+  second[7 * W + 3] = Stored(map, 1.0f);
+  Facts facts;
+  facts.map = map;
+  facts.scene = scene.data();
+  const auto submits = [&](float depth, bool masked) {
+    CHECK(spy.depth.size() == N && spy.mask.size() == (masked ? N : 0));
+    CHECK(spy.lastMeta.width == W && spy.lastMeta.height == H);
+    if (spy.depth.size() != N)
+      return;
+    CHECK(Near(spy.depth[0], depth) && Near(spy.depth[N - 1], depth));
+    bool right = true;
+    for (size_t i = 0; masked && spy.mask.size() == N && i < N; ++i)
+      right = right && (spy.mask[i] >> 24 != 0) == box(i);
+    CHECK(right);
+  };
+  facts.depth = first.data();
+  CHECK(Frame(picture, W, W, H, &w, &h, false, facts) != nullptr);
+  submits(0.2f, true);
+  facts.depth = second.data();
+  CHECK(Frame(picture, W, W, H, &w, &h, false, facts) != nullptr);
+  submits(0.5f, true);
+  CHECK(Near(spy.depth[7 * W + 3], 0.0f));
+
+  // In between, worked out from the two: the 2D of the newer one, the depth of
+  // the nearer. No hook runs for these, the plan is still applied.
+  const auto between = [&](const Facts &f) {
+    CHECK(PspllrRemix::WantsPicture(true, false));
+    return PspllrRemix::Process(picture.data(), W, W, H, f, &w, &h);
+  };
+  Facts worked;
+  worked.kind = Facts::Worked;
+  worked.phase = 0.25f;
+  CHECK(between(worked) != nullptr);
+  submits(0.2f, true);
+  worked.phase = 0.75f;
+  CHECK(between(worked) != nullptr);
+  submits(0.5f, true);
+  // Drawn again: its own, and the title's two stay as they are.
+  std::vector<float> third(N, Stored(map, 81.0f));
+  Facts again = facts;
+  again.kind = Facts::Redrawn;
+  again.depth = third.data();
+  again.scene = nullptr;
+  CHECK(between(again) != nullptr);
+  submits(0.8f, false);
+  worked.phase = 0.25f;
+  CHECK(between(worked) != nullptr);
+  submits(0.2f, true);
+  worked.phase = 0.75f;
+  CHECK(between(worked) != nullptr);
+  submits(0.5f, true);
+  // Of another size than the title's: nothing is known.
+  const auto small = Picture(32, 16, 32);
+  CHECK(PspllrRemix::Process(small.data(), 32, 32, 16, worked, &w, &h) != nullptr);
+  CHECK(spy.depth == std::vector<float>(32 * 16, 0.0f) && spy.mask.empty());
+
+  // A fade over the scene and its 2D is not 2D.
+  Facts faded = facts;
+  faded.left = 0.5f;
+  faded.color[0] = 0.25f;
+  faded.slack = 0.006f;
+  auto dark = scene;
+  for (size_t i = 0; i < N; ++i) {
+    uint32_t out = 0;
+    for (int c = 0; c < 3; ++c) {
+      const float v = (float)(scene[i] >> (c * 8) & 255u) / 255.0f * 0.5f +
+                      (c == 0 ? 0.25f : 0.0f);
+      out |= (uint32_t)(v * 255.0f + 0.5f) << (c * 8);
+    }
+    dark[i] = out ^ (box(i) ? 0x00800000u : 0u);
+  }
+  CHECK(Frame(dark, W, W, H, &w, &h, false, faded) != nullptr);
+  submits(0.5f, true);
+
+  // A menu after it: flat, no 2D marked, nothing left of the scene before.
+  CHECK(Frame(picture, W, W, H, &w, &h) != nullptr);
+  submits(0.0f, false);
+  CHECK(spy.depth == std::vector<float>(N, 0.0f));
+  worked.phase = 0.75f;
+  CHECK(between(worked) != nullptr);
+  submits(0.0f, false);
+
+  // The plan is gone in the middle of a run of pictures in between.
+  const int frames = spy.frames;
+  CHECK(!PspllrRemix::WantsPicture(false, false));
+  CHECK(!PspllrRemix::Active());
+  CHECK(PspllrRemix::Process(picture.data(), W, W, H, worked, &w, &h) == nullptr);
+  CHECK(spy.frames == frames);
+  CHECK(Frame(picture, W, W, H, &w, &h) != nullptr);
+  CHECK(StderrText().empty());
+}
+
 void HookLapse() {
   // The plan that names the hook is no longer applied (state load, reboot):
   // the next present drops the remix and shows the stock picture.
@@ -278,10 +444,10 @@ void HookLapse() {
   int w = 0, h = 0;
   const int destroys = spy.destroys, creates = spy.creates, frames = spy.frames;
   CHECK(PspllrRemix::Active());
-  CHECK(!PspllrRemix::WantsFrame(false));
+  CHECK(!PspllrRemix::WantsPicture(false, false));
   CHECK(!PspllrRemix::Active());
   CHECK(spy.destroys == destroys + 1 && spy.liveContexts == 0);
-  CHECK(PspllrRemix::Process(picture.data(), 64, 64, 32, &w, &h) == nullptr);
+  CHECK(PspllrRemix::Process(picture.data(), 64, 64, 32, {}, &w, &h) == nullptr);
   CHECK(spy.frames == frames);
   // Applied again: the hook brings it back.
   CHECK(Frame(picture, 64, 64, 32, &w, &h) != nullptr);
@@ -418,6 +584,8 @@ int main() {
     return 2;
   Inactive();
   ActiveFrames();
+  Distances();
+  Scenes();
   HookLapse();
   Network();
   DeviceLoss();

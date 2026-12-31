@@ -108,39 +108,99 @@ packages that name the same hook conflict. On top of them:
 - With a package enabled and its plan applied, the mod runtime calls the hook
   once per guest frame. The first call creates the remix from the package
   folder. A failure prints one line and the game runs normally.
-- At present time (`FramebufferManagerCommon::PrepareCopyDisplayToOutput`,
-  where the displayed framebuffer becomes the source of the post-shader chain
-  and before that chain runs) the visible part of the finished
-  framebuffer is read back at its render resolution, handed to the core as an
-  opaque ARGB8888 picture (`RECOMP_REMIX_MODE_3D`, with the picture size and an
-  empty draw list every frame), and the core's picture becomes the source
-  instead. The core may return a larger picture; the existing layout fits it
-  to the same output rectangle. Supersampling, internal resolution and the
-  output layout keep working on top of it.
-- This is the same on both hosts (Direct3D 11 on Windows, OpenGL on Linux):
-  the hook uses only the runtime's own draw-context calls.
+- Every picture the window shows goes through the remix, the title's own and
+  those that frame interpolation puts in between. The part of the finished
+  framebuffer that is on the screen is read back at its render resolution and
+  handed to the core as an opaque ARGB8888 picture (`RECOMP_REMIX_MODE_3D`)
+  with its depth, its 2D mask, its size and an empty draw list. The core's
+  picture becomes the source of the post-shader chain instead. It may be
+  larger; the existing layout fits it to the same output rectangle.
+  Supersampling, internal resolution and the output layout keep working on top
+  of it.
+- This is the same on every renderer (Direct3D 11, Vulkan, OpenGL): the
+  adapter uses only the runtime's own draw-context calls.
+- Before each picture is remixed or shown remixed, the adapter asks the mod
+  runtime whether the plan is applied at that moment. Once it is not (a state
+  load, a reboot) the remix is dropped, also for pictures that were made
+  before and still wait for their time.
 - The guest GPU, the framebuffers, guest memory and the renderer's draw paths
   are not changed. All of it runs on the host frame thread, which also runs
   the guest and the mod hooks.
 - The remix is dropped when the renderer is torn down, before its buffers.
 
+### Depth
+
+`depth_01` comes from the depth buffer the renderer drew the picture with, in
+the picture's own size. The console stores depth unevenly and in either
+direction, so each value is turned back into a distance from the camera with
+the projection and the viewport the title drew with: 0 at the near plane, 1 at
+the far plane and where nothing was drawn, even steps in between.
+
+- A projection without a far plane, or with one the console's 16 bits do not
+  reach, gets one at 256 times the near plane. There the depth buffer no longer
+  tells two things apart that are as far from each other as the near plane is
+  from the camera.
+- The depth is the one of the same picture. The scene and its depth are copied
+  on the graphics card at the moment the title's 2D begins, so neither a second
+  display buffer, the clear for the next picture nor 2D that writes depth
+  changes it. A picture that ends with its 3D is read directly.
+- When a title draws its scene into another image and draws that back over the
+  whole display image, the depth comes along from there, if both have the same
+  size.
+- A picture without 3D (a menu, a movie, a logo) has a flat depth of 0, so
+  nothing is made up for it. So has one whose depth cannot be had: multisampled
+  images, 3D that writes no depth, a scene copied by a block transfer or drawn
+  back at another size, and a renderer that gives no depth back.
+
+### 2D
+
+`hud_mask_argb` marks what the title drew as 2D over its scene. The draw engine
+tells the two apart the way frame interpolation does (docs/FRAME-MOTION.md,
+"Worked out from finished pictures"), whether that is on or not: a perspective
+projection is 3D, and the first other 2D after it is where the scene is kept.
+Every pixel that differs between that copy and the finished picture was drawn
+over and is marked. A flat fade over everything is allowed for and is not 2D.
+
+- Nothing is marked when a picture ends with 3D, or has no 3D.
+- When a title goes back to 3D after some of its 2D, the scene is kept again,
+  and 2D from before that is part of it.
+- A 2D pixel that has exactly the color of the scene below it is not marked.
+- An overlay over the whole picture that is no flat fade marks all of it. The
+  core then leaves such a picture as it is.
+
+### Pictures in between
+
+Frame interpolation stays on with a remix. A picture in between is remixed
+when it is made and is held remixed, so showing it at its time costs nothing
+more. What the remix takes is part of what making one takes: the rule that
+decides how many fit in before the title has to go on sees it. The title's own
+picture is remixed first, before those in between are planned, and is ready
+when it is due. When the remix leaves no time, there are fewer pictures in
+between, or none; the title's speed comes first.
+
+- One that is drawn again has its own depth and its own 2D, from the same
+  drawing.
+- One that is worked out from finished pictures has no depth of its own. It
+  gets that of the nearer in time of the title's two pictures around it, so its
+  depth can be off by up to half of one picture's movement. Its 2D is that of
+  the newer one, as in the picture itself.
+
 ## Limits and safety
 
-- Frame only. No `RrmxDrawCall3D` list, depth, matrix or HUD mask is
-  submitted. The runtime has no read-only place that describes the displayed
-  picture's draws correctly: draws go to several framebuffers that are later
-  copied or blended into the displayed one, many are already in screen space,
-  and the view and projection matrices change within a frame. Submitting draw
-  metadata would need a per-frame observer at draw submission that records,
-  for each draw, its target framebuffer, vertex and texture identity, screen
-  bounds, depth range and the matrices in effect, plus which targets end up in
-  the displayed picture.
+- No `RrmxDrawCall3D` list and no matrix is submitted. The view and
+  projection change within a picture, and draws go to several framebuffers that
+  are later copied or blended into the displayed one, many already in screen
+  space.
+- One projection stands for the whole picture when depth is turned into
+  distance: the one that most of the vertices that write depth were drawn with.
+  Parts drawn with other near and far planes get a wrong distance.
 - Pictures the game shows straight from guest memory without a GPU
   framebuffer (some full-screen video) are presented unchanged.
-- The read-back is one synchronous copy per presented frame and one texture
-  upload, only while a remix package is enabled.
-- Frame interpolation (docs/FRAME-MOTION.md) is off while a remix is active.
-  Pictures made between the title's own do not pass through the adapter.
+- The read-backs are synchronous: the picture, and with 3D its depth and the
+  scene before its 2D. Then one texture upload. All of it only while a remix
+  package is enabled.
+- A picture that the title shows for more than one refresh without
+  interpolation is remixed again each time it is presented.
 - Presentation only. Nothing here writes guest memory, advances a device or is
   saved in a state. Screenshots and diagnostics taken from the guest
   framebuffer show the unmodified picture.
@@ -176,11 +236,13 @@ cmake --build <build dir>
 ctest --test-dir <build dir> --output-on-failure
 ```
 
-- `visual_remix_capture_test`: a recording core. Nothing while inactive, the
-  frame-only submission per picture and per size, read-only input, both output
-  routes, a hook that stops running, the networking rule, device loss, failed
-  packages and shutdown order (`-DPSPLLR_REMIX_TEST_SANITIZE=ON` makes the last
-  one fail on a wrong order).
+- `visual_remix_capture_test`: a recording core. Nothing while inactive, what
+  is submitted per picture and per size, distances from depth buffers of either
+  direction and with or without a far plane, the 2D mask with and without a
+  fade, flat pictures, which depth and 2D a picture in between gets, a plan that
+  goes away between two of them, read-only input, both output routes, the
+  networking rule, device loss, failed packages and shutdown order
+  (`-DPSPLLR_REMIX_TEST_SANITIZE=ON` makes the last one fail on a wrong order).
 - `visual_remix_stub_test`: the default link. Notice path and untouched
   version text.
 - `visual_remix_sample_test`: the public sample core, its sample pack and the

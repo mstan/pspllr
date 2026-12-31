@@ -23,8 +23,8 @@ int main(int argc, char **argv) {
     if (planned)
       PspllrRemix::FrameHook(argv[1], argv[1], argv[2], false);
     out = nullptr;
-    if (PspllrRemix::Active() && PspllrRemix::WantsFrame(false))
-      out = PspllrRemix::Process(picture.data(), W, W, H, &w, &h);
+    if (PspllrRemix::Active() && PspllrRemix::WantsPicture(planned, false))
+      out = PspllrRemix::Process(picture.data(), W, W, H, {}, &w, &h);
   }
   std::printf("%s %dx%d\n", out ? "active" : "inactive", out ? w : W,
               out ? h : H);

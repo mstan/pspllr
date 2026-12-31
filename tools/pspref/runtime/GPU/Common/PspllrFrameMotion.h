@@ -9,7 +9,7 @@
 #include <vector>
 #include "GPU/Common/PspllrFrameMotionRules.h"
 
-namespace Draw { class DrawContext; class Framebuffer; }
+namespace Draw { class DrawContext; class Framebuffer; class Texture; }
 struct VirtualFramebuffer;
 class GPUCommonHW;
 namespace PspllrFrameReplay { class Recorder; struct Draw; }
@@ -24,10 +24,14 @@ inline bool redraws = true;     // Developer builds turn it off to look at the p
 inline bool replaying = false;  // One is being drawn again: nothing of the title's may change.
 inline bool aside = false;      // One is being shown while the title is at something else: the same.
 
-void Notice(const Batch &batch);
+void Notice(const Batch &batch, int vertices);
 // A draw of the title that is about to happen. Keeps what it draws over.
 void BeforeDraw(const PspllrFrameReplay::Draw &draw);
 
+// Visual Remix works on the title's new picture before those in between are planned, so its time counts as spent and
+// the picture is ready when it is due.
+bool Remixes();
+void RemixTitle();
 // The title shows a new picture. Returns how many go before it. `due` may have passed; 0 is no frame limit.
 int NextPicture(double due, double rate, uint32_t vblank);
 bool Make(int slot);
@@ -35,7 +39,8 @@ double Cost();                   // How long that takes here.
 double Slack();                  // For so long after the title's is due they may still be made.
 // How it is shown goes with it: its size, how much of that is on the screen, and its shape. By then the title may have
 // begun another picture in the image it came from, which has the console's shape until wide 3D is drawn into it.
-struct Image { Draw::Framebuffer *image = nullptr; int width = 0, height = 0; float right = 1, bottom = 1; double aspect = 0; };
+struct Image { Draw::Framebuffer *image = nullptr; int width = 0, height = 0; float right = 1, bottom = 1; double aspect = 0;
+	Draw::Texture *remixed = nullptr; int remixedWidth = 0, remixedHeight = 0; };  // Visual Remix: shown in its place, whole.
 Image Shown();                   // What the display copy takes instead of the title's, empty for its own.
 void Presented(double at);       // That one was shown.
 void PresentedTitle(double at);  // The title's own was shown when it was due.
