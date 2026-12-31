@@ -6,7 +6,7 @@ from pspllr_title import XMB
 TITLE=copy.deepcopy(XMB)
 TITLE.update(target='test-title',title='Authored PSP test title',disc_id='TEST00001',
              disc_version='1.00',region='Test',save_namespace='test-title',boot_target='image',
-             input=dict(format='iso',byte_size=32,sha256='ab'*32),diagnostic_recording=True,
+             input=dict(format='iso',byte_size=32,sha256='ab'*32),diagnostic_recording=True,frame_interpolation=False,
              widescreen_feature='test.widescreen',
              mod_features=[dict(id='test.widescreen',title='Widescreen',description='Authored projection option.',
                  enabled_by_default=True,options=[dict(id='aspect',type='choice',default='adaptive',choices=[

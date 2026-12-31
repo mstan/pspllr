@@ -403,7 +403,7 @@ def apply(files, root, *, source_identity=None):
         win=files['headless/WindowsHeadlessHost.cpp']
         win='#include "Core/PspllrPlaytest.h"\n'+win
         win=replace_once(win,'bool Poll() {', '''bool Poll() {
-    if(window) {
+    if(window && GetWindowThreadProcessId(window,nullptr)==GetCurrentThreadId()) {
         static std::wstring base;static std::string previous;
         if(base.empty()){wchar_t text[256]{};GetWindowTextW(window,text,256);base=text;}
         const std::string badge=PspllrPlaytest::Indicator();

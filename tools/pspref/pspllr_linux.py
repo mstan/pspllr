@@ -94,6 +94,14 @@ static void RefreshSize() {
         physicalWidth=width;physicalHeight=height;
     }
 }
+double RefreshRate() {
+    const SDL_DisplayID display=window ? SDL_GetDisplayForWindow(window) : 0;
+    const SDL_DisplayMode *mode=display ? SDL_GetCurrentDisplayMode(display) : nullptr;
+    if (!mode) return 0.0;
+    if (mode->refresh_rate_numerator>0 && mode->refresh_rate_denominator>0)
+        return double(mode->refresh_rate_numerator)/mode->refresh_rate_denominator;
+    return mode->refresh_rate>1.0f ? mode->refresh_rate : 0.0;
+}
 bool RequestResize(int width,int height) {
     if (width<=0 || height<=0 || width>8192 || height>8192) return false;
     std::lock_guard<std::mutex> lock(snapshotMutex);

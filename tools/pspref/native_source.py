@@ -285,7 +285,8 @@ def owned_files(engine, cache):
     sources = {relative: owned / relative for relative in (
         'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp', 'Core/PspllrArchive.h',
         'GPU/Common/PspllrSpriteEdges.h', 'GPU/Common/PspllrSpriteTexels.h',
-        'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h', 'Core/PspllrStickCamera.h', 'Core/PspllrImage.h',
+        'GPU/Common/PspllrFrameMotionRules.h', 'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'GPU/Common/PspllrFrameReplay.h', 'GPU/Common/PspllrFrameReplay.cpp', 'GPU/Common/PspllrSlides.h',
+        'GPU/Common/PspllrFrameReplayHW.inl', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h', 'Core/PspllrStickCamera.h', 'Core/PspllrImage.h',
         *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets', 'headless') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
     import osk_assets
     for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path

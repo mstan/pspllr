@@ -27,7 +27,7 @@
  		std::lock_guard<std::mutex> lock(pushMutex_);
 --- a/Windows/GPU/WindowsGLContext.cpp
 +++ b/Windows/GPU/WindowsGLContext.cpp
-@@ -35,6 +35,7 @@
+@@ -36,6 +36,7 @@
  
  #include "Windows/W32Util/Misc.h"
  #include "Windows/GPU/WindowsGLContext.h"
@@ -35,7 +35,7 @@
  
  // Currently, just compile time for debugging.  May be NVIDIA only.
  constexpr bool g_simulateGLES = false;
-@@ -251,39 +252,9 @@
+@@ -255,39 +256,9 @@
  	const std::string openGL_1 = "1.";
  
  	if (glRenderer == "GDI Generic" || glVersion.substr(0, openGL_1.size()) == openGL_1) {
@@ -78,10 +78,12 @@
  	}
  
  	// Some core profile drivers elide certain extensions from GL_EXTENSIONS/etc.
-@@ -486,6 +457,11 @@
+@@ -493,8 +464,11 @@
  }
  
  bool WindowsGLContext::ThreadFrame() {
+-	// This thread owns the window, the title runs on another one.
+-	PspllrWindow::Events();
 +	// This thread owns the window and the title runs on another one. The window has to answer also while no
 +	// picture comes.
 +	do {
@@ -118,7 +120,7 @@
  #include "Core/WebServer.h"
  #include "Core/HLE/sceUtility.h"
  #include "Core/SaveState.h"
-@@ -454,6 +455,9 @@
+@@ -455,6 +456,9 @@
  	case GPUCORE_DIRECTX11:
  		*deviceSetting = &g_Config.sD3D11Device;
  		return new D3D11Context();
@@ -128,7 +130,7 @@
  	case GPUCORE_SOFTWARE:
  	default:
  		return nullptr;
-@@ -563,6 +567,19 @@
+@@ -564,6 +568,19 @@
  }
  // Runs on the owned host/CPU frame thread between guest frames. WM_SIZE never
  // touches GPU resources or the active game's view snapshot.
@@ -148,18 +150,22 @@
  static void PspllrApplyFramePresentation(GraphicsContext *graphicsContext) {
      auto &core = PSP_CoreParameter();
      int width = core.pixelWidth, height = core.pixelHeight;
-@@ -571,7 +588,9 @@
+@@ -572,11 +589,10 @@
      int scale = 0;
      if (!PspllrValidateRenderSize(graphicsContext, width, height, scale)) { Core_Stop(); return; }
      if (resized) {
 -        graphicsContext->Resize();
+-        core.pixelWidth = width; core.pixelHeight = height;
+-#if PSPLLR_REVIEW && defined(_WIN32)
 +        if (GetGPUBackend() != GPUBackend::VULKAN) graphicsContext->Resize();
 +        // OpenGL has no swapchain that knows its size.
-+        if (GetGPUBackend() == GPUBackend::OPENGL) graphicsContext->GetDrawContext()->SetTargetSize(width, height);
-         core.pixelWidth = width; core.pixelHeight = height;
+         if (GetGPUBackend() == GPUBackend::OPENGL) graphicsContext->GetDrawContext()->SetTargetSize(width, height);
+-#endif
++        core.pixelWidth = width; core.pixelHeight = height;
          g_display.Recalculate(width, height, 1.0f, 1.0f, 1.0f);
          if (gpu) gpu->NotifyDisplayResized();
-@@ -667,6 +686,7 @@
+     }
+@@ -671,6 +687,7 @@
  
  	PSP_UpdateDebugStats((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::DEBUG_STATS || g_Config.bLogFrameDrops);
  
@@ -167,7 +173,7 @@
  	if (gpu) {
  		PspllrApplyFramePresentation(graphicsContext);
  		gpu->BeginHostFrame(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
-@@ -736,6 +756,7 @@
+@@ -740,6 +757,7 @@
  		PspllrModPlan::BootLoaded();
  		draw = coreParameter.graphicsContext ? coreParameter.graphicsContext->GetDrawContext() : nullptr;
  		if (draw) {
@@ -175,34 +181,42 @@
  			draw->BeginFrame(Draw::DebugFlags::NONE);
  		}
  		if (gpu) {
-@@ -875,6 +896,8 @@
- 					PspllrMotionHost::Keep(newPicture ? 'T' : 'R', 1.0f);
- 				}
+@@ -904,6 +922,8 @@
+ 				PspllrMotionHost::BeforePresent(draw, kind, vblank);
  				EndDrawFrame(draw);
+ 				if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
 +				PspllrRenderers::Ready();
 +				PspllrResizeSwapchain(graphicsContext);
  				draw->BeginFrame(Draw::DebugFlags::NONE);
+ 				PspllrMotionHost::AfterPresent(draw, kind, vblank);
  			}
- 			if (gpu) {
-@@ -1405,14 +1428,16 @@
+@@ -1439,22 +1459,16 @@
  		g_Config.iInternalResolution = PspllrMods::Get().internalResolution;
  	g_Config.iCpuCore = (int)CPUCore::INTERPRETER;
  
+-    bool developerRenderer = false;
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    const int developerBackend = g_Config.iGPUBackend;
+-    developerRenderer = developerBackend == (int)GPUBackend::OPENGL || developerBackend == (int)GPUBackend::VULKAN;
+-#endif
 +    const int renderer = g_Config.iGPUBackend;
      // A diagnostic CLI cannot silently select a different implementation.
      if (g_Config.bSoftwareRendering != NativeXmbFrame::software ||
--        (!NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11) ||
+-        (!developerRenderer && !NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11) ||
 +        (!NativeXmbFrame::software && !PspllrRenderers::Has(renderer)) ||
          cmdLineOptions.nullGraphics.value_or(false) ||
          (cmdLineOptions.cpuCore.has_value() && cmdLineOptions.cpuCore.value() != CPUCore::INTERPRETER)) {
          return 2;
      }
      NativeXmbFrame::Apply();
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    if (developerRenderer) g_Config.iGPUBackend = developerBackend;
+-#endif
 +    if (!NativeXmbFrame::software) g_Config.iGPUBackend = renderer;
  
  	// pspautotests is plain homebrew PRXes so do not ship user libraries that a retail disc may carry. 
  	// So we must use HLE, unless we install firmware.
-@@ -1470,7 +1495,13 @@
+@@ -1512,7 +1526,13 @@
  		fprintf(stderr, "Headless graphics context creation is not supported on this platform.\n");
  		return 1;
  #else
@@ -216,8 +230,8 @@
 +		if (offscreen) {
  			// Vulkan renders into images of its own, with no window or swapchain.
  			VulkanGraphicsContext *vulkanContext = new VulkanGraphicsContext();
- 			vulkanContext->SetOffscreen(480, 272);
-@@ -1767,6 +1798,7 @@
+ 			const int presented = PspllrMods::Get().internalResolution;
+@@ -1810,6 +1830,7 @@
  	}
  
  	std::string errorMessage;
@@ -225,7 +239,7 @@
  	if (!graphicsContext->InitAPI(windowDesc.data2, deviceSetting, &errorMessage)) {
  		// No fallbacks in headless - if we can't run it, we can't. Let's not get confusing.
  		fprintf(stderr, "Failed to initialize graphics API: %s\n", errorMessage.c_str());
-@@ -1776,6 +1808,7 @@
+@@ -1819,6 +1840,7 @@
  	int retval = 0;
  	if (!MainThreadFunc(graphicsContext, new HeadlessApplication(), windowDesc, [&retval, &coreParameter, &testOptions, &testFilenames](GraphicsContext *graphicsContext) {
  		retval = RunTests(graphicsContext, coreParameter, testOptions, testFilenames);
@@ -233,26 +247,35 @@
  		return false;
  	}, &errorMessage)) {
  		// No fallbacks in headless - if we can't run it, we can't. Let's not get confusing.
-@@ -1985,7 +2018,7 @@
+@@ -2039,12 +2061,7 @@
          !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
          !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
      s.port = (int)port;
--    if (s.graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
+-    std::string graphics = s.graphics;
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    // Developer builds also run the renderer of the Linux host, and Vulkan into images without a window.
+-    if (graphics == "opengl" || graphics == "vulkan") graphics = "d3d11";
+-#endif
+-    if (graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
 +    if (!PspllrRenderers::Has(s.graphics) || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
      // Positional content must never be interpreted as a donor CLI option.
      if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
      return true;
-@@ -2118,4 +2151,4 @@
+@@ -2177,4 +2194,4 @@
 -            "\"presentation\":\"windowed-no-application-navigation\"}\n", PspllrCpuPolicy::name);
 +            "\"renderers\":%s,\"presentation\":\"windowed-no-application-navigation\"}\n", PspllrCpuPolicy::name, PspllrRenderers::Json().c_str());
          return 0;
      }
  #if PSPLLR_REVIEW
-@@ -2182,12 +2215,6 @@
+@@ -2245,16 +2262,6 @@
          (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
          std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
      }
--    if (s.graphics != "d3d11" && (
+-    bool mods = true;
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    mods = s.graphics != "opengl" && s.graphics != "vulkan";
+-#endif
+-    if (mods && s.graphics != "d3d11" && (
 -        PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||
 -        PspllrMods::Get().widescreen)) {
 -        std::fprintf(stderr, "PSPLLR: presentation mods require the supported D3D11 window\n");
@@ -261,7 +284,7 @@
  #if defined(_WIN32)
      if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
  #else
-@@ -2210,3 +2237,4 @@
+@@ -2277,3 +2284,4 @@
 +    PspllrRenderers::Choose(s.graphics, s.entryReport);
      // One adopted lifecycle initializes the existing CPU/memory/kernel/UID/
      // scheduler/render/audio domain, executes it and tears it down exactly once.
@@ -370,19 +393,20 @@
          return 0;
      case WM_DPICHANGED:
          if (!fullscreen) {
-@@ -370,7 +375,11 @@
+@@ -370,9 +375,11 @@
  }
  int AudioRate() { return audio ? audio->SampleRate() : -1; }
  int AudioPeriod() { return audio ? audio->PeriodFrames() : -1; }
 +static std::atomic<bool> showPending{false};
  bool Events() {
+-    // OpenGL runs the title on another thread. The one that owns the window handles its messages there.
 +    // Another thread must not touch the window: it would wait for this one, which may be waiting for its next picture.
-+    if (window && GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) return !closing;
+     if (window && GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) return !closing;
 +    if (window && showPending.exchange(false)) ShowWindow(window, SW_SHOWNORMAL);
      ApplyResizeRequest();
      MSG message;
      while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
-@@ -407,7 +416,9 @@
+@@ -409,7 +416,9 @@
          ri_device pad{};
          if (XInputDevice(selection.gamepadIndex, pad)) devices.push_back(pad);
      }
@@ -393,7 +417,7 @@
      if (selection.inputSource == PspllrMods::InputSource::SDL && sdlConnected != int(profile.Connected())) {
          std::fprintf(stderr,"PSPLLR: selected SDL controller %s (GUID %s)\n",
              profile.Connected() ? "connected" : "unavailable/disconnected",selection.controllerGuid.c_str());
-@@ -417,7 +428,11 @@
+@@ -419,7 +428,11 @@
      if (audio) audio->FrameUpdate(true);
      return true;
  }
