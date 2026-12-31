@@ -61,7 +61,11 @@ def stage_imports(binaries,toolchain):
 def build_chd_reader(engine, cache, toolchain, profile, libchdr):
     """pspllr-chd, which reads a CHD for pspllr_image.py: at a build's start and beside the packaged menu."""
     from native_build import run,tool,profile_settings,compiler_cache
-    source=engine/'tools/pspref/chd';build=cache/'chd'/profile;suffix='.exe' if os.name=='nt' else ''
+    from native_source import copy_changed
+    # CMake ties a build folder to its source path: a copy here keeps that path when another clone uses this cache.
+    source=cache/'chd/source';build=cache/'chd'/('build-'+profile)
+    for name in ('CMakeLists.txt','pspllr_chd.c'):copy_changed(engine/'tools/pspref/chd'/name,source/name)
+    suffix='.exe' if os.name=='nt' else ''
     configuration,optimization=profile_settings(profile)
     flags=optimization+' -ffile-prefix-map='+Path(libchdr).as_posix()+'=/pspllr-source/ext/libchdr -ffile-prefix-map='+source.as_posix()+'=/pspllr-chd'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(cache/'chd'))
@@ -76,13 +80,14 @@ def build_chd_reader(engine, cache, toolchain, profile, libchdr):
 
 def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     from native_build import run,tool,profile_settings,compiler_cache
+    from upstream_source import AS_COMMITTED
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
     git=shutil.which('git')
     if not git:raise ValueError('Git is a declared build dependency')
     ui_root=cache/'ui';ui_source=ui_root/'source'
     if not (ui_source/'.git').exists():
-        run([git,'clone','--filter=blob:none','--no-checkout',
+        run([git,'clone',*AS_COMMITTED,'--filter=blob:none','--no-checkout',
              'https://github.com/RetroPortingToolKit/recomp-ui.git',ui_source])
     current=subprocess.run([git,'-C',ui_source,'rev-parse','HEAD'],capture_output=True,text=True)
     if current.stdout.strip()!=bridge.REVISION or not (ui_source/'recomp_ui.cmake').is_file():

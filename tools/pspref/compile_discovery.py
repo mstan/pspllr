@@ -44,11 +44,13 @@ def run(args):
     # Load the checksum-verified adapter first. The actual driver imports these
     # same module objects, including the qualified VFPU likely correction.
     donor(root)
+    from upstream_source import difference
     compiler_inputs={}
     for relative in ['recomp/recomp.py','recomp/pspelf.py','recomp/runtime_funcs.json','re/out/psp_nids_ppsspp.tsv']:
         committed=subprocess.check_output([str(GIT),'-C',str(root),'show','HEAD:'+relative],
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        if (root/relative).read_bytes()!=committed:raise ValueError('Pinned compiler input changed: '+relative)
+        found=(root/relative).read_bytes()
+        if found!=committed:raise ValueError(f'Pinned compiler input {relative}: {difference(found,committed)}')
         compiler_inputs[relative]=hashlib.sha256(committed).hexdigest()
     output.mkdir(parents=True)
     inputs=output/'inputs';inputs.mkdir()

@@ -1,9 +1,9 @@
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -1887,3 +1887,19 @@ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp
+@@ -1885,3 +1885,19 @@ target_sources(Core PRIVATE Core/PspllrModPlan.cpp Core/Dialog/PspllrDialog.cpp
  	Core/Dialog/PspllrSave.cpp Core/Dialog/PspllrMessage.cpp)
  target_link_libraries(Core recomp-mod-core::core)
- target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp)
+ target_sources(GPU PRIVATE GPU/Common/PspllrFrameMotion.cpp GPU/Common/PspllrFrameReplay.cpp)
 +
 +# Optional Visual Remix presentation adapter. Off unless the engine build asks
 +# for it; then it stays inert until a player enables a package that names the
@@ -44,10 +44,10 @@
  	DeviceLost();
  
  	DecimateFBOs();
-@@ -1958,6 +1966,26 @@ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutCon
- 			u0 = v0 = 0.0f;
- 			u1 = v1 = 1.0f;
- 		}
+@@ -1993,6 +2001,26 @@ void FramebufferManagerCommon::PrepareCopyDisplayToOutput(const DisplayLayoutCon
+ 		int actualWidth = (vfb->bufferWidth * vfb->renderWidth) / vfb->width;
+ 		int actualHeight = (vfb->bufferHeight * vfb->renderHeight) / vfb->height;
+ 		presentation_->UpdateUniforms(gpu->VideoIsPlaying());
 +#if PSPLLR_ENABLE_VISUAL_REMIX
 +		// Optional Visual Remix, ahead of the post shaders: one null check
 +		// unless a player enabled a remix package. Only the visible part of the
@@ -59,7 +59,7 @@
 +			const int remixW = (int)((u1 - u0) * actualWidth + 0.5f);
 +			const int remixH = (int)((v1 - v0) * actualHeight + 0.5f);
 +			int remixedW = 0, remixedH = 0;
-+			Draw::Texture *remixed = PspllrRemixHost::Source(draw_, source, remixX, remixY, remixW, remixH, &remixedW, &remixedH);
++			Draw::Texture *remixed = PspllrRemixHost::Source(draw_, vfb->fbo, remixX, remixY, remixW, remixH, &remixedW, &remixedH);
 +			if (remixed) {
 +				presentation_->SourceTexture(remixed, remixedW, remixedH);
 +				remixed->Release();
@@ -68,6 +68,6 @@
 +			}
 +		}
 +#endif
- 		presentation_->SourceFramebuffer(source, actualWidth, actualHeight);
+ 		presentation_->SourceFramebuffer(vfb->fbo, actualWidth, actualHeight);
  		presentation_->RunPostshaderPasses(imageConfig, flags, uvRotation, u0, v0, u1, v1);
  	}

@@ -43,7 +43,7 @@ def export(upstream, cache, revision):
     marker = output / 'pspllr-export.json'
     if marker.is_file(): return output
     output.mkdir(parents=True, exist_ok=True)
-    from upstream_source import GIT
+    from upstream_source import AS_COMMITTED, GIT
     modules = subprocess.check_output([*GIT, '-C', str(upstream), 'submodule', 'status', '--recursive'], text=True)
     repositories = [(upstream, output, '')]
     for line in modules.splitlines():
@@ -57,7 +57,7 @@ def export(upstream, cache, revision):
         error_log.parent.mkdir(parents=True,exist_ok=True)
         errors=error_log.open('ab')
         errors.write(('\nExport: '+str(repository)+'\n').encode());errors.flush()
-        process = subprocess.Popen([*GIT, '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
+        process = subprocess.Popen([*GIT, *AS_COMMITTED, '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
         links=[]
         try:
             with tarfile.open(fileobj=process.stdout, mode='r|') as archive:
@@ -204,7 +204,8 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
     '0010-owned-save-dialog.patch', '0012-review-listener.patch',
     '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch',
-    '0020-second-stick.patch', '0021-plain-image.patch', '0022-visual-remix.patch')
+    '0020-second-stick.patch', '0021-plain-image.patch', '0022-renderer-choice.patch',
+    '0023-visual-remix.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
@@ -303,7 +304,8 @@ def owned_files(engine, cache, *, visual_remix=False):
     sources = {relative: owned / relative for relative in (
         'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp', 'Core/PspllrArchive.h',
         'GPU/Common/PspllrSpriteEdges.h', 'GPU/Common/PspllrSpriteTexels.h',
-        'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h', 'Core/PspllrStickCamera.h', 'Core/PspllrImage.h',
+        'GPU/Common/PspllrFrameMotionRules.h', 'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'GPU/Common/PspllrFrameReplay.h', 'GPU/Common/PspllrFrameReplay.cpp', 'GPU/Common/PspllrSlides.h',
+        'GPU/Common/PspllrFrameReplayHW.inl', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h', 'Core/PspllrStickCamera.h', 'Core/PspllrImage.h',
         *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets', 'headless') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
     import osk_assets
     for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path

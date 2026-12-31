@@ -1,0 +1,432 @@
+--- a/Common/GPU/OpenGL/GLRenderManager.cpp
++++ b/Common/GPU/OpenGL/GLRenderManager.cpp
+@@ -136,6 +136,13 @@
+ //
+ // This means that we have to block and run the render queue until we've presented one frame,
+ // at which point we can leave.
++bool GLRenderManager::WaitForTask(int milliseconds) {
++	if (hitExit_)
++		return true;
++	std::unique_lock<std::mutex> lock(pushMutex_);
++	return pushCondVar_.wait_for(lock, std::chrono::milliseconds(milliseconds), [this] { return !renderThreadQueue_.empty(); });
++}
++
+ bool GLRenderManager::ThreadFrame() {
+ 	if (hitExit_) {
+ 		return false;
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -249,6 +249,8 @@
+ 	void ThreadStart(Draw::DrawContext *draw);
+ 	void ThreadEnd();
+ 	bool ThreadFrame();  // False means it's time to exit.
++	// Whether ThreadFrame has something to do, after waiting for it so long at most.
++	bool WaitForTask(int milliseconds);
+ 	// True if ThreadFrame() has queued work and will not block on an empty queue.
+ 	bool HasQueuedThreadWork() {
+ 		std::lock_guard<std::mutex> lock(pushMutex_);
+--- a/Windows/GPU/WindowsGLContext.cpp
++++ b/Windows/GPU/WindowsGLContext.cpp
+@@ -36,6 +36,7 @@
+ 
+ #include "Windows/W32Util/Misc.h"
+ #include "Windows/GPU/WindowsGLContext.h"
++#include "headless/PspllrWindow.h"
+ 
+ // Currently, just compile time for debugging.  May be NVIDIA only.
+ constexpr bool g_simulateGLES = false;
+@@ -255,39 +256,9 @@
+ 	const std::string openGL_1 = "1.";
+ 
+ 	if (glRenderer == "GDI Generic" || glVersion.substr(0, openGL_1.size()) == openGL_1) {
+-		//The error may come from 16-bit colour mode
+-		//Check Colour depth 
+-		HDC dc = GetDC(NULL);
+-		u32 colour_depth = GetDeviceCaps(dc, BITSPIXEL);
+-		ReleaseDC(NULL, dc);
+-		if (colour_depth != 32) {
+-			MessageBox(0, L"Please switch your display to 32-bit colour mode", L"OpenGL Error", MB_OK);
+-			ExitProcess(1);
+-		}
+-		const char *defaultError = "Insufficient OpenGL driver support detected!\n\n"
+-			"Your GPU reports that it does not support OpenGL 2.0. Would you like to try using DirectX instead?\n\n"
+-			"DirectX is currently compatible with less games, but on your GPU it may be the only choice.\n\n"
+-			"Visit the forums at https://forums.ppsspp.org for more information.\n\n";
+-
+-		auto err = GetI18NCategory(I18NCat::ERRORS);
+-		std::wstring versionDetected = ConvertUTF8ToWString(glVersion + "\n\n");
+-		std::wstring error = ConvertUTF8ToWString(err->T("InsufficientOpenGLDriver", defaultError));
+-		std::wstring title = ConvertUTF8ToWString(err->T("OpenGLDriverError", "OpenGL driver error"));
+-		std::wstring combined = versionDetected + error;
+-
+-		bool yes = IDYES == MessageBox(hWnd_, combined.c_str(), title.c_str(), MB_ICONERROR | MB_YESNO);
+-
+-		if (yes) {
+-			// Change the config to D3D and restart.
+-			g_Config.iGPUBackend = (int)GPUBackend::DIRECT3D11;
+-			g_Config.sFailedGPUBackends.clear();
+-			g_Config.Save("save_d3d11_fallback");
+-
+-			W32Util::ExitAndRestart();
+-		}
+-
+-		// Avoid further error messages. Let's just bail, it's safe, and we can't continue.
+-		ExitProcess(1);
++		// The caller reports it, and the launcher starts another renderer.
++		*error_message = "This PC's driver has no OpenGL 2.0.";
++		return false;
+ 	}
+ 
+ 	// Some core profile drivers elide certain extensions from GL_EXTENSIONS/etc.
+@@ -493,8 +464,11 @@
+ }
+ 
+ bool WindowsGLContext::ThreadFrame() {
+-	// This thread owns the window, the title runs on another one.
+-	PspllrWindow::Events();
++	// This thread owns the window and the title runs on another one. The window has to answer also while no
++	// picture comes.
++	do {
++		PspllrWindow::Events();
++	} while (!renderManager_->WaitForTask(10));
+ 	return renderManager_->ThreadFrame();
+ }
+ 
+--- a/headless/Compare.cpp
++++ b/headless/Compare.cpp
+@@ -341,6 +341,15 @@
+ 			ConvertRGBA4444ToBGRA8888(&dst[y * stride], pixels16, safeW);
+ 			break;
+ 
++		case GPU_DBG_FORMAT_888_RGB: {
++			// OpenGL hands out the window's picture like this.
++			const u32 row = buffer->GetFlipped() ? safeH - 1 - y : y;
++			const u8 *src = (const u8 *)buffer->GetData() + size_t(row) * buffer->GetStride() * 3;
++			for (u32 x = 0; x < safeW; ++x, src += 3)
++				dst[y * stride + x] = 0xFF000000 | u32(src[0]) << 16 | u32(src[1]) << 8 | src[2];
++			break;
++		}
++
+ 		default:
+ 			data.resize(0);
+ 			return data;
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -73,6 +73,7 @@
+ #include "Core/Util/PSARUnpack.h"
+ #include "Core/Util/PkgUnpack.h"
+ #include "headless/ReverseEngineer.h"
++#include "headless/PspllrRenderers.h"
+ #include "Core/WebServer.h"
+ #include "Core/HLE/sceUtility.h"
+ #include "Core/SaveState.h"
+@@ -455,6 +456,9 @@
+ 	case GPUCORE_DIRECTX11:
+ 		*deviceSetting = &g_Config.sD3D11Device;
+ 		return new D3D11Context();
++	case GPUCORE_VULKAN:
++		*deviceSetting = &g_Config.sVulkanDevice;
++		return new VulkanGraphicsContext();
+ 	case GPUCORE_SOFTWARE:
+ 	default:
+ 		return nullptr;
+@@ -564,6 +568,19 @@
+ }
+ // Runs on the owned host/CPU frame thread between guest frames. WM_SIZE never
+ // touches GPU resources or the active game's view snapshot.
++//
++// Vulkan remakes its swapchain, which cannot be done while a frame of the device is open: call this right before
++// BeginFrame. The rest of the resize waits for PspllrApplyFramePresentation.
++static void PspllrResizeSwapchain(GraphicsContext *graphicsContext) {
++    if (!graphicsContext || GetGPUBackend() != GPUBackend::VULKAN) return;
++    int width = 0, height = 0;
++    if (PspllrWindow::TakeResize(width, height)) {
++        graphicsContext->Resize();
++        PspllrWindow::KeepResize();
++    } else {
++        graphicsContext->Poll();
++    }
++}
+ static void PspllrApplyFramePresentation(GraphicsContext *graphicsContext) {
+     auto &core = PSP_CoreParameter();
+     int width = core.pixelWidth, height = core.pixelHeight;
+@@ -572,11 +589,10 @@
+     int scale = 0;
+     if (!PspllrValidateRenderSize(graphicsContext, width, height, scale)) { Core_Stop(); return; }
+     if (resized) {
+-        graphicsContext->Resize();
+-        core.pixelWidth = width; core.pixelHeight = height;
+-#if PSPLLR_REVIEW && defined(_WIN32)
++        if (GetGPUBackend() != GPUBackend::VULKAN) graphicsContext->Resize();
++        // OpenGL has no swapchain that knows its size.
+         if (GetGPUBackend() == GPUBackend::OPENGL) graphicsContext->GetDrawContext()->SetTargetSize(width, height);
+-#endif
++        core.pixelWidth = width; core.pixelHeight = height;
+         g_display.Recalculate(width, height, 1.0f, 1.0f, 1.0f);
+         if (gpu) gpu->NotifyDisplayResized();
+     }
+@@ -671,6 +687,7 @@
+ 
+ 	PSP_UpdateDebugStats((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::DEBUG_STATS || g_Config.bLogFrameDrops);
+ 
++	PspllrResizeSwapchain(coreParameter.graphicsContext);
+ 	if (gpu) {
+ 		PspllrApplyFramePresentation(graphicsContext);
+ 		gpu->BeginHostFrame(g_Config.GetDisplayLayoutConfig(DeviceOrientation::Landscape));
+@@ -740,6 +757,7 @@
+ 		PspllrModPlan::BootLoaded();
+ 		draw = coreParameter.graphicsContext ? coreParameter.graphicsContext->GetDrawContext() : nullptr;
+ 		if (draw) {
++			PspllrResizeSwapchain(graphicsContext);
+ 			draw->BeginFrame(Draw::DebugFlags::NONE);
+ 		}
+ 		if (gpu) {
+@@ -904,6 +922,8 @@
+ 				PspllrMotionHost::BeforePresent(draw, kind, vblank);
+ 				EndDrawFrame(draw);
+ 				if (newPicture) PspllrFrameMotion::PresentedTitle(time_now_d());
++				PspllrRenderers::Ready();
++				PspllrResizeSwapchain(graphicsContext);
+ 				draw->BeginFrame(Draw::DebugFlags::NONE);
+ 				PspllrMotionHost::AfterPresent(draw, kind, vblank);
+ 			}
+@@ -1439,22 +1459,16 @@
+ 		g_Config.iInternalResolution = PspllrMods::Get().internalResolution;
+ 	g_Config.iCpuCore = (int)CPUCore::INTERPRETER;
+ 
+-    bool developerRenderer = false;
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    const int developerBackend = g_Config.iGPUBackend;
+-    developerRenderer = developerBackend == (int)GPUBackend::OPENGL || developerBackend == (int)GPUBackend::VULKAN;
+-#endif
++    const int renderer = g_Config.iGPUBackend;
+     // A diagnostic CLI cannot silently select a different implementation.
+     if (g_Config.bSoftwareRendering != NativeXmbFrame::software ||
+-        (!developerRenderer && !NativeXmbFrame::software && g_Config.iGPUBackend != (int)GPUBackend::DIRECT3D11) ||
++        (!NativeXmbFrame::software && !PspllrRenderers::Has(renderer)) ||
+         cmdLineOptions.nullGraphics.value_or(false) ||
+         (cmdLineOptions.cpuCore.has_value() && cmdLineOptions.cpuCore.value() != CPUCore::INTERPRETER)) {
+         return 2;
+     }
+     NativeXmbFrame::Apply();
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    if (developerRenderer) g_Config.iGPUBackend = developerBackend;
+-#endif
++    if (!NativeXmbFrame::software) g_Config.iGPUBackend = renderer;
+ 
+ 	// pspautotests is plain homebrew PRXes so do not ship user libraries that a retail disc may carry. 
+ 	// So we must use HLE, unless we install firmware.
+@@ -1512,7 +1526,13 @@
+ 		fprintf(stderr, "Headless graphics context creation is not supported on this platform.\n");
+ 		return 1;
+ #else
+-		if (gpuCore == GPUCORE_VULKAN) {
++#if PPSSPP_PLATFORM(WINDOWS) && !PPSSPP_PLATFORM(UWP)
++		// PSPLLR shows Vulkan in its window like the others.
++		const bool offscreen = false;
++#else
++		const bool offscreen = gpuCore == GPUCORE_VULKAN;
++#endif
++		if (offscreen) {
+ 			// Vulkan renders into images of its own, with no window or swapchain.
+ 			VulkanGraphicsContext *vulkanContext = new VulkanGraphicsContext();
+ 			const int presented = PspllrMods::Get().internalResolution;
+@@ -1810,6 +1830,7 @@
+ 	}
+ 
+ 	std::string errorMessage;
++	if (!PspllrRenderers::State("starting")) return 1;
+ 	if (!graphicsContext->InitAPI(windowDesc.data2, deviceSetting, &errorMessage)) {
+ 		// No fallbacks in headless - if we can't run it, we can't. Let's not get confusing.
+ 		fprintf(stderr, "Failed to initialize graphics API: %s\n", errorMessage.c_str());
+@@ -1819,6 +1840,7 @@
+ 	int retval = 0;
+ 	if (!MainThreadFunc(graphicsContext, new HeadlessApplication(), windowDesc, [&retval, &coreParameter, &testOptions, &testFilenames](GraphicsContext *graphicsContext) {
+ 		retval = RunTests(graphicsContext, coreParameter, testOptions, testFilenames);
++		PspllrRenderers::Ready();
+ 		return false;
+ 	}, &errorMessage)) {
+ 		// No fallbacks in headless - if we can't run it, we can't. Let's not get confusing.
+@@ -2039,12 +2061,7 @@
+         !Number(root, "wall_seconds", s.wall) || s.wall < 0 ||
+         !Number(root, "guest_seconds", s.guest) || s.guest < 0) return false;
+     s.port = (int)port;
+-    std::string graphics = s.graphics;
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    // Developer builds also run the renderer of the Linux host, and Vulkan into images without a window.
+-    if (graphics == "opengl" || graphics == "vulkan") graphics = "d3d11";
+-#endif
+-    if (graphics != "d3d11" || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
++    if (!PspllrRenderers::Has(s.graphics) || (!s.press.empty() && !PspllrWindow::Unattended())) return false;
+     // Positional content must never be interpreted as a donor CLI option.
+     if (s.image[0] == '-' || s.cpuReport == s.entryReport) return false;
+     return true;
+@@ -2177,4 +2194,4 @@
+-            "\"presentation\":\"windowed-no-application-navigation\"}\n", PspllrCpuPolicy::name);
++            "\"renderers\":%s,\"presentation\":\"windowed-no-application-navigation\"}\n", PspllrCpuPolicy::name, PspllrRenderers::Json().c_str());
+         return 0;
+     }
+ #if PSPLLR_REVIEW
+@@ -2245,16 +2262,6 @@
+         (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
+         std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
+     }
+-    bool mods = true;
+-#if PSPLLR_REVIEW && defined(_WIN32)
+-    mods = s.graphics != "opengl" && s.graphics != "vulkan";
+-#endif
+-    if (mods && s.graphics != "d3d11" && (
+-        PspllrMods::Get().internalResolution != 1 || PspllrMods::Get().supersampling != 1 ||
+-        PspllrMods::Get().widescreen)) {
+-        std::fprintf(stderr, "PSPLLR: presentation mods require the supported D3D11 window\n");
+-        return 2;
+-    }
+ #if defined(_WIN32)
+     if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
+ #else
+@@ -2277,3 +2284,4 @@
++    PspllrRenderers::Choose(s.graphics, s.entryReport);
+     // One adopted lifecycle initializes the existing CPU/memory/kernel/UID/
+     // scheduler/render/audio domain, executes it and tears it down exactly once.
+     struct HostGuard { ~HostGuard() { PspllrWindow::Shutdown(); } } guard;
+--- a/headless/PspllrWindow.h
++++ b/headless/PspllrWindow.h
+@@ -6,10 +6,14 @@
+ namespace PspllrWindow {
+ #if defined(_WIN32)
+ inline bool Supported() { return true; }
++// The window belongs to the thread that made it. With OpenGL the title runs on another one, and there this only
++// says whether the window is still open.
+ bool Events();
+ bool Poll();
+ bool Unattended();
+ bool TakeResize(int &width, int &height);
++// The size just taken is to be taken once more.
++void KeepResize();
+ bool RequestResize(int width, int height);
+ // Pictures a second of the display the window is on, 0 if unknown.
+ double RefreshRate();
+@@ -28,6 +32,7 @@
+ inline bool Poll() { return false; }
+ inline bool Unattended() { return false; }
+ inline bool TakeResize(int &, int &) { return false; }
++inline void KeepResize() {}
+ inline bool RequestResize(int, int) { return false; }
+ inline double RefreshRate() { return 0.0; }
+ inline void Show() {}
+--- a/headless/WindowsHeadlessHost.cpp
++++ b/headless/WindowsHeadlessHost.cpp
+@@ -37,6 +37,7 @@
+ #include "recomp_audio.h"
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <memory>
+@@ -47,7 +48,8 @@
+ 
+ namespace PspllrWindow {
+ static HWND window = nullptr;
+-static bool closing = false, comOwned = false;
++static std::atomic<bool> closing{false};
++static bool comOwned = false;
+ // Process-local launch policy for unattended QA; normal owner windows retain
+ // their normal presentation and audio. Audio emulation and mixing still run.
+ static const bool unattended = [] {
+@@ -73,14 +75,18 @@
+     return rate;
+ }
+ // Window-message keyboard state, indexed by virtual-key code (backend state).
+-static bool focused = false;
++// With OpenGL the title reads it on another thread than the window's.
++static std::mutex keyMutex;
++static std::atomic<bool> focused{false};
+ static std::array<uint8_t, 256> keys{};
+ static void Focus(bool value) {
++    std::lock_guard<std::mutex> lock(keyMutex);
+     focused = value;
+     if (!value) keys.fill(0);
+ }
+ static void Key(unsigned key, bool down, unsigned scan) {
+     if (key == VK_SHIFT) key = scan == 0x36 ? VK_RSHIFT : VK_LSHIFT;
++    std::lock_guard<std::mutex> lock(keyMutex);
+     if (focused && key < keys.size()) keys[key] = down ? 1 : 0;
+ }
+ // PSP keyboard profile in virtual-key codes, in PspllrInput::Action order.
+@@ -215,7 +221,8 @@
+ }
+ // Messages only queue positive physical drawable sizes. GPU and game view
+ // changes are consumed together by the host at a frame boundary.
+-static bool resizePending = false, fullscreen = false;
++static std::atomic<bool> resizePending{false};
++static bool fullscreen = false;
+ static int drawableWidth = 960, drawableHeight = 544;
+ static WINDOWPLACEMENT windowedPlacement{sizeof(WINDOWPLACEMENT)};
+ static LONG_PTR windowedStyle = 0;
+@@ -256,13 +263,14 @@
+     if (!resizePending || !window || IsIconic(window)) return false;
+     // Resize consumes the physical client at this boundary, not an older
+     // queued WM_SIZE. Never give the GPU a minimized/zero-sized client.
++    resizePending = false;
+     RECT client{};
+-    if (!GetClientRect(window, &client) || client.right <= client.left || client.bottom <= client.top) return false;
++    if (!GetClientRect(window, &client) || client.right <= client.left || client.bottom <= client.top) { resizePending = true; return false; }
+     drawableWidth = client.right - client.left; drawableHeight = client.bottom - client.top;
+-    resizePending = false;
+     width = drawableWidth; height = drawableHeight;
+     return width > 0 && height > 0;
+ }
++void KeepResize() { resizePending = true; }
+ static void ToggleFullscreen() {
+     if (!window) return;
+     if (!fullscreen) {
+@@ -288,10 +296,7 @@
+     switch (message) {
+     case WM_SIZE:
+         if (wparam == SIZE_MINIMIZED) { resizePending = false; return 0; }
+-        if (wparam != SIZE_MINIMIZED && LOWORD(lparam) > 0 && HIWORD(lparam) > 0) {
+-            drawableWidth = LOWORD(lparam); drawableHeight = HIWORD(lparam);
+-            resizePending = true;
+-        }
++        if (LOWORD(lparam) > 0 && HIWORD(lparam) > 0) resizePending = true;
+         return 0;
+     case WM_DPICHANGED:
+         if (!fullscreen) {
+@@ -370,9 +375,11 @@
+ }
+ int AudioRate() { return audio ? audio->SampleRate() : -1; }
+ int AudioPeriod() { return audio ? audio->PeriodFrames() : -1; }
++static std::atomic<bool> showPending{false};
+ bool Events() {
+-    // OpenGL runs the title on another thread. The one that owns the window handles its messages there.
++    // Another thread must not touch the window: it would wait for this one, which may be waiting for its next picture.
+     if (window && GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) return !closing;
++    if (window && showPending.exchange(false)) ShowWindow(window, SW_SHOWNORMAL);
+     ApplyResizeRequest();
+     MSG message;
+     while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
+@@ -409,7 +416,9 @@
+         ri_device pad{};
+         if (XInputDevice(selection.gamepadIndex, pad)) devices.push_back(pad);
+     }
+-    const auto value = profile.Read(devices.data(), devices.size(), keys.data(), keys.size(), focused);
++    std::array<uint8_t, 256> held;
++    { std::lock_guard<std::mutex> lock(keyMutex);held = keys; }
++    const auto value = profile.Read(devices.data(), devices.size(), held.data(), held.size(), focused);
+     if (selection.inputSource == PspllrMods::InputSource::SDL && sdlConnected != int(profile.Connected())) {
+         std::fprintf(stderr,"PSPLLR: selected SDL controller %s (GUID %s)\n",
+             profile.Connected() ? "connected" : "unavailable/disconnected",selection.controllerGuid.c_str());
+@@ -419,7 +428,11 @@
+     if (audio) audio->FrameUpdate(true);
+     return true;
+ }
+-void Show() { if (window && !unattended) ShowWindow(window, SW_SHOWNORMAL); }
++void Show() {
++    if (!window || unattended) return;
++    showPending = true;
++    Events();  // At once where this thread owns the window.
++}
+ void Shutdown() {
+     // Backend destruction joins the callback thread before the bridge is released.
+     audio.reset();

@@ -214,8 +214,8 @@ class RemixExportTests(unittest.TestCase):
 
     def test_patch_series_ends_with_the_adapter_hooks(self):
         import native_source
-        self.assertEqual(native_source.PATCHES[-1], '0022-visual-remix.patch')
-        patch = (ENGINE / 'tools/pspref/runtime/patches/0022-visual-remix.patch').read_text(encoding='utf-8')
+        self.assertEqual(native_source.PATCHES[-1], '0023-visual-remix.patch')
+        patch = (ENGINE / 'tools/pspref/runtime/patches/0023-visual-remix.patch').read_text(encoding='utf-8')
         added = [line[1:] for line in patch.splitlines() if line.startswith('+') and not line.startswith('+++')]
         # Every added C++ line sits inside the option's guard.
         depth, unguarded = 0, []

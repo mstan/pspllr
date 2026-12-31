@@ -31,7 +31,7 @@ git submodule update --init external/recomp-remix-api
 
 A build without the option contains none of the adapter: the adapter sources
 and the API are not exported into the prepared runtime, and the few hook lines
-that `patches/0022-visual-remix.patch` adds to the runtime are compiled out.
+that `patches/0023-visual-remix.patch` adds to the runtime are compiled out.
 With the option, one of three implementations is linked at build time:
 
 | Setting | Linked | Effect |
@@ -139,6 +139,8 @@ packages that name the same hook conflict. On top of them:
   framebuffer (some full-screen video) are presented unchanged.
 - The read-back is one synchronous copy per presented frame and one texture
   upload, only while a remix package is enabled.
+- Frame interpolation (docs/FRAME-MOTION.md) is off while a remix is active.
+  Pictures made between the title's own do not pass through the adapter.
 - Presentation only. Nothing here writes guest memory, advances a device or is
   saved in a state. Screenshots and diagnostics taken from the guest
   framebuffer show the unmodified picture.
