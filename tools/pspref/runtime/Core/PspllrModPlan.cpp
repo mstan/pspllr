@@ -16,6 +16,7 @@
 #include "Core/MemMap.h"
 #include "Core/PspllrArchive.h"
 #include "Core/PspllrBuildConfig.h"
+#include "Core/PspllrImage.h"
 #include "Core/PspllrMods.h"
 #include "Core/PspllrPathReport.h"
 #if PSPLLR_ENABLE_VISUAL_REMIX
@@ -30,7 +31,6 @@
 #include "Core/PspllrDigest.h"
 #define PSPLLR_SYSTEM_DIGEST 1
 #endif
-#include "recomp_image/compressed_iso.hpp"
 #include "recomp_mod.h"
 #include <algorithm>
 #include <atomic>
@@ -254,8 +254,8 @@ std::vector<u8> ReadFile(const fs::path &p, size_t limit) {
   return b;
 }
 std::string ImageHash(const std::string &path) {
-  // The logical image: a compressed copy is the same disc, as everywhere else.
-  recomp_image::IsoImage image(fs::u8path(path));
+  if (PspllrImage::Unchanged(path)) return PSPLLR_INPUT_SHA256;
+  std::ifstream image(fs::u8path(path), std::ios::binary);
   std::vector<u8> b(1024 * 1024);
 #ifdef PSPLLR_SYSTEM_DIGEST
   PspllrDigest::Stream state(true);
@@ -263,9 +263,8 @@ std::string ImageHash(const std::string &path) {
   sha256_context state;
   sha256_starts(&state);
 #endif
-  for (u64 at = 0; at < image.size(); at += b.size()) {
-    const size_t size = (size_t)std::min<u64>(b.size(), image.size() - at);
-    image.read_into(at, b.data(), size);
+  while (image.read((char *)b.data(), b.size()), image.gcount()) {
+    const size_t size = (size_t)image.gcount();
 #ifdef PSPLLR_SYSTEM_DIGEST
     if (!state.update(b.data(), (u32)size))
       throw std::runtime_error("Original image check failed");

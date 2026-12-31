@@ -31,7 +31,7 @@ git submodule update --init external/recomp-remix-api
 
 A build without the option contains none of the adapter: the adapter sources
 and the API are not exported into the prepared runtime, and the few hook lines
-that `patches/0021-visual-remix.patch` adds to the runtime are compiled out.
+that `patches/0022-visual-remix.patch` adds to the runtime are compiled out.
 With the option, one of three implementations is linked at build time:
 
 | Setting | Linked | Effect |

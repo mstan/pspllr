@@ -58,6 +58,22 @@ def stage_imports(binaries,toolchain):
             if source.is_dir():shutil.copytree(source,root/'third_party/mingw'/name,dirs_exist_ok=True,copy_function=copy_file)
 
 
+def build_chd_reader(engine, cache, toolchain, profile, libchdr):
+    """pspllr-chd, which reads a CHD for pspllr_image.py: at a build's start and beside the packaged menu."""
+    from native_build import run,tool,profile_settings,compiler_cache
+    source=engine/'tools/pspref/chd';build=cache/'chd'/profile;suffix='.exe' if os.name=='nt' else ''
+    configuration,optimization=profile_settings(profile)
+    flags=optimization+' -ffile-prefix-map='+Path(libchdr).as_posix()+'=/pspllr-source/ext/libchdr -ffile-prefix-map='+source.as_posix()+'=/pspllr-chd'
+    env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(cache/'chd'))
+    cmake=tool('cmake',toolchain)
+    run([cmake,'-S',source,'-B',build,'-G','Ninja','-DPSPLLR_LIBCHDR='+Path(libchdr).as_posix(),'-DCMAKE_BUILD_TYPE='+configuration,
+         '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),'-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
+         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),'-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,
+         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),'-DBUILD_TESTING=OFF'],env=env)
+    run([cmake,'--build',build,'--target','pspllr-chd','-j','2'],env=env)
+    return build/('pspllr-chd'+suffix)
+
+
 def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     from native_build import run,tool,profile_settings,compiler_cache
     import pspllr_launcher as bridge
@@ -133,7 +149,7 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc=''):
     return build
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc=''):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None):
     from native_build import extract,sha
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
@@ -157,7 +173,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     for core in ('recomp-persistence-core','recomp-diagnostics-core','recomp-mod-core','recomp-input-core',
                  'recomp-audio-core','recomp-presentation-core'):
         copy_file(engine/'external'/core/'LICENSE',output/'third_party'/core/'LICENSE')
-    # Only the image core's separately MIT-licensed ISO/CSO reader is used.
+    # Only the image core's separately MIT-licensed Python ISO/CSO reader is used.
     for name in ('LICENSES/MATTHEW-STANLEY-MIT.txt','LICENSE-SCOPE.md'):
         copy_file(engine/'external/recomp-image-core'/name,output/'third_party/recomp-image-core'/Path(name).name)
     for name in ('SDL2.dll','libwinpthread-1.dll','SDL2-LICENSE.txt','PSPLLR-LAUNCHER-NOTICE.md'):
@@ -165,12 +181,13 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if (build/'SDL2.dll').is_file():copy_file(build/'SDL2.dll',native/'SDL2.dll')
     stage_imports([output/launcher_name,native/('PSPLLR'+suffix)],toolchain)
     host=output/'tools/pspref'
-    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','pspllr_inputs.py','mods/catalog.json'):
+    for relative in ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_image.py','pspllr_saves.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','pspllr_inputs.py','mods/catalog.json'):
         copy_file(engine/'tools/pspref'/relative,host/relative)
-    # The bridge admits UMD images through the shared image core's Python reader.
+    # pspllr_image.py uncompresses a CSO or ZSO with the shared image core's Python reader.
     from image_source import FILES as IMAGE_READER
     for relative in IMAGE_READER:
         copy_file(engine/'external/recomp-image-core/python'/relative,host/relative)
+    if chd_reader:copy_file(chd_reader,host/Path(chd_reader).name)
     if plan_directory:shutil.copytree(plan_directory,output/'mods/plans',dirs_exist_ok=True,copy_function=copy_file)
     shutil.rmtree(output/'mods/localization',ignore_errors=True) # a language that was taken out must not stay
     if language_directory:
@@ -193,7 +210,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     else:
         from linux_package import stage as stage_linux
         from native_build import tool
-        stage_linux(output,[output/launcher_name,native/('PSPLLR'+suffix)],tool('strip',toolchain))
+        stage_linux(output,[output/launcher_name,native/('PSPLLR'+suffix),*([host/Path(chd_reader).name] if chd_reader else [])],tool('strip',toolchain))
     licenses=output/'licenses';licenses.mkdir(exist_ok=True)
     for name in ('notices','third_party'):
         if (output/name).is_dir():shutil.copytree(output/name,licenses/name,dirs_exist_ok=True,copy_function=copy_file)
