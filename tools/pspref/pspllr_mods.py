@@ -43,6 +43,17 @@ def migrate_selection(state):
     return value
 
 
+RECORDING = 'psp.diagnostics.recording'
+
+
+def recording_left_on(mods, marker):
+    """Diagnostic recording was on by default once, and the menu saves every switch, touched or not. So "on" in a profile
+    from before the marker is no choice: it goes off, once, and the menu says so. Recordings stay where they are."""
+    if marker.exists() or type(mods.get(RECORDING)) is not dict or mods[RECORDING].get('enabled') is not True:return ''
+    mods[RECORDING]['enabled'] = False
+    return 'Diagnostic recording is off now: an older version had it on by default. It can be switched on again under Mods.'
+
+
 def title_toggles(title):
     """Only optionless built-ins can drive boolean native title hooks."""
     return {f['id']: f['enabled_by_default'] for f in title['mod_features']
