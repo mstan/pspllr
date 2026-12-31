@@ -14,6 +14,7 @@ from unittest import mock
 
 import linux_appimage
 import linux_package
+import linux_run_package
 import native_package
 import pspllr_launcher
 
@@ -66,6 +67,12 @@ class LayoutTests(Case):
         suffix, svg = linux_appimage.picture(self.output); self.assertEqual(suffix, '.svg'); self.assertIn(b'data:image/jpeg;base64,', svg)
         (self.output / 'assets/img/boxart.jpg').unlink()
         self.assertEqual(linux_appimage.picture(self.output), ('.svg', linux_appimage.PLAIN_SVG))
+
+
+class RunScriptTests(unittest.TestCase):
+    def test_the_self_extracting_script_leaves_the_library_path_alone(self):
+        # A packaged readline stopped Arch's /bin/sh, and with it the whole package.
+        self.assertNotIn('LD_LIBRARY_PATH', linux_run_package.HEADER)
 
 
 class LibraryTests(Case):

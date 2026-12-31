@@ -69,7 +69,8 @@ entry=$extract/app/@ENTRYPOINT@
 [ -f "$entry" ] && [ -x "$entry" ] || die 'Package launcher is missing'
 mkdir "$extract/tmp" || die 'Cannot create private temporary directory'
 export TMPDIR="$extract/tmp" TEMP="$extract/tmp" TMP="$extract/tmp"
-export LD_LIBRARY_PATH="$extract/app/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# No library path: every program here names its own library folder, and the system's
+# shell and file dialog must not load the packaged libraries.
 # Play starts the runtime and then closes its launcher host. Keep the whole
 # private session alive before deleting its executable, libraries and assets.
 setsid --wait /bin/sh -c 'printf "%s\n" "$$" > "$1" || exit 2; shift; exec "$@"' \
