@@ -69,7 +69,7 @@ def prepare(source, output, git='git', cover_asset=None, descriptor=None):
     if subprocess.check_output([git,'-C',str(source),'rev-parse','HEAD'],text=True).strip() != REVISION:
         raise ValueError('Unreviewed shared recomp-ui revision')
     subprocess.run([git,'-C',str(source),'diff','--quiet','HEAD','--'],check=True)
-    archive = subprocess.check_output([git,'-C',str(source),'archive','--format=zip',REVISION])
+    archive = subprocess.check_output([git,'-c','core.autocrlf=false','-C',str(source),'archive','--format=zip',REVISION])
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         files = {}
         for item in z.infolist():

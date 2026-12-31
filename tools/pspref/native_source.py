@@ -43,7 +43,7 @@ def export(upstream, cache, revision):
     marker = output / 'pspllr-export.json'
     if marker.is_file(): return output
     output.mkdir(parents=True, exist_ok=True)
-    from upstream_source import GIT
+    from upstream_source import AS_COMMITTED, GIT
     modules = subprocess.check_output([*GIT, '-C', str(upstream), 'submodule', 'status', '--recursive'], text=True)
     repositories = [(upstream, output, '')]
     for line in modules.splitlines():
@@ -57,7 +57,7 @@ def export(upstream, cache, revision):
         error_log.parent.mkdir(parents=True,exist_ok=True)
         errors=error_log.open('ab')
         errors.write(('\nExport: '+str(repository)+'\n').encode());errors.flush()
-        process = subprocess.Popen([*GIT, '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
+        process = subprocess.Popen([*GIT, *AS_COMMITTED, '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
         links=[]
         try:
             with tarfile.open(fileobj=process.stdout, mode='r|') as archive:

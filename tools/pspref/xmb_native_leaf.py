@@ -24,6 +24,8 @@ HEADER = 'Core/HLE/NativeXmbLeaf.inl'
 
 def replace_once(body: str, old: str, new: str) -> str:
     if body.count(old) != 1:
+        if body.replace('\r\n', '\n').count(old.replace('\r\n', '\n')) == 1:
+            raise ValueError('Only the line endings differ (a checkout must keep them: core.autocrlf) at: ' + old[:70])
         raise ValueError('Pinned source anchor changed: ' + old[:70])
     return body.replace(old, new)
 
