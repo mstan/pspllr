@@ -143,13 +143,21 @@ class InstallTests(unittest.TestCase):
 
 class DonorCopyTests(unittest.TestCase):
     def test_the_font_atlases_stay_out_of_the_source(self):
-        with tempfile.TemporaryDirectory() as folder:
-            donor, runtime = Path(folder) / 'donor', Path(folder) / 'runtime'
-            for root, names in ((donor, ('ppge_atlas.zim', 'font_atlas.meta', 'asciifont_atlas.zim', 'compat.ini')), (runtime, ('ppge_atlas.meta', 'own.ini'))):
-                (root / 'assets').mkdir(parents=True)
-                for name in names: (root / 'assets' / name).write_text('x')
-            native_source.copy_donor(donor, runtime)
-            self.assertEqual({path.name for path in (runtime / 'assets').iterdir()}, {'compat.ini', 'own.ini'})
+        """In a new work folder and in one that a build before that rule has filled."""
+        from upstream_source import RUNTIME_REVISION
+        atlases = ('ppge_atlas.zim', 'font_atlas.meta', 'asciifont_atlas.zim')
+        for earlier in (False, True):
+            with self.subTest(earlier_build=earlier), tempfile.TemporaryDirectory() as folder:
+                donor, work = Path(folder) / 'donor', Path(folder) / 'work'
+                assets = work / 'Source/runtime/assets'
+                for root in (donor / 'assets', assets) if earlier else (donor / 'assets',):
+                    root.mkdir(parents=True)
+                    for name in (*atlases, 'compat.ini'): (root / name).write_text('x')
+                if earlier: (work / 'base-export-revision.txt').write_text(RUNTIME_REVISION + '\n')
+                work.mkdir(exist_ok=True)
+                with mock.patch.object(native_source, 'host_files', return_value={}):
+                    native_source.materialize(None, donor, None, work)
+                self.assertEqual([path.name for path in assets.iterdir()], ['compat.ini'])
 
 
 class SharedCacheTests(unittest.TestCase):
