@@ -213,8 +213,9 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
     '0010-owned-save-dialog.patch', '0012-review-listener.patch',
     '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch',
-    '0020-second-stick.patch', '0021-plain-image.patch', '0022-renderer-choice.patch',
-    '0023-owned-system-dialogs.patch', '0024-date-order.patch',
+    '0017-audio-level-record.patch', '0018-synthesizer-in-guest-time.patch',
+    '0019-nan-results.patch', '0020-second-stick.patch', '0021-plain-image.patch',
+    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch',
     '0025-visual-remix.patch')
 GAME_ONLY = '0002-game-services.patch'
 
@@ -312,7 +313,7 @@ def owned_files(engine, cache, *, visual_remix=False):
     """Engine-owned and shared-core sources by runtime path."""
     owned = engine / 'tools/pspref/runtime'
     sources = {relative: owned / relative for relative in (
-        'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp', 'Core/PspllrArchive.h',
+        'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/MIPS/PspllrFloat.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp', 'Core/PspllrArchive.h',
         'GPU/Common/PspllrSpriteEdges.h', 'GPU/Common/PspllrSpriteTexels.h',
         'GPU/Common/PspllrFrameMotionRules.h', 'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'GPU/Common/PspllrFrameReplay.h', 'GPU/Common/PspllrFrameReplay.cpp', 'GPU/Common/PspllrSlides.h',
         'GPU/Common/PspllrFrameReplayHW.inl', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h', 'Core/PspllrStickCamera.h', 'Core/PspllrImage.h',

@@ -1,0 +1,12 @@
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -1360,6 +1360,9 @@
+ 	g_Config.bVertexDecoderJit = false;
+ 	g_Config.iDisableHLE = 0;
+ 	g_Config.iForceEnableHLE = 0;
++	// The synthesizer writes guest memory inside its own call, in guest time. On a host
++	// thread the output mixer read some blocks before they were written.
++	g_Config.bSeparateSASThread = false;
+ 	// Fresh profiles default to normal audio; explicit player choices survive.
+ 	g_Config.bDumpAudio = false;
+ 	g_Config.iInternalResolution = PspllrMods::Get().internalResolution;

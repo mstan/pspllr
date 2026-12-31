@@ -155,6 +155,8 @@ def _after(text, pc, call):
 def _fused(text):
     """Addresses that a fused stretch runs from its own copy, past any call added behind an instruction."""
     jobs = re.findall(r'ScalarJobReady\(mips,block,checks,(\d+)u,scalarWords,(\d+)u', text)
+    # Block jobs are planned around these calls, so they must not be there yet.
+    jobs += [(entry, count) for count, entry in re.findall(r'SameCode<(\d+)>\(mips,(\d+)u,jobWords\)', text)]
     return {int(entry) + 4 * n for entry, count in jobs for n in range(int(count))}
 
 

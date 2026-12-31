@@ -44,6 +44,16 @@ from an atlas. The rule is on the vertices (`GPU/Common/PspllrSpriteEdges.h`), s
 same, and off at 1x (`tools/pspref/sprite_edges_test.py`).
 `0015-wide-scene.patch` places 2D over a widened 3D scene, draw by draw, for titles that describe
 their screen in a data file (`docs/WIDE-SCENE.md`, `Core/PspllrWideScene.h`).
+`0017-audio-level-record.patch` adds an always-on record of loud sound: one row for each
+synthesizer or output-mixer block that holds a sample at or past the 16-bit limit, saying
+whether it was already full in the source or was made by the sum. The debugger event is
+`pspllr.audio.levels`; the ring holds 4,096 rows. A synthesizer in raw output mode has
+no sum to record and leaves no row.
+`0018-synthesizer-in-guest-time.patch` fixes `bSeparateSASThread` to false. The donor default
+mixes on a host thread that writes guest memory outside guest time, so the guest's output
+mixer could read a stale first block: audible steps, and different sound on every run.
+`0019-nan-results.patch` makes the interpreter take NaN results from `Core/MIPS/PspllrFloat.h`, as the
+generated code does: the host decides neither the sign nor which operand comes through.
 `0022-renderer-choice.patch` lets a session start with any renderer of the build in the owned window
 (`docs/RENDERERS.md`, `headless/PspllrRenderers.h`).
 

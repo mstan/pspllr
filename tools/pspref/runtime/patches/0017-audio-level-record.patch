@@ -1,0 +1,126 @@
+--- a/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
++++ b/Core/Debugger/WebSocket/CPUCoreSubscriber.cpp
+@@ -357,4 +357,28 @@ static void PspllrMotionShows(DebuggerRequest &req) {
+     });
+ }
++// Every loud block since the start, per stage. seq counts from 1, as above.
++static void PspllrAudioLevels(DebuggerRequest &req) {
++    u32 stage = 1, after = 0, count = 1024;
++    if (!req.ParamU32("stage", &stage, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("after", &after, false, DebuggerParamType::OPTIONAL) ||
++        !req.ParamU32("count", &count, false, DebuggerParamType::OPTIONAL)) return;
++    if (stage > 1 || count < 1 || count > 4096) return req.Fail("stage must be 0 or 1 and count 1..4096");
++    Core_RunOnCPUThread([&] {
++        const auto &record = stage ? PspllrPathReport::outputLevels : PspllrPathReport::voiceLevels;
++        const u64 oldest = record.rows > record.ring.size() ? record.rows - record.ring.size() + 1 : 1;
++        const u64 first = std::max<u64>(oldest, (u64)after + 1);
++        auto &j = req.Respond();
++        j.writeFloat("rows", (double)record.rows); j.writeFloat("first", (double)first); j.writeFloat("blocks", (double)record.blocks[stage]);
++        j.writeString("columns", "guestUs,peak,sources,sourceFull,atLimit,clamped");
++        j.pushArray("levels");
++        for (u64 n = first; n <= record.rows && n < first + count; ++n) {
++            const auto &v = record.ring[(n - 1) % record.ring.size()];
++            j.pushArray(); j.writeFloat((double)v.guestUs); j.writeInt(v.peak);
++            for (u32 x : {(u32)v.sources, (u32)v.sourceFull, (u32)v.atLimit, (u32)v.clamped}) j.writeUint(x);
++            j.pop();
++        }
++        j.pop();
++    });
++}
+ static void PspllrCpuPolicyRead(DebuggerRequest &req) {
+     Core_RunOnCPUThread([&] {
+@@ -452,4 +476,5 @@ DebuggerSubscriber *WebSocketCPUCoreInit(DebuggerEventHandlerMap &map) {
+ 	map["pspllr.frame.times"] = &PspllrFrameTimes;
+ 	map["pspllr.motion.pictures"] = &PspllrMotionPictures;
++	map["pspllr.audio.levels"] = &PspllrAudioLevels;
+ 	map["pspllr.motion.shows"] = &PspllrMotionShows;
+ 	map["pspllr.motion.state"] = &PspllrMotionState;
+--- a/Core/HLE/__sceAudio.cpp
++++ b/Core/HLE/__sceAudio.cpp
+@@ -32,4 +32,5 @@
+ #include "Core/CoreTiming.h"
+ #include "Core/MemMapHelpers.h"
++#include "Core/PspllrPathReport.h"
+ #include "Core/Reporting.h"
+ #include "Core/System.h"
+@@ -531,4 +532,5 @@ static bool __AudioMixChannel(AudioChannel &chan) {
+ 		const int leftVol = chan.leftVolume;
+ 		const int rightVol = chan.rightVolume;
++		PspllrPathReport::outputLevels.Source(src, count * (mono ? 1 : 2));
+ 		if (mono) {
+ 			// A mono channel reads the same sample into both sides, which is how the
+@@ -574,4 +576,5 @@ static bool __AudioMixSRC(AudioSRCChannel &chan) {
+ 
+ 	bool woke = false;
++	++PspllrPathReport::outputLevels.now.sources;
+ 	for (int out = 0; out < hwBlockSize; out++) {
+ 		if (chan.bufferCount == 0) {
+@@ -587,4 +590,5 @@ static bool __AudioMixSRC(AudioSRCChannel &chan) {
+ 			const int l0 = src[0];
+ 			const int r0 = mono ? l0 : src[1];
++			PspllrPathReport::outputLevels.now.sourceFull += PspllrPathReport::AudioLevels::Full(l0) + PspllrPathReport::AudioLevels::Full(r0);
+ 			int l1 = l0;
+ 			int r1 = r0;
+@@ -649,4 +653,8 @@ void __AudioUpdate(bool resetRecording) {
+ 	}
+ 	audioMixing = false;
++	for (int i = 0; i < hwBlockSize * 2; i++) {
++		PspllrPathReport::outputLevels.Result(mixBuffer[i]);
++	}
++	PspllrPathReport::outputLevels.End(1, CoreTiming::PeekGlobalTimeUs());
+ 
+ 	if (g_Config.bEnableSound) {
+--- a/Core/HW/SasAudio.cpp
++++ b/Core/HW/SasAudio.cpp
+@@ -21,5 +21,7 @@
+ 
+ #include "Common/Serialize/SerializeFuncs.h"
++#include "Core/CoreTiming.h"
+ #include "Core/MemMapHelpers.h"
++#include "Core/PspllrPathReport.h"
+ #include "Core/HLE/sceAtrac.h"
+ #include "Core/HLE/scePower.h"
+@@ -656,8 +658,10 @@ void SasInstance::MixVoice(SasVoice &voice) {
+ 
+ void SasInstance::Mix(u32 outAddr, u32 inAddr, int leftVol, int rightVol, bool mute) {
++	PspllrPathReport::voiceLevels.now = {}; // Raw output ends a block without a row.
+ 	for (int v = 0; v < PSP_SAS_VOICES_MAX; v++) {
+ 		SasVoice &voice = voices[v];
+ 		if (!voice.playing || voice.paused)
+ 			continue;
++		++PspllrPathReport::voiceLevels.now.sources;
+ 		MixVoice(voice);
+ 	}
+@@ -702,4 +706,17 @@ void SasInstance::Mix(u32 outAddr, u32 inAddr, int leftVol, int rightVol, bool m
+ }
+ 
++// The sums WriteMixedOutput is about to clamp, for the always-on record of loud blocks.
++void SasInstance::RecordLevels(const s16 *inp, int leftVol, int rightVol) const {
++	auto &levels = PspllrPathReport::voiceLevels;
++	const bool dry = waveformEffect.isDryOn != 0;
++	const bool wet = waveformEffect.isWetOn != 0;
++	for (int i = 0; i < grainSize * 2; i++) {
++		const int in = inp ? inp[i] : 0;
++		levels.now.sourceFull += PspllrPathReport::AudioLevels::Full(in);
++		levels.Result((in * ((i & 1) ? rightVol : leftVol) >> 12) + (dry ? mixBuffer[i] : 0) + (wet ? sendBufferProcessed[i] : 0));
++	}
++	levels.End(0, CoreTiming::PeekGlobalTimeUs());
++}
++
+ // Note: leftVol/rightVol here are how much to scale the inp content by, not the mixBuffer.
+ void SasInstance::WriteMixedOutput(s16 *outp, const s16 *inp, int leftVol, int rightVol) {
+@@ -709,4 +726,6 @@ void SasInstance::WriteMixedOutput(s16 *outp, const s16 *inp, int leftVol, int r
+ 		ApplyWaveformEffect();
+ 	}
++	// inp and outp may be the same buffer.
++	RecordLevels(inp, leftVol, rightVol);
+ 
+ 	if (inp) {
+--- a/Core/HW/SasAudio.h
++++ b/Core/HW/SasAudio.h
+@@ -321,4 +321,5 @@ public:
+ 	void SetWaveformEffectParams(int delay, int feedback);
+ 	void WriteMixedOutput(s16 *outp, const s16 *inp, int leftVol, int rightVol);
++	void RecordLevels(const s16 *inp, int leftVol, int rightVol) const;
+ 
+ 	void GetDebugText(char *text, size_t bufsize);

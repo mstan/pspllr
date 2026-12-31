@@ -44,6 +44,20 @@ An optional `[launcher.system]` table declares the console `language` and
 `confirm_button` a new player profile starts with. Existing profiles keep their
 settings.
 
+An optional `[launcher.defaults]` table sets how the engine's own switches on the
+Mods page start in a new profile, in the form a profile saves them:
+
+```toml
+[launcher.defaults]
+"psp.rendering.internal-resolution" = { enabled = true, options = { scale = 2 } }
+"psp.rendering.supersampling" = { enabled = true, options = { scale = 2 } }
+```
+
+The names and values are those of `tools/pspref/mods/catalog.json`. A switch that
+is not named keeps the engine's default. The launcher saves every switch, so an
+existing profile keeps what it has. Diagnostic recording cannot be set here, and
+a title's own switches have their defaults in its mod catalog.
+
 `compile` verifies the exact ELF/profile and compiler source identity, freezes
 the inputs and invokes the pinned compiler through the corrected decoder.
 It requires file-backed PSP module information in addition to sized symbols;
