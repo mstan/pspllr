@@ -189,7 +189,9 @@ def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):
         '--extra-cflags='+profile_settings(profile)[1]+' -ffile-prefix-map='+source.resolve().as_posix()+'=/pspllr-source',
         '--extra-ldflags=-static-libgcc']
     # A Linux program is position independent. None of what configure would find on the build PC is used.
-    if not windows:config+=['--enable-pic','--disable-zlib','--disable-xlib','--disable-libxcb','--disable-sdl']
+    if not windows:
+        config+=['--enable-pic','--disable-zlib','--disable-xlib','--disable-libxcb','--disable-sdl']
+        (source/'runtime/ffmpeg/version.sh').chmod(0o755)  # make starts it by name; the export keeps no modes
     run([*shell,*config],cwd=output,env=env)
     # Upstream embeds its complete configure command and data directory in
     # libraries. Keep private cache/compiler locations out of player binaries.
