@@ -402,11 +402,13 @@ def extended_expression(i,emitter):
     return expression(i,emitter)
 
 
-def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False,scalar_jobs=False,*,targets_override=None,guest_only=False):
+def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fault_kind='register',reference=False,excluded=(),control_witness=True,predecode=True,word_stores=True,scope='navigation',module_capture=None,reached_blocks=False,scalar_jobs=False,*,block_jobs=False,targets_override=None,guest_only=False):
     if not 1<=limit<=2048 or fault_kind not in ('register','store') or (reference and fault_pc is not None):
         raise ValueError('Invalid bounded AOT selection')
     if scalar_jobs and (scope!='whole' or not predecode or reference or fault_pc is not None):
         raise ValueError('Scalar jobs require the normal predecoded whole-route native selection')
+    if block_jobs and (scalar_jobs or not guest_only or scope!='whole' or not predecode or reference or fault_pc is not None):
+        raise ValueError('Block jobs replace scalar jobs in the normal predecoded guest-only generation')
     decoder,emitter,_=donor(donor_root)
     module,targets=(targets_override if targets_override is not None else
         selection(profile_path,discovery_path,limit,excluded,scope,module_capture,reached_blocks))
@@ -416,6 +418,12 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
     if scalar_jobs:
         import pspllr_scalar_jobs
         generated+=pspllr_scalar_jobs.RUNTIME
+    builder=None
+    if block_jobs:
+        import pspllr_block_jobs
+        generated=replace_once(generated,'#include "Core/Config.h"','#include "Core/Config.h"'+pspllr_block_jobs.INCLUDES)
+        entries=set().union(*(pspllr_block_jobs.branch_targets(t['words'],t['address']) for t in targets))
+        builder=pspllr_block_jobs.Builder(entries,decoder)
     if word_stores:
         # Preserve the reference's single aligned read/modify/write transaction,
         # including observers sharing RAM, rather than splitting it into bytes.
@@ -436,14 +444,16 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
             '    } else ended=StepIRBlock(block,mips,MIPSOpcode(word),pc);')
         # This marker is filled once the statically compiled instruction set is known.
         generated+='\n// NATIVE_METADATA_CACHE\n'
+        if builder:generated+=pspllr_block_jobs.RUNTIME
     # Whole programs reach hundreds of megabytes: join pieces once instead of
     # copying the accumulated source for every group or address.
     bodies=[]
     for group,target in enumerate(targets):
-        statements=[];scalar_items=[]
+        statements=[];scalar_items=[];job_items=[]
         for index,w in enumerate(target['words']):
             pc=target['address']+4*index;i=decoder.decode(w,pc)
             if pc in addresses:continue
+            condition=None
             try:
                 if i.has_delay_slot:
                     if index+1>=len(target['words']) or decoder.decode(target['words'][index+1],pc+4).has_delay_slot:
@@ -487,8 +497,10 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
             statements.append((pc,statement));addresses.add(pc)
             if scalar_jobs:
                 scalar_items.append(dict(pc=pc,word=w,slot=len(indexed_words),op=i.op,body=body))
+            if builder:job_items.append(pspllr_block_jobs.Item(pc,w,len(indexed_words),i,body,condition))
             indexed_words.append(w)
         if not statements:continue
+        if builder:builder.group(job_items)
         if scalar_jobs:
             positions={pc:index for index,(pc,_) in enumerate(statements)}
             for part in pspllr_scalar_jobs.chunks(scalar_items):
@@ -522,6 +534,9 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
         for number,part in enumerate(scalar_parts):
             metadata+=f'scalarCycles[{number}]='+'+'.join(f'cycleCache[{x["slot"]}]' for x in part)+';\n'
             metadata+=f'scalarLinear[{number}]='+'&&'.join(f'linearCache[{x["slot"]}]' for x in part)+';\n'
+        if builder:
+            storage,prepare=builder.metadata(len(indexed_words))
+            metadata=storage+metadata+prepare
         metadata+='metadataReady=true;\n}\n'
         generated=replace_once(generated,'// NATIVE_METADATA_CACHE',metadata)
     generated+=''.join(bodies)
@@ -577,6 +592,7 @@ def render(root,profile_path,discovery_path,donor_root,limit=35,fault_pc=None,fa
                   'excluded_function_addresses':sorted(set(excluded))}
     if reached_blocks:summary['reached_pc_blocks']=sum(t.get('origin')=='reached_pc_block' for t in targets)
     if scalar_jobs:summary['scalar_jobs']=len(scalar_parts)
+    if builder:summary['block_jobs']=builder
     if guest_only:
         return generated.encode(),summary
     files=delivery_render(root);files[HEADER]=generated.encode()

@@ -5,6 +5,7 @@ import hashlib
 import json
 
 def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, image=None, nand=None):
+    import pspllr_block_jobs
     import xmb_aot
     from input_generate import generate_inputs
     from xmb_live_overlay import index_dispatch
@@ -49,9 +50,10 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
     try:
         generated, summary = xmb_aot.render(upstream, None, None, compiler,
             limit=plan['limit'], scope='whole', reached_blocks=True,
-            scalar_jobs=bool(plan['scalar_jobs']), targets_override=(module, targets), guest_only=True)
+            scalar_jobs=bool(plan.get('scalar_jobs')), block_jobs=bool(plan.get('block_jobs')), targets_override=(module, targets), guest_only=True)
     finally:
         xmb_aot.extended_expression = original
+    builder = summary.pop('block_jobs', None)
     if title:
         generated = HEADER_INCLUDES.encode() + generated
     generated, dispatch = index_dispatch(generated)
@@ -66,15 +68,25 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         files['Core/MIPS/NativeXmbProfile.h'] = (
             engine / 'tools/pspref/runtime/Core/MIPS/NativeXmbProfile.h').read_bytes()
         files = apply_instruction_calls(files, summary['compiled_instructions'])
+        stepped = files[xmb_aot.HEADER]
         if hooks:
-            files = title_module(Path(title).parent / hooks).apply_guest(files[xmb_aot.HEADER])
+            files = title_module(Path(title).parent / hooks).apply_guest(stepped)
             generated = files.pop(xmb_aot.HEADER)
         else:
             # A title without declared hooks runs its original code unchanged.
-            generated, files = files[xmb_aot.HEADER], {}
+            generated, files = stepped, {}
         generated = stick_camera(wide_scene(generated, scene), camera)
     else:
-        files = {}
+        files, stepped = {}, generated
+    if builder:
+        # Hooks and the wide scene edit the single-step code of an instruction. A job in
+        # front of an edited one would skip the edit, so it is left out.
+        text = generated.decode()
+        changed = set() if generated == stepped else pspllr_block_jobs.changed_instructions(stepped.decode(), text)
+        text, dropped = pspllr_block_jobs.insert(text, builder.jobs, changed)
+        generated = text.encode()
+        dispatch['block_jobs'] = dict(policy=pspllr_block_jobs.POLICY, jobs=len(builder.jobs), left_to_hooks=dropped,
+            instructions=builder.instructions, compiled_instructions=summary['compiled_instructions'])
     import pspllr_outline
     generated = pspllr_outline.apply(generated)
     dispatch['rare_paths'] = pspllr_outline.POLICY

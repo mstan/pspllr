@@ -61,6 +61,8 @@ class WideSceneTests(unittest.TestCase):
             job = f'if (ScalarJobReady(mips,block,checks,{entry}u,scalarWords,{count}u,\n'.encode()
             with self.assertRaisesRegex(ValueError, 'fused'): wide.apply(unit() + job, self.scene())
         wide.apply(unit() + b'if (ScalarJobReady(mips,block,checks,142610448u,scalarWords,6u,\n', self.scene())
+        for entry in (0x08801000, 0x0880100c):
+            with self.assertRaisesRegex(ValueError, 'fused'): wide.apply(unit() + b'if(SameCode<6>(mips,%du,jobWords)){\n' % entry, self.scene())
 
     def test_invalid_data_is_refused(self):
         bad = [dict(schema='other'), dict(aspect=[]), dict(aspect=[dict(pc='0x08801002', register=2)]),

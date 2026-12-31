@@ -105,6 +105,15 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(second, (BASE + discovery.MAX_SPAN, discovery.MAX_SPAN))
 
 
+class GuideTests(unittest.TestCase):
+    def test_block_jobs_are_selected_only_on_request(self):
+        plain, asked = discovery.guide([1], [2]), discovery.guide([1], [2], block_jobs=True)
+        self.assertEqual((plain['scalar_jobs'], 'block_jobs' in plain), (True, False))
+        self.assertEqual((asked['scalar_jobs'], asked['block_jobs']), (False, True))
+        rest = lambda value: {k: v for k, v in value.items() if not k.endswith('_jobs')}
+        self.assertEqual(rest(plain), rest(asked))
+
+
 class TitleCommitTests(unittest.TestCase):
     def test_unborn_history_is_recorded_as_absent(self):
         with tempfile.TemporaryDirectory(prefix='pspllr-title-') as directory:

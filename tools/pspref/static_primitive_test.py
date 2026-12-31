@@ -150,6 +150,25 @@ class StaticPrimitiveDifferential(unittest.TestCase):
         self.assertEqual((len(host), len(link)), (1, 1), 'unexpected build commands')
         return host[0], link[0]
 
+    def build(self, build, folder, text):
+        """Compile one test program with the build's own flags and link it to the real runtime."""
+        compile_line, link_line = StaticPrimitiveDifferential.commands(self, build)
+        source, unit, host, program = (folder / x for x in ('test.cpp', 'test.obj', 'host.obj', 'test.exe'))
+        source.write_text(text, encoding='utf-8')
+        tokens = compile_line.split()
+        object_name = tokens[tokens.index('-o') + 1]
+        command = compile_line.replace(tokens[-1], str(source)).replace('-o ' + object_name, '-o ' + str(unit))
+        command = command.replace(object_name + '.d', str(folder / 'test.d')).replace('-MT ' + object_name, '')
+        subprocess.run(command, cwd=build, check=True)
+        subprocess.run(['objcopy', '--redefine-sym', 'main=headless_main', str(build / object_name), str(host)], check=True)
+        # cmd /C "cd . && g++ ... && cd ." wraps the linker on Windows.
+        link = next(part for part in link_line.split('&&') if ' -o ' in part).strip()
+        target = link.split(' -o ', 1)[1].split()[0]
+        link = link.replace(object_name, f'{host} {unit}').replace(' -o ' + target, ' -o ' + str(program))
+        link = ' '.join(t for t in link.split() if not t.startswith('-Wl,--out-implib'))
+        subprocess.run(link, cwd=build, check=True)
+        return program
+
     def test_every_binding_matches_the_interpreter(self):
         build = Path(os.environ['PSPLLR_HOST_BUILD']).resolve()
         rng = random.Random(20261228)
@@ -166,24 +185,10 @@ class StaticPrimitiveDifferential(unittest.TestCase):
         text += 'static const Site sites[] = {\n' + ''.join(
             f'{{0x{word:08x}u,"{operation.mnemonic}",Site{i},{str(wrong).lower()}}},\n'
             for i, (word, operation, wrong) in enumerate(sites)) + '};\n'
-        compile_line, link_line = self.commands(build)
         with tempfile.TemporaryDirectory(prefix='pspllr-static-') as name:
             folder = Path(name)
-            source, unit, host, program = (folder / x for x in ('test.cpp', 'test.obj', 'host.obj', 'test.exe'))
-            source.write_text(MAIN.replace('@@SITES@@', text).replace('@@WINDOW@@', hex(WINDOW))
-                              .replace('@@STATES@@', str(STATES)), encoding='utf-8')
-            tokens = compile_line.split()
-            object_name = tokens[tokens.index('-o') + 1]
-            command = compile_line.replace(tokens[-1], str(source)).replace('-o ' + object_name, '-o ' + str(unit))
-            command = command.replace(object_name + '.d', str(folder / 'test.d')).replace('-MT ' + object_name, '')
-            subprocess.run(command, cwd=build, check=True)
-            subprocess.run(['objcopy', '--redefine-sym', 'main=headless_main', str(build / object_name), str(host)], check=True)
-            # cmd /C "cd . && g++ ... && cd ." wraps the linker on Windows.
-            link = next(part for part in link_line.split('&&') if ' -o ' in part).strip()
-            target = link.split(' -o ', 1)[1].split()[0]
-            link = link.replace(object_name, f'{host} {unit}').replace(' -o ' + target, ' -o ' + str(program))
-            link = ' '.join(t for t in link.split() if not t.startswith('-Wl,--out-implib'))
-            subprocess.run(link, cwd=build, check=True)
+            program = self.build(build, folder, MAIN.replace('@@SITES@@', text).replace('@@WINDOW@@', hex(WINDOW))
+                                 .replace('@@STATES@@', str(STATES)))
             result = subprocess.run([str(program)], cwd=folder, capture_output=True, text=True, timeout=1200)
         print('\n' + result.stdout.strip())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

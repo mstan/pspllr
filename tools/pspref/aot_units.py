@@ -329,7 +329,7 @@ def _extern(item):
         raise SplitError('constexpr state cannot be externalized: ' + item.body.strip()[:80])
     lead = len(item.body) - len(item.body.lstrip())  # attached comments stay in the main unit
     parts = [item.text[max(a, lead):b].strip() for _, (a, b) in _declarators(item.body)]
-    parts[0] = re.sub(r'^(?:(?:static|inline)\s+)+', '', parts[0])
+    parts[0] = re.sub(r'^(?:(?:static|inline|extern)\s+)+', '', parts[0])
     return 'extern ' + ', '.join(parts) + ';\n'
 
 
@@ -403,9 +403,10 @@ def _plan(items, groups):
             if it.kind == 'function':
                 body = it.body[it.body.index('{'):]
                 static = re.match(r'\s*(?:inline\s+)?static\b', it.body)
+                template = re.match(r'\s*template\b', it.body)  # only its instances have linkage
                 inline = re.match(r'\s*(?:static\s+)?inline\b', it.body)
                 # A per-unit copy would split function-local static state.
-                if (static or inline) and not re.search(r'\bstatic\b', body):
+                if (static or inline or template) and not re.search(r'\bstatic\b', body):
                     copies.add(key)
                     referenced.update(IDENTIFIER.findall(it.body))
                 else:
