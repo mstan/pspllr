@@ -251,6 +251,7 @@ def check(args):
             ('prohibited shortcut control found or UI source absent', bool(ui_text) and not shortcuts)],
         f'title game.toml/Mods catalog/cover; {P}psp_launcher/launcher.cpp; mods/PspllrMods.h; pinned shared UI source')
     row(8, [('original-image read-only admission missing', engine.has(P + 'pspllr_title.py', "path.open('rb')", 'hashlib.file_digest')),
+            ('uncompressing to a plain ISO missing', engine.has(P + 'pspllr_image.py', 'make_plain', 'os.replace') and 'menu_answers' in bridge),
             ('shared reusable image library missing', engine.has(P + 'pspllr_inputs.py', 'pspllr.image-library.v1', 'remember_image', 'recalled_image') and
              all(s in bridge for s in ('remember_image', 'recalled_image'))),
             ('automatic extraction missing', engine.has(P + 'input_generate.py', 'iso', 'module'))],

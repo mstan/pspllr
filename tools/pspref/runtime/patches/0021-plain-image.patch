@@ -1,0 +1,48 @@
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -145,4 +145,5 @@ static bool PspllrWriteCpuReport(const char *phase = "exit") {
+ #include "Core/PspllrRenderQuality.h"
+ #include "Core/PspllrStickCamera.h"
++#include "Core/PspllrImage.h"
+ #include "Common/System/Display.h"
+ #include "headless/PspllrWindow.h"
+@@ -1916,4 +1917,16 @@ static bool StickCamera(const JsonValue &root) {
+     return true;
+ }
++// What the image looked like when the launcher matched its SHA-256 (Core/PspllrImage.h).
++static bool ImageRecord(const JsonValue &root, const std::string &image) {
++    PspllrImage::admitted = {};
++    for (auto node : root) {
++        if (std::strcmp(node->key, "image_record")) continue;
++        PspllrImage::Record record{image, "", ""};
++        if (node->value.getTag() != JSON_OBJECT || !Text(node->value, "size", record.size) ||
++            !Text(node->value, "mtime_ns", record.modified)) return false;
++        PspllrImage::admitted = record;
++    }
++    return true;
++}
+ static bool Number(const JsonValue &root, const char *key, double &out) {
+     for (auto node : root) {
+@@ -1961,5 +1974,5 @@ static bool Parse(std::string input, Session &s) {
+     std::set<std::string> seen;
+     for (auto node : root) {
+-        if ((std::strcmp(node->key,"mod_plan") && std::strcmp(node->key,"stick_camera") && !allowed.count(node->key)) || !seen.insert(node->key).second) return false;
++        if ((std::strcmp(node->key,"mod_plan") && std::strcmp(node->key,"stick_camera") && std::strcmp(node->key,"image_record") && !allowed.count(node->key)) || !seen.insert(node->key).second) return false;
+     }
+     std::string schema, policy, services = "native-adopted";
+@@ -1981,5 +1994,5 @@ static bool Parse(std::string input, Session &s) {
+         !Text(root, "dump_audio", s.dumpAudio, false) ||
+         !Text(root, "mod_config", s.modConfig, false) ||
+-        !Text(root, "mod_plan", s.modPlan, false) || !StickCamera(root) ||
++        !Text(root, "mod_plan", s.modPlan, false) || !StickCamera(root) || !ImageRecord(root, s.image) ||
+         !Text(root, "boot_target", s.bootTarget, false)) return false;
+     if (seen.count("mod_config") && s.modConfig.empty()) return false;
+@@ -2155,4 +2168,8 @@ static int Main(int argc, const char *argv[]) {
+         return 2;
+     }
++    if (PspllrImage::Compressed(image)) {
++        std::fprintf(stderr, "PSPLLR: the session image is compressed; make the plain ISO with tools/pspref/pspllr_image.py and name that\n");
++        return 2;
++    }
+     // Internal VSH boot loads this exact firmware image from NAND. Reject an
+     // unrelated claimed input before any report write or lifecycle entry.

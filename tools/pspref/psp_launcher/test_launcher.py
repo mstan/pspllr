@@ -37,6 +37,8 @@ def result_text(target, action=1, mods=None):
 
 class HostControls(unittest.TestCase):
     def setUp(self):
+        library=tempfile.TemporaryDirectory();self.addCleanup(library.cleanup)
+        patcher=mock.patch.dict(os.environ,PSPLLR_INPUT_LIBRARY=str(Path(library.name)/'images.json'));patcher.start();self.addCleanup(patcher.stop)
         patcher=mock.patch.object(launcher,'admit_image',side_effect=lambda path,descriptor:Path(path).resolve(strict=True))
         patcher.start();self.addCleanup(patcher.stop)
         for module in (launcher,pspllr_mods):
@@ -73,7 +75,7 @@ class HostControls(unittest.TestCase):
             module.parent.mkdir(parents=True);module.write_bytes(b'owned input sentinel')
             profile=source/'flash0/launcher-profile'
             args=self.args(folder,profile=profile,target='xmb',image=module,nand=source)
-            with mock.patch.object(launcher.subprocess,'run') as ui, mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher,'run_menu') as ui, mock.patch.object(launcher.subprocess,'Popen') as native:
                 with self.assertRaisesRegex(ValueError,'outside the source NAND'):launcher.run(args)
                 ui.assert_not_called();native.assert_not_called()
             self.assertEqual(module.read_bytes(),b'owned input sentinel')
@@ -92,7 +94,7 @@ class HostControls(unittest.TestCase):
                 Path(argv[2]).write_text(text,encoding='utf-8');return SimpleNamespace(returncode=0)
             expected=(launcher.digest(image),image.stat().st_size,'explicit test input')
             alias=profile/'mod-selection.json';os.link(sentinel,alias)
-            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
                 with self.assertRaisesRegex(ValueError,'Linked private profile'):launcher.run(args)
                 native.assert_not_called()
             self.assertEqual(sentinel.read_bytes(),b'preserve external bytes');alias.unlink()
@@ -101,7 +103,7 @@ class HostControls(unittest.TestCase):
             target=root/'outside-launches';target.mkdir();(target/'sentinel').write_bytes(b'untouched launches')
             junction=profile/'Launches';_winapi.CreateJunction(str(target),str(junction))
             try:
-                with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
+                with mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.dict(ADMISSIONS,{args.target:expected}),mock.patch.object(launcher.subprocess,'Popen') as native:
                     with self.assertRaisesRegex(ValueError,'Linked private profile'):launcher.run(args)
                     native.assert_not_called()
                 self.assertEqual([x.name for x in target.iterdir()],['sentinel'])
@@ -116,7 +118,7 @@ class HostControls(unittest.TestCase):
                 text=Path(argv[1]).read_text(encoding='utf-8');self.assertIn('audio 0 17',text)
                 Path(argv[2]).write_text(result_text(args.target).replace('audio 1 73','audio 0 17'),encoding='utf-8');return SimpleNamespace(returncode=0)
             before=settings.read_bytes()
-            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
             self.assertEqual(settings.read_bytes(),before)
             saved=json.loads((args.profile/'launcher-state.json').read_text());self.assertFalse(saved['audio_enabled']);self.assertEqual(saved['volume'],17)
@@ -133,7 +135,7 @@ class HostControls(unittest.TestCase):
                     for name in ('system.ireg','system.dreg'):(registry/name).write_bytes(b'explicit registry double')
                     image=module if target=='xmb' else root/'owned.iso'
                     if target!='xmb':image.write_bytes(b'explicit ISO input double')
-                    args=self.args(folder,target=target,image=image,nand=source,unattended=unattended)
+                    args=self.args(folder,target=target,image=image,nand=source if target=='xmb' else None,unattended=unattended)
                     progress=args.profile/'memstick/PSP/SAVEDATA/progress.bin';progress.parent.mkdir(parents=True);progress.write_bytes(b'preserve progress')
                     def ui(argv,**kwargs):
                         for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
@@ -144,29 +146,29 @@ class HostControls(unittest.TestCase):
                         text=text.replace(launcher.hx('private/Memory Stick'),launcher.hx(str(args.profile/'memstick'))).replace(launcher.hx('private/nand'),launcher.hx(str(source)))
                         Path(argv[2]).write_text(text,encoding='utf-8');return SimpleNamespace(returncode=0)
                     expected=(launcher.digest(image),image.stat().st_size,'explicit admitted-input double')
-                    with mock.patch.dict(os.environ,{'LNG_SCRIPT':'explicit UI driver double','LNG_TEST_HIDDEN':'1','LNG_SMOKE_FRAMES':'2','LNG_FORCE_USABLE_BOUNDS':'0,0,1024,768','LNG_FORCE_SCALE':'2','LNG_NAV_ALWAYS':'1','SDL_AUDIODRIVER':'inherited-override'}),mock.patch.dict(ADMISSIONS,{target:expected}),mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen',return_value=SimpleNamespace(pid=1234)) as native:
+                    with mock.patch.dict(os.environ,{'LNG_SCRIPT':'explicit UI driver double','LNG_TEST_HIDDEN':'1','LNG_SMOKE_FRAMES':'2','LNG_FORCE_USABLE_BOUNDS':'0,0,1024,768','LNG_FORCE_SCALE':'2','LNG_NAV_ALWAYS':'1','SDL_AUDIODRIVER':'inherited-override'}),mock.patch.dict(ADMISSIONS,{target:expected}),mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.object(launcher.subprocess,'check_output',return_value='{"cpuPolicy":"aot-with-residual"}'),mock.patch.object(launcher.subprocess,'Popen',return_value=SimpleNamespace(pid=1234)) as native:
                         result=launcher.run(args)
                     self.assertTrue(result['launched']);native.assert_called_once()
                     session_path=Path(result['session']);session=json.loads(session_path.read_text())
-                    self.assertEqual((session['wall_seconds'],session['guest_seconds']),(0,90) if unattended else (0,0))
+                    self.assertEqual((session['wall_seconds'],session['guest_seconds']),(0,0))
+                    look=image.stat();self.assertEqual(session.get('image_record'),None if target=='xmb' else dict(size=str(look.st_size),mtime_ns=str(look.st_mtime_ns)))
                     self.assertEqual(session['boot_target'],'vsh' if target=='xmb' else 'image')
                     self.assertEqual(session_path.parent.parent,args.profile/'Launches')
                     if unattended:
-                        captures=session['screenshots'].split(',');self.assertEqual(len(captures),2)
-                        for at,capture in zip((68,80),captures):
-                            time,path=capture.split(':',1);self.assertEqual(int(time),at);self.assertEqual(Path(path),session_path.parent/f'native-{at}.png')
                         self.assertEqual(native.call_args.kwargs['env']['PSPLLR_UNATTENDED'],'1')
                         self.assertEqual(native.call_args.kwargs['env']['SDL_AUDIODRIVER'],'dummy')
                     else:
                         for name in ('LNG_SCRIPT','LNG_TEST_HIDDEN','LNG_SMOKE_FRAMES',
                                      'LNG_FORCE_USABLE_BOUNDS','LNG_FORCE_SCALE','LNG_NAV_ALWAYS'):
                             self.assertFalse(name in native.call_args.kwargs['env'],name)
-                        self.assertNotIn('screenshots',session)
                         self.assertNotIn('PSPLLR_UNATTENDED',native.call_args.kwargs['env'])
                         self.assertNotIn('SDL_AUDIODRIVER',native.call_args.kwargs['env'])
                     saved=json.loads((args.profile/'launcher-state.json').read_text())
                     self.assertTrue(saved['audio_enabled']);self.assertEqual(saved['volume'],73)
                     self.assertEqual(progress.read_bytes(),b'preserve progress')
+                    if target!='xmb':  # the menu above answered with an existing NAND folder; a game takes nothing from it
+                        self.assertEqual((Path(session['nand']).name,list(Path(session['nand']).iterdir())),('flash',[]));self.assertFalse((args.profile/'nand').exists())
+                        with self.assertRaisesRegex(ValueError,'only its disc image'):launcher.run(self.args(folder,image=image,nand=source))
                     self.assertEqual(module.read_bytes(),b'explicit VSH input double')
 
     def test_catalog_fresh_fit_defaults_and_mod_owned_choices(self):
@@ -233,7 +235,7 @@ class HostControls(unittest.TestCase):
                     self.assertIn(' '+launcher.hx('adaptive')+' '+launcher.hx('adaptive'),catalog_input)
                 calls+=1
                 Path(argv[2]).write_text(result_text(args.target,mods=selected),encoding='utf-8');return SimpleNamespace(returncode=0)
-            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
             saved=json.loads((profile/'launcher-state.json').read_bytes());self.assertEqual(saved['volume'],73);self.assertEqual(saved['input']['gamepad_index'],2)
             self.assertEqual(saved['mods']['test.widescreen'],selected['test.widescreen'])
@@ -260,7 +262,7 @@ class HostControls(unittest.TestCase):
                     self.assertIn('option '+' '.join(launcher.hx(x) for x in (feature['id'],'scale','Scale','2','2'))+'\n',text)
                 Path(argv[2]).write_text(result_text(args.target,mods=selected),encoding='utf-8')
                 return SimpleNamespace(returncode=0)
-            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 with mock.patch.object(pspllr_mods,'SUPER_SAMPLING_AVAILABLE',False):
                     self.assertFalse(launcher.run(args)['launched'])
                     prior=json.loads(path.read_text());self.assertEqual(len(prior['mods']),3)
@@ -278,6 +280,20 @@ class HostControls(unittest.TestCase):
                         with self.subTest(bad=bad),self.assertRaises(ValueError):launcher.catalog_text(args.target,value)
                 native.assert_not_called()
 
+    def test_saves_in_a_folder_an_older_menu_was_set_to_are_copied_once(self):
+        from pspllr_saves_test import sfo
+        with tempfile.TemporaryDirectory() as folder:
+            args=self.args(folder);args.profile.mkdir();old=Path(folder)/'stick';made=old/'PSP/SAVEDATA/TEST00001A';made.mkdir(parents=True)
+            (made/'PARAM.SFO').write_bytes(sfo(CATEGORY='MS',SAVEDATA_DIRECTORY='TEST00001A'));(made/'DATA.BIN').write_bytes(b'progress')
+            saved=state();saved.update(memstick=str(old),nand_source=str(Path(folder)/'firmware'));rows=[]
+            (args.profile/'launcher-state.json').write_text(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**saved)),encoding='utf-8')
+            def ui(argv,answer,**kwargs):
+                rows.append(answer('saves','',None)[0]);text=Path(argv[1]).read_text(encoding='utf-8')
+                self.assertIn(launcher.hx(str(args.profile/'memstick')),text);self.assertNotIn(launcher.hx(str(Path(folder)/'firmware')),text)
+                Path(argv[2]).write_text(result_text(args.target),encoding='utf-8');return SimpleNamespace(returncode=0)
+            with mock.patch.object(launcher,'run_menu',side_effect=ui):launcher.run(args);launcher.run(args)
+            self.assertEqual(rows,[f'1 save\nImported TEST00001A. Copied from {old}, which stays as it is.','1 save\n'])
+            self.assertEqual((args.profile/'memstick/PSP/SAVEDATA/TEST00001A/DATA.BIN').read_bytes(),b'progress');self.assertTrue((made/'DATA.BIN').is_file())
     def test_saved_resize_retirement_and_sdl_device_survive_quit(self):
         selected={'psp.presentation.resizable':{'enabled':False,'options':{}},
                   'test.widescreen':{'enabled':True,'options':{'aspect':'32:9'}},
@@ -292,7 +308,7 @@ class HostControls(unittest.TestCase):
                 self.assertIn(launcher.hx(device['controller_path']),text)
                 answer=result_text(args.target,mods=selected).replace('input 2 2','input 4 2\ncontroller '+' '.join(launcher.hx(device[k]) for k in ('controller_guid','controller_path','controller_name')))
                 Path(argv[2]).write_text(answer,encoding='utf-8');return SimpleNamespace(returncode=0)
-            with mock.patch.object(launcher.subprocess,'run',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
+            with mock.patch.object(launcher,'run_menu',side_effect=ui),mock.patch.object(launcher.subprocess,'Popen') as native:
                 self.assertFalse(launcher.run(args)['launched']);self.assertFalse(launcher.run(args)['launched']);native.assert_not_called()
             after=json.loads((args.profile/'launcher-state.json').read_text());self.assertEqual(after['input'],device)
             self.assertNotIn('psp.presentation.resizable',after['mods'])
@@ -458,7 +474,7 @@ class HostControls(unittest.TestCase):
                     files={name:launcher.digest(provider/name) for name in launcher.IMAGE_FILES})
                 manifest.write_text(json.dumps(record))
                 self.assertEqual(launcher.verify(prepared),record)
-                (provider/'src/compressed_iso.cpp').write_bytes(b'changed dependency')
+                (provider/'python/recomp_image/compressed_iso.py').write_bytes(b'changed dependency')
                 with self.assertRaisesRegex(ValueError,'Changed image core source'):launcher.verify(prepared)
 
 

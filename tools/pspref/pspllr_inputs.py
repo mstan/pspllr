@@ -31,22 +31,37 @@ def library_path():
 
 def read_library(path):
     if not path.exists():
-        return {}
+        return {}, {}
     if path.stat().st_size > 1024 * 1024:
         raise ValueError('Oversized image library')
     value = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(value, dict) or value.get('schema') != 'pspllr.image-library.v1':
         raise ValueError('Unsupported image library')
-    images = value.get('images')
-    if not isinstance(images, dict) or len(images) > 4096:
+    images, files = value.get('images'), value.get('files', {})
+    if not isinstance(images, dict) or len(images) > 4096 or not isinstance(files, dict):
         raise ValueError('Invalid image library entries')
-    return images
+    return images, files
+
+
+def _file(path):
+    info = os.stat(path)
+    return dict(path=str(path), size=info.st_size, mtime_ns=info.st_mtime_ns, id=f'{info.st_dev:x}-{info.st_ino:x}')
+
+
+def unchanged_image(image, descriptor):
+    """The record of an admitted image if it is still the file that was hashed, else None."""
+    try:
+        record = read_library(library_path())[1].get(descriptor['input']['sha256'])
+        if record and record == _file(Path(image).resolve(strict=True)): return record
+    except (OSError, ValueError, RuntimeError, KeyError):
+        pass
+    return None
 
 
 def recalled_image(descriptor):
     """Return a picker prefill; normal exact image admission still runs on Play."""
     try:
-        value = read_library(library_path()).get(descriptor['input']['sha256'])
+        value = read_library(library_path())[0].get(descriptor['input']['sha256'])
         if isinstance(value, str) and len(value) <= 32768:
             path = Path(value)
             if path.is_absolute() and path.is_file() and path.stat().st_size == descriptor['input']['byte_size']:
@@ -60,14 +75,16 @@ def remember_image(image, descriptor):
     """Record only after the launcher's original-image admission succeeds."""
     try:
         path = library_path()
-        images = read_library(path)
+        images, files = read_library(path)
         images[descriptor['input']['sha256']] = str(image)
+        # Older builds read only 'images'. 'files' spares the next start a second hash.
+        files[descriptor['input']['sha256']] = _file(Path(image).resolve(strict=True))
         if len(images) > 4096:
             raise ValueError('The image library is full')
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
                                          prefix='images-', suffix='.tmp', delete=False) as output:
-            json.dump(dict(schema='pspllr.image-library.v1', images=images), output, indent=2)
+            json.dump(dict(schema='pspllr.image-library.v1', images=images, files=files), output, indent=2)
             output.write('\n')
             atomic = output.name
         os.replace(atomic, path)

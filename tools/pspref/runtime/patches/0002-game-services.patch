@@ -2504,7 +2504,7 @@
 +}
 --- /dev/null
 +++ b/Core/PspllrPlaytest.inl
-@@ -0,0 +1,520 @@
+@@ -0,0 +1,521 @@
 +#include "Core/PspllrBuildConfig.h"
 +#include "recomp_persistence/atomic_file.h"
 +// SPDX-License-Identifier: GPL-2.0-or-later
@@ -2513,6 +2513,7 @@
 +#include "Core/PspllrPlaytestWriter.h"
 +#include "Common/Crypto/sha256.h"
 +#include "Core/PspllrDigest.h"
++#include "Core/PspllrImage.h"
 +#include "Core/Core.h"
 +#include "Core/CoreTiming.h"
 +#include "Core/Config.h"
@@ -2771,7 +2772,7 @@
 +  fs::path proposedResult;
 +  if(!result.empty()){proposedResult=fs::u8path(result);Output(proposedResult,protectedInputs);}
 +  unsafe=false;
-+  exeHash=HashFile(fs::u8path(executable),exeBytes,256ull*1024*1024);imageHash=HashFile(fs::u8path(image),imageBytes,8ull*1024*1024*1024);settingsHash=HashFile(fs::u8path(settings),settingsBytes,65536);
++  exeHash=HashFile(fs::u8path(executable),exeBytes,256ull*1024*1024);if(PspllrImage::Unchanged(image)){imageHash=PSPLLR_INPUT_SHA256;imageBytes=fs::file_size(fs::u8path(image));}else imageHash=HashFile(fs::u8path(image),imageBytes,8ull*1024*1024*1024);settingsHash=HashFile(fs::u8path(settings),settingsBytes,65536);
 +  modsJSON=PspllrMods::GetConfigJSON();const auto capturedMods=modsJSON+'\n';modsBytes=capturedMods.size();modsHash=Hash(capturedMods.data(),capturedMods.size());
 +  // Publish a writable result path only after every protected-input check.
 +  resultPath=proposedResult;
