@@ -140,5 +140,23 @@ class InstallTests(unittest.TestCase):
             self.install({'../outside.cpp': b''}, {})
 
 
+class SharedCacheTests(unittest.TestCase):
+    def test_a_second_clone_can_use_the_cache(self):
+        """CMake refuses a build folder made from another source path, so the CHD reader's is below the cache."""
+        import native_build, native_package
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder) / 'cache'; seen = []
+            for clone in ('one', 'two'):
+                source = Path(folder) / clone / 'tools/pspref/chd'; source.mkdir(parents=True)
+                for name in ('CMakeLists.txt', 'pspllr_chd.c'): (source / name).write_text(clone)
+                with mock.patch.object(native_build, 'run', lambda argv, **_: seen.append(list(map(str, argv)))), \
+                     mock.patch.object(native_build, 'tool', lambda name, _: Path(name)):
+                    native_package.build_chd_reader(Path(folder) / clone, cache, Path(folder), 'release', Path(folder) / 'libchdr')
+                used = Path(seen[-2][seen[-2].index('-S') + 1])
+                self.assertEqual((used / 'pspllr_chd.c').read_text(), clone)
+                self.assertTrue(used.is_relative_to(cache))
+            self.assertEqual(seen[0], seen[2])
+
+
 if __name__ == '__main__':
     unittest.main()
