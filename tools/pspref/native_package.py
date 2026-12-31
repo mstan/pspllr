@@ -61,7 +61,11 @@ def stage_imports(binaries,toolchain):
 def build_chd_reader(engine, cache, toolchain, profile, libchdr):
     """pspllr-chd, which reads a CHD for pspllr_image.py: at a build's start and beside the packaged menu."""
     from native_build import run,tool,profile_settings,compiler_cache
-    source=engine/'tools/pspref/chd';build=cache/'chd'/profile;suffix='.exe' if os.name=='nt' else ''
+    from native_source import copy_changed
+    # CMake ties a build folder to its source path: a copy here keeps that path when another clone uses this cache.
+    source=cache/'chd/source';build=cache/'chd'/('build-'+profile)
+    for name in ('CMakeLists.txt','pspllr_chd.c'):copy_changed(engine/'tools/pspref/chd'/name,source/name)
+    suffix='.exe' if os.name=='nt' else ''
     configuration,optimization=profile_settings(profile)
     flags=optimization+' -ffile-prefix-map='+Path(libchdr).as_posix()+'=/pspllr-source/ext/libchdr -ffile-prefix-map='+source.as_posix()+'=/pspllr-chd'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(cache/'chd'))
