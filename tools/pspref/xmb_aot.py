@@ -67,6 +67,7 @@ RUNTIME = r'''
 #include "Common/Crypto/sha256.h"
 #include "Common/Math/math_util.h"
 #include "Core/Config.h"
+#include "Core/MIPS/PspllrFloat.h"
 #ifdef _MSC_VER
 #pragma float_control(precise, on, push)
 #pragma fp_contract(off)
@@ -295,6 +296,9 @@ def selection(profile_path,discovery_path,limit,excluded=(),scope='navigation',m
     return module,targets
 
 
+FLOAT_RESULTS={'add.s':'Add','sub.s':'Sub','mul.s':'Mul','div.s':'Div','sqrt.s':'Sqrt'}
+
+
 def expression(i,emitter):
     if i.op in FORBIDDEN:raise ValueError('Unsupported semantic '+i.op)
     body=emitter.simple(i)
@@ -307,15 +311,17 @@ def expression(i,emitter):
     for name,cpp in [('lwl','Lwl'),('lwr','Lwr'),('swl','Swl'),('swr','Swr')]:body=body.replace('rt_'+name+'(',cpp+'(mips,')
     for name,fn in [('trunc','truncf'),('ceil','ceilf'),('floor','floorf')]:
         body=body.replace('rt_'+name+'_w_s('+f'mips->f[{i.fs}]'+')',f'(u32)SaturatedFloatToInt({fn}(FlushForConversion(mips,mips->f[{i.fs}])))')
-    if i.op=='mul.s':
-        body=f'if ((std::isinf(mips->f[{i.fs}]) && mips->f[{i.ft}]==0.0f) || (std::isinf(mips->f[{i.ft}]) && mips->f[{i.fs}]==0.0f)) mips->fi[{i.fd}]=0x7fc00000; else '+body
+    # The host must not choose the sign or the operand of a NaN result: PspllrFloat.h has the PSP's rule.
+    if i.op in FLOAT_RESULTS:
+        operands=f'mips->f[{i.fs}]'+('' if i.op=='sqrt.s' else f', mips->f[{i.ft}]')
+        body=f'mips->f[{i.fd}] = PspllrFloat::{FLOAT_RESULTS[i.op]}({operands});'
+    if i.op=='abs.s':body=f'mips->fi[{i.fd}] = mips->fi[{i.fs}] & 0x7fffffffu;'
+    if i.op=='neg.s':body=f'mips->fi[{i.fd}] = mips->fi[{i.fs}] ^ 0x80000000u;'
     if i.op=='div.s':
         body=(f'mips->fcr31 &= ~FCR31_CAUSE_DIV_BY_ZERO;\n'
             f'if (mips->f[{i.ft}]==0.0f && mips->f[{i.fs}]!=0.0f && std::isfinite(mips->f[{i.fs}])) {{\n'
             'mips->fcr31 |= FCR31_CAUSE_DIV_BY_ZERO;\n'
             'if (!(mips->fcr31 & FCR31_ENABLE_DIV_BY_ZERO)) mips->fcr31 |= FCR31_FLAG_DIV_BY_ZERO;\n}\n'+body)
-    if i.op=='sqrt.s':
-        body+=f' if (mips->f[{i.fs}]<0.0f) mips->fi[{i.fd}]=0x7fc00000;'
     body=body.replace('isnan(','std::isnan(')
     if 'rt_' in body:raise ValueError('Unadapted compiler helper '+i.op)
     if i.op in ('lw','lh','lhu','lb','lbu') and i.rt==0:
