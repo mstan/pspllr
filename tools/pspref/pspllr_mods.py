@@ -49,9 +49,8 @@ def title_toggles(title):
             if not f['options'] and f['id'] != title['widescreen_feature']}
 
 
-def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_features=()):
-    """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
-    title=load_title(target=target) if descriptor is None else validate_title(descriptor)
+def _active(target, title, state, extra_features):
+    """Every available feature as {id:(enabled, options)}, with the player's saved choices checked."""
     available = {x['id']: x for x in catalog(target,title,extra_features)['features']}
     if state is None:
         state = {}
@@ -77,6 +76,21 @@ def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_
                 raise ValueError('invalid typed mod option')
             options[name] = value
         active[identity] = (enabled, options)
+    return active
+
+
+def stick_camera(target, state=None, *, descriptor=None, extra_features=()):
+    """The session's stick camera, or None for a title without one and for a player who has it off."""
+    title = load_title(target=target) if descriptor is None else validate_title(descriptor)
+    enabled, options = _active(target, title, state, extra_features).get(title['stick_camera_feature'], (False, {}))
+    return dict(speed=options['speed'], invert_x=options['horizontal'] == 'inverted',
+                invert_y=options['vertical'] == 'inverted') if enabled else None
+
+
+def resolve_selection(target, state=None, *, input=None, descriptor=None, extra_features=()):
+    """Resolve persisted {feature_id:{enabled,options}} without modifying it."""
+    title=load_title(target=target) if descriptor is None else validate_title(descriptor)
+    active = _active(target, title, state, extra_features)
     wide, wide_options = active.get(title['widescreen_feature'], (False, {'aspect':'adaptive'}))
     internal, internal_options = active['psp.rendering.internal-resolution']
     ssaa, ssaa_options = active.get('psp.rendering.supersampling', (False, {'scale':2}))

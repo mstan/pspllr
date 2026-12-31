@@ -8,7 +8,7 @@
  	assets/upload
  	assets/lang
  	assets/shaders
-@@ -1813,3 +1812,58 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
+@@ -1813,3 +1812,56 @@ if(UNIX AND NOT ANDROID AND NOT APPLE)
  		DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/mime/packages"
  	)
  endif()
@@ -38,14 +38,12 @@
 +  target_sources(Core PRIVATE ${PSPLLR_AOT_UNITS})
 +endif()
 +# Shared recomp cores (MIT), exported unchanged from the engine's pinned
-+# submodules: UMD image/CSO reads, controller policy, host audio delivery and
++# submodules: controller policy, host audio delivery and
 +# presentation geometry/PNG. Only their MIT targets' sources are compiled.
 +add_library(pspllr_shared_cores STATIC
-+  ext/recomp-image-core/src/compressed_iso.cpp
 +  ext/recomp-input-core/src/recomp_input.c
 +  ext/recomp-audio-core/src/recomp_audio.c)
 +target_include_directories(pspllr_shared_cores PUBLIC
-+  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-image-core/include"
 +  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-input-core/include"
 +  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-audio-core/include"
 +  "${CMAKE_CURRENT_SOURCE_DIR}/ext/recomp-presentation-core/include")
@@ -6641,114 +6639,6 @@
 +static inline bool CheckRegBreakpoints(const MIPSState *mips, const MIPSInstruction *instr, MIPSOpcode op, u32 mask) {
 +	return NativeXmbAotHost::CheckRegBreakpoints(mips, instr, op, mask);
 +}
---- a/Core/FileSystems/BlockDevices.cpp
-+++ b/Core/FileSystems/BlockDevices.cpp
-@@ -31,6 +31,7 @@
- #include "Common/StringUtils.h"
- #include "Core/Loaders.h"
- #include "Core/FileSystems/BlockDevices.h"
-+#include "Core/FileSystems/PspllrImageBlockDevice.h"
- #include "Core/FileSystems/ISOFileSystem.h"
- #include "Core/Util/PathUtil.h"
- #include "libchdr/chd.h"
-@@ -243,8 +244,10 @@ BlockDevice *ConstructBlockDevice(FileLoader *fileLoader, std::string *errorStri
- 
- 	BlockDevice *device = nullptr;
- 
--	// Check for CISO
--	if (!memcmp(buffer, "CISO", 4)) {
-+	// PSPLLR: compressed UMD images read through the shared image core.
-+	if ((!memcmp(buffer, "CISO", 4) || !memcmp(buffer, "ZISO", 4)) && PspllrImageBlockDevice::Supports(fileLoader)) {
-+		device = new PspllrImageBlockDevice(fileLoader);
-+	} else if (!memcmp(buffer, "CISO", 4)) {
- 		device = new CISOFileBlockDevice(fileLoader);
- 	} else if (!memcmp(buffer, "\x00PBP", 4)) {
- 		uint32_t psarOffset = 0;
-@@ -274,7 +277,8 @@ BlockDevice *ConstructBlockDevice(FileLoader *fileLoader, std::string *errorStri
- 
- 	// No check above passed, should be just a regular ISO file. Let's open it as a plain block device and let the other systems take over.
- 	if (!device) {
--		device = new FileBlockDevice(fileLoader);
-+		if (PspllrImageBlockDevice::Supports(fileLoader)) device = new PspllrImageBlockDevice(fileLoader);
-+		else device = new FileBlockDevice(fileLoader);
- 	}
- 
- 	if (!device->IsOK()) {
---- /dev/null
-+++ b/Core/FileSystems/PspllrImageBlockDevice.h
-@@ -0,0 +1,72 @@
-+
-+// SPDX-License-Identifier: GPL-3.0-only
-+// UMD sector reads through the shared recomp-image-core: plain ISO and the
-+// CISO v1/v2 and ZISO compressed containers, chosen by content. The PSP
-+// ISO9660/UMD filesystem stays in ISOFileSystem above this block device.
-+#pragma once
-+#include <cstring>
-+#include <exception>
-+#include <filesystem>
-+#include <memory>
-+#include <mutex>
-+#include "Common/File/Path.h"
-+#include "Core/FileSystems/BlockDevices.h"
-+#include "Core/Loaders.h"
-+#include "recomp_image/compressed_iso.hpp"
-+
-+class PspllrImageBlockDevice : public BlockDevice {
-+public:
-+	explicit PspllrImageBlockDevice(FileLoader *fileLoader) : BlockDevice(fileLoader) {
-+		try {
-+			image_ = std::make_unique<recomp_image::IsoImage>(std::filesystem::u8path(fileLoader->GetPath().ToString()));
-+			blocks_ = image_->sector_count();
-+			if (!blocks_) errorString_ = "Disc image has no complete 2048-byte sector";
-+		} catch (const std::exception &error) {
-+			errorString_ = error.what();
-+		}
-+	}
-+	// Only local files: content URIs and archive-backed loaders keep upstream devices.
-+	static bool Supports(FileLoader *fileLoader) {
-+		return fileLoader->GetPath().Type() == PathType::NATIVE;
-+	}
-+	bool ReadBlock(int blockNumber, u8 *outPtr, bool uncached = false) override {
-+		if (!image_ || blockNumber < 0)
-+			return false;
-+		const u64 offset = (u64)blockNumber * 2048;
-+		if ((u32)blockNumber < blocks_)
-+			return Read(offset, outPtr, 2048);
-+		// As FileBlockDevice: an image may stop inside its last sector. Its
-+		// present bytes are real; zero the rest of that sector.
-+		if (offset >= image_->size())
-+			return false;
-+		const u64 present = image_->size() - offset;
-+		if (!Read(offset, outPtr, present))
-+			return false;
-+		memset(outPtr + present, 0, 2048 - (size_t)present);
-+		return true;
-+	}
-+	bool ReadBlocks(u32 minBlock, int count, u8 *outPtr) override {
-+		if (!image_ || count < 0 || (u64)minBlock + (u64)count > blocks_)
-+			return false;
-+		return Read((u64)minBlock * 2048, outPtr, (u64)count * 2048);
-+	}
-+	u32 GetNumBlocks() const override { return blocks_; }
-+	u64 GetUncompressedSize() const override { return image_ ? image_->size() : 0; }
-+	bool IsDisc() const override { return true; }
-+
-+private:
-+	bool Read(u64 offset, u8 *outPtr, u64 bytes) {
-+		std::lock_guard<std::mutex> guard(mutex_);
-+		try {
-+			image_->read_into(offset, outPtr, bytes);
-+			return true;
-+		} catch (const std::exception &) {
-+			NotifyReadError();
-+			return false;
-+		}
-+	}
-+	// ISOFileSystem and identification may read from different threads.
-+	std::mutex mutex_;
-+	std::unique_ptr<recomp_image::IsoImage> image_;
-+	u32 blocks_ = 0;
-+};
 --- /dev/null
 +++ b/headless/PspllrInput.h
 @@ -0,0 +1,143 @@

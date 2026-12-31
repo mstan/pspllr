@@ -20,10 +20,9 @@ set(RECOMP_UI_SDL3 OFF CACHE BOOL "Pinned shared SDL2 launcher" FORCE)
 # than retain recomp-ui's cached path to a previous prepared source tree.
 set(RECOMP_UI_ROOT "${PSPLLR_UI_SOURCE}" CACHE PATH "Verified PSP recomp-ui export" FORCE)
 include("${PSPLLR_UI_SOURCE}/recomp_ui.cmake")
-# UMD reads use only the MIT compressed/plain ISO reader of the pinned image core.
+# The Python host uncompresses with the MIT reader of the pinned image core; its notice ships beside the menu.
 set(PSPLLR_IMAGE_CORE "${PSPLLR_ENGINE_ROOT}/external/recomp-image-core")
-add_executable(pspllr_launcher launcher.cpp "${PSPLLR_IMAGE_CORE}/src/compressed_iso.cpp")
-target_include_directories(pspllr_launcher PRIVATE "${PSPLLR_IMAGE_CORE}/include")
+add_executable(pspllr_launcher launcher.cpp)
 if(WIN32)
   if(PSPLLR_ICON_RC)
     target_sources(pspllr_launcher PRIVATE "${PSPLLR_ICON_RC}")

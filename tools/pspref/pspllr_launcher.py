@@ -7,14 +7,17 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath
+import queue
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import zipfile
 
-REVISION = '53e3e22a7c1f718a79a349331fcd1e54fbd36252'
+REVISION = 'a1129a3a34ec6e3de0e25950c1d850ed1037e06c'
 HERE = Path(__file__).resolve().parent
 # The packaged interpreter runs in isolated mode. Only this shipped bridge
 # directory is an import root; the working directory and PYTHONPATH stay out.
@@ -25,16 +28,14 @@ HASH_ROOT = REPO / 'external/recomp-mod-core'
 HASH_REVISION = '7bf874d692243bba04edba9c277bb6b28153a5d8'
 HASH_FILES = ('LICENSE', 'cmake/RecompModHash.cmake',
               'include/recomp_mod/sha256.h', 'src/rmod_sha256.c')
-# UMD identity reads only the MIT plain/compressed ISO profile of the image core.
+# pspllr_image.py uncompresses with the MIT Python reader of the image core.
 IMAGE_ROOT = REPO / 'external/recomp-image-core'
 IMAGE_REVISION = '3990cc4e4025e9341b56c41787d45e918596992f'
 IMAGE_FILES = ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt',
-               'include/recomp_image/byte_source.hpp', 'include/recomp_image/compressed_iso.hpp',
-               'src/compressed_iso.cpp', 'python/recomp_image/__init__.py',
-               'python/recomp_image/compressed_iso.py')
+               'python/recomp_image/__init__.py', 'python/recomp_image/compressed_iso.py')
 from pspllr_title import load as load_title, validate as validate_title, admit_image
 SOURCES = ('auto', 'keyboard', 'gamepad', 'none', 'sdl')
-HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
+HOST_INPUTS = ('pspllr_launcher.py','pspllr_title.py','image_source.py','pspllr_image.py','pspllr_saves.py','pspllr_inputs.py','pspllr_mods.py','pspllr_plans.py','pspllr_archive.py','source_build.py','source_package/Build.cmd','mods/catalog.json','mods/PspllrMods.h',
                *('psp_launcher/'+name for name in ('CMakeLists.txt','launcher.cpp','host.h',
                   'sha256_stream.h','standalone_bootstrap.h','standalone_bootstrap_test.cpp','title_fixture.py','NOTICE.md','README.md','test_launcher.py')))
 
@@ -256,6 +257,11 @@ def unhex(value):
     return result
 
 
+# What a runtime can draw with, as --describe names it and as the player reads it. The Settings page offers those of the
+# runtime it starts, in the runtime's order; the first one is its default.
+RENDERERS={'d3d11':'Direct3D 11','vulkan':'Vulkan','opengl':'OpenGL'}
+
+
 def catalog_text(target, state, cover='', descriptor=None, extra_features=()):
     from pspllr_mods import catalog, resolve_selection, migrate_selection
     descriptor=load_title(target=target) if descriptor is None else validate_title(descriptor)
@@ -271,6 +277,7 @@ def catalog_text(target, state, cover='', descriptor=None, extra_features=()):
           'input '+str(SOURCES.index(state['input']['source']))+' '+str(state['input']['gamepad_index']),
           'controller '+' '.join(hx(state['input'].get(k,'')) for k in ('controller_guid','controller_path','controller_name')),
           'cover '+hx(cover)]
+    rows+=['renderer '+hx(x)+' '+hx(RENDERERS[x])+' '+str(int(x==state['renderer'])) for x in state.get('renderers',())]
     conflict_rows=[]
     for feature in catalog(target,descriptor,extra_features)['features']:
         saved=state.get('mods',{}).get(feature['id'],{})
@@ -312,10 +319,11 @@ def read_result(path,target,descriptor=None,extra_features=()):
             elif kind=='paths' and len(fields)==3: state.update(memstick=unhex(fields[1]),nand_source=unhex(fields[2]))
             elif kind=='audio' and len(fields)==3 and fields[1] in ('0','1') and fields[2].isdecimal() and 0<=int(fields[2])<=100: state.update(audio_enabled=fields[1]=='1',volume=int(fields[2]))
             elif kind=='input' and len(fields)==3 and fields[1] in ('0','1','2','3','4') and fields[2] in ('0','1','2','3'): state['input']={'source':SOURCES[int(fields[1])],'gamepad_index':int(fields[2])}
+            elif kind=='renderer' and len(fields)==2: state['renderer']=unhex(fields[1])
             elif kind=='controller' and len(fields)==4: controller=dict(zip(('controller_guid','controller_path','controller_name'),map(unhex,fields[1:])))
             else: raise ValueError('Invalid result field')
         else: raise ValueError('Duplicate result field')
-    if seen-{'controller'}!={'action','image','paths','audio','input'} or set(state['mods'])!=set(features): raise ValueError('Incomplete launcher result')
+    if seen-{'controller','renderer'}!={'action','image','paths','audio','input'} or set(state['mods'])!=set(features): raise ValueError('Incomplete launcher result')
     if any(controller.values()):state['input'].update(controller)
     for identity,feature in features.items():
         if set(state['mods'][identity]['options'])!={x['id'] for x in feature['options']}: raise ValueError('Incomplete launcher options')
@@ -363,23 +371,128 @@ def preserve_audio_defaults(state, settings):
 
 
 def outside_source_nand(profile, target, state):
-    """A private destination must never be a descendant of its copied input."""
-    if target=='xmb':
-        if not state['image'] or not Path(state['image']).is_absolute(): return
-        image=Path(state['image']).resolve()
-        if len(image.parents)<4: return  # File selection/admission will reject it.
-        source=image.parents[3]
-    else:
-        source=Path(state['nand_source']).resolve()
-        if not source.exists() or (profile/'nand').exists(): return
+    """A private destination must never be a descendant of its copied input. Only the system menu copies one."""
+    if target!='xmb' or not state['image'] or not Path(state['image']).is_absolute(): return
+    image=Path(state['image']).resolve()
+    if len(image.parents)<4: return  # File selection/admission will reject it.
+    source=image.parents[3]
     if profile==source or profile.is_relative_to(source):
         raise ValueError('Keep the launcher profile outside the source NAND folder')
 
 
+class MenuGone(Exception):
+    pass
+
+
+def run_menu(command, cwd, env, answer):
+    """The menu program, with this process answering what it asks about disc images and saves.
+
+    The menu writes `pspllr-ask <question> <hex path>` and, to stop, `pspllr-cancel`. It reads any number of
+    `progress <per mille> <hex text>` lines, then `ready <hex text> <kind>` or `refused <hex text>`."""
+    menu=subprocess.Popen(command,cwd=cwd,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',errors='replace')
+    lines=queue.SimpleQueue()
+    def read():
+        with menu.stdout:
+            for line in menu.stdout:lines.put(line.rstrip('\r\n'))
+        lines.put(None)
+    threading.Thread(target=read,daemon=True).start()
+    def say(*fields):
+        try:menu.stdin.write(' '.join(fields)+'\n');menu.stdin.flush()
+        except OSError as error:raise MenuGone from error
+    def other(line):
+        if line and sys.stdout:print(line)
+    def progress(done,total,text,last=[-1]):
+        while not lines.empty():
+            line=lines.get()
+            if line is None:raise MenuGone
+            if line=='pspllr-cancel':return False
+            other(line)
+        now=done*1000//max(1,total)
+        if now!=last[0]:last[0]=now;say('progress',str(now),hx(text))
+        return True
+    try:
+        while (line:=lines.get()) is not None:
+            fields=line.split()
+            if len(fields)!=3 or fields[0]!='pspllr-ask':
+                if line!='pspllr-cancel':other(line)  # a cancel that came too late is over
+                continue
+            try:path,kind=answer(fields[1],unhex(fields[2]),progress)
+            except (OSError,ValueError) as error:say('refused',hx(str(error)[:240]))
+            else:say('ready',hx(str(path)),kind)
+    except MenuGone:pass
+    try:menu.stdin.close()
+    except OSError:pass  # the menu is gone and did not read the last line
+    menu.wait()
+    return menu
+
+
+def menu_answers(descriptor, profile, said=''):
+    """(answer, admitted): what the menu asks about discs and saves, and the admission of a plain image."""
+    from pspllr_image import inspect, make_plain
+    from pspllr_inputs import remember_image, unchanged_image
+    from pspllr_saves import Saves
+    saves=Saves(profile/'memstick',[descriptor.get('disc_id','')])
+    def admitted(path):
+        if unchanged_image(path,descriptor):return Path(path).resolve(strict=True)
+        image=admit_image(path,descriptor);remember_image(image,descriptor)
+        return image
+    def answer(question, image, progress):
+        if question=='saves':return saves.shown()+'\n'+said,'-'
+        if question=='import-save':return saves.take(image),'-'
+        if question=='clear-saves':return saves.clear(),'-'
+        if question not in ('check','prepare') or not image:raise ValueError('Choose a disc image.')
+        kind=inspect(image,descriptor)
+        if kind=='iso':return admitted(image),kind
+        if question=='check':return image,kind
+        plain=make_plain(image,private_path(profile/'Image'),descriptor,
+            lambda done,total:progress(done,total,'Uncompressing the disc. This happens once.'))
+        remember_image(plain,descriptor)
+        return plain,'iso'
+    return answer,admitted
+
+
+def adopt_saves(before, memstick, descriptor):
+    """Copy the title's saves out of a Memory Stick folder that an older menu was set to. What it says goes on the Save row."""
+    from pspllr_saves import Saves
+    old=Path(before or memstick)
+    if not old.is_absolute() or old.resolve()==memstick.resolve():return ''
+    source,saves=Saves(old,[descriptor['disc_id']]),Saves(memstick,[descriptor['disc_id']])
+    if not {folder.name for folder in source.own()}-{folder.name for folder in saves.own()}:return ''
+    try:return saves.take(source.root,only_new=True)+f' Copied from {old}, which stays as it is.'
+    except (OSError,ValueError) as error:return f'The saves in {old} could not be copied: {error}'
+
+
+def describe(runtime):
+    """What this runtime build is, in its own words."""
+    return json.loads(subprocess.check_output([str(Path(runtime).resolve()),'--describe'],text=True,
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0))
+
+
+def renderer_started(process,marker):
+    """Wait until the chosen renderer has shown a picture (runtime/headless/PspllrRenderers.h). False when the run
+    ended before, by an error or a crash of the driver."""
+    while True:
+        code=process.poll()
+        try:state=marker.read_text(encoding='utf-8')
+        except OSError:state=''
+        if state=='ready':return True
+        # Without the file the run was refused before any renderer was touched.
+        if code is not None:return code==0 or state!='starting'
+        time.sleep(.05)
+
+
+def tell(text,title,unattended):
+    print(text,file=sys.stderr,flush=True)
+    if os.name=='nt' and not unattended:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None,text,title,0x10040)  # Information, in front
+
+
 def run(args):
-    from pspllr_mods import catalog, resolve_selection, migrate_selection
-    from pspllr_inputs import recalled_image, remember_image
+    from pspllr_mods import catalog, resolve_selection, migrate_selection, stick_camera
+    from pspllr_inputs import recalled_image, unchanged_image
     descriptor=load_title(getattr(args,'descriptor',None),args.target)
+    if args.nand and args.target!='xmb':raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
     unattended=getattr(args,'unattended',False)
     if unattended:
         # The standalone QA entry still opens the real menu and requires Play.
@@ -389,6 +502,8 @@ def run(args):
         args.press=getattr(args,'press',None) or os.environ.get('PSPLLR_REVIEW_PRESS')
         if not 0<=args.review_port<=65535:raise ValueError('Invalid review debugger port')
     profile=private_path(args.profile)
+    description=describe(args.runtime)
+    renderers=[x for x in description.get('renderers',()) if x in RENDERERS] or ['d3d11' if sys.platform=='win32' else 'opengl']
     from pspllr_plans import discover,selected
     package_root=Path(args.descriptor).absolute().parent if getattr(args,'descriptor',None) else Path(args.launcher).absolute().parent
     packages=discover(package_root,profile,descriptor)
@@ -396,17 +511,27 @@ def run(args):
     state_path=private_path(profile/'launcher-state.json')
     state=dict(image='',nand_source=str(profile/'nand'),memstick=str(profile/'memstick'),audio_enabled=True,volume=100,input={'source':'keyboard','gamepad_index':0},mods={})
     if state_path.exists():
-        saved=read_json(state_path)
+        saved=read_json(state_path);chosen=saved.pop('renderer',None)
         if saved.pop('schema',None)!='pspllr.launcher-state.v1' or saved.pop('target',None)!=args.target or set(saved)!=set(state): raise ValueError('Invalid persisted launcher state')
         state.update(saved)
+        if chosen in renderers:state['renderer']=chosen
     else: preserve_audio_defaults(state,private_path(profile/'settings.ini'))
     if args.local_inputs:
         local=read_json(args.local_inputs)
         if set(local)-{'image','nand'}: raise ValueError('Unknown local input prefill')
         if not state_path.exists():state.update(image=local.get('image',''),nand_source=local.get('nand',state['nand_source']))
+    said=''
+    if args.target!='xmb':
+        # A game takes no firmware, and its saves are in one place. Older menus let the player set both folders:
+        # the two fields stay in the file for them, and saves from another folder are copied over.
+        state['nand_source']=str(profile/'nand')
+        said=adopt_saves(state['memstick'],profile/'memstick',descriptor);state['memstick']=str(profile/'memstick')
     if args.nand: state['nand_source']=str(Path(args.nand).resolve())
     if args.image: state['image']=str(Path(args.image).resolve())
-    if not state['image']: state['image']=recalled_image(descriptor)
+    if args.target!='xmb' and not (state['image'] and Path(state['image']).is_file()):
+        from pspllr_image import copy_path
+        own=copy_path(profile/'Image',descriptor)  # a UserData folder that was moved brings its uncompressed disc along
+        state['image']=str(own) if own.is_file() else recalled_image(descriptor)
     if args.target=='xmb' and not state['image']: state['image']=str(Path(state['nand_source'])/'flash0/vsh/module/vshmain.prx')
     state['mods']=migrate_selection(state['mods'])
     available={f['id'] for f in catalog(args.target,descriptor,plan_features)['features']}
@@ -420,7 +545,8 @@ def run(args):
     with tempfile.TemporaryDirectory(prefix='pspllr-launcher-') as folder:
         folder=Path(folder);catalog_file=folder/'catalog.txt';result_file=folder/'result.txt'
         cover='assets/img/boxart.jpg' if descriptor['cover'] and (Path(args.launcher).resolve().parent/'assets/img/boxart.jpg').is_file() else ''
-        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists()),cover,descriptor,plan_features),encoding='utf-8')
+        catalog_file.write_text(catalog_text(args.target,dict(state,nand_locked=(profile/'nand').exists(),renderer=state.get('renderer',renderers[0]),
+            renderers=renderers if len(renderers)>1 else ()),cover,descriptor,plan_features),encoding='utf-8')
         env={k:v for k,v in os.environ.items() if not k.startswith(('PSPLLR_','PSPRECOMP_','RT_','PSPWEB_'))}
         if getattr(args,'review_port',0):env['PSPLLR_REVIEW_PAUSED']='1'
         for name in ('SDL_AUDIODRIVER','SDL_AUDIO_DRIVER','SDL_VIDEODRIVER'):env.pop(name,None)
@@ -430,31 +556,37 @@ def run(args):
         if unattended:
             if not env.get('LNG_SCRIPT'):raise ValueError('Unattended UI requires an existing shared UI script')
             env.update(LNG_TEST_HIDDEN='1',PSPLLR_UNATTENDED='1',SDL_AUDIODRIVER='dummy')
-        completed=subprocess.run([str(Path(args.launcher).resolve()),str(catalog_file),str(result_file),str(Path(args.launcher).resolve().parent/'assets')],cwd=folder,env=env)
+        answer,admitted=menu_answers(descriptor,profile,said)
+        completed=run_menu([str(Path(args.launcher).resolve()),str(catalog_file),str(result_file),str(Path(args.launcher).resolve().parent/'assets')],cwd=folder,env=env,answer=answer)
         if completed.returncode: raise ValueError('Shared PSP launcher failed; native consumer was not started')
         state=read_result(result_file,args.target,descriptor,plan_features)
-    action=state.pop('action')
+    action=state.pop('action');graphics=state.pop('renderer',renderers[0])
+    if graphics not in renderers:raise ValueError('Invalid returned renderer')
+    # Only a choice is stored, so a profile without one is what it was before there was any.
+    if graphics!=renderers[0]:state['renderer']=graphics
     state['mods']={k:v for k,v in state['mods'].items() if k not in notices}
+    if args.target!='xmb':state.update(memstick=str(profile/'memstick'),nand_source=str(profile/'nand'))
     outside_source_nand(profile,args.target,state)
     profile.mkdir(parents=True,exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=profile,prefix='launcher-state-',suffix='.tmp',delete=False) as stream:
-        stream.write(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**state),indent=2)+'\n');atomic=Path(stream.name)
-    os.replace(atomic,state_path)
+    def save_state():
+        with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=profile,prefix='launcher-state-',suffix='.tmp',delete=False) as stream:
+            stream.write(json.dumps(dict(schema='pspllr.launcher-state.v1',target=args.target,**state),indent=2)+'\n');atomic=Path(stream.name)
+        os.replace(atomic,state_path)
+    save_state()
     if action!=0:return dict(status='settings-saved',launched=False)
-    image=admit_image(state['image'],descriptor);expected=descriptor['input']['sha256']
-    remember_image(image,descriptor)
+    image=admitted(state['image']);expected=descriptor['input']['sha256']
     memstick=private_path(state['memstick']);memstick.mkdir(parents=True,exist_ok=True)
-    nand=private_path(profile/'nand')
-    if not nand.exists():
-        source=image.parents[3] if args.target=='xmb' else Path(state['nand_source']).resolve()
-        if args.target=='xmb' or source.exists():
-            source=source.resolve()
-            if profile==source or profile.is_relative_to(source):raise ValueError('Keep the launcher profile outside the source NAND folder')
-            for item in ('flash0','flash1'):
-                if not (source/item).is_dir():raise ValueError('Selected VSH has no complete NAND input')
-            nand.mkdir()
-            for item in ('flash0','flash1'):shutil.copytree(source/item,nand/item)
-        else:nand.mkdir()
+    # The runtime needs a folder to mount as the console's flash memory. A game's is empty and stays so; what an older
+    # menu copied into UserData/nand is left alone and no longer read.
+    nand=private_path(profile/('nand' if args.target=='xmb' else 'flash'))
+    if args.target!='xmb':nand.mkdir(exist_ok=True)
+    elif not nand.exists():
+        source=image.parents[3].resolve()
+        if profile==source or profile.is_relative_to(source):raise ValueError('Keep the launcher profile outside the source NAND folder')
+        for item in ('flash0','flash1'):
+            if not (source/item).is_dir():raise ValueError('Selected VSH has no complete NAND input')
+        nand.mkdir()
+        for item in ('flash0','flash1'):shutil.copytree(source/item,nand/item)
     if args.target=='xmb':
         image=nand/'flash0/vsh/module/vshmain.prx'
         if not image.is_file() or digest(image)!=expected or not all((nand/n).is_file() for n in ('flash1/registry/system.ireg','flash1/registry/system.dreg')):raise ValueError('Private NAND profile is incomplete; preserve it and choose a fresh profile')
@@ -464,13 +596,16 @@ def run(args):
     launches=private_path(profile/'Launches');launches.mkdir(exist_ok=True);launch=Path(tempfile.mkdtemp(prefix='play-',dir=launches))
     # The executable owns the build selection. Player settings cannot enable
     # stop-on-miss or switch the linked execution implementation.
-    description=json.loads(subprocess.check_output([str(Path(args.runtime).resolve()),'--describe'],text=True))
     policy=description.get('cpuPolicy')
     if policy not in ('aot-with-residual','aot-only','reference'):
         raise ValueError('Unsupported runtime build selection')
-    session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics='d3d11' if sys.platform=='win32' else 'opengl',debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
+    session=dict(schema='pspllr.session.v1',cpu_policy=policy,services='native-adopted',image=str(image),config=str(settings),memstick=str(memstick),nand=str(nand),mod_config=str(config.resolve()),cpu_report=str(launch/'cpu-terminal.json'),entry_report=str(launch/'entry-report.json'),graphics=graphics,debugger_port=getattr(args,'review_port',0),wall_seconds=0,guest_seconds=0,boot_target=descriptor['boot_target'])
+    record=unchanged_image(image,descriptor) if args.target!='xmb' else None
+    if record:session['image_record']=dict(size=str(record['size']),mtime_ns=str(record['mtime_ns']))
     plan_file=selected(packages,state['mods'],descriptor,launch/'mod-plan.json')
     if plan_file:session['mod_plan']=str(plan_file.resolve())
+    camera=stick_camera(args.target,state['mods'],descriptor=descriptor,extra_features=plan_features)
+    if camera:session['stick_camera']=camera
     if descriptor['diagnostic_recording']:
         # AppImages are read-only. Keep recordings with writable player data,
         # including on Windows, instead of beside the installed executable.
@@ -479,11 +614,19 @@ def run(args):
         if not unattended and not getattr(args,'review_port',0):
             raise ValueError('Scripted input requires an explicit unattended or review launch')
         session['press']=args.press
-    (launch/'session.json').write_text(json.dumps(session,indent=2)+'\n',encoding='utf-8')
-    with (launch/'native.log').open('wb') as log:
-        process=subprocess.Popen([str(Path(args.runtime).resolve()),'--session',str(launch/'session.json')],
-            cwd=Path(args.runtime).resolve().parent,env=env,stdout=log,stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    def start():
+        (launch/'session.json').write_text(json.dumps(session,indent=2)+'\n',encoding='utf-8')
+        with (launch/'native.log').open('ab') as log:
+            return subprocess.Popen([str(Path(args.runtime).resolve()),'--session',str(launch/'session.json')],
+                cwd=Path(args.runtime).resolve().parent,env=env,stdout=log,stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    process=start()
+    if graphics!=renderers[0] and not renderer_started(process,Path(session['entry_report']+'.renderer')):
+        # Never a dead launch: the default takes over, and stays chosen so that this is said once.
+        default=RENDERERS[renderers[0]]
+        tell(f"{RENDERERS[graphics]} could not start on this PC. The game starts with {default} instead, and the Renderer setting is back to {default}.",descriptor['title'],unattended)
+        del state['renderer'];save_state()
+        session['graphics']=renderers[0];process=start()
     return dict(status='started',launched=True,pid=process.pid,session=str(launch/'session.json'))
 
 

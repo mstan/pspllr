@@ -308,6 +308,9 @@ inline void Put(Draw::DrawContext *draw, char kind, float phase, double at, u32 
 		PspllrPathReport::Wait waiting(PspllrPathReport::frameRecord.present);
 		draw->Present(g_frameTiming.PresentMode());
 	}
+	// While pictures are held every one goes out here, so a new window size has to be taken up here too.
+	PspllrRenderers::Ready();
+	PspllrResizeSwapchain(PSP_CoreParameter().graphicsContext);
 	draw->BeginFrame(Draw::DebugFlags::NONE);
 	AfterPresent(draw, kind, vblank);
 	gpu->BeginHostFrame(layout);

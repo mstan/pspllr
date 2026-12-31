@@ -44,6 +44,8 @@ from an atlas. The rule is on the vertices (`GPU/Common/PspllrSpriteEdges.h`), s
 same, and off at 1x (`tools/pspref/sprite_edges_test.py`).
 `0015-wide-scene.patch` places 2D over a widened 3D scene, draw by draw, for titles that describe
 their screen in a data file (`docs/WIDE-SCENE.md`, `Core/PspllrWideScene.h`).
+`0022-renderer-choice.patch` lets a session start with any renderer of the build in the owned window
+(`docs/RENDERERS.md`, `headless/PspllrRenderers.h`).
 
 ## Pads and keys
 
@@ -157,15 +159,19 @@ the English manual's table (page 21).
 
 Host services come from the engine's pinned shared cores, exported unchanged
 into `ext/` and built as `pspllr_shared_cores` (MIT sources only):
-`recomp-image-core` reads UMD sectors from plain ISO and CISO v1/v2/ZISO images
-(`Core/FileSystems/PspllrImageBlockDevice.h`; PSP ISO9660 stays in
-`ISOFileSystem`), `recomp-input-core` owns controller selection, bindings and
+`recomp-input-core` owns controller selection, bindings and
 focus blocking (`headless/PspllrInput.h` holds the PSP button profile),
 `recomp-audio-core` delivers 44.1 kHz PSP mixer output to WASAPI or SDL3, and
 `recomp-presentation-core` sizes the output rectangle and encodes diagnostic
 PNGs. PSP audio synthesis/mixing and the GPU renderer stay in the runtime.
-The launcher and Python tools admit images through the same reader, so a
-compressed image and its plain ISO are the same disc.
+
+The runtime works on the plain ISO only and refuses a session with a compressed
+one. `tools/pspref/pspllr_image.py` makes the plain ISO, for the launcher and the
+build alike, with the Python reader of `recomp-image-core` and, for a CHD, the program
+`tools/pspref/chd` over the donor's `ext/libchdr` (BSD-3-Clause, its notices are
+among the runtime's). The launcher passes
+the image's size and time of change (`image_record`), so `Core/PspllrImage.h`
+hashes the image only when it changed since.
 
 The instruction decoder/emitter is vendored under
 `tools/pspref/third_party/allegrex-compiler`, with its GPL licence and hashes

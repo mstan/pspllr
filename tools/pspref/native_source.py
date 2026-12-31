@@ -19,29 +19,50 @@ def copy_changed(source, target):
     return str(target)
 
 
+# Donor folders that no PSPLLR build reads: the shader translator's test corpora, whose names are the
+# donor's longest (167 characters), and the iOS front end. Without them the longest is LONGEST_NAME.
+UNUSED = ('ext/SPIRV-Cross/reference/', 'ext/SPIRV-Cross/shaders', 'ios/')
+LONGEST_NAME = 120
+
+
+def unused(name):
+    """Whether a donor path belongs to UNUSED; a folder's own path ends with a slash."""
+    return name.startswith(UNUSED)
+
+
+def copy_donor(pristine, runtime, copy=copy_changed):
+    """The donor export without UNUSED, which exports made before that rule still hold."""
+    def skipped(folder, names):
+        relative = Path(folder).relative_to(pristine)
+        return {name for name in names if unused((relative / name).as_posix() + '/')}
+    shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy, ignore=skipped)
+
+
 def export(upstream, cache, revision):
     output = cache / 'upstream-exports' / revision
     marker = output / 'pspllr-export.json'
     if marker.is_file(): return output
     output.mkdir(parents=True, exist_ok=True)
-    modules = subprocess.check_output(['git', '-C', str(upstream), 'submodule', 'status', '--recursive'], text=True)
-    repositories = [(upstream, output)]
+    from upstream_source import GIT
+    modules = subprocess.check_output([*GIT, '-C', str(upstream), 'submodule', 'status', '--recursive'], text=True)
+    repositories = [(upstream, output, '')]
     for line in modules.splitlines():
         fields = line.strip().split()
         if len(fields) >= 2:
-            repositories.append((upstream / fields[1], output / fields[1]))
-    for repository, destination in repositories:
+            repositories.append((upstream / fields[1], output / fields[1], fields[1] + '/'))
+    for repository, destination, prefix in repositories:
         destination.mkdir(parents=True, exist_ok=True)
         print('Exporting pinned source:',repository,flush=True)
         error_log=cache/'logs/upstream-export.log'
         error_log.parent.mkdir(parents=True,exist_ok=True)
         errors=error_log.open('ab')
         errors.write(('\nExport: '+str(repository)+'\n').encode());errors.flush()
-        process = subprocess.Popen(['git', '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
+        process = subprocess.Popen([*GIT, '-C', str(repository), 'archive', '--format=tar', 'HEAD'], stdout=subprocess.PIPE,stderr=errors)
         links=[]
         try:
             with tarfile.open(fileobj=process.stdout, mode='r|') as archive:
                 for member in archive:
+                    if unused(prefix+member.name.rstrip('/')+('/' if member.isdir() else '')):continue
                     member=tarfile.data_filter(member,str(destination))
                     if member.issym() and os.name=='nt':
                         checked=tarfile.data_filter(member,str(destination))
@@ -150,10 +171,8 @@ def menu_mod_patch(data):
 
 
 # Shared cores compiled into the runtime (patch 0001 CMake target
-# pspllr_shared_cores). The image core's PSX reader is not MIT and is never used.
+# pspllr_shared_cores).
 SHARED_CORE_FILES = {
-    'recomp-image-core': ('LICENSE-SCOPE.md', 'LICENSES/MATTHEW-STANLEY-MIT.txt', 'PROVENANCE.md',
-        'include/recomp_image/byte_source.hpp', 'include/recomp_image/compressed_iso.hpp', 'src/compressed_iso.cpp'),
     'recomp-input-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_input.h', 'src/recomp_input.c'),
     'recomp-audio-core': ('LICENSE', 'PROVENANCE.json', 'include/recomp_audio.h', 'include/recomp_audio_drc.h',
         'src/recomp_audio.c'),
@@ -166,7 +185,8 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0004-runtime-mod-plans.patch', '0005-debugger-log-broadcast.patch', '0006-frame-wait-accounting.patch',
     '0007-vsgn-swizzle-lanes.patch', '0008-silent-debugger-server.patch', '0009-owned-osk.patch',
     '0010-owned-save-dialog.patch', '0012-review-listener.patch',
-    '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch')
+    '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch',
+    '0020-second-stick.patch', '0021-plain-image.patch', '0022-renderer-choice.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
@@ -266,7 +286,7 @@ def owned_files(engine, cache):
         'Core/PspllrTitleHooks.h', 'Core/MIPS/NativeXmbProfile.h', 'Core/PspllrModPlan.h', 'Core/PspllrModPlan.cpp', 'Core/PspllrArchive.h',
         'GPU/Common/PspllrSpriteEdges.h', 'GPU/Common/PspllrSpriteTexels.h',
         'GPU/Common/PspllrFrameMotionRules.h', 'GPU/Common/PspllrFrameMotion.h', 'GPU/Common/PspllrFrameMotion.cpp', 'GPU/Common/PspllrFrameReplay.h', 'GPU/Common/PspllrFrameReplay.cpp', 'GPU/Common/PspllrSlides.h',
-        'GPU/Common/PspllrFrameReplayHW.inl', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h',
+        'GPU/Common/PspllrFrameReplayHW.inl', 'Core/PspllrWideScene.h', 'Core/PspllrWideRules.h', 'Core/PspllrStickCamera.h', 'Core/PspllrImage.h',
         *(path.relative_to(owned).as_posix() for folder in ('Core/Dialog', 'assets', 'headless') for path in sorted((owned / folder).rglob('*')) if path.is_file()))}
     import osk_assets
     for name, path in osk_assets.prepare(cache).items(): sources['assets/osk/' + name] = path
@@ -315,7 +335,7 @@ def install_files(pristine, runtime, files, previous):
     if previous and known is None:
         # The oldest marker does not say what was patched: compare every file.
         changed = lambda source, target: str(target) if Path(source).relative_to(pristine).as_posix() in files else copy_changed(source, target)
-        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=changed)
+        copy_donor(pristine, runtime, changed)
     written, root = [], runtime.resolve()
     for relative in sorted(set(known or ()) | set(files)):
         target, original = runtime / relative, pristine / relative
@@ -342,7 +362,7 @@ def materialize(engine, pristine, cache, work, *, game=False, headers=None):
     marker = work / 'host-source.json'
     base_marker=work/'base-export-revision.txt'
     if not base_marker.is_file() or base_marker.read_text().strip()!=RUNTIME_REVISION:
-        shutil.copytree(pristine, runtime, dirs_exist_ok=True, copy_function=copy_changed)
+        copy_donor(pristine, runtime)
         base_marker.write_text(RUNTIME_REVISION+'\n')
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
     files = host_files(engine, pristine, cache, work, game=game, headers=headers)

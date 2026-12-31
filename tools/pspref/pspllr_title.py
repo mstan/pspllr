@@ -14,11 +14,14 @@ XMB = dict(schema=SCHEMA, target='xmb', title='PSP XMB', disc_id='PSP VSH',
            disc_version='6.61', region='6.61', save_namespace='xmb', boot_target='vsh',
            input=dict(format='prx', byte_size=397158,
                       sha256='dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f'),
-           diagnostic_recording=False, frame_interpolation=False, widescreen_feature='', mod_features=[],
+           diagnostic_recording=False, frame_interpolation=False, widescreen_feature='', stick_camera_feature='', mod_features=[],
            hook_producer=None, cover=None, system={})
 # Console settings a title can declare as first-run defaults, by their PSP values.
 SYSTEM = dict(language=dict(ja=0, en=1, fr=2, es=3, de=4, it=5, nl=6, pt=7, ru=8, ko=9),
               confirm_button=dict(circle=0, cross=1))
+
+# The options of a title's stick camera, by the values the runtime knows: percent of the title's own step.
+STICK_CAMERA = dict(speed={50, 75, 100, 150, 200}, horizontal={'normal', 'inverted'}, vertical={'normal', 'inverted'})
 
 def token(value):
     return type(value) is str and re.fullmatch(r'[a-z0-9][a-z0-9_.-]{0,63}',value) is not None
@@ -58,6 +61,10 @@ def validate(value):
                 choices.append(choice['value'])
             if option.get('default') not in choices or type(option['default']) is not type(choices[0]):raise ValueError('Invalid title default')
     if value['widescreen_feature'] and value['widescreen_feature'] not in seen:raise ValueError('Unavailable title widescreen feature')
+    if value['stick_camera_feature']:
+        if value['stick_camera_feature'] not in seen:raise ValueError('Unavailable title stick camera feature')
+        options={o['id']:{c['value'] for c in o['choices']} for f in value['mod_features'] if f['id']==value['stick_camera_feature'] for o in f['options']}
+        if set(options)!=set(STICK_CAMERA) or any(values-STICK_CAMERA[name] for name,values in options.items()):raise ValueError('Invalid title stick camera options')
     for kind in ('hook_producer','cover'):
         row=value[kind]
         if row is None:continue
@@ -95,7 +102,7 @@ def load(path=None,target=None):
         if meta['schema']!=SCHEMA or game['game']['platform']!='psp':raise ValueError('Unsupported game launcher manifest')
         features=json.loads(source_file(root,meta['mod_catalog'],65536))
         if features.get('schema')!='pspllr.mod-catalog.v1' or set(features)!={'schema','features'}:raise ValueError('Invalid title catalog')
-        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],frame_interpolation=meta.get('frame_interpolation',False),widescreen_feature=meta.get('widescreen_feature',''),mod_features=features['features'],hook_producer=None,cover=None,system=meta.get('system',{}))
+        value=dict(schema=SCHEMA,target=meta['target'],title=game['game']['title'],disc_id=game['game']['disc_id'],disc_version=game['game']['disc_version'],region=meta['region'],save_namespace=meta['save_namespace'],boot_target=meta['boot_target'],input={k:game['input'][k] for k in ('format','byte_size','sha256')},diagnostic_recording=meta['diagnostic_recording'],frame_interpolation=meta.get('frame_interpolation',False),widescreen_feature=meta.get('widescreen_feature',''),stick_camera_feature=meta.get('stick_camera_feature',''),mod_features=features['features'],hook_producer=None,cover=None,system=meta.get('system',{}))
         producer=meta.get('hook_producer')
         if producer:value['hook_producer']=dict(path=producer,sha256=hashlib.sha256(source_file(root,producer,262144)).hexdigest())
         if meta.get('cover'):
@@ -108,25 +115,18 @@ def load(path=None,target=None):
     return value
 
 def admit_image(path,descriptor):
-    """Read the original file, rejecting aliases and changes during the read."""
+    """Read the plain original file, rejecting aliases and changes during the read. pspllr_image.py makes a compressed one plain."""
     value=validate(descriptor);path=Path(path).absolute()
     for part in (path,*path.parents):
         info=part.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:raise ValueError('Linked game image')
     expected=value['input']
-    if expected['format']=='iso':
-        # UMD identity is the logical ISO, read through the shared image core:
-        # a plain ISO and its CISO/ZISO container admit the same disc.
-        from image_source import open_image
-        with open_image(path) as source:
-            before=os.fstat(source.file.fileno())
-            if source.size!=expected['byte_size']:raise ValueError('Game image size mismatch')
-            digest=source.sha256();after=os.fstat(source.file.fileno())
-    else:
-        with path.open('rb') as stream:
-            before=os.fstat(stream.fileno())
-            if not stat.S_ISREG(before.st_mode) or before.st_size!=expected['byte_size']:raise ValueError('Game image size mismatch')
-            digest=hashlib.file_digest(stream,'sha256').hexdigest();after=os.fstat(stream.fileno())
+    wrong=f"This is another release or a bad dump. Needed: {value['disc_id']} {value['disc_version']}, "
+    with path.open('rb') as stream:
+        before=os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or before.st_size!=expected['byte_size']:raise ValueError(wrong+f"{expected['byte_size']:,} bytes; this file has {before.st_size:,}")
+        digest=hashlib.file_digest(stream,'sha256').hexdigest();after=os.fstat(stream.fileno())
     now=path.stat()
-    if (before.st_dev,before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns) or (after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns)!=(now.st_dev,now.st_ino,now.st_size,now.st_mtime_ns) or digest!=expected['sha256']:raise ValueError('Game image changed or digest mismatch')
+    if (before.st_dev,before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns) or (after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns)!=(now.st_dev,now.st_ino,now.st_size,now.st_mtime_ns):raise ValueError('The game image changed while it was read')
+    if digest!=expected['sha256']:raise ValueError(wrong+f"SHA-256 {expected['sha256'][:16]}...; this file has {digest[:16]}...")
     return path.resolve(strict=True)

@@ -16,15 +16,17 @@
 #include "Core/MemMap.h"
 #include "Core/PspllrArchive.h"
 #include "Core/PspllrBuildConfig.h"
+#include "Core/PspllrImage.h"
 #include "Core/PspllrMods.h"
 #include "Core/PspllrPathReport.h"
+#include "Core/HLE/sceCtrl.h"
+#include "Core/PspllrStickCamera.h"
 #include "Core/PspllrWideScene.h"
 #include "Core/System.h"
 #if __has_include("Core/PspllrDigest.h")
 #include "Core/PspllrDigest.h"
 #define PSPLLR_SYSTEM_DIGEST 1
 #endif
-#include "recomp_image/compressed_iso.hpp"
 #include "recomp_mod.h"
 #include <algorithm>
 #include <atomic>
@@ -42,8 +44,24 @@
 #include <stdexcept>
 #include <tuple>
 
-// Called by the instructions a title's wide scene names, declared where the generator adds the call.
+// Called by the instructions a title's wide scene and stick camera name, declared where the generator adds the call.
 namespace NativeXmbAot {
+struct GuestValues {
+  bool Valid(u32 address, u32 size) const { return Memory::IsValidRange(address, size); }
+  u8 Byte(u32 address) const { return Memory::ReadUnchecked_U8(address); }
+  float Float(u32 address) const { return Memory::ReadUnchecked_Float(address); }
+  void Set(u32 address, float value) const { Memory::WriteUnchecked_Float(value, address); }
+};
+bool StickCamera(u32 camera, u32 busy, u32 turn, u32 turnStep, u32 turnReverse, int turnDirection,
+                 u32 tilt, u32 tiltStep, u32 tiltReverse, int tiltDirection, u32 low, u32 high) {
+  const auto &settings = PspllrStickCamera::settings;
+  if (!settings.on) return false;
+  float right = 0, up = 0;
+  __CtrlPeekAnalog(CTRL_STICK_RIGHT, &right, &up);
+  return PspllrStickCamera::Turn(GuestValues{}, camera,
+      {busy, {turn, turnStep, turnReverse, float(turnDirection)}, {tilt, tiltStep, tiltReverse, float(tiltDirection)}, low, high},
+      PspllrStickCamera::Deflection(right) * settings.right, PspllrStickCamera::Deflection(up) * settings.up);
+}
 u32 WideAspect(u32 native) { return PspllrWideScene::AspectBits(native, PspllrMods::FrameView()); }
 void WideScreenMatrix(u32 address) {
   const double aspect = PspllrWideScene::cameraAspect;
@@ -229,8 +247,8 @@ std::vector<u8> ReadFile(const fs::path &p, size_t limit) {
   return b;
 }
 std::string ImageHash(const std::string &path) {
-  // The logical image: a compressed copy is the same disc, as everywhere else.
-  recomp_image::IsoImage image(fs::u8path(path));
+  if (PspllrImage::Unchanged(path)) return PSPLLR_INPUT_SHA256;
+  std::ifstream image(fs::u8path(path), std::ios::binary);
   std::vector<u8> b(1024 * 1024);
 #ifdef PSPLLR_SYSTEM_DIGEST
   PspllrDigest::Stream state(true);
@@ -238,9 +256,8 @@ std::string ImageHash(const std::string &path) {
   sha256_context state;
   sha256_starts(&state);
 #endif
-  for (u64 at = 0; at < image.size(); at += b.size()) {
-    const size_t size = (size_t)std::min<u64>(b.size(), image.size() - at);
-    image.read_into(at, b.data(), size);
+  while (image.read((char *)b.data(), b.size()), image.gcount()) {
+    const size_t size = (size_t)image.gcount();
 #ifdef PSPLLR_SYSTEM_DIGEST
     if (!state.update(b.data(), (u32)size))
       throw std::runtime_error("Original image check failed");

@@ -71,6 +71,26 @@ def shared_root():
     return Path(os.environ.get('PSPLLR_SHARED_CACHE') or Path.home()/'.cache/pspllr').resolve()
 
 
+WINDOWS_PATH=259    # characters in a whole path, for the compiler and for a Windows without long paths
+LONGEST_OUTPUT=119  # below the output folder: a notice of OpenXR-SDK
+
+
+def too_long(cache,shared,output,preset):
+    """What to tell the user when a build folder leaves no room for the names below it, or ''."""
+    from native_source import LONGEST_NAME
+    from upstream_source import RUNTIME_REVISION
+    for option,folder,below in (
+            ('-SharedCache (or PSPLLR_SHARED_CACHE)',shared,len('/upstream-exports/'+RUNTIME_REVISION+'/')+LONGEST_NAME),
+            ('-Cache (or PSPLLR_BUILD_CACHE)',cache,len('/engine/'+preset+'/Source/runtime/')+LONGEST_NAME),
+            ('-Output',output,1+LONGEST_OUTPUT)):
+        most=WINDOWS_PATH-below
+        if len(str(folder))>most:
+            return (f'This folder is too long for Windows: {folder}\n'
+                f'It has {len(str(folder))} characters and at most {most} fit: Windows allows {WINDOWS_PATH} for a whole path, '
+                f'and the files below it need the rest.\nName a shorter folder with {option}.')
+    return ''
+
+
 def donor_source():
     """The pristine donor export; its checkout is needed only to make it, once per revision."""
     from native_source import export
@@ -206,7 +226,11 @@ def main():
     if args.shared_cache:os.environ['PSPLLR_SHARED_CACHE']=str(args.shared_cache.resolve())
     shared=shared_root()
     print('Shared build cache:',shared,'' if (shared/'upstream-exports').is_dir() else '(new: the first build downloads the sources and compiles everything)',flush=True)
-    cache=Path(args.cache or os.environ.get('PSPLLR_BUILD_CACHE') or shared).resolve();cache.mkdir(parents=True,exist_ok=True)
+    cache=Path(args.cache or os.environ.get('PSPLLR_BUILD_CACHE') or shared).resolve()
+    if os.name=='nt' and args.build!='lle':
+        problem=too_long(cache,shared,args.output.resolve(),args.build+('' if args.profile=='quick' else '-'+args.profile))
+        if problem:sys.exit(problem)
+    cache.mkdir(parents=True,exist_ok=True)
     temporary=cache/'tmp';temporary.mkdir(exist_ok=True)
     os.environ.update(TEMP=str(temporary),TMP=str(temporary))
     (cache/'logs').mkdir(exist_ok=True)
@@ -273,6 +297,8 @@ def build(args,cache):
     from native_source import materialize
     from guest_generate import generate
     from pspllr_mods import catalog, title_toggles
+    from native_package import build_chd_reader
+    chd_reader=None
     descriptor=load(args.title) if args.title else load(target='xmb')
     # IDs are restricted to tokens by pspllr_title. Compile the allowlist and
     # defaults so direct launches and older selections use the same settings.
@@ -287,7 +313,12 @@ def build(args,cache):
     if args.title:
         if os.name=='nt' and 'windows_icon' in metadata['build']:
             icon=source_file(args.title.parent,metadata['build']['windows_icon'],4*1024*1024)
+        if args.nand:raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
         if not args.image:raise ValueError('Supply the original ISO with --image (PowerShell: -Image)')
+        from pspllr_image import plain_image
+        chd_reader=phase('CHD reader',build_chd_reader,ENGINE,cache,args.toolchain,args.profile,phase('donor source',donor_source)/'ext/libchdr')
+        os.environ['PSPLLR_CHD_READER']=str(chd_reader)
+        args.image=phase('plain disc image',plain_image,args.image,cache/'image',descriptor)
         phase('input admission',admit_image,args.image,descriptor)
         relative=metadata['build']['coverage']
         source_file(args.title.parent,relative,4*1024*1024)
@@ -382,7 +413,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc,chd_reader=chd_reader)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}

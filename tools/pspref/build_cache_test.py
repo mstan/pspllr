@@ -10,6 +10,8 @@ import unittest
 from unittest import mock
 
 import native_build
+import native_source
+import upstream_source
 
 SOURCE = '#include "part.h"\nconst char *where() { return __FILE__; }\nconst char *part() { return PART; }\n'
 
@@ -95,6 +97,74 @@ class SharedCacheTests(unittest.TestCase):
             build(root / 'two/deeper', text=SOURCE + 'int more;\n')
             self.assertEqual(hits(), (1, 2))
 
+
+@unittest.skipUnless(os.name == 'nt', 'Windows path lengths')
+class PathLengthTests(unittest.TestCase):
+    """A build fits below an ordinary user folder, and says so before any work when it does not."""
+    def test_ordinary_folders_fit(self):
+        user = 'C:/Users/' + 'n' * 20
+        self.assertEqual(native_build.too_long(Path(user, 'source/repos/dothackLinkRecomp/build/cache'), Path(user, '.cache/pspllr'),
+            Path(user, 'source/repos/dothackLinkRecomp/build/app'), 'native-release'), '')
+
+    def test_each_folder_is_measured_against_its_own_limit(self):
+        short, folder = Path('C:/x'), lambda length: Path('C:/' + 'd' * (length - 3))
+        for place, option, most in ((0, '-Cache', 101), (1, '-SharedCache', 80), (2, '-Output', 139)):
+            def said(length):
+                folders = [short] * 3; folders[place] = folder(length)
+                return native_build.too_long(*folders, 'native-release')
+            self.assertEqual(said(most), '')
+            self.assertIn(f'has {most + 1} characters and at most {most} fit', said(most + 1))
+            self.assertIn('with ' + option, said(most + 1))
+
+    def test_the_build_stops_before_it_creates_anything(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+            root = Path(folder).resolve(); deep = root / ('d' * (110 - len(str(root))))
+            argv = ['native_build.py', '--output', str(root / 'out'), '--shared-cache', str(root / 's'), '--cache', str(deep)]
+            with mock.patch('sys.argv', argv), mock.patch.object(native_build, 'build') as build, mock.patch('builtins.print'), \
+                 self.assertRaisesRegex(SystemExit, 'too long for Windows'): native_build.main()
+            build.assert_not_called()
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_the_stated_length_is_the_donors(self):
+        shared = os.environ.get('PSPLLR_SHARED_CACHE')
+        donor = shared and Path(shared) / 'upstream-exports' / upstream_source.RUNTIME_REVISION
+        if not donor or not donor.is_dir(): self.skipTest('Set PSPLLR_SHARED_CACHE to a cache with the donor')
+        names = (os.path.relpath(os.path.join(folder, name), donor).replace(os.sep, '/')
+                 for folder, _, files in os.walk(donor) for name in files)
+        self.assertEqual(max(len(name) for name in names if not native_source.unused(name)), native_source.LONGEST_NAME)
+
+    def test_a_donor_name_beyond_the_limit_is_fetched_and_left_out(self):
+        """With Git's default settings: the user's and the system's configuration are not read."""
+        long = 'reference/' + '/'.join(['n' * 60] * 3) + '/shader.comp'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve(); (root / 'git.ini').write_text(
+                '[protocol "file"]\nallow = always\n[user]\nname = t\nemail = t\n[core]\nautocrlf = false\n')
+            def extended(path): return '\\\\?\\' + str(path).replace('/', '\\')
+            def git(where, *arguments): return subprocess.run(['git', '-c', 'core.longpaths=true', '-C', str(where), *arguments], check=True, capture_output=True, text=True).stdout.strip()
+            def write(where, names):
+                for name in names:
+                    path = Path(extended(where / name)); path.parent.mkdir(parents=True, exist_ok=True); path.write_text(name)
+            with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=str(root / 'git.ini'), GIT_CONFIG_NOSYSTEM='1', PSPLLR_BUILD_LOG=str(root / 'log.txt')):
+                for name, files in (('cross', ('spirv.cpp', 'shaders-msl/a.comp', long)), ('donor', ('CMakeLists.txt', 'ios/main.mm', 'Core/a.cpp'))):
+                    (root / name).mkdir(); git(root / name, 'init', '-q'); write(root / name, files)
+                    if name == 'donor': git(root / name, 'submodule', '--quiet', 'add', (root / 'cross').as_uri(), 'ext/SPIRV-Cross')
+                    git(root / name, 'add', '-A'); git(root / name, 'commit', '-q', '-m', name)
+                shared = root / ('s' * 60); checkout = shared / 'upstream/ppsspp'
+                self.assertGreater(len(str(checkout / 'ext/SPIRV-Cross' / long)), native_build.WINDOWS_PATH)
+                revision = git(root / 'donor', 'rev-parse', 'HEAD')
+                with mock.patch('builtins.print'):
+                    output = native_source.export(upstream_source.checkout(checkout, (root / 'donor').as_uri(), revision), shared, revision)
+                expected = {'.gitmodules', 'CMakeLists.txt', 'Core/a.cpp', 'ext/SPIRV-Cross/spirv.cpp', 'pspllr-export.json'}
+                found = lambda where: {path.relative_to(where).as_posix() for path in where.rglob('*') if path.is_file()}
+                self.assertEqual(found(output), expected)
+                # An export from before the rule holds them; the build's own copy does not.
+                write(output, ('ios/main.mm', 'ext/SPIRV-Cross/shaders-msl/a.comp'))
+                native_source.copy_donor(output, root / 'copy')
+                self.assertEqual(found(root / 'copy'), expected)
+            for name in ('cross', 'donor', shared.name):  # Git's objects are read-only, and some names too long to remove
+                for where, _, files in os.walk(extended(root / name)):
+                    for file in files: os.chmod(os.path.join(where, file), 0o600)
+                shutil.rmtree(extended(root / name))
 
 if __name__ == '__main__':
     unittest.main()
