@@ -208,6 +208,14 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) try {
     if (fs::exists(mods)) {
         if (!Load(mods, false)) throw std::runtime_error("Cannot read saved mod settings");
         set_mods(c, true);
+    } else {
+        // Desktop SSAA follows the output size: at 720p it selects a 6x
+        // PSP raster. Start at native resolution and keep both mods opt-in.
+        for (auto &feature : c.features) {
+            if (feature.id == "psp.rendering.internal-resolution" ||
+                feature.id == "psp.rendering.supersampling")
+                feature.enabled = false;
+        }
     }
     std::ifstream last(base + "/image.txt");
     std::getline(last, c.image);
