@@ -151,17 +151,7 @@ static void set_mods(Catalog &c, bool load) {
             if (load) f.enabled = value;
             else value = f.enabled;
         };
-        auto scale = [&](int &value) {
-            auto *option = find(&f, "scale");
-            if (!option) throw std::runtime_error("Missing resolution scale");
-            if (load) {
-                f.enabled = value > 1;
-                if (f.enabled) option->value = std::to_string(value);
-            } else value = f.enabled ? std::stoi(option->value) : 1;
-        };
         if (f.id == "psp.diagnostics.recording") flag(s.diagnosticRecording);
-        else if (f.id == "psp.rendering.internal-resolution") scale(s.internalResolution);
-        else if (f.id == "psp.rendering.supersampling") scale(s.supersampling);
         else if (f.id == "psp.presentation.frame-interpolation") {
             auto *rate = find(&f, "rate");
             if (!rate) throw std::runtime_error("Missing presentation rate");
@@ -205,18 +195,17 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) try {
             c.settings.volume = std::clamp(std::atoi(line.c_str() + 13), 0, 100);
     }
     sound.close();
+    // Filter the catalog before handing it to recomp-ui, including older SD
+    // installs. At 720p the desktop SSAA preset requests a 6x PSP raster.
+    c.features.erase(std::remove_if(c.features.begin(), c.features.end(), [](const Feature &f) {
+        return f.id == "psp.rendering.internal-resolution" || f.id == "psp.rendering.supersampling";
+    }), c.features.end());
     if (fs::exists(mods)) {
         if (!Load(mods, false)) throw std::runtime_error("Cannot read saved mod settings");
         set_mods(c, true);
-    } else {
-        // Desktop SSAA follows the output size: at 720p it selects a 6x
-        // PSP raster. Start at native resolution and keep both mods opt-in.
-        for (auto &feature : c.features) {
-            if (feature.id == "psp.rendering.internal-resolution" ||
-                feature.id == "psp.rendering.supersampling")
-                feature.enabled = false;
-        }
     }
+    selection.internalResolution = 1;
+    selection.supersampling = 1;
     std::ifstream last(base + "/image.txt");
     std::getline(last, c.image);
     last.close();
