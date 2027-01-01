@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Shared PSP plan-package adapter; byte guards are generated from original inputs."""
 from pathlib import Path
-import copy,hashlib,json,re,shutil,struct,tomllib
-from pspllr_title import SYSTEM,source_file,token,text,sha
+import copy,hashlib,json,re,shutil,struct
+from pspllr_title import read_game,SYSTEM,source_file,token,text,sha
 
 LANGUAGE='psp.language'
 PACKED='pspllr.localization-packs.v1'
@@ -267,7 +267,7 @@ def selected(packages,state,descriptor,destination):
 
 def emit_recipes(title,generation,cache,descriptor):
     if title is None:return None
-    title=Path(title);metadata=tomllib.loads(title.read_text(encoding='utf-8'));relative=metadata.get('build',{}).get('mod_plans')
+    title=Path(title);metadata=read_game(title);relative=metadata.get('build',{}).get('mod_plans')
     offered=set(descriptor['player_plans'])
     if not relative:
         if offered:raise ValueError('The title offers plans it does not have: '+', '.join(sorted(offered)))

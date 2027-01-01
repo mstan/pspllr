@@ -41,11 +41,10 @@ def validate(value):
 
 def load(title):
     """The stick camera of a game.toml, or None; it needs the player's switch, stick_camera_feature."""
-    import tomllib
     from pathlib import Path
-    from pspllr_title import source_file
+    from pspllr_title import read_game, source_file
     path = Path(title)
-    launcher = tomllib.loads(path.read_text(encoding='utf-8'))['launcher']
+    launcher = read_game(path)['launcher']
     if ('stick_camera' in launcher) != bool(launcher.get('stick_camera_feature')):
         raise ValueError('stick_camera and stick_camera_feature belong together')
     if 'stick_camera' not in launcher:
