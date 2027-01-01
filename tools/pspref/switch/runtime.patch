@@ -24,15 +24,17 @@
  #endif
 --- a/Common/MemArenaHorizon.cpp
 +++ b/Common/MemArenaHorizon.cpp
-@@ -21,6 +21,15 @@
+@@ -21,12 +21,23 @@
  
  #include "Common/MemArena.h"
  
 +static VirtmemReservation *views, *code;
-+static uintptr_t reserveRange(VirtmemReservation **reservation) {
++static size_t backingSize;
++static bool mapped;
++static uintptr_t reserveRange(VirtmemReservation **reservation, size_t span) {
 +	virtmemLock();
-+	void *addr = virtmemFindAslr(0x10000000, 0);
-+	if (addr) *reservation = virtmemAddReservation(addr, 0x10000000);
++	void *addr = virtmemFindAslr(span, 0);
++	if (addr) *reservation = virtmemAddReservation(addr, span);
 +	virtmemUnlock();
 +	return *reservation ? (uintptr_t)addr : 0;
 +}
@@ -40,9 +42,31 @@
  static uintptr_t memoryBase = 0;
  static uintptr_t memoryCodeBase = 0;
  static uintptr_t memorySrcBase = 0;
-@@ -41,6 +50,12 @@
- 	if (R_FAILED(svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
+ 
+ size_t MemArena::roundup(size_t x) {
+-	return x;
++	return (x + 0xfff) & ~size_t(0xfff);
+ }
+ 
+ bool MemArena::NeedsProbing() {
+@@ -34,13 +45,25 @@
+ }
+ 
+ bool MemArena::GrabMemSpace(size_t size) {
+-	return true;
++	if (memorySrcBase || !size) return false;
++	backingSize = roundup(size);
++	memorySrcBase = (uintptr_t)memalign(0x1000, backingSize);
++	return memorySrcBase != 0;
+ }
+ 
+ void MemArena::ReleaseSpace() {
+-	if (R_FAILED(svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
++	if (mapped && R_FAILED(svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, backingSize))) {
  		printf("Failed to release view space...\n");
++		return;
++	}
++	mapped = false;
  
 +	virtmemLock();
 +	if (views) virtmemRemoveReservation(views);
@@ -53,21 +77,40 @@
  	free((void *)memorySrcBase);
  	memorySrcBase = 0;
  }
-@@ -69,11 +84,12 @@
- 	memorySrcBase = (uintptr_t)memalign(0x1000, 0x10000000);
+@@ -66,19 +89,20 @@
+ }
  
- 	if (!memoryBase)
+ u8 *MemArena::Find4GBBase() {
+-	memorySrcBase = (uintptr_t)memalign(0x1000, 0x10000000);
+-
+-	if (!memoryBase)
 -		memoryBase = (uintptr_t)virtmemReserve(0x10000000);
-+		memoryBase = reserveRange(&views);
- 
- 	if (!memoryCodeBase)
+-
+-	if (!memoryCodeBase)
 -		memoryCodeBase = (uintptr_t)virtmemReserve(0x10000000);
-+		memoryCodeBase = reserveRange(&code);
+-
+-	if (R_FAILED(svcMapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
+-		printf("Failed to map memory...\n");
+-	if (R_FAILED(svcSetProcessMemoryPermission(envGetOwnProcessHandle(), memoryCodeBase, 0x10000000, Perm_Rx)))
+-		printf("Failed to set perms...\n");
+-
++	// The PSP address space has high aliases. Only the underlying pages
++	// consume physical memory, but every view needs its address reserved.
++	memoryBase = reserveRange(&views, size_t(1) << 32);
++	memoryCodeBase = reserveRange(&code, backingSize);
++	if (!memoryBase || !memoryCodeBase) {
++		ReleaseSpace();
++		return nullptr;
++	}
++	const Handle process = envGetOwnProcessHandle();
++	mapped = R_SUCCEEDED(svcMapProcessCodeMemory(process, memoryCodeBase, memorySrcBase, backingSize));
++	if (!mapped || R_FAILED(svcSetProcessMemoryPermission(process, memoryCodeBase, backingSize, Perm_Rx))) {
++		ReleaseSpace();
++		return nullptr;
++	}
+ 	return (u8 *)memoryBase;
+ }
  
-+	if (!memorySrcBase || !memoryBase || !memoryCodeBase) return nullptr;
- 	if (R_FAILED(svcMapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
- 		printf("Failed to map memory...\n");
- 	if (R_FAILED(svcSetProcessMemoryPermission(envGetOwnProcessHandle(), memoryCodeBase, 0x10000000, Perm_Rx)))
 --- a/Common/Net/SocketCompat.h
 +++ b/Common/Net/SocketCompat.h
 @@ -16,7 +16,9 @@

@@ -1,5 +1,6 @@
 """Switch cross compilation for the normal PSPLLR native title pipeline."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shlex
@@ -43,12 +44,29 @@ def export_ui(source, work):
     return output
 
 
-def stage_launcher(descriptor, ui, build, output):
-    from native_package import copy_assets
+def stage_launcher(engine, runtime, descriptor, ui, build, output, title):
+    from native_package import copy_assets, copy_file
     from pspllr_launcher import catalog_text
     state = dict(image='', memstick='memstick', nand_source='nand', audio_enabled=True,
                  volume=100, input=dict(source='auto', gamepad_index=0),
                  renderer='opengl', renderers=['opengl'])
+    output.mkdir(parents=True, exist_ok=True)
+    notices = output / 'notices'
+    for name in json.loads((runtime.parents[1] / 'notices.json').read_text()):
+        copy_file(runtime / name, notices / 'runtime' / name)
+    copy_file(engine / 'LICENSE', notices / 'PSPLLR-LICENSE')
+    copy_file(engine / 'tools/pspref/runtime/README.md', notices / 'PSPLLR-SOURCE-PROVENANCE.md')
+    copy_file(engine / 'tools/pspref/third_party/allegrex-compiler/LICENSE', notices / 'allegrex-compiler/LICENSE')
+    for core in ('persistence', 'diagnostics', 'mod', 'input', 'audio', 'presentation', 'platform'):
+        name = 'recomp-' + core + '-core'
+        copy_file(engine / 'external' / name / 'LICENSE', notices / name / 'LICENSE')
+    if descriptor['cover']:
+        for field, dest in [('path', 'boxart.jpg'), ('notice_path', 'BOXART-NOTICE.md')]:
+            src = title.parent / descriptor['cover'][field]
+            field_hash = 'sha256' if field == 'path' else 'notice_sha256'
+            if hashlib.sha256(src.read_bytes()).hexdigest() != descriptor['cover'][field_hash]:
+                raise ValueError('Cover provenance differs from the title descriptor')
+            copy_file(src, output / 'launcher-assets/img' / dest)
     text = catalog_text(descriptor['target'], state, descriptor=descriptor)
     (output / 'launcher.catalog').write_text(text, encoding='utf-8', newline='\n')
     copy_assets(build / 'assets', output / 'assets')
@@ -72,7 +90,7 @@ def build_switch(engine, runtime, upstream, work, args, metadata, descriptor, ke
 
     jobs = str(args.jobs)
     ff = path(work / 'ff')
-    ffbuild = work / 'ffbuild'
+    ffbuild = work / 'ffbuild-pic'
     ffbuild.mkdir(exist_ok=True)
     options = [*FFMPEG_OPTIONS, '--prefix=' + ff,
                '--extra-cflags=-O2 -DNDEBUG -march=armv8-a+crc+crypto -mtune=cortex-a57 '
@@ -121,5 +139,5 @@ def build_switch(engine, runtime, upstream, work, args, metadata, descriptor, ke
         *(f'-D{k}={v}' for k, v in settings.items()))
     run('cmake', '--build', 'build', '--target', 'PPSSPPHeadless_nro', '--parallel', jobs)
     args.output.mkdir(parents=True, exist_ok=True)
-    stage_launcher(descriptor, ui, work / 'build', args.output)
+    stage_launcher(engine, runtime, descriptor, ui, work / 'build', args.output, args.title)
     shutil.copy2(work / 'build/PPSSPPHeadless.nro', args.output / (descriptor['target'] + '.nro'))

@@ -23,14 +23,20 @@ static void store_text(const std::string &name, const std::string &data) {
     if (!out) throw std::runtime_error("Cannot save " + name);
 }
 
+static std::string verified;
+static std::filesystem::file_time_type verifiedStamp;
+
 static int verify_iso(const char *image, RecompLauncherCDiscVerify *out) {
     if (!out || !image) return 0;
     *out = {};
     out->verdict = 3;
     try {
         const auto path = std::filesystem::u8path(image);
+        const auto stamp = std::filesystem::last_write_time(path);
         if (std::filesystem::file_size(path) == active->image_bytes &&
-                psp_file_sha256(path) == active->identity) {
+                ((verified == image && verifiedStamp == stamp) || psp_file_sha256(path) == active->identity)) {
+            verified = image;
+            verifiedStamp = stamp;
             out->iso_ok = 1;
             out->verdict = 1;
             put(out->serial, active->serial);
@@ -92,6 +98,12 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     fs::create_directories(base + "/memstick");
     fs::create_directories(base + "/nand");
     const auto mods = base + "/mods.json";
+    std::ifstream sound(base + "/settings.ini");
+    for (std::string line; std::getline(sound, line);) {
+        if (line == "Enable = False") c.settings.enable_audio = 0;
+        if (line.rfind("GameVolume = ", 0) == 0)
+            c.settings.volume = std::clamp(std::atoi(line.c_str() + 13), 0, 100);
+    }
     if (fs::exists(mods)) {
         if (!Load(mods, false)) throw std::runtime_error("Cannot read saved mod settings");
         set_mods(c, true);
@@ -111,6 +123,7 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     RecompLauncherCGameInfo game{};
     launcher_profile_apply("psp", &game);
     game.name = c.title.c_str();
+    if (fs::exists("launcher-assets/img/boxart.jpg")) game.boxart_path = "launcher-assets/img/boxart.jpg";
     game.num_players = 1;
     game.hide_rebind = 1;
     game.host_persists_paths = 1;
@@ -128,6 +141,9 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     std::string image = chosen[0] ? chosen : c.image;
     if (image.rfind("sdmc:", 0) == 0) image.erase(0, 5);
     if (image.empty() || image.front() != '/') throw std::runtime_error("Select an ISO on the SD card");
+    RecompLauncherCDiscVerify check{};
+    if (!verify_iso(image.c_str(), &check) || !check.iso_ok)
+        throw std::runtime_error("The selected ISO does not match this build");
     set_mods(c, false);
     const auto json = GetConfigJSON();
     Selection checked;
