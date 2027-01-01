@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
 from recomp_archive import write_zip, write_entries
+from recomp_build import build_command, configure_command, job_count
 from recomp_toolchain import cmake_compiler_args, fetch_pinned
 from recomp_windows import stage_sdk_imports
 
@@ -55,7 +56,7 @@ def stage_imports(binaries,toolchain):
             if source.is_dir():shutil.copytree(source,root/'third_party/mingw'/name,dirs_exist_ok=True,copy_function=copy_file)
 
 
-def build_chd_reader(engine, cache, toolchain, profile, libchdr):
+def build_chd_reader(engine, cache, toolchain, profile, libchdr, *, jobs=None):
     """pspllr-chd, which reads a CHD for pspllr_image.py: at a build's start and beside the packaged menu."""
     from native_build import run,tool,profile_settings,compiler_cache,compiler_args
     from native_source import copy_changed
@@ -67,17 +68,17 @@ def build_chd_reader(engine, cache, toolchain, profile, libchdr):
     flags=optimization+' -ffile-prefix-map='+Path(libchdr).as_posix()+'=/pspllr-source/ext/libchdr -ffile-prefix-map='+source.as_posix()+'=/pspllr-chd'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(cache/'chd'))
     cmake=tool('cmake',toolchain)
-    run([cmake,'-S',source,'-B',build,'-G','Ninja','-DPSPLLR_LIBCHDR='+Path(libchdr).as_posix(),'-DCMAKE_BUILD_TYPE='+configuration,
-         *compiler_args(toolchain),
+    run(configure_command(cmake,source,build,['-DPSPLLR_LIBCHDR='+Path(libchdr).as_posix(),'-DCMAKE_BUILD_TYPE='+configuration,
+         *compiler_args(toolchain,build),
          '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),'-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          # It is packaged as tools/pspref/pspllr-chd and finds the packaged libraries from there.
-         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/../../lib']),'-DBUILD_TESTING=OFF'],env=env)
-    run([cmake,'--build',build,'--target','pspllr-chd','-j','2'],env=env)
+         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/../../lib']),'-DBUILD_TESTING=OFF'],env=env),env=env)
+    run(build_command(cmake,build,'pspllr-chd',jobs=job_count(jobs,default=2)),env=env)
     return build/('pspllr-chd'+suffix)
 
 
-def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc='', libraries=None):
+def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc='', libraries=None,jobs=None):
     from native_build import run,tool,profile_settings,compiler_cache,compiler_args
     from upstream_source import AS_COMMITTED
     import pspllr_launcher as bridge
@@ -135,17 +136,17 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc='', lib
     flags+=' -ffile-prefix-map='+engine.as_posix()+'=/pspllr-engine'
     flags+=' -ffile-prefix-map='+toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(ui_root))
-    run([cmake,'-S',host,'-B',build,'-G','Ninja',
+    run(configure_command(cmake,host,build,[
          '-DPSPLLR_ICON_RC:FILEPATH='+icon_rc,
          '-DPSPLLR_ENGINE_ROOT='+str(engine),
          '-DPSPLLR_UI_SOURCE='+str(prepared),'-DCMAKE_BUILD_TYPE='+configuration,
          '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
-         *compiler_args(toolchain), *cmake_compiler_args(launcher=tool('ccache',toolchain)),
+         *compiler_args(toolchain,build), *cmake_compiler_args(launcher=tool('ccache',toolchain)),
          '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
-         '-DCMAKE_PREFIX_PATH='+';'.join(map(str,filter(None,(libraries,toolchain)))),'-DBUILD_TESTING=OFF'],env=env)
-    run([cmake,'--build',build,'--target','pspllr_launcher','-j','2'],env=env)
+         '-DCMAKE_PREFIX_PATH='+';'.join(map(str,filter(None,(libraries,toolchain)))),'-DBUILD_TESTING=OFF'],env=env),env=env)
+    run(build_command(cmake,build,'pspllr_launcher',jobs=job_count(jobs,default=2)),env=env)
     copy_file(prepared/'pspllr-ui.json',build/'third_party/recomp-ui/pspllr-ui.json')
     stamp.write_text(key+'\n')
     return build
@@ -161,11 +162,11 @@ def copy_assets(source, target):
     for stale in Path(target).glob(ATLASES):stale.unlink()
 
 
-def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None,libraries=None):
+def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None,libraries=None,jobs=None):
     from native_build import extract
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
-    build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc,libraries=libraries)
+    build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc,libraries=libraries,jobs=jobs)
     output.mkdir(parents=True,exist_ok=True)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. -]{0,79}',executable):
         raise ValueError('Invalid declared executable name')

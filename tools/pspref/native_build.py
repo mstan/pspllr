@@ -27,6 +27,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 sys.path.insert(0, str(ENGINE / 'external/recomp-platform-core'))
+from recomp_build import build_command, configure_command, job_count
 from recomp_toolchain import cmake_compiler_args, cmake_compilers, executable
 
 PHASE_TIMINGS = []
@@ -230,9 +231,9 @@ def main():
     p.add_argument('--profile',choices=tuple(PROFILES),default='quick',help='Shared build quality; releases require release')
     p.add_argument('--package',type=Path,help='Release .zip (Windows), or .AppImage or self-extracting .run (Linux); refuses a quick build')
     p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
-    p.add_argument('--jobs',type=int,default=2)
+    p.add_argument('--jobs',type=int)
     args=p.parse_args()
-    if args.jobs<1:raise ValueError('jobs must be positive')
+    args.jobs=job_count(args.jobs,default=2)
     if args.package:
         from native_package import package_format
         package_format(args.package)
@@ -298,11 +299,11 @@ def build(args,cache):
         flags=optimization+' -ffile-prefix-map='+ENGINE.as_posix()+'=/pspllr-engine'
         flags+=' -ffile-prefix-map='+cache.as_posix()+'=/pspllr-cache'
         flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
-        run([cmake,'-S',ENGINE,'-B',build,'-G','Ninja',
+        run(configure_command(cmake,ENGINE,build,[
              '-DPSPLLR_BUILD=lle','-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF','-DBUILD_TESTING=OFF',
              '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
-             '-DPSPRECOMP_BUILD_RUNTIME=ON', *compiler_args(args.toolchain)])
-        run([cmake,'--build',build,'--target','psp-runtime','-j',args.jobs])
+             '-DPSPRECOMP_BUILD_RUNTIME=ON', *compiler_args(args.toolchain,build)]))
+        run(build_command(cmake,build,'psp-runtime',jobs=args.jobs))
         output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
         suffix='.exe' if os.name=='nt' else ''
         shutil.copy2(build/('runtime/psp-runtime'+suffix),output/('psp-runtime-lle'+suffix))
@@ -333,7 +334,7 @@ def build(args,cache):
         if args.nand:raise ValueError('A game needs only its disc image; --nand belongs to the system menu')
         if not args.image:raise ValueError('Supply the original ISO with --image (PowerShell: -Image)')
         from pspllr_image import plain_image
-        chd_reader=phase('CHD reader',build_chd_reader,ENGINE,cache,args.toolchain,args.profile,phase('donor source',donor_source)/'ext/libchdr')
+        chd_reader=phase('CHD reader',build_chd_reader,ENGINE,cache,args.toolchain,args.profile,phase('donor source',donor_source)/'ext/libchdr',jobs=args.jobs)
         os.environ['PSPLLR_CHD_READER']=str(chd_reader)
         args.image=phase('plain disc image',plain_image,args.image,cache/'image',descriptor)
         phase('input admission',admit_image,args.image,descriptor)
@@ -401,12 +402,12 @@ def build(args,cache):
     flags+=' -ffile-prefix-map='+args.toolchain.as_posix()+'=/mingw'
     env=dict(os.environ,PATH=str(args.toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(work))
     icon_rc=windows_icon_resource(cache,icon)
-    phase('native configure',run,[cmake,'-S',runtime,'-B',build,'-G','Ninja',
+    phase('native configure',run,configure_command(cmake,runtime,build,[
         '-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
         '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
-        *compiler_args(args.toolchain),
+        *compiler_args(args.toolchain,build),
         *cmake_compiler_args(launcher=tool('ccache',args.toolchain)),
         # Two donor libraries would put a second ccache in front of this one.
         '-DUSE_CCACHE=OFF','-DCCACHE_FOUND=OFF',
@@ -425,8 +426,8 @@ def build(args,cache):
         '-DTARGET='+descriptor['target'],'-DSSAA='+('true' if supersampling_supported else 'false'),
         '-DWIDESCREEN='+('true' if descriptor['widescreen_feature'] else 'false'),
         '-DTITLE_TOGGLES:STRING='+toggle_entries,
-        '-DDIAGNOSTICS='+('true' if descriptor['diagnostic_recording'] else 'false')],env=env)
-    phase('native compilation',run,[cmake,'--build',build,'--target','PPSSPPHeadless','-j',args.jobs],env=env)
+        '-DDIAGNOSTICS='+('true' if descriptor['diagnostic_recording'] else 'false')],env=env),env=env)
+    phase('native compilation',run,build_command(cmake,build,'PPSSPPHeadless',jobs=args.jobs),env=env)
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
     record=dict(schema='pspllr.native-build.v2',target=descriptor['target'],preset=args.build,
         profile=args.profile,purpose=purpose,configuration=configuration,toolchain='mingw' if os.name=='nt' else 'gcc',compiler_identity=compiler_identity,upstream_revision=RUNTIME_REVISION,engine_commit=engine_commit,
@@ -436,7 +437,7 @@ def build(args,cache):
     (output/'build.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     from native_package import stage, corresponding_source
     launcher=phase('launcher and staging',stage,ENGINE,build,output,cache,args.toolchain,descriptor,args.title,
-                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc,chd_reader=chd_reader,libraries=libraries)
+                   metadata.get('build',{}).get('executable','PSPMenu'),runtime_source=runtime,plan_directory=plan_directory,language_directory=language_directory,profile=args.profile,icon_rc=icon_rc,chd_reader=chd_reader,libraries=libraries,jobs=args.jobs)
     import pspllr_launcher as bridge
     record['ui_commit']=bridge.REVISION
     record['configured_profiles']={}

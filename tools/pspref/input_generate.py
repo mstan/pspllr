@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 
 def build_loader(engine, upstream, cache, toolchain, jobs):
     from native_build import compiler_args, run, tool
+    from recomp_build import build_command, configure_command
     from native_source import copy_changed
     source = cache / 'input-loader-source'
     for relative in ('tools/pspref/input_loader/CMakeLists.txt','tools/pspref/input_loader/input_loader.cpp',
@@ -27,12 +28,13 @@ def build_loader(engine, upstream, cache, toolchain, jobs):
     flags += ' -ffile-prefix-map=' + cache.as_posix() + '=/pspllr-cache'
     flags += ' -ffile-prefix-map=' + toolchain.as_posix() + '=/mingw'
     env = dict(os.environ, PATH=str(toolchain / 'bin') + os.pathsep + os.environ['PATH'])
-    run([tool('cmake', toolchain), '-S', source / 'tools/pspref/input_loader', '-B', build, '-G', 'Ninja',
+    cmake = tool('cmake', toolchain)
+    run(configure_command(cmake, source / 'tools/pspref/input_loader', build, [
          '-DPSPLLR_UPSTREAM=' + str(upstream), '-DCMAKE_BUILD_TYPE=Debug',
          *compiler_args(toolchain, build),
          '-DCMAKE_C_FLAGS_DEBUG=' + flags, '-DCMAKE_CXX_FLAGS_DEBUG=' + flags,
-         '-DCMAKE_PREFIX_PATH=' + str(toolchain)], env=env)
-    run([tool('cmake', toolchain), '--build', build, '-j', jobs], env=env)
+         '-DCMAKE_PREFIX_PATH=' + str(toolchain)], env=env), env=env)
+    run(build_command(cmake, build, jobs=jobs), env=env)
     return build / ('pspllr-input-loader'+('.exe' if os.name=='nt' else '')), env
 
 
