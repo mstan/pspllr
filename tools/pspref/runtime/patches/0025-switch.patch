@@ -1,0 +1,104 @@
+--- a/Common/CommonTypes.h
++++ b/Common/CommonTypes.h
+@@ -46,7 +46,10 @@
+ #define Framebuffer _Framebuffer
+ #define Waitable _Waitable
+ #define ThreadContext _ThreadContext
++#define BreakReason NxBreakReason
+ #include <switch.h>
++#undef BreakReason
++#undef BIT
+ // Cleanup
+ #undef Event
+ #undef Framebuffer
+--- a/Common/MemArenaHorizon.cpp
++++ b/Common/MemArenaHorizon.cpp
+@@ -21,6 +21,15 @@
+ 
+ #include "Common/MemArena.h"
+ 
++static VirtmemReservation *views, *code;
++static uintptr_t reserveRange(VirtmemReservation **reservation) {
++	virtmemLock();
++	void *addr = virtmemFindAslr(0x10000000, 0);
++	if (addr) *reservation = virtmemAddReservation(addr, 0x10000000);
++	virtmemUnlock();
++	return *reservation ? (uintptr_t)addr : 0;
++}
++
+ static uintptr_t memoryBase = 0;
+ static uintptr_t memoryCodeBase = 0;
+ static uintptr_t memorySrcBase = 0;
+@@ -41,6 +50,12 @@
+ 	if (R_FAILED(svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
+ 		printf("Failed to release view space...\n");
+ 
++	virtmemLock();
++	if (views) virtmemRemoveReservation(views);
++	if (code) virtmemRemoveReservation(code);
++	virtmemUnlock();
++	views = code = nullptr;
++	memoryBase = memoryCodeBase = 0;
+ 	free((void *)memorySrcBase);
+ 	memorySrcBase = 0;
+ }
+@@ -69,11 +84,12 @@
+ 	memorySrcBase = (uintptr_t)memalign(0x1000, 0x10000000);
+ 
+ 	if (!memoryBase)
+-		memoryBase = (uintptr_t)virtmemReserve(0x10000000);
++		memoryBase = reserveRange(&views);
+ 
+ 	if (!memoryCodeBase)
+-		memoryCodeBase = (uintptr_t)virtmemReserve(0x10000000);
++		memoryCodeBase = reserveRange(&code);
+ 
++	if (!memorySrcBase || !memoryBase || !memoryCodeBase) return nullptr;
+ 	if (R_FAILED(svcMapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
+ 		printf("Failed to map memory...\n");
+ 	if (R_FAILED(svcSetProcessMemoryPermission(envGetOwnProcessHandle(), memoryCodeBase, 0x10000000, Perm_Rx)))
+--- a/Common/Net/SocketCompat.h
++++ b/Common/Net/SocketCompat.h
+@@ -16,7 +16,9 @@
+ #include <sys/ioctl.h>
+ #include <sys/socket.h>
+ #include <sys/select.h>
++#if !PPSSPP_PLATFORM(SWITCH)
+ #include <sys/mman.h>
++#endif
+ #include <net/if.h>
+ #include <netinet/in.h>
+ #include <netinet/tcp.h>
+--- a/Common/StringUtils.cpp
++++ b/Common/StringUtils.cpp
+@@ -325,7 +325,17 @@
+ std::string StringFromFormat(const char* format, ...) {
+ 	va_list args;
+ 	std::string temp;
+-#ifdef _WIN32
++#ifdef __SWITCH__
++	va_start(args, format);
++	const int required = vsnprintf(nullptr, 0, format, args);
++	va_end(args);
++	if (required > 0) {
++		temp.resize(required);
++		va_start(args, format);
++		vsnprintf(temp.data(), temp.size() + 1, format, args);
++		va_end(args);
++	}
++#elif defined(_WIN32)
+ 	int required = 0;
+ 
+ 	va_start(args, format);
+--- a/Common/Thread/ThreadUtil.cpp
++++ b/Common/Thread/ThreadUtil.cpp
+@@ -57,7 +57,9 @@
+ #include <pthread.h>
+ #include <sys/types.h>
+ #include <unistd.h>
++#if !defined(__SWITCH__)
+ #include <sys/syscall.h>
++#endif
+ #endif
+ 
+ #if defined(__DragonFly__) || defined(__FreeBSD__) || defined(__OpenBSD__)

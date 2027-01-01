@@ -197,7 +197,8 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch',
     '0017-audio-level-record.patch', '0018-synthesizer-in-guest-time.patch',
     '0019-nan-results.patch', '0020-second-stick.patch', '0021-plain-image.patch',
-    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch')
+    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch',
+    '0025-switch.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
