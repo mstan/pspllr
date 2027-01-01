@@ -316,16 +316,140 @@
  	// GetExeDirectory() knows nothing on iOS, but argv[0] is the executable inside the .app,
  	// next to the bundled assets.
  	Path exePath = Path(std::string(argv[0])).NavigateUp();
-@@ -2203,7 +2213,7 @@
+@@ -2110,11 +2120,17 @@
+ #endif
+ }
+ static bool Disjoint(const ResolvedPath &a, const ResolvedPath &b) {
++#ifdef __SWITCH__
++    // libnx SD reports device/inode 0:0 even for different files. FAT has
++    // no hard links. Compare the resolved paths, including case aliases.
++    return strcasecmp(a.name.c_str(), b.name.c_str()) != 0;
++#else
+     if (SameName(a.name, b.name)) return false;
+     if (!a.exists || !b.exists) return true;
+     std::error_code error;
+     const bool same = std::filesystem::equivalent(a.name, b.name, error);
+     return !error && !same;
++#endif
+ }
+ static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
+     std::vector<ResolvedPath> inputs;
+@@ -2203,7 +2219,12 @@
      out.close();
      return !out.fail();
  }
 -static int Main(int argc, const char *argv[]) {
++const char *startupFailure = nullptr;
++static int RejectSession(const char *step) {
++    startupFailure = step;
++    return 2;
++}
 +int Main(int argc, const char *argv[]) {
      if (argc == 2 && !std::strcmp(argv[1], "--describe")) {
          std::printf("{\"owner\":\"PSPLLR\",\"entry\":\"pspllr-session-v1\","
              "\"domain\":\"adopted-single-domain-v1\",\"cpuPolicy\":\"%s\","
-@@ -2307,8 +2317,17 @@
+@@ -2216,30 +2237,30 @@
+ #endif
+     if (argc != 3 || std::strcmp(argv[1], "--session")) {
+         std::fprintf(stderr, "PSPLLR: use --session <session.json> or --describe\n");
+-        return 2;
++        return RejectSession("arguments");
+     }
+     if (!PspllrWindow::Supported()) {
+-        std::fprintf(stderr, "PSPLLR: this window host requires Windows\n"); return 2;
++        std::fprintf(stderr, "PSPLLR: this window host requires Windows\n"); return RejectSession("window");
+     }
+     std::ifstream file(std::filesystem::u8path(argv[2]), std::ios::binary | std::ios::ate);
+-    if (!file || file.tellg() <= 0 || file.tellg() > 65536) return 2;
++    if (!file || file.tellg() <= 0 || file.tellg() > 65536) return RejectSession("session-open");
+     std::string input((size_t)file.tellg(), '\0');
+     file.seekg(0);
+-    if (!file.read(&input[0], input.size())) return 2;
++    if (!file.read(&input[0], input.size())) return RejectSession("session-read");
+     Session s;
+     if (!Parse(input, s)) {
+         std::fprintf(stderr, "PSPLLR: invalid session or unavailable CPU/service selection; the fixed selected service group cannot change\n");
+-        return 2;
++        return RejectSession("session-parse");
+     }
+     std::error_code imageError;
+     const auto image = std::filesystem::u8path(s.image);
+     if (!image.is_absolute() || !std::filesystem::is_regular_file(image, imageError) || imageError) {
+         std::fprintf(stderr, "PSPLLR: session image must be one absolute regular file\n");
+-        return 2;
++        return RejectSession("image-path");
+     }
+     if (PspllrImage::Compressed(image)) {
+         std::fprintf(stderr, "PSPLLR: the session image is compressed; make the plain ISO with tools/pspref/pspllr_image.py and name that\n");
+-        return 2;
++        return RejectSession("image-format");
+     }
+     // Internal VSH boot loads this exact firmware image from NAND. Reject an
+     // unrelated claimed input before any report write or lifecycle entry.
+@@ -2247,42 +2268,42 @@
+         const auto vsh = std::filesystem::u8path(s.nand) / "flash0/vsh/module/vshmain.prx";
+         if (!std::filesystem::equivalent(image, vsh, imageError) || imageError) {
+             std::fprintf(stderr, "PSPLLR: VSH image must identify the selected NAND vshmain.prx\n");
+-            return 2;
++            return RejectSession("firmware");
+         }
+     }
+     if (!AtracAssets(s)) {
+         std::fprintf(stderr, "PSPLLR: original ATRAC selection requires the pinned owned library in the selected absolute NAND root\n");
+-        return 2;
++        return RejectSession("atrac");
+     }
+     if (!OutputsPreserveInputs(s, argv[2])) {
+         std::fprintf(stderr, "PSPLLR: output aliases an input/another output, or its identity cannot be resolved\n");
+-        return 2;
++        return RejectSession("output-paths");
+     }
+     if (!PspllrMods::Load(s.modConfig, s.bootTarget == "vsh")) {
+         std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\n");
+-        return 2;
++        return RejectSession("mod-settings");
+     }
+ #if PSPLLR_REVIEW
+     if (!PspllrReview::SelectController()) {
+         std::fprintf(stderr, "PSPLLR: RECOMP_REVIEW_CONTROLLER names no controller of --review-controllers\n");
+-        return 2;
++        return RejectSession("controller");
+     }
+ #endif
+     std::string titleAdmissionReason;
+ #if PSPLLR_HAS_TITLE_HOOKS
+     if (!PspllrTitleHooks::AdmitImage(s.image, titleAdmissionReason)) {
+         std::fprintf(stderr, "PSPLLR: %s\n", titleAdmissionReason.c_str());
+-        return 2;
++        return RejectSession("title-image");
+     }
+ #endif
+     if (!PspllrModPlan::Configure(s.modPlan,s.image,titleAdmissionReason) ||
+         (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
+-        std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
++        std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return RejectSession("mod-plan");
+     }
+ #if defined(_WIN32)
+-    if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
++    if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return RejectSession("environment");
+ #else
+-    if (setenv("PSPLLR_CPU_REPORT", s.cpuReport.c_str(), 1)) return 2;
++    if (setenv("PSPLLR_CPU_REPORT", s.cpuReport.c_str(), 1)) return RejectSession("environment");
+ #endif
+     std::vector<std::string> args = {"PSPLLR", s.bootTarget == "vsh" ? "--vsh" : s.image,
+         "--frame-stats", "--cpu=interpreter", "--graphics=" + s.graphics,
+@@ -2296,8 +2317,8 @@
+     if (!s.dumpAudio.empty()) args.push_back("--dump-audio=" + s.dumpAudio);
+     std::vector<const char *> pointers;
+     for (const auto &arg : args) pointers.push_back(arg.c_str());
+-    if(!PspllrPlaytest::Configure(input,argv[0],s.image,s.config,s.memstick,s.nand,s.diagnosticMode,s.diagnosticRecord,s.diagnosticReplay,s.diagnosticResult,s.diagnosticCandidate,s.cpuReport,s.entryReport,argv[2]))return 2;
+-    if (!PspllrWriteCpuReport("startup") || !Report(s, "started", 0)) return 2;
++    if(!PspllrPlaytest::Configure(input,argv[0],s.image,s.config,s.memstick,s.nand,s.diagnosticMode,s.diagnosticRecord,s.diagnosticReplay,s.diagnosticResult,s.diagnosticCandidate,s.cpuReport,s.entryReport,argv[2]))return RejectSession("diagnostics");
++    if (!PspllrWriteCpuReport("startup") || !Report(s, "started", 0)) return RejectSession("startup-reports");
+     PspllrRenderers::Choose(s.graphics, s.entryReport);
+     // One adopted lifecycle initializes the existing CPU/memory/kernel/UID/
+     // scheduler/render/audio domain, executes it and tears it down exactly once.
+@@ -2307,8 +2328,17 @@
      return result;
  }
  }  // namespace PspllrEntry

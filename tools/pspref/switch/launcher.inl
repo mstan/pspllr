@@ -6,7 +6,7 @@
 #include <glad/glad.h>
 #include <unistd.h>
 
-namespace PspllrEntry { int Main(int, const char **); }
+namespace PspllrEntry { int Main(int, const char **); extern const char *startupFailure; }
 
 extern "C" SDL_GLContext __real_SDL_GL_CreateContext(SDL_Window *);
 extern "C" SDL_GLContext __wrap_SDL_GL_CreateContext(SDL_Window *window) {
@@ -95,7 +95,8 @@ static int describe_iso(void *, const char *image, RecompLauncherCRomIdentity *o
         return 0;
     }
     put(out->headline, "PSP disc image");
-    if (probe.verdict == 2) put(out->detail, "Play verifies this image once and remembers it.");
+    // The launcher uses a nonempty detail to allow Mods before the first check.
+    if (probe.verdict == 2) put(out->detail, std::to_string(active->image_bytes / 1024 / 1024) + " MiB ISO");
     return 1;
 }
 
@@ -111,6 +112,7 @@ static int verify_iso(const char *image, RecompLauncherCDiscVerify *out,
         const auto key = image_key(record);
         const bool hit = !key.empty() && key == cachedKey;
         if (!hit) {
+            if (report && !report(context, 0.f, "Verifying disc. This may take a few minutes.")) return 1;
             if (psp_file_sha256(std::filesystem::u8path(record.path), report, context) != active->identity)
                 return 1;
             std::string size, modified;
@@ -276,7 +278,10 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) try {
     const char *args[] = {exe, "--session", session.c_str()};
     store_text("startup.txt", "Starting PSP session");
     const int code = PspllrEntry::Main(3, args);
-    store_text("startup.txt", "PSP session returned " + std::to_string(code));
+    if (PspllrEntry::startupFailure)
+        store_text("startup.txt", std::string("Session refused at ") + PspllrEntry::startupFailure);
+    else
+        store_text("startup.txt", "PSP session returned " + std::to_string(code));
     return code;
 } catch (const std::exception &error) {
     std::ofstream("startup.txt", std::ios::trunc) << error.what();

@@ -59,7 +59,7 @@ static std::string psp_file_sha256(const std::filesystem::path &path,
         const auto bytes = static_cast<std::size_t>(file.gcount());
         rmod_sha256_update(&state, block.data(), bytes);
         count += bytes;
-        if (report && !report(context, length ? float(count) / length : 1.0f, "Checking PSP disc image"))
+        if (report && !report(context, length ? float(count) / length : 1.0f, "Verifying disc. This may take a few minutes."))
             throw std::runtime_error("Image check cancelled");
     }
     if (file.bad() || count != length ||
