@@ -48,6 +48,9 @@ add_custom_command(TARGET pspllr_launcher POST_BUILD
 if(MINGW)
   target_link_options(pspllr_launcher PRIVATE -static-libgcc -static-libstdc++)
 endif()
+if(WIN32)
+  include("${PSPLLR_ENGINE_ROOT}/external/recomp-platform-core/windows/Runtime.cmake")
+endif()
 if(WIN32 AND MINGW)
   # The supported MinGW build still imports winpthread despite the static
   # GCC/C++ flags. Stage the selected toolchain's DLL, not a PATH lookup at run.
@@ -57,8 +60,7 @@ if(WIN32 AND MINGW)
     PATHS "${PSPLLR_MINGW_BIN}" NO_DEFAULT_PATH REQUIRED)
   find_path(PSPLLR_MINGW_LICENSE_ROOT NAMES libwinpthread/COPYING
     PATHS "${PSPLLR_MINGW_PREFIX}/share/licenses" NO_DEFAULT_PATH REQUIRED)
-  add_custom_command(TARGET pspllr_launcher POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-    "${PSPLLR_WINPTHREAD_DLL}" "$<TARGET_FILE_DIR:pspllr_launcher>")
+  recomp_copy_runtime_files(pspllr_launcher "${PSPLLR_WINPTHREAD_DLL}")
   foreach(NOTICE libwinpthread/COPYING winpthreads/COPYING
       gcc-libs/COPYING.RUNTIME gcc-libs/COPYING3 gcc-libs/COPYING.LIB gcc-libs/README)
     if(NOT EXISTS "${PSPLLR_MINGW_LICENSE_ROOT}/${NOTICE}")
@@ -75,8 +77,7 @@ recomp_target_launcher_ui(pspllr_launcher CONSOLE psp)
 if(WIN32)
   get_target_property(SDL_KIND SDL2::SDL2 TYPE)
   if(SDL_KIND STREQUAL "SHARED_LIBRARY")
-    add_custom_command(TARGET pspllr_launcher POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-      "$<TARGET_FILE:SDL2::SDL2>" "$<TARGET_FILE_DIR:pspllr_launcher>")
+    recomp_copy_runtime_files(pspllr_launcher "$<TARGET_FILE:SDL2::SDL2>")
   endif()
 endif()
 set(UI_NOTICES LICENSE src/third_party/imgui/LICENSE.txt src/third_party/stb_image.h

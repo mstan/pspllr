@@ -13,7 +13,10 @@ import re
 import shutil
 import subprocess
 import tarfile
-import urllib.request
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
+from recomp_toolchain import fetch_pinned
 
 SDL = 'https://github.com/libsdl-org/'
 SOURCES = (
@@ -40,16 +43,7 @@ TTF_LIBRARIES = re.compile(r'lib(?:SDL3|freetype|harfbuzz)\.so\..*')
 def fetch(folder, url, digest, name=None):
     """One pinned download, kept by content."""
     path = Path(folder) / digest[:16] / (name or url.rsplit('/', 1)[1])
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_name(path.name + '.part')
-        urllib.request.urlretrieve(url, partial)
-        partial.replace(path)
-    actual = hashlib.sha256(path.read_bytes()).hexdigest()
-    if actual != digest:
-        path.unlink()
-        raise ValueError(f'Pinned download differs: {url} is {actual}')
-    return path
+    return fetch_pinned(url, digest, path)
 
 
 def needed(binary):
