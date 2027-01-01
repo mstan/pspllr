@@ -15,6 +15,7 @@ from recomp_archive import stage_payload, write_entries
 from recomp_build import build_command, configure_command, job_count
 from recomp_toolchain import cmake_compiler_args, extract_pinned, fetch_pinned
 from recomp_windows import stage_sdk_imports
+from recomp_project import read_manifest
 
 PYTHON_VERSION='3.12.5'
 PYTHON_SHA256='54d4a758fbc87bd425a32b2f390077e6e8c2c0155d9907739240322ee84e44ab'
@@ -239,8 +240,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
 
 def player_readme(title,output):
     """What a title tells its players, beside the executable: [release] player_readme in game.toml."""
-    import tomllib
-    title=Path(title);name=tomllib.loads(title.read_text(encoding='utf-8')).get('release',{}).get('player_readme')
+    title=Path(title);name=read_manifest(title, format='toml').get('release',{}).get('player_readme')
     if name is None:return None
     source=(title.parent/name).resolve() if type(name) is str else None
     if not source or not source.is_relative_to(title.parent.resolve()) or source.suffix!='.txt' or not source.is_file():
@@ -267,14 +267,13 @@ def _default_commit(repository):
 
 def verify_release_sources(engine,title,cache,*,verify_ui=False):
     """No release may depend on a dirty tree, side branch or mismatched pin."""
-    import tomllib
     engine=Path(engine)
     commit=_default_commit(engine)
     identities={'engine_commit':commit,'title_commit':None}
     if title:
         title=Path(title);root=title.parent
         identities['title_commit']=_default_commit(root)
-        manifest=tomllib.loads(title.read_text(encoding='utf-8'))
+        manifest=read_manifest(title, format='toml')
         pins=re.findall(r'(?m)^\s*sha\s*=\s*"?([0-9a-f]{40})"?\s*$',
             (root/manifest['engine']['pin_file']).read_text(encoding='utf-8'))
         if len(pins)!=1:raise ValueError('Release title needs one declared engine SHA')
@@ -343,8 +342,7 @@ def package(archive,output,runtime_build,engine,title,cache):
         data = stage_payload(output, files=(name.relative_to(output) for name in files), **provenance)
         write_entries(archive, data, prefix=output.name, level=6)
     else:
-        import tomllib
-        declared=tomllib.loads(Path(title).read_text(encoding='utf-8'))['build'] if title else {'executable':'PSPMenu'}
+        declared=read_manifest(title, format='toml')['build'] if title else {'executable':'PSPMenu'}
         executable=declared['executable']
         if kind=='AppImage':
             from linux_appimage import write

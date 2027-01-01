@@ -95,11 +95,10 @@ def validate(value):
 
 def load(title):
     """The wide scene of a game.toml, or None; it needs the player's switch, widescreen_feature."""
-    import tomllib
     from pathlib import Path
-    from pspllr_title import source_file
+    from pspllr_title import read_game, source_file
     path = Path(title)
-    launcher = tomllib.loads(path.read_text(encoding='utf-8'))['launcher']
+    launcher = read_game(path)['launcher']
     if 'wide_scene' not in launcher:
         return None
     if not launcher.get('widescreen_feature'):

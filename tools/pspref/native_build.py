@@ -20,7 +20,6 @@ import shutil
 import subprocess
 import sys
 if sys.version_info < (3, 11): sys.exit('PSPLLR needs Python 3.11 or newer; ' + sys.executable + ' is ' + sys.version.split()[0])
-import tomllib
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -302,7 +301,7 @@ def build(args,cache):
         from native_package import stage_imports
         stage_imports([output/('psp-runtime-lle'+suffix)],args.toolchain)
         return
-    from pspllr_title import load, admit_image, source_file
+    from pspllr_title import load, admit_image, read_game, source_file
     from upstream_source import RUNTIME_REVISION
     from native_source import materialize
     from guest_generate import generate
@@ -318,7 +317,7 @@ def build(args,cache):
     toggle_entries=','.join('{' + json.dumps(k) + ',' + json.dumps(v) + '}' for k,v in toggles.items())
     supersampling_supported=any(feature['id']=='psp.rendering.supersampling'
         for feature in catalog(descriptor['target'],descriptor)['features'])
-    metadata=tomllib.loads(args.title.read_text(encoding='utf-8')) if args.title else {}
+    metadata=read_game(args.title) if args.title else {}
     icon=None
     if args.title:
         if os.name=='nt' and 'windows_icon' in metadata['build']:

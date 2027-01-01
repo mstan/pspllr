@@ -61,8 +61,8 @@ def generate(engine, upstream, cache, toolchain, jobs, coverage, *, title=None, 
         from pspllr_memory import apply as code_guard
         from pspllr_diagnostics import apply_instruction_calls
         from game_overlay import title_module
-        import tomllib
-        metadata = tomllib.loads(Path(title).read_text(encoding='utf-8'))
+        from pspllr_title import read_game
+        metadata = read_game(Path(title))
         hooks = metadata['launcher'].get('hook_producer')
         files = code_guard({xmb_aot.HEADER: generated}, upstream)
         files['Core/MIPS/NativeXmbProfile.h'] = (

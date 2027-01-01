@@ -7,6 +7,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import sys
 import tomllib
 
 SCHEMA = 'pspllr.title.v1'
@@ -106,6 +107,18 @@ def source_file(root,relative,maximum):
         if stat.S_ISLNK(info.st_mode) or getattr(info,'st_file_attributes',0)&0x400:raise ValueError('Linked title source')
     if not path.is_file() or path.stat().st_size>maximum:raise ValueError('Invalid title source size')
     return path.read_bytes()
+
+def read_game(path):
+    # Build tools read the game declaration here. A shipped launcher only
+    # has its validated title.json and must work without developer submodules.
+    platform = Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'
+    if not (platform / 'recomp_project.py').is_file():
+        return tomllib.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if str(platform) not in sys.path:
+        sys.path.insert(0, str(platform))
+    from recomp_project import read_manifest
+    return read_manifest(path, format='toml')
+
 
 def load(path=None,target=None):
     if target is None and path is None:target='xmb'

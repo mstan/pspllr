@@ -20,7 +20,7 @@ import sys
 
 from pspllr_archive import ArchiveError,Cpk,apply,disc_reader,read_pack,unpack,write_pack
 from pspllr_plans import LANGUAGE,PACKED
-from pspllr_title import SYSTEM,sha,source_file,text as plain,token
+from pspllr_title import read_game,SYSTEM,sha,source_file,text as plain,token
 
 SCHEMA='pspllr.localization.v1'
 FEATURE=LANGUAGE
@@ -264,9 +264,9 @@ def source_key(root,settings):
 
 def emit(title,image,cache,descriptor):
     """Compile all languages of a title into cache; returns their folder or None."""
-    import shutil,tempfile,tomllib
+    import shutil,tempfile
     if title is None:return None
-    title=Path(title).absolute();relative=tomllib.loads(title.read_text(encoding='utf-8'))['launcher'].get('localization')
+    title=Path(title).absolute();relative=read_game(title)['launcher'].get('localization')
     if not relative:return None
     root=title.parent/relative;settings=catalog(root)
     if settings['image']!=descriptor['input']['sha256']:raise ValueError('The localization is for another image')
