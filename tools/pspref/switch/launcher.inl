@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Built inside the shared launcher adapter. Switch has no child processes.
 #include "Core/PspllrMods.h"
+#include "Core/PspllrBuildConfig.h"
 #include <glad/glad.h>
 #include <unistd.h>
 
@@ -92,6 +93,8 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     const auto dir = fs::u8path(path).parent_path().u8string();
     if (dir.empty() || chdir(dir.c_str())) throw std::runtime_error("Cannot open the application directory");
     auto c = read_catalog("launcher.catalog");
+    if (c.target != Target || c.identity != PSPLLR_INPUT_SHA256 || c.boot != "image")
+        throw std::runtime_error("The launcher catalog does not match this application");
     active = &c;
     pspllr_launcher_host = &c.host;
     const auto base = dir + "/profiles/" + c.target;
