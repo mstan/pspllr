@@ -222,9 +222,14 @@ def main():
     p.add_argument('--profile',choices=tuple(PROFILES),default='quick',help='Shared build quality; releases require release')
     p.add_argument('--package',type=Path,help='Release .zip (Windows), or .AppImage or self-extracting .run (Linux); refuses a quick build')
     p.add_argument('--toolchain',type=Path,default=Path('C:/msys64/mingw64' if os.name=='nt' else '/usr'))
+    p.add_argument('--switch-devkitpro',type=Path,help='Build a Switch NRO with this devkitPro installation')
     p.add_argument('--jobs',type=int)
     args=p.parse_args()
     args.jobs=job_count(args.jobs,default=2)
+    if args.switch_devkitpro:
+        if not args.title or args.build != 'native' or args.profile != 'release' or args.package or args.source_archive:
+            p.error('Switch requires --title, --build native, --profile release and a directory --output')
+        args.switch_devkitpro = args.switch_devkitpro.resolve()
     if args.package:
         from native_package import package_format
         package_format(args.package)
@@ -370,11 +375,17 @@ def build(args,cache):
     for name,data in sorted(headers.items()):
         fingerprint.update(name.encode());fingerprint.update(data)
     key=fingerprint.hexdigest();work=cache/'engine'/(args.build+profile_suffix)
-    runtime=phase('host source',materialize,ENGINE,upstream,shared,work,game=bool(args.title),
+    if args.switch_devkitpro:
+        work = work.with_name('switch-release')
+    runtime=phase('host source',materialize,ENGINE,upstream,shared,work,game=bool(args.title),switch=bool(args.switch_devkitpro),
         headers={**headers,'Core/PspllrWideRules.h':rules_header(scene)} if scene else headers)
     # Bounded translation units: no compiler process holds the whole program.
     import aot_units
     phase('native unit split',aot_units.install_file,generated,runtime,work/'native-units.json')
+    if args.switch_devkitpro:
+        from pspllr_switch import build_switch
+        return phase('Switch', build_switch, ENGINE, runtime, upstream, work, args, metadata, descriptor,
+                     key, RUNTIME_REVISION, bool(headers), supersampling_supported, toggle_entries)
     def dependencies():
         with cache_lock(shared,'shared.lock'):return quick_ffmpeg(work/'Source',shared,args.toolchain,args.jobs,args.profile)
     ffmpeg=phase('FFmpeg',dependencies)

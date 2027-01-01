@@ -5,6 +5,10 @@ Allegrex (MIPS) code into C++ ahead of time and builds it into a native
 desktop application, with the PSP's hardware and system services provided by a
 host runtime adapted from [PPSSPP](https://github.com/hrydgard/ppsspp).
 
+An [experimental Nintendo Switch build](tools/pspref/switch/README.md)
+is available for native game projects. Demanding scenes can still slow down
+and interrupt audio.
+
 > [!WARNING]
 > **PSPLLR is immature.** It currently runs **one game**, Mega Man Maverick
 > Hunter X, plus the PSP system menu (XMB). It is not a drop-in emulator and

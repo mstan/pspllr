@@ -1,6 +1,7 @@
 // PSP file admission adapter; the portable hash primitive is shared.
 #pragma once
 #include <array>
+#include <vector>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -40,7 +41,8 @@ static std::string psp_hex(const std::uint8_t (&digest)[32]) {
 }
 
 // Raw file identity (VSH modules).
-static std::string psp_file_sha256(const std::filesystem::path &path) {
+static std::string psp_file_sha256(const std::filesystem::path &path,
+        int (*report)(void *, float, const char *) = nullptr, void *context = nullptr) {
     psp_admitted_path(path);
     const auto length = std::filesystem::file_size(path);
     const auto stamp = std::filesystem::last_write_time(path);
@@ -51,12 +53,14 @@ static std::string psp_file_sha256(const std::filesystem::path &path) {
         throw std::runtime_error("Cannot read selected PSP input");
     rmod_sha256_state state;
     rmod_sha256_init(&state);
-    std::array<std::uint8_t, 65536> block;
+    std::vector<std::uint8_t> block(65536);
     std::uint64_t count = 0;
     while (file.read(reinterpret_cast<char *>(block.data()), block.size()) || file.gcount()) {
         const auto bytes = static_cast<std::size_t>(file.gcount());
         rmod_sha256_update(&state, block.data(), bytes);
         count += bytes;
+        if (report && !report(context, length ? float(count) / length : 1.0f, "Verifying disc. This may take a few minutes."))
+            throw std::runtime_error("Image check cancelled");
     }
     if (file.bad() || count != length ||
         std::filesystem::file_size(path) != length ||

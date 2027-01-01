@@ -1,0 +1,481 @@
+--- a/Common/CommonTypes.h
++++ b/Common/CommonTypes.h
+@@ -46,7 +46,10 @@
+ #define Framebuffer _Framebuffer
+ #define Waitable _Waitable
+ #define ThreadContext _ThreadContext
++#define BreakReason NxBreakReason
+ #include <switch.h>
++#undef BreakReason
++#undef BIT
+ // Cleanup
+ #undef Event
+ #undef Framebuffer
+--- a/Common/GPU/OpenGL/GLCommon.h
++++ b/Common/GPU/OpenGL/GLCommon.h
+@@ -13,7 +13,7 @@
+ #include "GL/glew.h"
+ #if defined(__APPLE__)
+ #include <OpenGL/gl.h>
+-#else
++#elif !defined(__SWITCH__)
+ #include <GL/gl.h>
+ #endif
+ #endif
+--- a/Common/MemArenaHorizon.cpp
++++ b/Common/MemArenaHorizon.cpp
+@@ -21,12 +21,23 @@
+ 
+ #include "Common/MemArena.h"
+ 
++static VirtmemReservation *views, *code;
++static size_t backingSize;
++static bool mapped;
++static uintptr_t reserveRange(VirtmemReservation **reservation, size_t span) {
++	virtmemLock();
++	void *addr = virtmemFindAslr(span, 0);
++	if (addr) *reservation = virtmemAddReservation(addr, span);
++	virtmemUnlock();
++	return *reservation ? (uintptr_t)addr : 0;
++}
++
+ static uintptr_t memoryBase = 0;
+ static uintptr_t memoryCodeBase = 0;
+ static uintptr_t memorySrcBase = 0;
+ 
+ size_t MemArena::roundup(size_t x) {
+-	return x;
++	return (x + 0xfff) & ~size_t(0xfff);
+ }
+ 
+ bool MemArena::NeedsProbing() {
+@@ -34,13 +45,25 @@
+ }
+ 
+ bool MemArena::GrabMemSpace(size_t size) {
+-	return true;
++	if (memorySrcBase || !size) return false;
++	backingSize = roundup(size);
++	memorySrcBase = (uintptr_t)memalign(0x1000, backingSize);
++	return memorySrcBase != 0;
+ }
+ 
+ void MemArena::ReleaseSpace() {
+-	if (R_FAILED(svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
++	if (mapped && R_FAILED(svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, backingSize))) {
+ 		printf("Failed to release view space...\n");
++		return;
++	}
++	mapped = false;
+ 
++	virtmemLock();
++	if (views) virtmemRemoveReservation(views);
++	if (code) virtmemRemoveReservation(code);
++	virtmemUnlock();
++	views = code = nullptr;
++	memoryBase = memoryCodeBase = 0;
+ 	free((void *)memorySrcBase);
+ 	memorySrcBase = 0;
+ }
+@@ -66,19 +89,20 @@
+ }
+ 
+ u8 *MemArena::Find4GBBase() {
+-	memorySrcBase = (uintptr_t)memalign(0x1000, 0x10000000);
+-
+-	if (!memoryBase)
+-		memoryBase = (uintptr_t)virtmemReserve(0x10000000);
+-
+-	if (!memoryCodeBase)
+-		memoryCodeBase = (uintptr_t)virtmemReserve(0x10000000);
+-
+-	if (R_FAILED(svcMapProcessCodeMemory(envGetOwnProcessHandle(), (u64)memoryCodeBase, (u64)memorySrcBase, 0x10000000)))
+-		printf("Failed to map memory...\n");
+-	if (R_FAILED(svcSetProcessMemoryPermission(envGetOwnProcessHandle(), memoryCodeBase, 0x10000000, Perm_Rx)))
+-		printf("Failed to set perms...\n");
+-
++	// The PSP address space has high aliases. Only the underlying pages
++	// consume physical memory, but every view needs its address reserved.
++	memoryBase = reserveRange(&views, size_t(1) << 32);
++	memoryCodeBase = reserveRange(&code, backingSize);
++	if (!memoryBase || !memoryCodeBase) {
++		ReleaseSpace();
++		return nullptr;
++	}
++	const Handle process = envGetOwnProcessHandle();
++	mapped = R_SUCCEEDED(svcMapProcessCodeMemory(process, memoryCodeBase, memorySrcBase, backingSize));
++	if (!mapped || R_FAILED(svcSetProcessMemoryPermission(process, memoryCodeBase, backingSize, Perm_Rx))) {
++		ReleaseSpace();
++		return nullptr;
++	}
+ 	return (u8 *)memoryBase;
+ }
+ 
+--- a/Common/Net/SocketCompat.h
++++ b/Common/Net/SocketCompat.h
+@@ -16,7 +16,9 @@
+ #include <sys/ioctl.h>
+ #include <sys/socket.h>
+ #include <sys/select.h>
++#if !PPSSPP_PLATFORM(SWITCH)
+ #include <sys/mman.h>
++#endif
+ #include <net/if.h>
+ #include <netinet/in.h>
+ #include <netinet/tcp.h>
+@@ -35,7 +37,7 @@
+ #define __BSD_VISIBLE 1
+ #define TCP_MAXSEG 2
+ #include <netdb.h>
+-#include <switch.h>
++#include "Common/CommonTypes.h"
+ // Missing include, *shrugs*
+ extern "C" struct hostent *gethostbyname(const char *name);
+ #endif // defined(HAVE_LIBNX) || PPSSPP_PLATFORM(SWITCH)
+--- a/Common/StringUtils.cpp
++++ b/Common/StringUtils.cpp
+@@ -325,7 +325,17 @@
+ std::string StringFromFormat(const char* format, ...) {
+ 	va_list args;
+ 	std::string temp;
+-#ifdef _WIN32
++#ifdef __SWITCH__
++	va_start(args, format);
++	const int required = vsnprintf(nullptr, 0, format, args);
++	va_end(args);
++	if (required > 0) {
++		temp.resize(required);
++		va_start(args, format);
++		vsnprintf(temp.data(), temp.size() + 1, format, args);
++		va_end(args);
++	}
++#elif defined(_WIN32)
+ 	int required = 0;
+ 
+ 	va_start(args, format);
+--- a/Common/Thread/ThreadUtil.cpp
++++ b/Common/Thread/ThreadUtil.cpp
+@@ -57,7 +57,9 @@
+ #include <pthread.h>
+ #include <sys/types.h>
+ #include <unistd.h>
++#if !defined(__SWITCH__)
+ #include <sys/syscall.h>
++#endif
+ #endif
+ 
+ #if defined(__DragonFly__) || defined(__FreeBSD__) || defined(__OpenBSD__)
+--- a/Core/HLE/NetInetConstants.cpp
++++ b/Core/HLE/NetInetConstants.cpp
+@@ -819,8 +819,10 @@
+ 		return ERROR_INET_EAFNOSUPPORT;
+ 	case ENOTSOCK:
+ 		return ERROR_INET_ENOTSOCK;
++#if ESHUTDOWN != ENETDOWN
+ 	case ESHUTDOWN:
+ 		return ERROR_INET_ESHUTDOWN;
++#endif
+ 	case ECONNREFUSED:
+ 		return ERROR_INET_ECONNREFUSED;
+ 	case EADDRINUSE:
+@@ -841,8 +843,10 @@
+ 		return ERROR_INET_EALREADY;
+ 	case EPROTONOSUPPORT:
+ 		return ERROR_INET_EPROTONOSUPPORT;
++#if defined(ESOCKTNOSUPPORT)
+ 	case ESOCKTNOSUPPORT:
+ 		return ERROR_INET_ESOCKTNOSUPPORT;
++#endif
+ 	case EADDRNOTAVAIL:
+ 		return ERROR_INET_EADDRNOTAVAIL;
+ 	case EISCONN:
+--- a/Core/HLE/sceRtc.cpp
++++ b/Core/HLE/sceRtc.cpp
+@@ -38,6 +38,15 @@
+ 
+ #include "Core/HLE/sceKernel.h"
+ #include "Core/HLE/sceRtc.h"
++#ifdef __SWITCH__
++static long SwitchUtcOffset() {
++	const time_t now = time(nullptr);
++	tm utc{};
++	if (!gmtime_r(&now, &utc)) return 0;
++	utc.tm_isdst = -1;
++	return (long)difftime(now, mktime(&utc));
++}
++#endif
+ 
+ #ifdef HAVE_LIBNX
+ // I guess that works...
+@@ -444,6 +453,8 @@
+ 		long timezone_val;
+ 		_get_timezone(&timezone_val);
+ 		srcTick -= -timezone_val * 1000000ULL;
++#elif defined(__SWITCH__)
++		srcTick -= SwitchUtcOffset()*1000000ULL;
+ #elif !defined(_AIX) && !defined(__sgi) && !defined(__hpux) && !defined(HAVE_LIBNX)
+ 		time_t timezone = 0;
+ 		tm *time = localtime(&timezone);
+@@ -468,6 +479,8 @@
+ 		long timezone_val;
+ 		_get_timezone(&timezone_val);
+ 		srcTick += -timezone_val * 1000000ULL;
++#elif defined(__SWITCH__)
++		srcTick += SwitchUtcOffset()*1000000ULL;
+ #elif !defined(_AIX) && !defined(__sgi) && !defined(__hpux) && !defined(HAVE_LIBNX)
+ 		time_t timezone = 0;
+ 		tm *time = localtime(&timezone);
+@@ -1060,6 +1073,8 @@
+ 		long timezone_val;
+ 		_get_timezone(&timezone_val);
+ 		tz_seconds = -timezone_val;
++#elif defined(__SWITCH__)
++		tz_seconds = SwitchUtcOffset();
+ #elif !defined(_AIX) && !defined(__sgi) && !defined(__hpux) && !defined(HAVE_LIBNX)
+ 		time_t timezone = 0;
+ 		tm *time = localtime(&timezone);
+@@ -1097,6 +1112,8 @@
+ 		long timezone_val;
+ 		_get_timezone(&timezone_val);
+ 		tz_seconds = -timezone_val;
++#elif defined(__SWITCH__)
++		tz_seconds = SwitchUtcOffset();
+ #elif !defined(_AIX) && !defined(__sgi) && !defined(__hpux) && !defined(HAVE_LIBNX)
+ 		time_t timezone = 0;
+ 		tm *time = localtime(&timezone);
+--- a/Core/LuaContext.cpp
++++ b/Core/LuaContext.cpp
+@@ -6,6 +6,11 @@
+ #include "Core/MemMap.h"
+ 
+ // Sol is expensive to include so we only do it here.
++#if defined(__SWITCH__) && !defined(LLONG_MAX)
++#define LLONG_MAX __LONG_LONG_MAX__
++#define LLONG_MIN (-LLONG_MAX - 1LL)
++#define ULLONG_MAX (2ULL * LLONG_MAX + 1ULL)
++#endif
+ #include "ext/sol/sol.hpp"
+ 
+ LuaContext g_lua;
+--- a/Core/MIPS/JitCommon/JitProfiler.cpp
++++ b/Core/MIPS/JitCommon/JitProfiler.cpp
+@@ -28,7 +28,7 @@
+ 
+ #if PPSSPP_PLATFORM(WINDOWS)
+ #include "Common/CommonWindows.h"
+-#else
++#elif !PPSSPP_PLATFORM(SWITCH)
+ #include <csignal>
+ #include <cstdlib>
+ #include <cxxabi.h>
+--- a/Core/System.cpp
++++ b/Core/System.cpp
+@@ -30,7 +30,7 @@
+ 
+ #include <mutex>
+ 
+-#include "ext/lua/lapi.h"
++
+ 
+ #include "Common/System/System.h"
+ #include "Common/System/Request.h"
+--- a/headless/Headless.cpp
++++ b/headless/Headless.cpp
+@@ -149,6 +149,9 @@
+ #include "Common/System/Display.h"
+ #include "headless/PspllrWindow.h"
+ #include "Compare.h"
++#ifdef __SWITCH__
++namespace PspllrWindow { GraphicsContext *CreateSwitchGL(); }
++#endif
+ #if defined(_WIN32)
+ #include "WindowsHeadlessHost.h"
+ #elif defined(SDL)
+@@ -1539,7 +1542,11 @@
+ 		// We don't bother with a window. The null GPU needs no draw context either.
+ 		graphicsContext = new NullGraphicsContext();
+ 	} else {
+-#if defined(HEADLESS_NO_SDL)
++#if defined(__SWITCH__)
++		if (gpuCore != GPUCORE_GLES) return 1;
++		graphicsContext = PspllrWindow::CreateSwitchGL();
++		windowDesc.winsys = WindowSystem::WINDOWSYSTEM_SDL;
++#elif defined(HEADLESS_NO_SDL)
+ 		fprintf(stderr, "Headless graphics context creation is not supported on this platform.\n");
+ 		return 1;
+ #else
+@@ -1638,7 +1645,10 @@
+ 	coreParameter.pixelHeight = 544;
+ 	coreParameter.fastForward = false;
+ 
+-#if PPSSPP_PLATFORM(IOS)
++#if defined(__SWITCH__)
++	// The launcher has already set the working directory to the NRO folder.
++	Path exePath = Path(".");
++#elif PPSSPP_PLATFORM(IOS)
+ 	// GetExeDirectory() knows nothing on iOS, but argv[0] is the executable inside the .app,
+ 	// next to the bundled assets.
+ 	Path exePath = Path(std::string(argv[0])).NavigateUp();
+@@ -2110,11 +2120,17 @@
+ #endif
+ }
+ static bool Disjoint(const ResolvedPath &a, const ResolvedPath &b) {
++#ifdef __SWITCH__
++    // libnx SD reports device/inode 0:0 even for different files. FAT has
++    // no hard links. Compare the resolved paths, including case aliases.
++    return strcasecmp(a.name.c_str(), b.name.c_str()) != 0;
++#else
+     if (SameName(a.name, b.name)) return false;
+     if (!a.exists || !b.exists) return true;
+     std::error_code error;
+     const bool same = std::filesystem::equivalent(a.name, b.name, error);
+     return !error && !same;
++#endif
+ }
+ static bool OutputsPreserveInputs(const Session &s, const char *sessionFile) {
+     std::vector<ResolvedPath> inputs;
+@@ -2203,7 +2219,12 @@
+     out.close();
+     return !out.fail();
+ }
+-static int Main(int argc, const char *argv[]) {
++const char *startupFailure = nullptr;
++static int RejectSession(const char *step) {
++    startupFailure = step;
++    return 2;
++}
++int Main(int argc, const char *argv[]) {
+     if (argc == 2 && !std::strcmp(argv[1], "--describe")) {
+         std::printf("{\"owner\":\"PSPLLR\",\"entry\":\"pspllr-session-v1\","
+             "\"domain\":\"adopted-single-domain-v1\",\"cpuPolicy\":\"%s\","
+@@ -2216,30 +2237,30 @@
+ #endif
+     if (argc != 3 || std::strcmp(argv[1], "--session")) {
+         std::fprintf(stderr, "PSPLLR: use --session <session.json> or --describe\n");
+-        return 2;
++        return RejectSession("arguments");
+     }
+     if (!PspllrWindow::Supported()) {
+-        std::fprintf(stderr, "PSPLLR: this window host requires Windows\n"); return 2;
++        std::fprintf(stderr, "PSPLLR: this window host requires Windows\n"); return RejectSession("window");
+     }
+     std::ifstream file(std::filesystem::u8path(argv[2]), std::ios::binary | std::ios::ate);
+-    if (!file || file.tellg() <= 0 || file.tellg() > 65536) return 2;
++    if (!file || file.tellg() <= 0 || file.tellg() > 65536) return RejectSession("session-open");
+     std::string input((size_t)file.tellg(), '\0');
+     file.seekg(0);
+-    if (!file.read(&input[0], input.size())) return 2;
++    if (!file.read(&input[0], input.size())) return RejectSession("session-read");
+     Session s;
+     if (!Parse(input, s)) {
+         std::fprintf(stderr, "PSPLLR: invalid session or unavailable CPU/service selection; the fixed selected service group cannot change\n");
+-        return 2;
++        return RejectSession("session-parse");
+     }
+     std::error_code imageError;
+     const auto image = std::filesystem::u8path(s.image);
+     if (!image.is_absolute() || !std::filesystem::is_regular_file(image, imageError) || imageError) {
+         std::fprintf(stderr, "PSPLLR: session image must be one absolute regular file\n");
+-        return 2;
++        return RejectSession("image-path");
+     }
+     if (PspllrImage::Compressed(image)) {
+         std::fprintf(stderr, "PSPLLR: the session image is compressed; make the plain ISO with tools/pspref/pspllr_image.py and name that\n");
+-        return 2;
++        return RejectSession("image-format");
+     }
+     // Internal VSH boot loads this exact firmware image from NAND. Reject an
+     // unrelated claimed input before any report write or lifecycle entry.
+@@ -2247,42 +2268,42 @@
+         const auto vsh = std::filesystem::u8path(s.nand) / "flash0/vsh/module/vshmain.prx";
+         if (!std::filesystem::equivalent(image, vsh, imageError) || imageError) {
+             std::fprintf(stderr, "PSPLLR: VSH image must identify the selected NAND vshmain.prx\n");
+-            return 2;
++            return RejectSession("firmware");
+         }
+     }
+     if (!AtracAssets(s)) {
+         std::fprintf(stderr, "PSPLLR: original ATRAC selection requires the pinned owned library in the selected absolute NAND root\n");
+-        return 2;
++        return RejectSession("atrac");
+     }
+     if (!OutputsPreserveInputs(s, argv[2])) {
+         std::fprintf(stderr, "PSPLLR: output aliases an input/another output, or its identity cannot be resolved\n");
+-        return 2;
++        return RejectSession("output-paths");
+     }
+     if (!PspllrMods::Load(s.modConfig, s.bootTarget == "vsh")) {
+         std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\n");
+-        return 2;
++        return RejectSession("mod-settings");
+     }
+ #if PSPLLR_REVIEW
+     if (!PspllrReview::SelectController()) {
+         std::fprintf(stderr, "PSPLLR: RECOMP_REVIEW_CONTROLLER names no controller of --review-controllers\n");
+-        return 2;
++        return RejectSession("controller");
+     }
+ #endif
+     std::string titleAdmissionReason;
+ #if PSPLLR_HAS_TITLE_HOOKS
+     if (!PspllrTitleHooks::AdmitImage(s.image, titleAdmissionReason)) {
+         std::fprintf(stderr, "PSPLLR: %s\n", titleAdmissionReason.c_str());
+-        return 2;
++        return RejectSession("title-image");
+     }
+ #endif
+     if (!PspllrModPlan::Configure(s.modPlan,s.image,titleAdmissionReason) ||
+         (!s.modPlan.empty() && !OutputsPreserveInputs(s,argv[2]))) {
+-        std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return 2;
++        std::fprintf(stderr,"PSPLLR mod admission: %s\n",titleAdmissionReason.c_str());return RejectSession("mod-plan");
+     }
+ #if defined(_WIN32)
+-    if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return 2;
++    if (_putenv_s("PSPLLR_CPU_REPORT", s.cpuReport.c_str())) return RejectSession("environment");
+ #else
+-    if (setenv("PSPLLR_CPU_REPORT", s.cpuReport.c_str(), 1)) return 2;
++    if (setenv("PSPLLR_CPU_REPORT", s.cpuReport.c_str(), 1)) return RejectSession("environment");
+ #endif
+     std::vector<std::string> args = {"PSPLLR", s.bootTarget == "vsh" ? "--vsh" : s.image,
+         "--frame-stats", "--cpu=interpreter", "--graphics=" + s.graphics,
+@@ -2296,8 +2317,8 @@
+     if (!s.dumpAudio.empty()) args.push_back("--dump-audio=" + s.dumpAudio);
+     std::vector<const char *> pointers;
+     for (const auto &arg : args) pointers.push_back(arg.c_str());
+-    if(!PspllrPlaytest::Configure(input,argv[0],s.image,s.config,s.memstick,s.nand,s.diagnosticMode,s.diagnosticRecord,s.diagnosticReplay,s.diagnosticResult,s.diagnosticCandidate,s.cpuReport,s.entryReport,argv[2]))return 2;
+-    if (!PspllrWriteCpuReport("startup") || !Report(s, "started", 0)) return 2;
++    if(!PspllrPlaytest::Configure(input,argv[0],s.image,s.config,s.memstick,s.nand,s.diagnosticMode,s.diagnosticRecord,s.diagnosticReplay,s.diagnosticResult,s.diagnosticCandidate,s.cpuReport,s.entryReport,argv[2]))return RejectSession("diagnostics");
++    if (!PspllrWriteCpuReport("startup") || !Report(s, "started", 0)) return RejectSession("startup-reports");
+     PspllrRenderers::Choose(s.graphics, s.entryReport);
+     // One adopted lifecycle initializes the existing CPU/memory/kernel/UID/
+     // scheduler/render/audio domain, executes it and tears it down exactly once.
+@@ -2307,8 +2328,17 @@
+     return result;
+ }
+ }  // namespace PspllrEntry
++#ifdef __SWITCH__
++int PspllrSwitchLaunch(const char *executable, const char *policy);
++#endif
+ int main(int argc, const char *argv[]) {
+-    try { return PspllrEntry::Main(argc, argv); }
++    try {
++#ifdef __SWITCH__
++        return PspllrSwitchLaunch(argc ? argv[0] : "PSPLLR", PspllrCpuPolicy::name);
++#else
++        return PspllrEntry::Main(argc, argv);
++#endif
++    }
+     catch (const std::exception &error) {
+         std::fprintf(stderr, "PSPLLR: session setup failed: %s\n", error.what());
+         return 2;
+--- a/headless/PspllrWindow.h
++++ b/headless/PspllrWindow.h
+@@ -4,7 +4,7 @@
+ #include <cstddef>
+ #include <cstdint>
+ namespace PspllrWindow {
+-#if defined(_WIN32)
++#if defined(_WIN32) || defined(__SWITCH__)
+ inline bool Supported() { return true; }
+ // The window belongs to the thread that made it. With OpenGL the title runs on another one, and there this only
+ // says whether the window is still open.
