@@ -8,7 +8,10 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tarfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
+from recomp_toolchain import extract_pinned
 
 
 ARCHIVE_SHA256 = '8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e'
@@ -39,13 +42,11 @@ def main() -> None:
     output = args.output.resolve()
     if output.drive.upper() not in {'F:', 'G:'} or not 1 <= args.jobs <= 8:
         parser.error('Use F:/G: output and 1–8 jobs')
-    if digest(args.archive) != ARCHIVE_SHA256:
-        raise ValueError('Pinned release archive identity changed')
     output.mkdir(parents=True, exist_ok=False)
-    for relative in ('source', 'build', 'prefix-min', 'tmp', 'home', 'cache'):
+    extract_pinned(args.archive, ARCHIVE_SHA256, output / 'source',
+                   required=('ffmpeg-9.0.2/configure',), allow_links=True)
+    for relative in ('build', 'prefix-min', 'tmp', 'home', 'cache'):
         (output / relative).mkdir()
-    with tarfile.open(args.archive) as archive:
-        archive.extractall(output / 'source', filter='data')
     source = output / 'source/ffmpeg-9.0.2'
     env = os.environ.copy()
     env['TEMP'] = env['TMP'] = str(output / 'tmp')

@@ -22,7 +22,6 @@ import sys
 if sys.version_info < (3, 11): sys.exit('PSPLLR needs Python 3.11 or newer; ' + sys.executable + ' is ' + sys.version.split()[0])
 import tomllib
 import time
-import zipfile
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
@@ -141,13 +140,6 @@ def cache_lock(cache,name='build.lock'):
             if os.name=='nt':stream.seek(0);msvcrt.locking(stream.fileno(),msvcrt.LK_UNLCK,1)
             else:fcntl.flock(stream,fcntl.LOCK_UN)
 
-def extract(archive, output):
-    with zipfile.ZipFile(archive) as source:
-        for member in source.infolist():
-            relative = Path(member.filename)
-            if relative.is_absolute() or '..' in relative.parts or ':' in member.filename:
-                raise ValueError('Unsafe source archive path')
-        source.extractall(output)
 
 def tool_name(name):
     return name + ('.exe' if os.name == 'nt' else '')
