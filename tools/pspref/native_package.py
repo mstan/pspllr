@@ -7,7 +7,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
+from recomp_archive import write_zip, write_entries
 
 PYTHON_VERSION='3.12.5'
 PYTHON_SHA256='54d4a758fbc87bd425a32b2f390077e6e8c2c0155d9907739240322ee84e44ab'
@@ -309,7 +313,6 @@ def package_format(archive):
 
 def package(archive,output,runtime_build,engine,title,cache):
     """Archive a staged optimized player; a quick CMake tree is never accepted."""
-    import zipfile
     archive,output=Path(archive),Path(output)
     kind=package_format(archive)
     record=json.loads((output/'build.json').read_text(encoding='utf-8'))
@@ -338,8 +341,8 @@ def package(archive,output,runtime_build,engine,title,cache):
             raise ValueError('Private input, generated source or user data in player staging: '+str(relative))
     archive.parent.mkdir(parents=True,exist_ok=True)
     if os.name=='nt':
-        with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as destination:
-            for name in files:destination.write(name,output.name+'/'+name.relative_to(output).as_posix())
+        write_zip(output, archive, files=(name.relative_to(output) for name in files),
+                  prefix=output.name, level=6)
     else:
         import tomllib
         declared=tomllib.loads(Path(title).read_text(encoding='utf-8'))['build'] if title else {'executable':'PSPMenu'}
@@ -361,18 +364,22 @@ def corresponding_source(output, runtime, engine, title, record, *, compiler_sou
     The private input-generation cache (ELFs, relocated images and NAND data)
     is deliberately outside this archive. Players supply the original inputs.
     """
-    import zipfile
     import aot_units
     output=Path(output).resolve();output.parent.mkdir(parents=True,exist_ok=True)
-    with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as archive:
+
+    def sources():
         for name in sorted(Path(runtime).rglob('*')):
             relative=name.relative_to(runtime).as_posix()
-            if name.is_file() and not aot_units.generated(relative):archive.write(name,'Source/runtime/'+relative)
+            if name.is_file() and not aot_units.generated(relative):
+                yield 'Source/runtime/'+relative, name
         for repository,prefix in ((engine,'Source/engine'),*(([(Path(title).parent,'Source/title')] if title else []))):
             paths=subprocess.check_output(['git','-C',str(repository),'ls-files','-z'],text=True).split('\0')
             for relative in paths:
                 name=repository/relative
-                if relative and name.is_file() and name.name!='.git':archive.write(name,prefix+'/'+relative)
+                if relative and name.is_file() and name.name!='.git':
+                    yield prefix+'/'+relative, name
         for relative in ('recomp/allegrex.py','recomp/emitc.py','LICENSE'):
-            archive.write(Path(compiler_source)/relative,'Source/compiler/'+relative)
-        archive.writestr('build.json',json.dumps(record,indent=2)+'\n')
+            yield 'Source/compiler/'+relative, Path(compiler_source)/relative
+        yield 'build.json', (json.dumps(record,indent=2)+'\n').encode()
+
+    write_entries(output, sources(), level=1, exclusive=False)

@@ -24,3 +24,6 @@
 [submodule "external/recomp-audio-core"]
 	path = external/recomp-audio-core
 	url = https://github.com/RetroPortingToolKit/recomp-audio-core.git
+[submodule "external/recomp-platform-core"]
+	path = external/recomp-platform-core
+	url = https://github.com/RetroPortingToolKit/recomp-platform-core.git

@@ -26,6 +26,9 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
+sys.path.insert(0, str(ENGINE / 'external/recomp-platform-core'))
+from recomp_toolchain import cmake_compilers, executable
+
 PHASE_TIMINGS = []
 PROFILES = {'quick': ('Debug', '-Og -g0'), 'release': ('Release', '-O2 -g0 -DNDEBUG')}
 
@@ -145,11 +148,17 @@ def extract(archive, output):
                 raise ValueError('Unsafe source archive path')
         source.extractall(output)
 
+def tool_name(name):
+    return name + ('.exe' if os.name == 'nt' else '')
+
+
 def tool(name, prefix):
-    candidate = prefix/'bin'/(name+('.exe' if os.name=='nt' else ''))
-    if not candidate.is_file():
-        raise ValueError('Install the declared toolchain component: '+str(candidate))
-    return candidate
+    return executable(tool_name(name), prefix / 'bin')
+
+
+def compiler_args(prefix):
+    return cmake_compilers(cc=tool_name('gcc'), cxx=tool_name('g++'), bin_dir=prefix / 'bin')
+
 
 def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):
     from upstream_source import RUNTIME_REVISION
@@ -292,8 +301,7 @@ def build(args,cache):
         run([cmake,'-S',ENGINE,'-B',build,'-G','Ninja',
              '-DPSPLLR_BUILD=lle','-DCMAKE_BUILD_TYPE='+configuration,'-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF','-DBUILD_TESTING=OFF',
              '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
-             '-DPSPRECOMP_BUILD_RUNTIME=ON','-DCMAKE_C_COMPILER='+str(tool('gcc',args.toolchain)),
-             '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain))])
+             '-DPSPRECOMP_BUILD_RUNTIME=ON', *compiler_args(args.toolchain)])
         run([cmake,'--build',build,'--target','psp-runtime','-j',args.jobs])
         output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
         suffix='.exe' if os.name=='nt' else ''
@@ -398,8 +406,7 @@ def build(args,cache):
         '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
-        '-DCMAKE_C_COMPILER='+str(tool('gcc',args.toolchain)),
-        '-DCMAKE_CXX_COMPILER='+str(tool('g++',args.toolchain)),
+        *compiler_args(args.toolchain),
         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
         # Two donor libraries would put a second ccache in front of this one.

@@ -13,13 +13,17 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 from xml.sax.saxutils import quoteattr
 
-from linux_dependencies import fetch, needed
+from linux_dependencies import needed
 from linux_package import HOST_LIBRARIES
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / 'external/recomp-platform-core/linux'))
+from appimage import fetch
+
 # A numbered release, never "continuous", which is rebuilt in place. It becomes
 # part of every package: change it together with appimage/RUNTIME-NOTICES.txt.
 RUNTIME = ('https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64',
@@ -150,7 +154,8 @@ def write(archive, output, files, executable, downloads, icon=None):
     named = {path.relative_to(output).as_posix(): path for path in files}
     check_libraries(named)
     descriptor = json.loads((output / 'title.json').read_text(encoding='utf-8'))
-    loader = fetch(downloads, *RUNTIME)
+    url, digest = RUNTIME
+    loader = fetch(Path(downloads) / digest[:16], (url.rsplit('/', 1)[1], url, digest))
     partial = archive.with_name(archive.name + '.part')
     archive.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='pspllr-appimage-') as scratch:
