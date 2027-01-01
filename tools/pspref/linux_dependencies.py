@@ -12,11 +12,10 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tarfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
-from recomp_toolchain import fetch_pinned
+from recomp_toolchain import extract_pinned, fetch_pinned
 from recomp_build import build_command, configure_command
 
 SDL = 'https://github.com/libsdl-org/'
@@ -85,9 +84,8 @@ def build(shared, toolchain, jobs, profile='release'):
         archive = fetch(shared / 'downloads', source['url'], source['sha256'])
         top = f"{source['name']}-{source['version']}"
         shutil.rmtree(work / top, ignore_errors=True)
-        work.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(archive) as stream:
-            stream.extractall(work, filter='data')
+        extract_pinned(archive, source['sha256'], work / top, strip_components=1,
+                       required=('CMakeLists.txt', 'LICENSE.txt'), allow_links=True)
         tree = work / (top + '-build')
         shutil.rmtree(tree, ignore_errors=True)
         cmake = tool('cmake', toolchain)

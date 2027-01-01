@@ -8,11 +8,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
 from recomp_archive import stage_payload, write_entries
 from recomp_build import build_command, configure_command, job_count
-from recomp_toolchain import cmake_compiler_args, fetch_pinned
+from recomp_toolchain import cmake_compiler_args, extract_pinned, fetch_pinned
 from recomp_windows import stage_sdk_imports
 
 PYTHON_VERSION='3.12.5'
@@ -162,8 +163,18 @@ def copy_assets(source, target):
     for stale in Path(target).glob(ATLASES):stale.unlink()
 
 
+def stage_python(cache, destination):
+    archive = cache / f'python-{PYTHON_VERSION}-embed-amd64.zip'
+    fetch_pinned(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',
+                 PYTHON_SHA256, archive)
+    # An incremental stage may have a launcher but an incomplete runtime.
+    with tempfile.TemporaryDirectory(dir=cache) as folder:
+        runtime = extract_pinned(archive, PYTHON_SHA256, Path(folder) / 'python',
+                                 required=('pythonw.exe', 'LICENSE.txt'))
+        shutil.copytree(runtime, destination, dirs_exist_ok=True, copy_function=copy_file)
+
+
 def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None,libraries=None,jobs=None):
-    from native_build import extract
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
     build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc,libraries=libraries,jobs=jobs)
@@ -214,10 +225,7 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     (output/'launcher-target.txt').write_text(descriptor['target']+'\n',encoding='utf-8')
     if os.name=='nt':
         from native_build import shared_root
-        archive=shared_root()/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
-        fetch_pinned(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',
-                     PYTHON_SHA256, archive)
-        if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
+        stage_python(shared_root() / 'dependencies', output / 'python')
     else:
         from linux_package import stage as stage_linux
         from native_build import tool

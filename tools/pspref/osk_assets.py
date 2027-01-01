@@ -15,7 +15,9 @@ from pathlib import Path
 import hashlib
 import re
 import sys
-import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
+from recomp_toolchain import fetch_pinned
 
 GOOGLE_FONTS = 'https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/'
 SKK_REVISION = '0a164e6b990c5eb5b59eb7d8789f08865dc2f644'
@@ -44,19 +46,7 @@ def digest(data):
 
 
 def fetch(directory, name, base, expected):
-    path = directory / name
-    if path.is_file() and digest(path.read_bytes()) == expected:
-        return path
-    print('Fetching keyboard asset:', base + name, flush=True)
-    with urllib.request.urlopen(base + name, timeout=120) as response:
-        data = response.read()
-    if digest(data) != expected:
-        raise ValueError('Keyboard asset digest mismatch: ' + name)
-    directory.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(name + '.part')
-    partial.write_bytes(data)
-    partial.replace(path)
-    return path
+    return fetch_pinned(base + name, expected, directory / name)
 
 
 def plain(form):
