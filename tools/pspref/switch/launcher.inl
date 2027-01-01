@@ -27,7 +27,38 @@ static void store_text(const std::string &name, const std::string &data) {
 static std::string verified;
 static std::filesystem::file_time_type verifiedStamp;
 
-static int verify_iso(const char *image, RecompLauncherCDiscVerify *out) {
+using Progress = int (*)(void *, float, const char *);
+
+// Called during model initialization, before the first swap. Only check
+// the candidate's shape here. Verdict 2 keeps Play enabled for admission.
+static int preview_iso(const char *image, RecompLauncherCDiscVerify *out) {
+    if (!image || !out) return 0;
+    *out = {};
+    out->verdict = 3;
+    std::error_code error;
+    auto path = std::filesystem::u8path(image);
+    if (std::filesystem::file_size(path, error) != active->image_bytes || error) return 1;
+    std::ifstream file(path, std::ios::binary);
+    char magic[5];
+    if (file.seekg(16 * 2048 + 1).read(magic, sizeof(magic)) && !memcmp(magic, "CD001", 5)) {
+        out->verdict = 2;
+        out->iso_ok = 1;
+    }
+    return 1;
+}
+static int describe_iso(void *, const char *image, RecompLauncherCRomIdentity *out) {
+    RecompLauncherCDiscVerify probe{};
+    if (!preview_iso(image, &probe) || !probe.iso_ok) {
+        put(out->headline, "Choose the matching PSP ISO");
+        return 0;
+    }
+    put(out->headline, "PSP disc image");
+    put(out->detail, "Play checks the full image before starting.");
+    return 1;
+}
+
+static int verify_iso(const char *image, RecompLauncherCDiscVerify *out,
+                      Progress report = nullptr, void *context = nullptr) {
     if (!out || !image) return 0;
     *out = {};
     out->verdict = 3;
@@ -35,7 +66,7 @@ static int verify_iso(const char *image, RecompLauncherCDiscVerify *out) {
         const auto path = std::filesystem::u8path(image);
         const auto stamp = std::filesystem::last_write_time(path);
         if (std::filesystem::file_size(path) == active->image_bytes &&
-                ((verified == image && verifiedStamp == stamp) || psp_file_sha256(path) == active->identity)) {
+                ((verified == image && verifiedStamp == stamp) || psp_file_sha256(path, report, context) == active->identity)) {
             verified = image;
             verifiedStamp = stamp;
             out->iso_ok = 1;
@@ -45,6 +76,15 @@ static int verify_iso(const char *image, RecompLauncherCDiscVerify *out) {
         }
     } catch (const std::exception &e) { active->error = e.what(); }
     return 1;
+}
+
+static int prepare_iso(void *data, const char *image, Progress report, void *context) {
+    auto &catalog = *static_cast<Catalog *>(data);
+    catalog.error.clear();
+    RecompLauncherCDiscVerify check{};
+    if (verify_iso(image, &check, report, context) && check.iso_ok) return 1;
+    if (catalog.error.empty()) catalog.error = "Choose the matching original ISO for this game.";
+    return 0;
 }
 
 static void set_mods(Catalog &c, bool load) {
@@ -84,7 +124,7 @@ static void set_mods(Catalog &c, bool load) {
     }
 }
 
-int PspllrSwitchLaunch(const char *exe, const char *policy) {
+int PspllrSwitchLaunch(const char *exe, const char *policy) try {
     using namespace PspllrMods;
     namespace fs = std::filesystem;
     // Use absolute POSIX paths on the default SD device for session admission.
@@ -107,12 +147,14 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
         if (line.rfind("GameVolume = ", 0) == 0)
             c.settings.volume = std::clamp(std::atoi(line.c_str() + 13), 0, 100);
     }
+    sound.close();
     if (fs::exists(mods)) {
         if (!Load(mods, false)) throw std::runtime_error("Cannot read saved mod settings");
         set_mods(c, true);
     }
     std::ifstream last(base + "/image.txt");
     std::getline(last, c.image);
+    last.close();
     RecompLauncherCModProvider provider{};
     provider.ctx = &c;
     provider.package_count = provider.feature_count = count;
@@ -131,7 +173,12 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     game.hide_rebind = 1;
     game.host_persists_paths = 1;
     game.mods = &provider;
-    game.disc_verify = verify_iso;
+    game.rom_identify = describe_iso;
+    game.disc_verify = preview_iso;
+    provider.commit_worker_safe = 1;
+    provider.commit_with_progress = prepare_iso;
+    provider.commit = [](void *data, const char *image) { return prepare_iso(data, image, nullptr, nullptr); };
+    provider.last_error = [](void *data) { return static_cast<Catalog *>(data)->error.c_str(); };
     static const char *const patterns[] = {"*.iso"};
     game.rom_patterns = patterns;
     game.num_rom_patterns = 1;
@@ -152,7 +199,7 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     Selection checked;
     if (!Parse(json, checked)) throw std::runtime_error("Invalid mod selection");
     store_text(mods, json);
-    store_text(base + "/image.txt", image);
+    if (image != c.image) store_text(base + "/image.txt", image);
     const auto config = base + "/settings.ini";
     store_text(config, "[Sound]\nEnable = " + std::string(c.settings.enable_audio ? "True" : "False") +
                "\nGameVolume = " + std::to_string(c.settings.volume) + "\n");
@@ -170,5 +217,11 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) {
     if (DiagnosticRecordingSupported) item("diagnostic_record", base + "/diagnostics");
     store_text(session, data + "}");
     const char *args[] = {exe, "--session", session.c_str()};
-    return PspllrEntry::Main(3, args);
+    store_text("startup.txt", "Starting PSP session");
+    const int code = PspllrEntry::Main(3, args);
+    store_text("startup.txt", "PSP session returned " + std::to_string(code));
+    return code;
+} catch (const std::exception &error) {
+    std::ofstream("startup.txt", std::ios::trunc) << error.what();
+    return 2;
 }
