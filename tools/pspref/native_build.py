@@ -27,7 +27,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 sys.path.insert(0, str(ENGINE / 'external/recomp-platform-core'))
-from recomp_toolchain import cmake_compilers, executable
+from recomp_toolchain import cmake_compiler_args, cmake_compilers, executable
 
 PHASE_TIMINGS = []
 PROFILES = {'quick': ('Debug', '-Og -g0'), 'release': ('Release', '-O2 -g0 -DNDEBUG')}
@@ -407,8 +407,7 @@ def build(args,cache):
         '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
         *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
         *compiler_args(args.toolchain),
-        '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
-        '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',args.toolchain)),
+        *cmake_compiler_args(launcher=tool('ccache',args.toolchain)),
         # Two donor libraries would put a second ccache in front of this one.
         '-DUSE_CCACHE=OFF','-DCCACHE_FOUND=OFF',
         '-DHEADLESS=ON','-DHEADLESS_CROSS='+('ON' if os.name=='nt' else 'OFF'),'-DUNITTEST=OFF','-DBUILD_TESTING=OFF','-DUSE_DISCORD=OFF','-DUSE_SYSTEM_FFMPEG=ON',

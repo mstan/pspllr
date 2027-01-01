@@ -22,7 +22,7 @@ from linux_package import HOST_LIBRARIES
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'external/recomp-platform-core/linux'))
-from appimage import fetch
+from appimage import build_squashfs, fetch
 
 # A numbered release, never "continuous", which is rebuilt in place. It becomes
 # part of every package: change it together with appimage/RUNTIME-NOTICES.txt.
@@ -148,9 +148,6 @@ def write(archive, output, files, executable, downloads, icon=None):
     archive, output, files = Path(archive).resolve(), Path(output), list(files)
     if archive.exists():
         raise ValueError('Refusing to overwrite an existing package: ' + str(archive))
-    packer = shutil.which('mksquashfs')
-    if not packer:
-        raise ValueError('Install mksquashfs (squashfs-tools) to write an AppImage')
     named = {path.relative_to(output).as_posix(): path for path in files}
     check_libraries(named)
     descriptor = json.loads((output / 'title.json').read_text(encoding='utf-8'))
@@ -160,17 +157,7 @@ def write(archive, output, files, executable, downloads, icon=None):
     archive.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='pspllr-appimage-') as scratch:
         root = lay_out(Path(scratch) / 'AppDir', output, files, executable, descriptor['title'], icon)
-        image = Path(scratch) / 'image.squashfs'
-        # Fixed owner and times: the same stage gives the same file.
-        subprocess.run([packer, str(root), str(image), '-root-owned', '-noappend', '-no-progress', '-quiet', '-no-xattrs',
-                        '-comp', 'zstd', '-Xcompression-level', '19', '-b', '256K', '-mkfs-time', '0', '-all-time', '0',
-                        '-processors', str(min(4, os.cpu_count() or 1))], check=True,
-                       env={key: value for key, value in os.environ.items() if key != 'SOURCE_DATE_EPOCH'})
-        with partial.open('wb') as stream:
-            for part in (loader, image):
-                with part.open('rb') as source:
-                    shutil.copyfileobj(source, stream, 1 << 20)
-        partial.chmod(0o755)
+        build_squashfs(root, partial, loader, scratch)
         (Path(scratch) / 'read-back').mkdir()
         verify(partial, root, Path(scratch) / 'read-back')
     partial.replace(archive)

@@ -8,10 +8,11 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
 from recomp_archive import write_zip, write_entries
+from recomp_toolchain import cmake_compiler_args, fetch_pinned
+from recomp_windows import stage_sdk_imports
 
 PYTHON_VERSION='3.12.5'
 PYTHON_SHA256='54d4a758fbc87bd425a32b2f390077e6e8c2c0155d9907739240322ee84e44ab'
@@ -30,7 +31,7 @@ def stage_imports(binaries,toolchain):
         for binary in binaries:run([tool('strip',Path(toolchain)),'--strip-debug',binary])
         return
     toolchain=Path(toolchain);objdump=tool('objdump',toolchain)
-    pending=list(map(Path,binaries));seen=set()
+    pending=list(map(Path,binaries))
     # Prebuilt MinGW CRT objects carry their own DWARF source paths even with
     # -g0 on our sources. Remove debug metadata from the built player EXEs.
     # Keep the cache's symbols and third-party redistributables unchanged.
@@ -47,15 +48,7 @@ def stage_imports(binaries,toolchain):
             normalized=re.sub(pattern,lambda m:suffix.rjust(len(m[0])-1,b' ')+b'\0',data)
             if normalized!=data:binary.write_bytes(normalized)
     roots={binary.parent for binary in pending}
-    while pending:
-        binary=pending.pop()
-        dependencies=subprocess.check_output([str(objdump),'-p',str(binary)],text=True,errors='replace')
-        for name in re.findall(r'DLL Name:\s*(\S+)',dependencies):
-            key=(str(binary.parent),name.lower())
-            if key in seen:continue
-            seen.add(key);source=toolchain/'bin'/name
-            if source.is_file():
-                target=binary.parent/name;copy_file(source,target);pending.append(target)
+    stage_sdk_imports(pending, toolchain/'bin', objdump=objdump, copy_file=copy_file)
     for root in roots:
         for name in ('gcc-libs','winpthreads','libwinpthread'):
             source=toolchain/'share/licenses'/name
@@ -64,7 +57,7 @@ def stage_imports(binaries,toolchain):
 
 def build_chd_reader(engine, cache, toolchain, profile, libchdr):
     """pspllr-chd, which reads a CHD for pspllr_image.py: at a build's start and beside the packaged menu."""
-    from native_build import run,tool,profile_settings,compiler_cache
+    from native_build import run,tool,profile_settings,compiler_cache,compiler_args
     from native_source import copy_changed
     # CMake ties a build folder to its source path: a copy here keeps that path when another clone uses this cache.
     source=cache/'chd/source';build=cache/'chd'/('build-'+profile)
@@ -75,7 +68,7 @@ def build_chd_reader(engine, cache, toolchain, profile, libchdr):
     env=dict(os.environ,PATH=str(toolchain/'bin')+os.pathsep+os.environ['PATH'],**compiler_cache(cache/'chd'))
     cmake=tool('cmake',toolchain)
     run([cmake,'-S',source,'-B',build,'-G','Ninja','-DPSPLLR_LIBCHDR='+Path(libchdr).as_posix(),'-DCMAKE_BUILD_TYPE='+configuration,
-         '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),'-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
+         *compiler_args(toolchain),
          '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),'-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          # It is packaged as tools/pspref/pspllr-chd and finds the packaged libraries from there.
@@ -85,7 +78,7 @@ def build_chd_reader(engine, cache, toolchain, profile, libchdr):
 
 
 def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc='', libraries=None):
-    from native_build import run,tool,profile_settings,compiler_cache
+    from native_build import run,tool,profile_settings,compiler_cache,compiler_args
     from upstream_source import AS_COMMITTED
     import pspllr_launcher as bridge
     engine,cache,toolchain=map(Path,(engine,cache,toolchain))
@@ -147,10 +140,7 @@ def build_launcher(engine, cache, toolchain, profile='quick', *, icon_rc='', lib
          '-DPSPLLR_ENGINE_ROOT='+str(engine),
          '-DPSPLLR_UI_SOURCE='+str(prepared),'-DCMAKE_BUILD_TYPE='+configuration,
          '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF',
-         '-DCMAKE_C_COMPILER='+str(tool('gcc',toolchain)),
-         '-DCMAKE_CXX_COMPILER='+str(tool('g++',toolchain)),
-         '-DCMAKE_C_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),
-         '-DCMAKE_CXX_COMPILER_LAUNCHER='+str(tool('ccache',toolchain)),
+         *compiler_args(toolchain), *cmake_compiler_args(launcher=tool('ccache',toolchain)),
          '-DCMAKE_C_FLAGS_'+configuration.upper()+'='+flags,'-DCMAKE_CXX_FLAGS_'+configuration.upper()+'='+flags,
          '-DCMAKE_EXE_LINKER_FLAGS='+('-Wl,--no-insert-timestamp' if os.name=='nt' else '-Wl,--disable-new-dtags'),
          *([] if os.name=='nt' else ['-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON','-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN/../lib']),
@@ -172,7 +162,7 @@ def copy_assets(source, target):
 
 
 def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=None, executable='PSPMenu', *, runtime_source,plan_directory=None,language_directory=None,profile='quick',icon_rc='',chd_reader=None,libraries=None):
-    from native_build import extract,sha
+    from native_build import extract
     import pspllr_launcher as bridge
     engine,output,cache,toolchain=map(Path,(engine,output,cache,toolchain))
     build=build_launcher(engine,cache,toolchain,profile,icon_rc=icon_rc,libraries=libraries)
@@ -224,10 +214,8 @@ def stage(engine, runtime_build, output, cache, toolchain, descriptor, title=Non
     if os.name=='nt':
         from native_build import shared_root
         archive=shared_root()/'dependencies'/f'python-{PYTHON_VERSION}-embed-amd64.zip'
-        if not archive.is_file():
-            archive.parent.mkdir(parents=True,exist_ok=True)
-            urllib.request.urlretrieve(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',archive)
-        if sha(archive)!=PYTHON_SHA256:raise ValueError('Bundled Python dependency digest mismatch')
+        fetch_pinned(f'https://www.python.org/ftp/python/{PYTHON_VERSION}/{archive.name}',
+                     PYTHON_SHA256, archive)
         if not (output/'python/pythonw.exe').is_file():extract(archive,output/'python')
     else:
         from linux_package import stage as stage_linux
