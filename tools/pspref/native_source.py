@@ -197,8 +197,7 @@ PATCHES = ('0001-owned-host.patch', '0002-game-services.patch', '0003-shader-tra
     '0013-closed-font-library-state.patch', '0014-sprite-edges.patch', '0015-wide-scene.patch', '0016-frame-motion.patch',
     '0017-audio-level-record.patch', '0018-synthesizer-in-guest-time.patch',
     '0019-nan-results.patch', '0020-second-stick.patch', '0021-plain-image.patch',
-    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch',
-    '0025-switch.patch')
+    '0022-renderer-choice.patch', '0023-owned-system-dialogs.patch', '0024-date-order.patch')
 GAME_ONLY = '0002-game-services.patch'
 
 
@@ -315,7 +314,7 @@ def owned_files(engine, cache):
     return {name: Path(path).read_bytes() for name, path in sources.items()}
 
 
-def host_files(engine, pristine, cache, work, *, game, headers=None):
+def host_files(engine, pristine, cache, work, *, game, headers=None, switch=False):
     """Final content of every file that differs from the donor export, None for a removed one."""
     files = patched_files(pristine, engine / 'tools/pspref/runtime/patches', work, game=game)
     files.update(owned_files(engine, cache))
@@ -326,13 +325,23 @@ def host_files(engine, pristine, cache, work, *, game, headers=None):
         from pspllr_movie import FILES, audio_selection_source
         files.update({name: (engine / 'tools/pspref/movie' / name).read_bytes() for name in FILES})
         edit('Core/HLE/scePsmf.cpp', audio_selection_source)
-    if os.name != 'nt':
+    if not switch and os.name != 'nt':
         import pspllr_linux
         template = 'Core/PspllrMods.h'  # CMake configures this one from the engine's copy
         files = pspllr_linux.apply({**files, template: (engine / 'tools/pspref/mods/PspllrMods.h').read_bytes()}, pristine)
         del files[template]
     from game_runtime_policy import with_cpu_shares
     edit('headless/Headless.cpp', with_cpu_shares)
+    if switch:
+        patch = (engine / 'tools/pspref/switch/runtime.patch').read_bytes().replace(b'\r\n', b'\n')
+        source = work / 'switch-input'
+        for name in patch_files(patch):
+            path = source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(files[name] if name in files else (pristine / name).read_bytes())
+        files.update(check_patch_order(source, [('runtime.patch', patch)], work / 'switch-patch'))
+    else:
+        files.pop('headless/SwitchHost.cpp', None)
     files.update(headers or {})
     return files
 
@@ -367,7 +376,7 @@ def is_notice(name):
     return name.upper().startswith(('LICENSE', 'COPYING', 'NOTICE')) or name == 'copyright'
 
 
-def materialize(engine, pristine, cache, work, *, game=False, headers=None):
+def materialize(engine, pristine, cache, work, *, game=False, headers=None, switch=False):
     """The donor export with this engine's patches, owned sources and title headers."""
     from upstream_source import RUNTIME_REVISION
     runtime = work / 'Source/runtime'
@@ -378,7 +387,7 @@ def materialize(engine, pristine, cache, work, *, game=False, headers=None):
         base_marker.write_text(RUNTIME_REVISION+'\n')
     drop_atlases(runtime)
     previous = json.loads(marker.read_text()) if marker.is_file() else {}
-    files = host_files(engine, pristine, cache, work, game=game, headers=headers)
+    files = host_files(engine, pristine, cache, work, game=game, headers=headers, switch=switch)
     # Name old and new files before the first write: an interrupted build is still undone.
     names = set(previous.get('files', previous.get('patched', ()))) | set(files)
     if not previous or 'files' in previous or 'patched' in previous:

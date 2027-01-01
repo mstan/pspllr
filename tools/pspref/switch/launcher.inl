@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Built inside the shared launcher adapter. Switch has no child processes.
+#include "Core/PspllrMods.h"
+#include <glad/glad.h>
+#include <unistd.h>
+
+namespace PspllrEntry { int Main(int, const char **); }
+
+extern "C" SDL_GLContext __real_SDL_GL_CreateContext(SDL_Window *);
+extern "C" SDL_GLContext __wrap_SDL_GL_CreateContext(SDL_Window *window) {
+    SDL_GLContext gl = __real_SDL_GL_CreateContext(window);
+    if (gl && !gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress)) {
+        SDL_GL_DeleteContext(gl);
+        return nullptr;
+    }
+    return gl;
+}
+
+static void store_text(const std::string &name, const std::string &data) {
+    std::ofstream out(name, std::ios::binary | std::ios::trunc);
+    out << data;
+    out.close();
+    if (!out) throw std::runtime_error("Cannot save " + name);
+}
+
+static int verify_iso(const char *image, RecompLauncherCDiscVerify *out) {
+    if (!out || !image) return 0;
+    *out = {};
+    out->verdict = 3;
+    try {
+        const auto path = std::filesystem::u8path(image);
+        if (std::filesystem::file_size(path) == active->image_bytes &&
+                psp_file_sha256(path) == active->identity) {
+            out->iso_ok = 1;
+            out->verdict = 1;
+            put(out->serial, active->serial);
+            put(out->region, active->region);
+        }
+    } catch (const std::exception &e) { active->error = e.what(); }
+    return 1;
+}
+
+static void set_mods(Catalog &c, bool load) {
+    using namespace PspllrMods;
+    auto &s = selection;
+    for (auto &f : c.features) {
+        auto flag = [&](bool &value) {
+            if (load) f.enabled = value;
+            else value = f.enabled;
+        };
+        auto scale = [&](int &value) {
+            auto *option = find(&f, "scale");
+            if (!option) throw std::runtime_error("Missing resolution scale");
+            if (load) {
+                f.enabled = value > 1;
+                if (f.enabled) option->value = std::to_string(value);
+            } else value = f.enabled ? std::stoi(option->value) : 1;
+        };
+        if (f.id == "psp.diagnostics.recording") flag(s.diagnosticRecording);
+        else if (f.id == "psp.rendering.internal-resolution") scale(s.internalResolution);
+        else if (f.id == "psp.rendering.supersampling") scale(s.supersampling);
+        else if (f.id == "psp.presentation.frame-interpolation") {
+            auto *rate = find(&f, "rate");
+            if (!rate) throw std::runtime_error("Missing presentation rate");
+            if (load) {
+                f.enabled = s.frameInterpolation != 0;
+                if (f.enabled) rate->value = s.frameInterpolation < 0 ? "display" : std::to_string(s.frameInterpolation);
+            } else s.frameInterpolation = !f.enabled ? 0 : rate->value == "display" ? -1 : std::stoi(rate->value);
+        } else if (auto *aspect = find(&f, "aspect")) {
+            flag(s.widescreen);
+            if (load) aspect->value = AspectName(s.aspect);
+            else s.aspect = aspect->value == "16:9" ? Aspect::Ratio16_9 :
+                            aspect->value == "21:9" ? Aspect::Ratio21_9 :
+                            aspect->value == "32:9" ? Aspect::Ratio32_9 : Aspect::Adaptive;
+        } else if (s.titleToggles.count(f.id)) flag(s.titleToggles.at(f.id));
+        else throw std::runtime_error("Unsupported Switch feature " + f.id);
+    }
+}
+
+int PspllrSwitchLaunch(const char *exe, const char *policy) {
+    using namespace PspllrMods;
+    namespace fs = std::filesystem;
+    // Use absolute POSIX paths on the default SD device for session admission.
+    std::string path = exe;
+    if (path.rfind("sdmc:", 0) == 0) path.erase(0, 5);
+    const auto dir = fs::u8path(path).parent_path().u8string();
+    if (dir.empty() || chdir(dir.c_str())) throw std::runtime_error("Cannot open the application directory");
+    auto c = read_catalog("launcher.catalog");
+    active = &c;
+    pspllr_launcher_host = &c.host;
+    const auto base = dir + "/profiles/" + c.target;
+    fs::create_directories(base + "/memstick");
+    fs::create_directories(base + "/nand");
+    const auto mods = base + "/mods.json";
+    if (fs::exists(mods)) {
+        if (!Load(mods, false)) throw std::runtime_error("Cannot read saved mod settings");
+        set_mods(c, true);
+    }
+    std::ifstream last(base + "/image.txt");
+    std::getline(last, c.image);
+    RecompLauncherCModProvider provider{};
+    provider.ctx = &c;
+    provider.package_count = provider.feature_count = count;
+    provider.package_get = package_get;
+    provider.feature_get = feature_get;
+    provider.feature_option_get = option_get;
+    provider.feature_choice_get = choice_get;
+    provider.set_enabled = package_enable;
+    provider.feature_enable = enable;
+    provider.feature_set_option = option_set;
+    RecompLauncherCGameInfo game{};
+    launcher_profile_apply("psp", &game);
+    game.name = c.title.c_str();
+    game.num_players = 1;
+    game.hide_rebind = 1;
+    game.host_persists_paths = 1;
+    game.mods = &provider;
+    game.disc_verify = verify_iso;
+    static const char *const patterns[] = {"*.iso"};
+    game.rom_patterns = patterns;
+    game.num_rom_patterns = 1;
+    game.rom_filter_desc = "PSP disc image (ISO)";
+    game.rom_noun = "Game";
+    char chosen[4096]{};
+    int result = recomp_launcher_run_window(c.title.c_str(), &c.settings, &game,
+                                            "launcher-assets", c.image.c_str(), chosen, sizeof(chosen));
+    if (result != 0) return result == RECOMP_LAUNCHER_RESULT_UNAVAILABLE ? 2 : 0;
+    std::string image = chosen[0] ? chosen : c.image;
+    if (image.rfind("sdmc:", 0) == 0) image.erase(0, 5);
+    if (image.empty() || image.front() != '/') throw std::runtime_error("Select an ISO on the SD card");
+    set_mods(c, false);
+    const auto json = GetConfigJSON();
+    Selection checked;
+    if (!Parse(json, checked)) throw std::runtime_error("Invalid mod selection");
+    store_text(mods, json);
+    store_text(base + "/image.txt", image);
+    const auto config = base + "/settings.ini";
+    store_text(config, "[Sound]\nEnable = " + std::string(c.settings.enable_audio ? "True" : "False") +
+               "\nGameVolume = " + std::to_string(c.settings.volume) + "\n");
+    const auto session = base + "/session.json";
+    std::string data = R"({"schema":"pspllr.session.v1","graphics":"opengl","debugger_port":0,"wall_seconds":0,"guest_seconds":0)";
+    auto item = [&](const char *name, const std::string &v) { data += "," + JSONString(name) + ":" + JSONString(v); };
+    item("cpu_policy", policy);
+    item("image", image);
+    item("config", config);
+    item("mod_config", mods);
+    item("memstick", base + "/memstick");
+    item("nand", base + "/nand");
+    item("entry_report", base + "/entry.json");
+    item("cpu_report", base + "/cpu.json");
+    if (DiagnosticRecordingSupported) item("diagnostic_record", base + "/diagnostics");
+    store_text(session, data + "}");
+    const char *args[] = {exe, "--session", session.c_str()};
+    return PspllrEntry::Main(3, args);
+}

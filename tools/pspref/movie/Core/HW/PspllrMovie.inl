@@ -524,11 +524,11 @@ public:
   Record(StateOp::Take);return true;
  }
  bool ConsumedSourcePrefix(u64 &prefix) const {
-  u64 video=0,audio=0;
+  std::uint64_t video=0,audio=0;
   if(bytes!=history.size() || !parser.oldest_source(video) || !audioParser.oldest_source(audio) || video>bytes || audio>bytes) return false;
   prefix=std::min(video,audio);
-  if(active) {if(!active->source.Before(bytes) || active->source.empty()) return false;prefix=std::min(prefix,active->source.begin);}
-  if(activeAudio) {if(!activeAudio->source.Before(bytes) || activeAudio->source.empty()) return false;prefix=std::min(prefix,activeAudio->source.begin);}
+  if(active) {if(!active->source.Before(bytes) || active->source.empty()) return false;prefix=std::min<u64>(prefix,active->source.begin);}
+  if(activeAudio) {if(!activeAudio->source.Before(bytes) || activeAudio->source.empty()) return false;prefix=std::min<u64>(prefix,activeAudio->source.begin);}
   return true;
  }
  size_t ReadyBytes() const {

@@ -13,7 +13,9 @@
 #include <cstring>
 #include <set>
 #include <SDL.h>
+#ifndef __SWITCH__
 #include "standalone_bootstrap.h"
+#endif
 PspLauncherHost* pspllr_launcher_host=nullptr;
 struct Choice{std::string value,label;};
 struct Option{std::string id,label,value,initial;std::vector<Choice> choices;};
@@ -74,6 +76,9 @@ static int choice_get(void* p,const char* package,const char*,const char* id,int
 static int enable(void* p,const char* package,const char*,int on){auto& c=*(Catalog*)p;auto* f=find(c,package);if(!f||f->notice||(on!=0&&on!=1))return 0;c.error.clear();if(on)for(const auto& id:f->conflicts){auto* other=find(c,id.c_str());if(other&&other->enabled){c.error=f->title+" conflicts with "+other->title+". Turn one off.";return 0;}}f->enabled=on!=0;return 1;}
 static int package_enable(void* p,const char* package,int on){return enable(p,package,"main",on);}
 static int option_set(void* p,const char* package,const char*,const char* id,const char* value){auto* o=find(find(*(Catalog*)p,package),id);if(!o||!value||std::none_of(o->choices.begin(),o->choices.end(),[&](auto& c){return c.value==value;}))return 0;o->value=value;return 1;}
+#ifdef __SWITCH__
+#include "../switch/launcher.inl"
+#else
 using Report=int(*)(void*,float,const char*);
 struct Answer{bool ok=false;std::string text,kind;};
 // The Python host that started this menu owns disc images (pspllr_launcher.py run_menu): it checks a chosen file and
@@ -205,3 +210,5 @@ int main(int argc,char** argv){try{
     if(result==0&&!c.plain.empty())put(image,c.plain);
     save(c,std::filesystem::u8path(argv[2]),result,image[0]?image:c.image.c_str());return result==RECOMP_LAUNCHER_RESULT_UNAVAILABLE?2:0;
 }catch(const std::exception& e){std::fprintf(stderr,"[PSPLLR launcher] %s\n",e.what());if(argc==1)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"PSPLLR launcher",e.what(),nullptr);return 2;}}
+
+#endif
