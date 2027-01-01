@@ -17,6 +17,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
 from recomp_toolchain import fetch_pinned
+from recomp_build import build_command, configure_command
 
 SDL = 'https://github.com/libsdl-org/'
 SOURCES = (
@@ -89,13 +90,14 @@ def build(shared, toolchain, jobs, profile='release'):
             stream.extractall(work, filter='data')
         tree = work / (top + '-build')
         shutil.rmtree(tree, ignore_errors=True)
-        run([tool('cmake', toolchain), '-S', work / top, '-B', tree, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=' + configuration,
+        cmake = tool('cmake', toolchain)
+        run(configure_command(cmake, work / top, tree, [
              f'-DCMAKE_C_FLAGS_{configuration.upper()}={flags}', f'-DCMAKE_CXX_FLAGS_{configuration.upper()}={flags}',
              *compiler_args(toolchain, tree),
              '-DCMAKE_INSTALL_PREFIX=' + str(prefix), '-DCMAKE_INSTALL_LIBDIR=lib', '-DCMAKE_PREFIX_PATH=' + str(prefix),
-             '-DCMAKE_INSTALL_RPATH=$ORIGIN', *source['options']])
-        run([tool('cmake', toolchain), '--build', tree, '-j', jobs])
-        run([tool('cmake', toolchain), '--install', tree])
+             '-DCMAKE_INSTALL_RPATH=$ORIGIN', *source['options']], config=configuration))
+        run(build_command(cmake, tree, jobs=jobs))
+        run([cmake, '--install', tree])
         check(source, tree, prefix / 'lib' / source['library'])
         notice = prefix / NOTICES / source['name'] / 'LICENSE.txt'
         notice.parent.mkdir(parents=True, exist_ok=True)
