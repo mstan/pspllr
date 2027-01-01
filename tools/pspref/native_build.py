@@ -156,8 +156,8 @@ def tool(name, prefix):
     return executable(tool_name(name), prefix / 'bin')
 
 
-def compiler_args(prefix):
-    return cmake_compilers(cc=tool_name('gcc'), cxx=tool_name('g++'), bin_dir=prefix / 'bin')
+def compiler_args(prefix, build=None):
+    return cmake_compilers(cc=tool_name('gcc'), cxx=tool_name('g++'), bin_dir=prefix / 'bin', build=build)
 
 
 def quick_ffmpeg(source, cache, prefix, jobs, profile='quick'):

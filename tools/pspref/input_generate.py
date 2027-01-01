@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def build_loader(engine, upstream, cache, toolchain, jobs):
-    from native_build import run, tool
+    from native_build import compiler_args, run, tool
     from native_source import copy_changed
     source = cache / 'input-loader-source'
     for relative in ('tools/pspref/input_loader/CMakeLists.txt','tools/pspref/input_loader/input_loader.cpp',
@@ -29,8 +29,7 @@ def build_loader(engine, upstream, cache, toolchain, jobs):
     env = dict(os.environ, PATH=str(toolchain / 'bin') + os.pathsep + os.environ['PATH'])
     run([tool('cmake', toolchain), '-S', source / 'tools/pspref/input_loader', '-B', build, '-G', 'Ninja',
          '-DPSPLLR_UPSTREAM=' + str(upstream), '-DCMAKE_BUILD_TYPE=Debug',
-         '-DCMAKE_C_COMPILER=' + str(tool('gcc', toolchain)),
-         '-DCMAKE_CXX_COMPILER=' + str(tool('g++', toolchain)),
+         *compiler_args(toolchain, build),
          '-DCMAKE_C_FLAGS_DEBUG=' + flags, '-DCMAKE_CXX_FLAGS_DEBUG=' + flags,
          '-DCMAKE_PREFIX_PATH=' + str(toolchain)], env=env)
     run([tool('cmake', toolchain), '--build', build, '-j', jobs], env=env)

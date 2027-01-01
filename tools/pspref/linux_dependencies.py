@@ -68,7 +68,7 @@ def check(source, build, library):
 
 def build(shared, toolchain, jobs, profile='release'):
     """The install prefix with every library of SOURCES; built once per pin and compiler."""
-    from native_build import profile_settings, run, tool
+    from native_build import compiler_args, profile_settings, run, tool
     shared, toolchain = Path(shared), Path(toolchain)
     compiler = subprocess.check_output([tool('gcc', toolchain), '-dumpfullversion', '-dumpmachine'], text=True)
     identity = hashlib.sha256((compiler + profile).encode() + Path(__file__).read_bytes()).hexdigest()[:16]
@@ -91,7 +91,7 @@ def build(shared, toolchain, jobs, profile='release'):
         shutil.rmtree(tree, ignore_errors=True)
         run([tool('cmake', toolchain), '-S', work / top, '-B', tree, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=' + configuration,
              f'-DCMAKE_C_FLAGS_{configuration.upper()}={flags}', f'-DCMAKE_CXX_FLAGS_{configuration.upper()}={flags}',
-             '-DCMAKE_C_COMPILER=' + str(tool('gcc', toolchain)), '-DCMAKE_CXX_COMPILER=' + str(tool('g++', toolchain)),
+             *compiler_args(toolchain, tree),
              '-DCMAKE_INSTALL_PREFIX=' + str(prefix), '-DCMAKE_INSTALL_LIBDIR=lib', '-DCMAKE_PREFIX_PATH=' + str(prefix),
              '-DCMAKE_INSTALL_RPATH=$ORIGIN', *source['options']])
         run([tool('cmake', toolchain), '--build', tree, '-j', jobs])
