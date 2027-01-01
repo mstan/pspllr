@@ -33,8 +33,7 @@ function(pspllr_switch_host)
 
     set(adapter "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../psp_launcher")
     add_library(pspllr_switch_launcher STATIC "${adapter}/launcher.cpp"
-        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/picker.c"
-        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/touch.cpp")
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/picker.c")
     target_include_directories(pspllr_switch_launcher PRIVATE
         "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/ext/recomp-mod-core/include"
         "${RECOMP_UI_ROOT}/src/common" "${adapter}")
@@ -49,10 +48,7 @@ function(pspllr_switch_host)
     foreach(src common/launcher_gl.c common/launcher_debug.c common/backends/imgui/launcher_imgui.cpp)
         set_property(SOURCE "${RECOMP_UI_ROOT}/src/${src}" APPEND PROPERTY COMPILE_OPTIONS "-include;glad/glad.h")
     endforeach()
-    # Route only the UI event loop through the touch adapter. The SDL
-    # backend itself and the PSP gameplay input loop keep their normal APIs.
-    set_property(SOURCE "${RECOMP_UI_ROOT}/src/common/backends/imgui/launcher_imgui.cpp"
-        APPEND PROPERTY COMPILE_DEFINITIONS ImGui_ImplSDL2_ProcessEvent=PspllrSwitchUIEvent)
+    recomp_switch_launcher_touch(pspllr_switch_launcher "${RECOMP_UI_ROOT}")
     target_link_libraries(PPSSPPHeadless pspllr_switch_launcher)
     target_link_options(PPSSPPHeadless PRIVATE "-Wl,--wrap=SDL_GL_CreateContext")
     recomp_switch_nro(PPSSPPHeadless "${PSPLLR_SWITCH_TITLE}" "PSPLLR" "${PSPLLR_SWITCH_VERSION}")
