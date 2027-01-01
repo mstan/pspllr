@@ -20,7 +20,10 @@
 namespace PspllrWindow {
 static SDL_Window *window;
 static RpHost host;
-static SDL_GameController *pad;
+// A single physical slot includes handheld Joy-Cons and paired player one.
+// The shared profile must match the same nonempty identity on reconnect.
+static constexpr char playerOne[] = "switch:player1";
+static PadState pad;
 static ri_device device;
 static PspllrInput::Profile profile;
 static std::mutex inputMutex;
@@ -37,29 +40,27 @@ static void Pump() {
     SDL_Event e;
     while (SDL_PollEvent(&e)) rp_event(&host, &e);
     if (!rp_poll(&host)) running = false;
-    if (pad && !SDL_GameControllerGetAttached(pad)) {
-        SDL_GameControllerClose(pad);
-        pad = nullptr;
-    }
-    if (!pad) {
-        const int n = SDL_NumJoysticks();
-        for (int i = 0; i < n && !pad; ++i)
-            if (SDL_IsGameController(i) && rp_controller_connected(i)) pad = SDL_GameControllerOpen(i);
-    }
-    if (!pad) device = {};
-    if (pad && !device.id) {
-        device.id = 1;
-        SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(SDL_GameControllerGetJoystick(pad)),
-                                  device.guid, sizeof(device.guid));
-    }
-    if (pad) {
+    padUpdate(&pad);
+    const bool connected = padIsConnected(&pad);
+    if (connected) {
+        // Map by position: PSP Cross is the lower face button (Switch B).
+        static constexpr uint64_t buttons[] = {
+            HidNpadButton_B, HidNpadButton_A, HidNpadButton_Y, HidNpadButton_X,
+            HidNpadButton_Minus, 0, HidNpadButton_Plus, HidNpadButton_StickL,
+            HidNpadButton_StickR, HidNpadButton_L, HidNpadButton_R, HidNpadButton_Up,
+            HidNpadButton_Down, HidNpadButton_Left, HidNpadButton_Right
+        };
+        const auto held = padGetButtons(&pad);
         device.buttons = 0;
-        for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX && i < 32; ++i)
-            if (SDL_GameControllerGetButton(pad, SDL_GameControllerButton(i))) device.buttons |= 1u << i;
-        for (int i = 0; i < RI_MAX_AXES; ++i)
-            device.axes[i] = SDL_GameControllerGetAxis(pad, SDL_GameControllerAxis(i));
+        for (unsigned i = 0; i < sizeof(buttons) / sizeof(buttons[0]); ++i)
+            if (held & buttons[i]) device.buttons |= 1u << i;
+        for (unsigned i = 0; i < 2; ++i) {
+            const auto stick = padGetStickPos(&pad, i);
+            device.axes[2*i] = int16_t(std::clamp<int>(stick.x, -32768, 32767));
+            device.axes[2*i+1] = int16_t(std::clamp<int>(-stick.y, -32768, 32767));
+        }
     }
-    const auto sample = profile.Read(&device, pad ? 1 : 0, nullptr, 0, !host.suspended);
+    const auto sample = profile.Read(&device, connected ? 1 : 0, nullptr, 0, !host.suspended);
     std::lock_guard<std::mutex> lock(inputMutex);
     snapshot = sample;
 }
@@ -118,8 +119,6 @@ void Shutdown() {
     audio = 0;
     if (bridge) recomp_audio_destroy(bridge);
     bridge = nullptr;
-    if (pad) SDL_GameControllerClose(pad);
-    pad = nullptr;
     profile.Shutdown();
     if (window) SDL_DestroyWindow(window);
     window = nullptr;
@@ -159,7 +158,10 @@ public:
         manager->SetInflightFrames(g_Config.iInflightFrames);
         manager->SetSwapFunction([] { SDL_GL_SwapWindow(window); });
         uint16_t keys[PspllrInput::ActionCount]{};
-        if (!profile.Init(keys, false, true, "", "")) { *error = "Controller setup failed"; return false; }
+        padInitializeDefault(&pad);
+        device.id = 1;
+        PspllrInput::Text(device.physical_key, sizeof(device.physical_key), playerOne);
+        if (!profile.Init(keys, false, true, "", playerOne)) { *error = "Controller setup failed"; return false; }
         rab_config config;
         rab_config_defaults(&config);
         config.channels = 2;

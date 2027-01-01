@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Built inside the shared launcher adapter. Switch has no child processes.
 #include "Core/PspllrMods.h"
+#include "Core/PspllrImage.h"
 #include "Core/PspllrBuildConfig.h"
 #include <glad/glad.h>
 #include <unistd.h>
@@ -24,8 +25,41 @@ static void store_text(const std::string &name, const std::string &data) {
     if (!out) throw std::runtime_error("Cannot save " + name);
 }
 
-static std::string verified;
-static std::filesystem::file_time_type verifiedStamp;
+static std::string cachePath, cachedKey;
+static PspllrImage::Record verified;
+
+static std::string iso_path(std::string path) {
+    if (path.rfind("sdmc:", 0) == 0) path.erase(0, 5);
+    return path;
+}
+
+// FAT timestamps can be coarse. In addition to the desktop identity fields,
+// check a few sectors so ordinary replacements with preserved times miss.
+static std::string image_key(const PspllrImage::Record &record) {
+    struct stat info{};
+    if (stat(record.path.c_str(), &info) || info.st_size < 6144) return {};
+    std::ifstream file(record.path, std::ios::binary);
+    rmod_sha256_state state;
+    rmod_sha256_init(&state);
+    std::array<uint8_t, 2048> sector;
+    for (const auto offset : {int64_t(0), int64_t(info.st_size / 2), int64_t(info.st_size - 2048)}) {
+        if (!file.seekg(offset).read(reinterpret_cast<char *>(sector.data()), sector.size())) return {};
+        rmod_sha256_update(&state, sector.data(), sector.size());
+    }
+    uint8_t digest[32];
+    rmod_sha256_final(&state, digest);
+    return std::string("v1\n") + PSPLLR_INPUT_SHA256 + "\n" + record.size + "\n" + record.modified +
+           "\n" + std::to_string(info.st_dev) + ":" + std::to_string(info.st_ino) + "\n" +
+           psp_hex(digest) + "\n" + record.path;
+}
+
+static void load_cache(const std::string &base) {
+    cachePath = base + "/verified-iso";
+    std::ifstream file(cachePath, std::ios::binary | std::ios::ate);
+    if (!file || file.tellg() <= 0 || file.tellg() > 8192) return;
+    std::string data(size_t(file.tellg()), '\0');
+    if (file.seekg(0).read(data.data(), data.size())) cachedKey = data;
+}
 
 using Progress = int (*)(void *, float, const char *);
 
@@ -43,6 +77,14 @@ static int preview_iso(const char *image, RecompLauncherCDiscVerify *out) {
     if (file.seekg(16 * 2048 + 1).read(magic, sizeof(magic)) && !memcmp(magic, "CD001", 5)) {
         out->verdict = 2;
         out->iso_ok = 1;
+        if (!cachedKey.empty()) {
+            PspllrImage::Record record{iso_path(image), {}, {}};
+            if (PspllrImage::Look(record.path, record.size, record.modified) && image_key(record) == cachedKey) {
+                out->verdict = 1;
+                put(out->serial, active->serial);
+                put(out->region, active->region);
+            }
+        }
     }
     return 1;
 }
@@ -53,7 +95,7 @@ static int describe_iso(void *, const char *image, RecompLauncherCRomIdentity *o
         return 0;
     }
     put(out->headline, "PSP disc image");
-    put(out->detail, "Play checks the full image before starting.");
+    if (probe.verdict == 2) put(out->detail, "Play verifies this image once and remembers it.");
     return 1;
 }
 
@@ -63,17 +105,29 @@ static int verify_iso(const char *image, RecompLauncherCDiscVerify *out,
     *out = {};
     out->verdict = 3;
     try {
-        const auto path = std::filesystem::u8path(image);
-        const auto stamp = std::filesystem::last_write_time(path);
-        if (std::filesystem::file_size(path) == active->image_bytes &&
-                ((verified == image && verifiedStamp == stamp) || psp_file_sha256(path, report, context) == active->identity)) {
-            verified = image;
-            verifiedStamp = stamp;
-            out->iso_ok = 1;
-            out->verdict = 1;
-            put(out->serial, active->serial);
-            put(out->region, active->region);
+        PspllrImage::Record record{iso_path(image), {}, {}};
+        if (!PspllrImage::Look(record.path, record.size, record.modified) ||
+            record.size != std::to_string(active->image_bytes)) return 1;
+        const auto key = image_key(record);
+        const bool hit = !key.empty() && key == cachedKey;
+        if (!hit) {
+            if (psp_file_sha256(std::filesystem::u8path(record.path), report, context) != active->identity)
+                return 1;
+            std::string size, modified;
+            if (!PspllrImage::Look(record.path, size, modified) || size != record.size ||
+                modified != record.modified || key != image_key(record)) return 1;
+            if (report && !report(context, 1.f, "Disc verified")) return 1;
+            if (!key.empty()) {
+                cachedKey = key;
+                // A missing or partially written cache is a miss, never a launch failure.
+                std::ofstream(cachePath, std::ios::binary | std::ios::trunc) << key;
+            }
         }
+        verified = record;
+        out->iso_ok = 1;
+        out->verdict = 1;
+        put(out->serial, active->serial);
+        put(out->region, active->region);
     } catch (const std::exception &e) { active->error = e.what(); }
     return 1;
 }
@@ -140,6 +194,7 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) try {
     const auto base = dir + "/profiles/" + c.target;
     fs::create_directories(base + "/memstick");
     fs::create_directories(base + "/nand");
+    load_cache(base);
     const auto mods = base + "/mods.json";
     std::ifstream sound(base + "/settings.ini");
     for (std::string line; std::getline(sound, line);) {
@@ -189,7 +244,7 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) try {
                                             "launcher-assets", c.image.c_str(), chosen, sizeof(chosen));
     if (result != 0) return result == RECOMP_LAUNCHER_RESULT_UNAVAILABLE ? 2 : 0;
     std::string image = chosen[0] ? chosen : c.image;
-    if (image.rfind("sdmc:", 0) == 0) image.erase(0, 5);
+    image = iso_path(image);
     if (image.empty() || image.front() != '/') throw std::runtime_error("Select an ISO on the SD card");
     RecompLauncherCDiscVerify check{};
     if (!verify_iso(image.c_str(), &check) || !check.iso_ok)
@@ -208,6 +263,8 @@ int PspllrSwitchLaunch(const char *exe, const char *policy) try {
     auto item = [&](const char *name, const std::string &v) { data += "," + JSONString(name) + ":" + JSONString(v); };
     item("cpu_policy", policy);
     item("image", image);
+    data += ",\"image_record\":{\"size\":" + JSONString(verified.size) +
+            ",\"mtime_ns\":" + JSONString(verified.modified) + "}";
     item("config", config);
     item("mod_config", mods);
     item("memstick", base + "/memstick");
