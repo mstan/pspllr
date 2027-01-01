@@ -155,6 +155,12 @@ public:
         draw = Draw::T3DCreateGLContext(false);
         if (!draw || !draw->CreatePresets()) { *error = "OpenGL shaders failed"; return false; }
         manager = reinterpret_cast<GLRenderManager *>(draw->GetNativeObject(Draw::NativeObject::RENDER_MANAGER));
+        // Let display timing drop one draw only when late. Never turn this
+        // into fixed frame skipping when buffer effects are disabled.
+        if (!g_Config.bSkipBufferEffects) {
+            g_Config.bAutoFrameSkip = true;
+            g_Config.iFrameSkip = 1;
+        }
         manager->SetInflightFrames(g_Config.iInflightFrames);
         manager->SetSwapFunction([] { SDL_GL_SwapWindow(window); });
         uint16_t keys[PspllrInput::ActionCount]{};
