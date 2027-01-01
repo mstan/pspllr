@@ -3,7 +3,10 @@
 from pathlib import Path
 import re
 import shlex
-import tarfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
+from recomp_archive import stage_payload, write_tar_gz
 
 
 HEADER = r'''#!/bin/sh
@@ -99,7 +102,7 @@ __PSPLLR_PAYLOAD__
 '''
 
 
-def write(archive, output, files, executable):
+def write(archive, output, files, executable, *, sources=None, notices=()):
     """Stream a trusted staged tree into a relocatable, directly runnable file."""
     archive, output = Path(archive), Path(output)
     if archive.suffix != '.run':
@@ -121,14 +124,8 @@ def write(archive, output, files, executable):
         if actual == offset:
             break
         offset = actual
-    with archive.open('xb') as stream:
-        stream.write(header.encode('utf-8'))
-        with tarfile.open(fileobj=stream, mode='w|gz', compresslevel=6, dereference=True) as destination:
-            for name in files:
-                info = destination.gettarinfo(str(name), arcname='app/' + name.relative_to(output).as_posix())
-                info.uid = info.gid = 0
-                info.uname = info.gname = ''
-                info.mode = 0o755 if info.mode & 0o111 else 0o644
-                with name.open('rb') as source:
-                    destination.addfile(info, source)
+    data = stage_payload(output, files=(name.relative_to(output) for name in files),
+                         sources=sources, notices=notices)
+    write_tar_gz(archive, data, prefix='app', level=6, numeric_owner=True,
+                 normalize_modes=True, executable_mask=0o111, preamble=header.encode('utf-8'))
     archive.chmod(0o755)

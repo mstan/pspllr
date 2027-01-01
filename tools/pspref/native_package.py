@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'external/recomp-platform-core'))
-from recomp_archive import write_zip, write_entries
+from recomp_archive import stage_payload, write_entries
 from recomp_build import build_command, configure_command, job_count
 from recomp_toolchain import cmake_compiler_args, fetch_pinned
 from recomp_windows import stage_sdk_imports
@@ -329,9 +329,11 @@ def package(archive,output,runtime_build,engine,title,cache):
         if name.is_symlink() or set(relative.parts)&{'.git','UserData','Launches','__pycache__'} or name.suffix.lower() in ('.iso','.chd','.cso','.pbp','.prx','.elf','.inl'):
             raise ValueError('Private input, generated source or user data in player staging: '+str(relative))
     archive.parent.mkdir(parents=True,exist_ok=True)
+    provenance = dict(sources=identities, notices=('notices/PSPLLR-SOURCE-PROVENANCE.md',
+                                                   'notices/allegrex-compiler/LICENSE'))
     if os.name=='nt':
-        write_zip(output, archive, files=(name.relative_to(output) for name in files),
-                  prefix=output.name, level=6)
+        data = stage_payload(output, files=(name.relative_to(output) for name in files), **provenance)
+        write_entries(archive, data, prefix=output.name, level=6)
     else:
         import tomllib
         declared=tomllib.loads(Path(title).read_text(encoding='utf-8'))['build'] if title else {'executable':'PSPMenu'}
@@ -344,7 +346,7 @@ def package(archive,output,runtime_build,engine,title,cache):
             write(archive,output,files,executable,shared_root()/'downloads',icon)
         else:
             from linux_run_package import write
-            write(archive,output,files,executable)
+            write(archive,output,files,executable,**provenance)
 
 
 def corresponding_source(output, runtime, engine, title, record, *, compiler_source):
